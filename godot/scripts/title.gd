@@ -26,6 +26,7 @@ const ROW := 66.0
 const SIZE := 38
 const SPACING := 6
 var u := 1.0
+var o := Vector2.ZERO   # where the 1920x1080 design frame starts on screens of another shape
 var cam: Camera3D
 var t := 0.0
 var layer: CanvasLayer
@@ -42,7 +43,10 @@ var font: FontVariation
 var demo := []          # --titledemo=key,key,...: an unattended run presses these, one a second (checks)
 
 func _ready():
-	u = get_viewport().get_visible_rect().size.y / 1080.0
+	# 2026-11-29 (user, 1920x1200: "表示が切れてる"): the design is a 1920x1080 frame, fit inside the screen
+	# (so nothing passes the right edge) and set on the screen's foot, centred across
+	var vs := get_viewport().get_visible_rect().size
+	u = minf(vs.x / 1920.0, vs.y / 1080.0); o = Vector2((vs.x - 1920.0 * u) * 0.5, vs.y - 1080.0 * u)
 	font = FontVariation.new(); font.base_font = load("res://fonts/Anton-Regular.ttf"); font.spacing_glyph = int(SPACING * u)
 	cam = Camera3D.new(); var pc: Camera3D = main.player.get_node("Head/Camera")
 	cam.fov = pc.fov; cam.near = pc.near; cam.far = pc.far; main.add_child(cam)
@@ -59,7 +63,7 @@ func _ready():
 	veil.texture = gt; veil.set_anchors_preset(Control.PRESET_FULL_RECT); veil.stretch_mode = TextureRect.STRETCH_SCALE
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.modulate.a = 0.0; layer.add_child(veil)
 	logo = TextureRect.new(); logo.texture = load("res://ui/title_logo_misreg.png")
-	logo.position = LOGO_AT * u; logo.size = logo.texture.get_size() * u; logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.position = o + LOGO_AT * u; logo.size = logo.texture.get_size() * u; logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE; logo.modulate.a = 0.0; layer.add_child(logo)
 	mark = ColorRect.new(); mark.color = ORANGE; mark.size = Vector2(24, 6) * u; mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(mark)
@@ -93,8 +97,8 @@ func _set_rows(items: Array, first := 0):
 		var sz := lb.get_combined_minimum_size()
 		# the caps' foot (the font's ascent from the label's top) of the last row on the logo's foot
 		var asc: float = font.get_ascent(int(SIZE * u))
-		var foot := LOGO_FOOT * u - (n - 1 - i) * ROW * u
-		lb.position = Vector2(RIGHT * u - sz.x, foot - asc)
+		var foot := o.y + LOGO_FOOT * u - (n - 1 - i) * ROW * u
+		lb.position = Vector2(o.x + RIGHT * u - sz.x, foot - asc)
 		lb.modulate.a = 0.0
 		rows.append({"key": items[i][0], "lb": lb, "foot": foot, "asc": asc})
 		layer.move_child(lb, layer.get_child_count() - 2)   # under the cover
@@ -135,6 +139,14 @@ func _go(cont: String):
 	going = true
 	_one("tape_clunk", -6.0)
 	print("TITLE go ", cont)
+	if cont == "":
+		# 2026-11-29 (user: "NEW GAME押したら一瞬黒に近いグレーの画面…パッと章カードに切り替わるように"): no fade to ink; the
+		# card's own paper at once, and kept over the reload (main._cover) until the card draws
+		cover.color = main.CARD_BG; cover.modulate.a = 1.0
+		for c in get_children():
+			if c is AudioStreamPlayer: c.stop()
+		get_tree().process_frame.connect(func(): main.title_go(cont), CONNECT_ONE_SHOT)
+		return
 	_fade(func(): main.title_go(cont))
 
 func _fade(then: Callable):

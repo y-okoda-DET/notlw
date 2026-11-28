@@ -2001,7 +2001,7 @@ var title_on := false         # this scene is the title screen's house (scripts/
 func title_go(cont: String):
 	SCENE = ""; TIME = ""   # (the title's house set them)
 	if cont == "":
-		TITLE_GO = true; get_tree().reload_current_scene(); return
+		TITLE_GO = true; _cover(); get_tree().reload_current_scene(); return
 	if cont == "door": to_night(true); return
 	Order.start(self, cont)
 const PLAY_TIME := {"ch0": "t0430", "ch1car": "dusk", "ch1": "dusk", "h21": "t20", "ch3": "t23", "ch4": "t0330", "ch5": "t0330", "ch6": "t0430", "ch8": "t02", "ch11": "t0330", "ch7": "dusk", "ch7n": "y21", "ch7b": "y02"}
@@ -2168,7 +2168,9 @@ func _shadow_budget(dt: float):
 		# 2026-11-28（試作298の感想8「ここだと暗いけど、ここだと明るい。後者に合わせて」、夕方の食堂）: from the living room the
 		# dining room's lamp, in sight through the door, was the fifth and went out: the room was dark from there and lit inside
 		# it. At dusk the lamps in sight (the ray found them) all keep their light and their shadow; only the unseen ones go out
-		if i >= shadow_n and dusk_cut: on = float(cand[i][0]) < 500.0 and not ARGS.has("duskcut4"); l.shadow_enabled = on
+		# 2026-11-29（試作300 の重さの記録「家 十七時半 最低 23fps」、298 は 54fps）: every lamp in sight with its own shadow
+		# was the cost. The ones past the budget keep their light (感想8 holds) but cast no shadow, as before
+		if i >= shadow_n and dusk_cut: on = float(cand[i][0]) < 500.0 and not ARGS.has("duskcut4"); l.shadow_enabled = false
 		elif i >= shadow_n and space:
 			var to := l.global_position + (e - l.global_position).normalized() * minf(0.4, e.distance_to(l.global_position) * 0.5)   # short of the lamp: not its own shade's or table's column
 			var r2: float = (l.omni_range if l is OmniLight3D else l.spot_range) * 0.5
