@@ -1352,6 +1352,9 @@ func _props6():
 		var rm := StandardMaterial3D.new(); rm.albedo_color = Color(0.13, 0.008, 0.008, 0.92); rm.roughness = 0.25; rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		tri_blood.material_override = rm; tri_blood.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		tripod.add_child(tri_blood); tri_blood.position = Vector3(bb.get_center().x, tripod_h - 0.10, bb.get_center().z)
+		# 2026-11-29（ユーザー、試作300「三脚の頭に、なんか透明なものが加わっている。取る」）: the blood was a see-through cylinder
+		# round the head, not a stain on it. It is not shown; the wipe still runs on the head itself
+		tri_blood.visible = false
 		print("CH6 tripod local bb %s" % bb)
 	cas1 = _cassette("定点"); cas2 = _cassette("")
 	add_child(cas1); add_child(cas2)

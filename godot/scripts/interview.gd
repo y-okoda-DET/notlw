@@ -549,13 +549,21 @@ func _tv():
 		screen = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(bb.size.z * 0.66, bb.size.y * 0.57); screen.mesh = q
 		var sh := Shader.new(); sh.code = SCREEN_SH; screen_mat = ShaderMaterial.new(); screen_mat.shader = sh; screen.material_override = screen_mat
 		add_child(screen)
-		screen.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(bb.end.x - 0.03, bb.position.y + bb.size.y * 0.565, bb.get_center().z))
+		# 2026-11-29（ユーザー、試作300 #26「テレビの中からテレビが出てきているように見える」）: the set is turned 8°, the glass
+		# was not: square to the room at the front of the turned set's box, its edges stood out of the face like a second set.
+		# On the set's own face now, turned with it (the box measured in the set's own frame)
+		var inv := t.global_transform.affine_inverse(); var lb := AABB(); var lf := true
+		for mi in t.find_children("*", "MeshInstance3D", true, false):
+			var la: AABB = (inv * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()
+			lb = la if lf else lb.merge(la); lf = false
+		q.size = Vector2(lb.size.z * 0.66, lb.size.y * 0.57) * k
+		screen.global_transform = t.global_transform.orthonormalized() * Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(lb.end.x - 0.03 / k, lb.position.y + lb.size.y * 0.565, lb.get_center().z) * k)
 		screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		screen_lb = Label3D.new(); screen_lb.font = Type.cam(); screen_lb.font_size = 48; screen_lb.pixel_size = 0.0006
 		screen_lb.modulate = Color(0.85, 0.88, 0.9); screen_lb.outline_size = 0; screen_lb.shaded = false; screen_lb.text = ""
 		screen_lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		add_child(screen_lb)
-		screen_lb.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), screen.global_position + Vector3(0.002, q.size.y * 0.36, q.size.x * 0.30))
+		screen_lb.global_transform = screen.global_transform * Transform3D(Basis(), Vector3(-q.size.x * 0.30, q.size.y * 0.36, 0.002))
 	# the deck comes with her: it is in the room once she has played the tape (証言 一), and stays (二、三、第11章)
 	deck_root.visible = which >= 2
 

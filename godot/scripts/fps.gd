@@ -1096,6 +1096,33 @@ class Reach extends SkeletonModifier3D:
 const FLESH := {"head": 0.10, "neck_01": 0.08, "spine_03": 0.12, "spine_02": 0.11, "spine_01": 0.10, "pelvis": 0.10,
 	"upperarm_l": 0.05, "upperarm_r": 0.05, "lowerarm_l": 0.04, "lowerarm_r": 0.04, "hand_l": 0.025, "hand_r": 0.025,
 	"thigh_l": 0.07, "thigh_r": 0.07, "calf_l": 0.05, "calf_r": 0.05, "foot_l": 0.04, "foot_r": 0.04}
+# 2026-11-29（ユーザー、試作300「夏希の頭が浮いている。他の場面もあわせて自然に倒れているように見せたい」「頭がめり込んでしまっている」）:
+# the fallen pose held her head up off the boards like a pillow (序章、第6章) or put it under them (第5章 4時の終わり). The neck
+# and head turn, about the axis across the neck, until the head rests on the floor (its flesh, FLESH.head, on the boards)
+static func head_to_floor(sk: Skeleton3D, fy: float):
+	var nb := sk.find_bone("neck_01"); var hb := sk.find_bone("head")
+	if nb < 0 or hb < 0: return
+	var want := fy + float(FLESH["head"]) + 0.01
+	var total := 0.0
+	for it in 14:
+		if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
+		var n_w: Vector3 = sk.global_transform * sk.get_bone_global_pose(nb).origin
+		var h_w: Vector3 = sk.global_transform * sk.get_bone_global_pose(hb).origin
+		var err := h_w.y - want
+		if absf(err) < 0.008: break
+		var arm := h_w - n_w
+		var ax_w := arm.cross(Vector3.DOWN if err > 0.0 else Vector3.UP)
+		if ax_w.length() < 0.001: break
+		var ang := clampf(asin(clampf(absf(err) / maxf(arm.length(), 0.05), 0.0, 1.0)) * 0.7, 0.0, 0.25)
+		if total + ang > 1.0: ang = 1.0 - total
+		if ang <= 0.0: break
+		total += ang
+		var ax_s := (sk.global_basis.inverse() * ax_w).normalized()
+		for pair in [[nb, 0.55], [hb, 0.45]]:
+			var p: Transform3D = sk.get_bone_global_pose(pair[0])
+			sk.set_bone_global_pose(pair[0], Transform3D(Basis(ax_s, ang * float(pair[1]) * 1.6) * p.basis, p.origin))
+	print("HEADFLOOR turned %.2f rad" % total)
+
 static func floor_lift(sk: Skeleton3D, fy: float) -> float:
 	var lift := 0.0
 	for nm in FLESH:

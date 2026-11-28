@@ -686,7 +686,9 @@ func _night8(dt: float, on: bool):
 
 func _outside() -> bool:
 	var p := _plan()
-	return p[1] < -0.05 and stage != "top"
+	# 2026-11-29（ユーザー、試作300 #29「外が明るすぎる」、玄関を出た所）: from the threshold the house's own outside night (bright,
+	# made for the windows) was still on: the drive and the trees read as dusk. The night comes from the hall's last metre
+	return p[1] < 0.9 and stage != "top"
 
 # ---------------------------------------------------------------- the start
 func _place():
@@ -712,6 +714,7 @@ func _begin(st: String):
 			if cel8 == "":
 				# 試作277（ユーザー「ここ、扉はしまっている状態で」）: the cellar door is shut; he opens it (Ｅ) and sees her below
 				_put("mio", CEL_MIO, _face(CEL_MIO, [5.5, 2.2]), CEL_Z)
+				_bar_shut8()
 			_start(B("八.二階"))
 			_one("ch3_moan", -16.0, gp(5.5, 2.6, -1.4))
 			_after(2.6, func(): _one("ch3_cough", -12.0, gp(8.5, 1.5, F2 + 0.8)))
@@ -743,7 +746,9 @@ func _take_now(quick := false):
 	# his eyes on the camera in his hands; then the picture comes up onto her back: she sits at the step, the door before her
 	# 試作232（全体レビュー4「澪を真上から見下ろす画（頭のてっぺん）」）: 0.6 m from her at his chest's height the picture
 	# looked down on her crown. He takes a step back up the hall first: from 1.4 m her back and shoulders, the door past her
-	var back := gp(4.62, 2.95, 0.0); back.y = player.global_position.y
+	# 2026-11-29（ユーザー、試作300 #28「画面中央照明の棒が写らないように」）: from 4.62, 2.95 the fresnel's stand (plan 4.7, 3.4,
+	# stage.py FRESNEL) stood straight between him and her. He stays this side of it: 1.4 m from her, the stand behind him
+	var back := gp(4.78, 3.66, 0.0); back.y = player.global_position.y
 	create_tween().tween_property(player, "global_position", back, 1.1).set_trans(Tween.TRANS_SINE)
 	var hd := gp(MIO_WAIT[0], MIO_WAIT[1], 1.05)
 	_turn_to(_yaw_to(hd), deg_to_rad(-40.0), 0.6)
@@ -1015,6 +1020,18 @@ func _cel_parts() -> Array:
 		if prompt == "": before.append(e)
 		else: after.append(e)
 	return [before, prompt, after]
+
+# 2026-11-29（ユーザー、試作300 #27「澪を止めるとき、地下の扉は開いていない状態に」）: the house is exported with the barred
+# door open (it stands so before midnight), and this chapter starts from the house, not from 第3章 where Taiga shut it at
+# 0:00 (ch3.gd _bar_shut). She pushed at a door that stood open. Shut, as Taiga left it
+func _bar_shut8():
+	var dn8 = main.get_node_or_null("Doors")
+	if dn8 == null: return
+	for k in dn8.doors.keys():
+		var s: Dictionary = dn8.doors[k]
+		if s.key == "door_barred":
+			s.is_open = false; (s.pivot as Node3D).rotation.y = float(s.rest)   # at once: he is upstairs, and no swing is heard
+			s.locked = "開かない。"
 
 func _cel_heard():
 	cel8 = "heard"

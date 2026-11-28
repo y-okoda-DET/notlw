@@ -685,11 +685,25 @@ func _house_state():
 				if TIME != "dusk" and TIME != "t0430" and key.begins_with("lamp_"): d.albedo_color = d.albedo_color * Color(0.3, 0.3, 0.3, 1.0)
 			mi.set_surface_override_material(i, d)
 	for mi in S.env_node.find_children("ext_sky*", "MeshInstance3D", true, false):
+		if String(mi.name).ends_with("_cap"): continue
 		var m := mi.get_active_material(0) as StandardMaterial3D
 		if m:
 			var d := m.duplicate() as StandardMaterial3D
 			d.emission_energy_multiplier = ST.sky; d.emission = Color(ST.skyc[0], ST.skyc[1], ST.skyc[2])
 			mi.set_surface_override_material(0, d)
+			# 2026-11-29（ユーザー、試作300 #36「この●、月ってことかな？もっとリアルに」、去年の夏 21時半、真上を見上げて）: the sky's
+			# ring (house4_ext.Hx_site_sky) ends at a ring 1.4 m across at its top and was never closed: looking straight up, the
+			# black behind it showed as a round dark "moon". A lid of the same sky, its colour the top ring's (v = 1)
+			var cap := mi.get_node_or_null("ext_sky_cap") as MeshInstance3D
+			if cap == null:
+				var bb: AABB = mi.global_transform * mi.get_aabb()
+				cap = MeshInstance3D.new(); cap.name = "ext_sky_cap"
+				var cm := CylinderMesh.new(); cm.top_radius = 9.0; cm.bottom_radius = 9.0; cm.height = 0.02; cm.radial_segments = 32; cm.rings = 1
+				cap.mesh = cm; cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cap.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+				mi.add_child(cap); cap.global_position = Vector3(bb.get_center().x, bb.end.y - 0.3, bb.get_center().z)
+			var dc := d.duplicate() as StandardMaterial3D; dc.uv1_scale = Vector3.ZERO; dc.uv1_offset = Vector3(0.5, 0.01, 0.0)
+			dc.cull_mode = BaseMaterial3D.CULL_DISABLED
+			cap.set_surface_override_material(0, dc)
 	if door_pivot: door_pivot.rotation.y = S.get("door_rot", 0.0) + deg_to_rad(ST.front); S["door_rot"] = door_pivot.rotation.y
 
 func _lights_house():
@@ -2117,6 +2131,10 @@ func _shadow_budget(dt: float):
 		# 試作277（ユーザー「立つ位置によってりんご箱に当たる光が違う」、夕方）: the crew's key light (the fresnel on the mark and
 		# the apple box) is the set's light: it is never the one cut for the budget
 		if l == lights.get("fresnel_key"): rank -= 1000.0
+		# 2026-11-29（ユーザー、試作300「真琴の懐中電灯、切れている瞬間がある」、3時半の台所）: a torch in someone's hand went past
+		# the budget as she walked (最低: two shadows) and, out of the rays' sight, out. The torches people carry come first
+		for te in torches:
+			if te[0] == l: rank -= 500.0; break
 		cand.append([rank, l])
 	cand.sort_custom(func(a, b): return a[0] < b[0])
 	# 試作175 A3（ユーザー「場所によって、明るさが変わってしまっている」、第1章 夕方、127・166 に続いて3度目）: at (4.45, 5.2) the
@@ -2160,9 +2178,14 @@ func _shadow_budget(dt: float):
 		if S.has(k + "_col") and S[k + "_col"] is CollisionObject3D: ex.append((S[k + "_col"] as CollisionObject3D).get_rid())
 	if player is CollisionObject3D: ex.append((player as CollisionObject3D).get_rid())
 	var now_s := Time.get_ticks_msec() / 1000.0
+	# (a carried torch takes its place first, and one more place is made for it: the lamps keep theirs, and the rooms do not
+	# brighten through the walls when it comes near. 3時半 the torch and the room's light changed together: 試作300 #5)
+	var sn := shadow_n
+	for te in torches:
+		if is_instance_valid(te[0]) and (te[0] as Light3D).is_visible_in_tree() and cand.any(func(c): return c[1] == te[0]): sn += 1; break
 	for i in cand.size():
 		var l: Light3D = cand[i][1]
-		l.shadow_enabled = i < shadow_n
+		l.shadow_enabled = i < sn
 		if not l.has_meta("mask"): l.set_meta("mask", l.light_cull_mask)
 		var on := true
 		# 2026-11-28（試作298の感想8「ここだと暗いけど、ここだと明るい。後者に合わせて」、夕方の食堂）: from the living room the
@@ -2170,8 +2193,8 @@ func _shadow_budget(dt: float):
 		# it. At dusk the lamps in sight (the ray found them) all keep their light and their shadow; only the unseen ones go out
 		# 2026-11-29（試作300 の重さの記録「家 十七時半 最低 23fps」、298 は 54fps）: every lamp in sight with its own shadow
 		# was the cost. The ones past the budget keep their light (感想8 holds) but cast no shadow, as before
-		if i >= shadow_n and dusk_cut: on = float(cand[i][0]) < 500.0 and not ARGS.has("duskcut4"); l.shadow_enabled = false
-		elif i >= shadow_n and space:
+		if i >= sn and dusk_cut: on = float(cand[i][0]) < 500.0 and not ARGS.has("duskcut4"); l.shadow_enabled = false
+		elif i >= sn and space:
 			var to := l.global_position + (e - l.global_position).normalized() * minf(0.4, e.distance_to(l.global_position) * 0.5)   # short of the lamp: not its own shade's or table's column
 			var r2: float = (l.omni_range if l is OmniLight3D else l.spot_range) * 0.5
 			on = false

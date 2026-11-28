@@ -648,6 +648,7 @@ class Look extends SkeletonModifier3D:
 	var head := -1
 	var chain := [["neck_01", 0.4], ["head", 0.6]]   # bones from the root up, and each one's share of the turn
 	var max_yaw := 0.56
+	var yaw_now := 0.0
 	var max_pitch := 0.0          # 試作291: >0 also tips the chain up/down to the eye (off by default; 4時 Makoto on the cellar stair)
 	var bones: Array = []
 	var props: Array = []          # [node, where it stands]: what she holds turns with her
@@ -677,7 +678,12 @@ class Look extends SkeletonModifier3D:
 		var f := hw.basis * v; f.y = 0.0
 		var to := target - hw.origin; to.y = 0.0
 		if f.length() < 0.01 or to.length() < 0.01: return
-		var yaw := clampf(f.normalized().signed_angle_to(to.normalized(), Vector3.UP), -max_yaw, max_yaw)
+		# 2026-11-29（ユーザー、試作300「真琴がぐにゃっとなる」、3時半の流し）: with Mio behind her she wrung her spine and neck the
+		# whole 60° toward her, and the yaw jumped as Mio crossed her back. Someone well behind is not turned to; the turn eases
+		var raw := f.normalized().signed_angle_to(to.normalized(), Vector3.UP)
+		var aim := 0.0 if absf(raw) > max_yaw + 0.5 else clampf(raw, -max_yaw, max_yaw)
+		yaw_now = move_toward(yaw_now, aim, get_process_delta_time() * 1.4)
+		var yaw := yaw_now
 		var e := w * w * (3.0 - 2.0 * w)
 		var up_sk := (sk.global_basis.inverse() * Vector3.UP).normalized()
 		for pair in bones:

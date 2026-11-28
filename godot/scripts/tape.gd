@@ -819,6 +819,7 @@ func _swing_rec() -> Array:
 	return r if first >= 0 else []
 
 var tqueue_made := false
+var drop_t := 0.0
 func _tape_queue():
 	if tqueue_made: return
 	tqueue_made = true
@@ -871,6 +872,14 @@ func _tape_swing(dt: float):
 			swing_hit = true
 			if tswing_what != "miss": _blow(tswing_what == "head")
 		if k >= 1.0: tswing = -1.0; swing_hit = false
+	# 2026-11-29（ユーザー、試作300 #40「三脚が映り続けているのはおかしいか」）: after the second blow to the head she stood on
+	# with it upright at her shoulder, in the picture to the tape's end. A little after she is down, it comes down out of the
+	# frame (to the boards beside her, under the camera, as 第4章 leaves it)
+	if head_hits >= 2 and tswing < 0.0:
+		drop_t += dt
+		var dk := smoothstep(2.5, 4.0, drop_t)
+		hands.y -= 1.2 * dk; ang = lerpf(ang, 1.2, dk)
+		weapon.visible = dk < 0.999
 	var axis := Vector3.UP.cross(dir).normalized()
 	weapon.global_transform = Transform3D(Basis(axis, ang) * Basis(Vector3.UP, atan2(dir.x, dir.z)), hands) * Transform3D(Basis(), Vector3(0, -0.42, 0))
 

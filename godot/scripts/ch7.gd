@@ -1170,12 +1170,19 @@ func _watch():
 	# hand now, a hair proud of the skin
 	watch.position = Vector3(0.0, 0.034, WATCH_Z)
 	var blackm := StandardMaterial3D.new(); blackm.albedo_color = Color(0.05, 0.05, 0.055); blackm.roughness = 0.6
-	var strap := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(0.07, 0.006, 0.022); strap.mesh = sm; strap.material_override = blackm; watch.add_child(strap)
-	var body := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.032, 0.011, 0.044); body.mesh = bm; body.material_override = blackm; body.position.y = 0.005; watch.add_child(body)
+	# 2026-11-29（ユーザー、試作300 #37「時計、手首からズレてる。四角はいらない。実際の腕時計を参考に直して」）: the strap was a flat
+	# bar 7 cm across standing off the wrist, under a square block. A real watch: a band round the wrist (its section measured
+	# from yota_arm_l at the watch: x -0.029..0.034, y -0.032..0.035 about the hand's origin), the round case on top of it
+	var strap := MeshInstance3D.new(); var sm := TorusMesh.new(); sm.inner_radius = 0.0335; sm.outer_radius = 0.0375; sm.rings = 48; sm.ring_segments = 8
+	strap.mesh = sm; strap.material_override = blackm; watch.add_child(strap)
+	strap.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(0.95, 4.5, 1.0)), Vector3(0.0025, -0.0325, 0.0))   # 1.8 cm wide, 4 mm thick
+	for sd in [-1.0, 1.0]:   # the lugs, where the band meets the case
+		var lug := MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(0.008, 0.004, 0.016); lug.mesh = lb; lug.material_override = blackm
+		lug.position = Vector3(sd * 0.019, 0.002, 0.0)   # 12 and 6 lie along the band, across the wrist (3 toward the hand); watch.add_child(lug)
 	# 2026-11-27（ユーザー赤字 #542「時計、アナログに」）: a round face, two hands and the hour marks. The face is the pale stuff
 	# that glows green when he presses the light at night (seg_mat, as the digits' face was)
-	var ring := MeshInstance3D.new(); var rm := CylinderMesh.new(); rm.top_radius = 0.019; rm.bottom_radius = 0.019; rm.height = 0.009
-	ring.mesh = rm; ring.material_override = blackm; ring.position.y = 0.006; watch.add_child(ring)
+	var ring := MeshInstance3D.new(); var rm := CylinderMesh.new(); rm.top_radius = 0.019; rm.bottom_radius = 0.0185; rm.height = 0.011
+	ring.mesh = rm; ring.material_override = blackm; ring.position.y = 0.0045; watch.add_child(ring)
 	var face := MeshInstance3D.new(); var fm := CylinderMesh.new(); fm.top_radius = 0.0158; fm.bottom_radius = 0.0158; fm.height = 0.001; face.mesh = fm
 	seg_mat = StandardMaterial3D.new(); seg_mat.albedo_color = Color(0.86, 0.85, 0.78); seg_mat.roughness = 0.4
 	face.material_override = seg_mat; face.position.y = 0.0106; watch.add_child(face)
