@@ -1173,26 +1173,41 @@ func _watch():
 	# 2026-11-29（ユーザー、試作300 #37「時計、手首からズレてる。四角はいらない。実際の腕時計を参考に直して」）: the strap was a flat
 	# bar 7 cm across standing off the wrist, under a square block. A real watch: a band round the wrist (its section measured
 	# from yota_arm_l at the watch: x -0.029..0.034, y -0.032..0.035 about the hand's origin), the round case on top of it
-	var strap := MeshInstance3D.new(); var sm := TorusMesh.new(); sm.inner_radius = 0.0335; sm.outer_radius = 0.0375; sm.rings = 48; sm.ring_segments = 8
-	strap.mesh = sm; strap.material_override = blackm; watch.add_child(strap)
-	strap.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(0.95, 4.5, 1.0)), Vector3(0.0025, -0.0325, 0.0))   # 1.8 cm wide, 4 mm thick
-	for sd in [-1.0, 1.0]:   # the lugs, where the band meets the case
-		var lug := MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(0.008, 0.004, 0.016); lug.mesh = lb; lug.material_override = blackm
-		lug.position = Vector3(sd * 0.019, 0.002, 0.0)   # 12 and 6 lie along the band, across the wrist (3 toward the hand); watch.add_child(lug)
-	# 2026-11-27（ユーザー赤字 #542「時計、アナログに」）: a round face, two hands and the hour marks. The face is the pale stuff
-	# that glows green when he presses the light at night (seg_mat, as the digits' face was)
-	var ring := MeshInstance3D.new(); var rm := CylinderMesh.new(); rm.top_radius = 0.019; rm.bottom_radius = 0.0185; rm.height = 0.011
-	ring.mesh = rm; ring.material_override = blackm; ring.position.y = 0.0045; watch.add_child(ring)
-	var face := MeshInstance3D.new(); var fm := CylinderMesh.new(); fm.top_radius = 0.0158; fm.bottom_radius = 0.0158; fm.height = 0.001; face.mesh = fm
+	var wc := Vector3(0.0025, -0.0325, 0.0)   # the wrist's middle, from the watch's point on top of it
+	var dial_y := 0.0106                       # the face's height over the watch's point
+	var tw_glb := ResourceLoader.exists("res://props/wristwatch.glb")
+	if tw_glb:
+		# the user's Tripo (2026-11-29, minimalist wristwatch): its band an upright oval 1.0 by 0.7 in its own frame (glTF y up), the
+		# dial facing its -z at its middle height, the band across its x. Fitted round this wrist: across 7.2 cm, deep 8 cm
+		# (the case on top), the case about 3.6 cm across. Its own dial's printed hands are covered by the face below (the time moves)
+		var ww: Node3D = (load("res://props/wristwatch.glb") as PackedScene).instantiate(); watch.add_child(ww)
+		var sx := 0.065; var sy := 0.072; var sz := 0.114
+		var bw := Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)) * Basis.from_scale(Vector3(sx, sy, sz))
+		ww.transform = Transform3D(bw, wc - bw * Vector3(0, 0.5, 0))
+		dial_y = wc.y + 0.35 * sz + 0.0008
+	else:
+		var strap := MeshInstance3D.new(); var sm := TorusMesh.new(); sm.inner_radius = 0.0335; sm.outer_radius = 0.0375; sm.rings = 48; sm.ring_segments = 8
+		strap.mesh = sm; strap.material_override = blackm; watch.add_child(strap)
+		strap.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(0.95, 4.5, 1.0)), wc)   # 1.8 cm wide, 4 mm thick
+		for sd in [-1.0, 1.0]:   # the lugs: 12 and 6 lie along the band, across the wrist (3 toward the hand)
+			var lug := MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(0.008, 0.004, 0.016); lug.mesh = lb; lug.material_override = blackm
+			lug.position = Vector3(sd * 0.019, 0.002, 0.0); watch.add_child(lug)
+		# 2026-11-27（ユーザー赤字 #542「時計、アナログに」）: a round case
+		var ring := MeshInstance3D.new(); var rm := CylinderMesh.new(); rm.top_radius = 0.019; rm.bottom_radius = 0.0185; rm.height = 0.011
+		ring.mesh = rm; ring.material_override = blackm; ring.position.y = 0.0045; watch.add_child(ring)
+	# the face is the pale stuff that glows green when he presses the light at night (seg_mat, as the digits' face was)
+	var fr := 0.0142 if tw_glb else 0.0158
+	var face := MeshInstance3D.new(); var fm := CylinderMesh.new(); fm.top_radius = fr; fm.bottom_radius = fr; fm.height = 0.001; face.mesh = fm
 	seg_mat = StandardMaterial3D.new(); seg_mat.albedo_color = Color(0.86, 0.85, 0.78); seg_mat.roughness = 0.4
-	face.material_override = seg_mat; face.position.y = 0.0106; watch.add_child(face)
+	face.material_override = seg_mat; face.position.y = dial_y; watch.add_child(face)
 	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.06, 0.07, 0.06); dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var holder := Node3D.new(); holder.position.y = 0.0113; holder.rotation.y = PI / 2.0; watch.add_child(holder)   # 12 toward the hand
+	var holder := Node3D.new(); holder.position.y = dial_y + 0.0007; holder.rotation.y = PI / 2.0; watch.add_child(holder)   # 3 toward the hand
 	holder.set_meta("mat", dark)
+	var mr := fr - 0.0016
 	for k in 12:   # the hour marks (the quarters longer)
 		var a := TAU * k / 12.0; var ln := 0.0034 if k % 3 == 0 else 0.0018
 		var mk := MeshInstance3D.new(); var mq := BoxMesh.new(); mq.size = Vector3(0.0011 if k % 3 == 0 else 0.0007, 0.0002, ln); mk.mesh = mq
-		mk.material_override = dark; mk.position = Vector3(sin(a), 0, -cos(a)) * (0.0142 - ln / 2.0); mk.rotation.y = -a; holder.add_child(mk)
+		mk.material_override = dark; mk.position = Vector3(sin(a), 0, -cos(a)) * (mr - ln / 2.0); mk.rotation.y = -a; holder.add_child(mk)
 	var hands := Node3D.new(); hands.name = "hands"; holder.add_child(hands)
 	watch.set_meta("digits", hands)
 	for mi in watch.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers = 2 | 16; (mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED

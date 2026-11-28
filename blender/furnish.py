@@ -406,9 +406,9 @@ def pantry(M):
         if not tp('pat_box', (x0 + x1) / 2, (y0 + y1) / 2, z0, z1, face, x1 - x0, y1 - y0, name='furn_pbox'): _carton(name, x0, y0, x1, y1, z0, z1, m, face)
     _bottle = bottle
     def bottle(x, y, z):
-        if not tp('amber_bottle', x, y, z, z + .30, 'w', name='furn_pbottle'): _bottle(x, y, z)
+        if not tp('amber_bottle', x, y, z, z + .37, 'w', name='furn_pbottle')   # an isshobin (1.8 L): _bottle(x, y, z)
     def jar(x, y, z, r, face):
-        if not tp('fruit_jar', x, y, z, z + .16, face, name='furn_pjar'):
+        if not tp('fruit_jar', x, y, z, z + .12, face, name='furn_pjar'):
             cyl('furn_jar', x, y, z, z + .13 + (r - .042) * 3, r, M['jar'], 14); cyl('furn_jarlid', x, y, z + .13 + (r - .042) * 3, z + .15 + (r - .042) * 3, r + .002, M['lid'], 14)
     def row_cans(xs, y, z, mats_):   # a row of tins along x (north run)
         for i, x in enumerate(xs): tin(x, y, z, mats_[i % len(mats_)])
@@ -419,8 +419,8 @@ def pantry(M):
     col_cans(9.8, [6.86 + i * .08 for i in range(4)], .32, [M['can_y']])
     for i, y in enumerate((7.45, 7.6, 7.75)):
         carton('furn_pbox', 9.66, y - .06, 9.86, y + .06, .32, .32 + .22 + .03 * (i % 2), [M['box_r'], M['box_b'], M['paperbag']][i], 'w')
-    for i in range(5):   # jars of jam and pickles
-        y = 6.84 + i * .1
+    for i in range(4):   # jars of jam and pickles (the Tripo jar is as wide as it is tall: four, not five)
+        y = 6.86 + i * .125
         jar(9.74, y, .74, .042, 'w')
     for i in range(3):
         carton('furn_pbox', 9.66, 7.38 + i * .17 - .07, 9.86, 7.38 + i * .17 + .07, .74, .74 + .26, [M['box_b'], M['roux'], M['box_r']][i], 'w')
@@ -435,8 +435,8 @@ def pantry(M):
     row_cans([8.82 + i * .08 for i in range(5)], 7.76, .32, [M['can_y'], M['can_g']])
     for i in range(3):
         carton('furn_pbox', 9.22 + i * .11 - .045, 7.68, 9.22 + i * .11 + .045, 7.86, .32, .32 + .24, [M['box_r'], M['box_b'], M['box_r']][i], 's')
-    for i in range(6):
-        x = 8.82 + i * .12
+    for i in range(5):
+        x = 8.84 + i * .14
         jar(x, 7.76, .74, .045, 's')
     for i in range(4):
         carton('furn_pbox', 8.85 + i * .18 - .07, 7.68, 8.85 + i * .18 + .07, 7.86, 1.16, 1.16 + .2 + .03 * (i % 2), [M['paperbag'], M['box_b']][i % 2], 's')
