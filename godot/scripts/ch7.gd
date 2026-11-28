@@ -25,6 +25,7 @@ const STAND7 := {"natsuki": [1.95, 2.85], "mio": [0.95, 1.25]}
 const CHAIRS7 := {"natsuki": [1.15, 2.6], "mio": [0.8, 1.45]}       # 21時半: two of the dining chairs carried in, at the low table's west
 const HALL_NAT := [4.55, 2.35]                  # 夕方の扉: Natsuki in the hall behind Mio, the camera up
 const HALL_MIO := [5.0, 0.85]                   # Mio, who opens it
+const KITCHEN_MIO := [7.3, 6.95]                # 2026-11-29（ユーザー、試作300「窓を叩いたところで澪は陽太の特殊メイクにも気づいている」）: at the window she is not in the room; she is in the kitchen, at the sink
 const PARTY_ME := [2.2, 3.15]                   # Yota at the party, just inside the living room
 const SIDE_AT := [5.8, -0.78]                  # beside the door on its latch side (seen from outside, the leaf swings out to the west: at 4.2 he stood behind it)
 const OUT_AT := [5.0, -0.95]                    # on the porch, the door behind him
@@ -532,7 +533,7 @@ func _ready_dusk():
 	for k in SEATS:
 		_put(k, SEATS[k], _face(SEATS[k], [1.0, SEATS[k][1]])); main.set_stand(k, SIT[k], 0.0)
 	_put("natsuki", STAND7.natsuki, _face(STAND7.natsuki, TABLE)); _nat_cam_up(true)
-	_put("mio", STAND7.mio, _face(STAND7.mio, TABLE))
+	_put("mio", KITCHEN_MIO, _face(KITCHEN_MIO, [7.3, 7.8]))
 	_loop7("c7_higurashi", -14.0)
 	call_deferred("_place_dusk")
 
@@ -576,7 +577,8 @@ func _begin(st: String):
 			_set_mission(String(D.lines("七.夕方")[-1]).substr(1))
 		"to_door":
 			if _has("natsuki"): main.walk_to("natsuki", [[2.9, 3.2, 0.0], [3.55, 3.75, 0.0], [HALL_NAT[0], HALL_NAT[1], 0.0]], Callable(), _face(HALL_NAT, DOOR))
-			if _has("mio"): main.walk_to("mio", [[2.9, 3.2, 0.0], [3.55, 3.75, 0.0], [4.9, 2.6, 0.0], [HALL_MIO[0], HALL_MIO[1], -0.18]], Callable(), _face(HALL_MIO, DOOR))
+			# (the one who was told goes for her: she comes from the kitchen, round by the hall, knowing nothing)
+			if _has("mio"): main.walk_to("mio", [[6.5, 6.45, 0.0], [5.0, 6.35, 0.0], [4.6, 5.4, 0.0], [4.6, 2.6, 0.0], [HALL_MIO[0], HALL_MIO[1], -0.18]], Callable(), _face(HALL_MIO, DOOR))
 		"party":
 			_start(B("七.夜"))
 		"outside":
@@ -767,7 +769,9 @@ func _do(what: String):
 			talk_with = "mio"
 		"lunge":
 			_lunge()
-			_once7("mio", ["talk/startle", "talk/react"], "talk/idle")
+			# 2026-11-29（ユーザー、試作300「澪、驚く瞬間ターンしてる。変」）: the startle clip turns her on the spot. Only the small
+			# step back of react, facing him as she stands
+			_once7("mio", ["talk/react"], "talk/idle")
 			conte_done[1] = true; _conte_fill()
 		"fade_out":
 			stage = "fade"; script_q.clear(); mode = FREE
@@ -1255,12 +1259,29 @@ func _conte_fill(_added := false):
 	if part == "ch7b" and stage in ["cut", "end"]: conte_done[2] = true
 	for i in 3: (conte_rows[i + 1] as Control).visible = conte_done[i]
 
+# 2026-11-29（ユーザー、試作300「陽太の視点のシーン、酔っぱらい演出で画面が少しだけぐにゃぐにゃし続ける」）: at 2時 (ch7b) the
+# picture never quite settles: a slow roll, a drift of the eye and the field of view breathing, all small and out of step
+var drunk_t := 0.0
+var drunk_fov := 0.0
+func _drunk_tick(dt: float):
+	if part != "ch7b": return
+	var c := _cam()
+	if c == null: return
+	drunk_t += dt
+	if drunk_fov == 0.0: drunk_fov = c.fov
+	var w := drunk_t
+	c.rotation.z = sin(w * 0.43) * 0.014 + sin(w * 0.77 + 2.0) * 0.006
+	c.h_offset = sin(w * 0.53 + 1.0) * 0.012
+	c.v_offset = sin(w * 0.37) * 0.008
+	c.fov = drunk_fov * (1.0 + sin(w * 0.29 + 0.5) * 0.018)
+
 func _conte_show(on: bool):
 	conte_up = on; conte_layer.visible = on
 
 # ================================================================ every frame
 func _process(dt):
 	t_now += dt; t_stage += dt
+	_drunk_tick(dt)
 	_black_tick(dt)
 	_clock_tick(dt)
 	if card_t > 0.0:

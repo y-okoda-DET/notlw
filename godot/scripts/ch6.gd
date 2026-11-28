@@ -468,6 +468,9 @@ func _pick_target() -> Dictionary:
 		# 試作277（ユーザー「二階のオブジェクト、Eが表示されない時がある」）: the bags, the case, the crate upstairs lie on the
 		# floor, 1.3-1.4 m under her eye, and the straight distance used most of the 1.9 m reach: she had to stand over them,
 		# looking down. The height counts for less now, and a thing low by the floor takes a wider look (it is small in the eye)
+		# 2026-11-29（ユーザー、試作300「二階にいるのに三脚が選択できる。一階のものへのアクション、その近辺でないと」）: through the
+		# stairwell, the tripod below was in reach as the height counts for less. A thing on another floor is never in reach
+		if absf(to.y) > 1.8: continue
 		var dist := Vector3(to.x, to.y * 0.45, to.z).length()
 		var deg := float(t.deg) + (6.0 if to.y < -0.8 else 0.0)
 		if dist < float(t.reach) and a < deg_to_rad(deg) and a < ba: ba = a; best = t
@@ -691,7 +694,7 @@ func _process(dt):
 	_board6_tick()
 	main.talk_now = ""
 	main.story_talking = (mode == TALK)
-	player.move_enabled = mode == FREE and act == "" and stage in ["free", "call", "peek", "peek2"]
+	player.move_enabled = mode == FREE and act == "" and stage in ["free", "call", "peek", "peek2", "tape0"]
 	if stage in ["call", "call_talk", "peek", "peek2", "down"]: _start6_tick(dt)
 	if page_clear_t >= 0.0:
 		page_clear_t -= dt
@@ -714,11 +717,12 @@ func _begin(st: String):
 		"t420card":
 			_card(D.lines("四時二十分.カード")[0], "start")
 		"start":   # 2026-11-20 12時39分①: the first minute is not tidying. She calls Natsuki; the cellar from the top of its stair; the click
-			stage = "call"
+			# 2026-11-29（ユーザー、試作300「6章のはじめ、左上に澪の心情→10秒経過したらカメラのテープがとまる音→色々選択できるように」）:
+			# no calling Natsuki, no look down the cellar stair, no step down. Her thought on the page's top; at 10 s the tape
+			# ends (cam_stop), and from then everything can be looked at and taken in hand
+			stage = "tape0"
 			_cellar_shoe()
-			# 試作282（ユーザー「何をすればいいのか混乱する」）: nothing on the page said where to begin; the blanket was more than
-			# 2.6 m off and under the eye's line. The first aim, and Natsuki answers E from farther and lower
-			_set_mission(String(B("六.始まり.目当て")[0].get("mission", "")))
+			_flow_start("六.テープ")
 		"jump":
 			_jump6(start6)
 
@@ -755,11 +759,15 @@ func _cellar_shoe():
 	# below them an unseen wall across the stair, the whole chapter
 	var wall := StaticBody3D.new(); wall.name = "cellar_stair6"; var wcs := CollisionShape3D.new(); var wbx := BoxShape3D.new()
 	wbx.size = Vector3(1.1, 3.0, 0.2); wcs.shape = wbx; wall.add_child(wcs); main.add_child(wall)
-	wall.global_position = gp(5.5, 4.9, 0.0)
+	# 2026-11-29（ユーザー「6章以降、地下にはいけないようにする」）: not one step down: the wall stands in the doorway
+	wall.global_position = gp(5.5, 5.5, 0.0)
 	var dn = main.get_node_or_null("Doors")
 	# 試作281（ユーザー「地下に降りれないタイミングで扉が開く」）: it swung open before her (open_key) while the stair below was
 	# barred. It stands open from the chapter's first frame, as Makoto left it
-	if dn: dn.open_force("door_cellar", 0.0)
+	if dn:
+		dn.open_force("door_cellar", 0.0)
+		for d in dn.doors.keys():   # E on it is 【見る.地下の扉】, not the door's swing
+			if dn.doors[d].key == "door_cellar": dn.doors.erase(d)
 	# her torch, rolled to the foot of the stair, lighting the ceiling (第5章: she went down with it)
 	cel_torch6 = SpotLight3D.new(); cel_torch6.light_color = Color(0.92, 0.95, 1.0); cel_torch6.light_energy = 2.6; cel_torch6.spot_range = 4.0
 	cel_torch6.spot_angle = 22.0; cel_torch6.spot_attenuation = 0.8; cel_torch6.shadow_enabled = true; main.add_child(cel_torch6)
@@ -770,6 +778,7 @@ func _cellar_shoe():
 	# one of Taiga's shoes, at the edge of its light
 	shoe6 = MeshInstance3D.new(); var sb := BoxMesh.new(); sb.size = Vector3(0.1, 0.09, 0.28); shoe6.mesh = sb
 	var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.08, 0.08, 0.09); sm.roughness = 0.6; shoe6.material_override = sm
+	shoe6.visible = false   # 2026-11-29: she does not look down (【見る.地下の扉】)
 	main.add_child(shoe6); shoe6.global_position = gp(5.75, 1.95, -2.4); shoe6.rotation.y = 0.5
 
 func _start6_tick(_dt: float):
@@ -859,6 +868,7 @@ func _do(what: String):
 	match what:
 		"cam_stop":
 			_lamp6(false)
+			if stage == "tape0": stage = "free"
 			Sound.one(self, "tape_clunk", -6.0, fixed_cam.global_position)
 		"dawn": _dawn()
 		"shake_natsuki":
@@ -1374,7 +1384,7 @@ func _targets6():
 	_add_target("nat", Vector3.ZERO, 2.3, 30.0, func(): return not carrying and act == "",
 		func(): return _prompt("スマホ.取る") if phone_st == 1 else _prompt("スマホ.つなぐ") if (phone_st == 2 and has_pack) else "［%s］" % T("夏希"), _nat_press)
 	_add_target("bag_m", gp(2.55, 3.85, F2 + 0.25), 1.9, 26.0, func(): return phone_st == 2 and not has_pack, func(): return _prompt("鞄.バッテリー"), _pack_take)
-	_add_target("box", gp(2.15, 2.23, 0.43), 1.9, 24.0, func(): return box_st in [1, 3] and not carrying,
+	_add_target("box", gp(2.15, 2.23, 0.43), 2.4, 30.0, func(): return box_st in [1, 3] and not carrying,
 		func(): return _prompt("箱.開ける"), _box_press)
 	_add_target("sink", gp(TAP[0], TAP[1], TAP[2] - 0.1), 1.9, 28.0, func(): return done6.has("box") and not done6.has("sleeve"),
 		func(): return "［%s］" % T("流し"), _sleeve_press)
@@ -1584,7 +1594,7 @@ func _tripod_bag():
 		bag6.scale = bag_full)   # full
 	tw.tween_interval(0.8)
 	tw.tween_callback(func():
-		done6["tripod"] = true; act = ""
+		done6["tripod"] = true; act = ""; _set_mission(_aim6())
 		candle_off = Vector3(0.2, -0.36, -0.42)
 		_run_block("三脚.袋")
 		# 2026-11-21 (review): its ［flag］ testimony was dropped by _run_block (it runs ＞ and ◇ only)
@@ -1664,7 +1674,7 @@ func _cam_in():
 					cas1.visible = false
 					Sound.one(self, "cassette_in", -4.0, fixed_cam.global_position)
 					_hand_away(hand_r, 0.7)
-					done6["cam"] = true
+					done6["cam"] = true; _set_mission(_aim6())
 					_ret_after("カメラ.あと", 9.0)
 					_after(1.2, func(): act = ""; candle_off = Vector3(0.2, -0.36, -0.42))))))
 
@@ -1961,7 +1971,9 @@ func _phone_press():
 				_after(0.7, func(): phone.visible = false)
 				_go(KN, STAND_EYE6, _nat_chest() + Vector3(0, 0.4, 0), 1.2)
 				_after(1.3, func():
-					_candle_up(); act = ""; phone_st = 2; ret_hold = 3.0))
+					_candle_up(); act = ""; phone_st = 2; ret_hold = 3.0
+					# 2026-11-29（ユーザー、試作300「作業三つを終えたあとに何をしたらいいのかわからない」）: each loose end gets its aim
+					_set_mission("充電用の電池を、二階の私の鞄に取りに行きました。")))
 		4: _phone_open()
 		8:
 			step = 80; note_lb.text = ""
@@ -1986,11 +1998,13 @@ func _phone_press():
 					_go(KN, STAND_EYE6, _nat_chest() + Vector3(0, 0.4, 0), 1.3)
 					_after(1.4, func():
 						_candle_up(); act = ""; phone_st = 8; done6["phone"] = true
+						_set_mission(_aim6())
 						_run_block("毛布.かける"))))
 
 func _pack_take():
 	act = "pack"; note_lb.text = ""
 	has_pack = true
+	_set_mission("夏希のそばに、戻りました。")
 	Sound.one(self, "ch3_blanket", -14.0)
 	pack.get_parent().remove_child(pack); hand_l.add_child(pack); pack.visible = true
 	pack.transform = _held("pack")
@@ -2074,6 +2088,18 @@ func _case6():
 	t.position = Vector3(-0.056, -0.0023, -0.008); t.basis = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, PI / 2.0)
 	hand_l.add_child(case6); case6.transform = _held("case"); case6.visible = false
 	for mi in main.S.env_node.find_children("tapebox*", "MeshInstance3D", true, false): box_env.append(mi)
+
+# 2026-11-29（ユーザー「作業三つを終えたあとに何をしたらいいのかわからない」）: between the hands' works the aim says what is
+# still undone in the house (the box has its own: 【箱.合図】)
+func _aim6() -> String:
+	var tl := String(D.lines("六.テープ")[-1]); var look := tl.substr(tl.find("◇") + 1).strip_edges()
+	var left := []
+	if not done6.has("tripod"): left.append("廊下の三脚")
+	if not done6.has("cam"): left.append("階段のカメラ")
+	if not done6.has("phone"): left.append("夏希のスマホ")
+	if left.is_empty(): return look
+	if left.size() == 3: return look
+	return "まだ、%sが、そのままでした。" % "と、".join(left)
 
 func _box_tick():
 	if box_st == 0 and done6.has("tripod") and done6.has("cam") and done6.has("phone") and act == "" and mode == FREE and not _ret_busy():
@@ -2462,7 +2488,7 @@ func _end6():
 
 # ================================================================ check stills, a part's playthrough (--ch6at=)
 func _jump6(s: String):
-	stage = "free"; _lamp6(false); _set_mission(String(B("六.始まり")[-1].get("mission", "")))
+	stage = "free"; _lamp6(false); var tl := String(D.lines("六.テープ")[-1]); _set_mission(tl.substr(tl.find("◇") + 1).strip_edges())
 	var order6 := ["free", "cam", "phone", "plug", "box", "sleeve", "sit", "end"]
 	var n := order6.find(s)
 	if n < 0: print("SCRIPT ERROR ch6: --ch6at=", s); return
@@ -2504,7 +2530,7 @@ func _demo6_script() -> Array:
 	var free := func(): return mode == FREE and act == "" and not _ret_busy()
 	st.append(["mark", "free"])
 	U.call(func(): return stage == "free")
-	W.call([[5.2, 6.0], [4.8, 5.6], [4.8, 4.4], [4.4, 3.6], [4.4, 3.0]])   # 2026-11-20: the free part starts at the cellar door now
+	W.call([[4.5, 3.2], [4.4, 3.0]])   # 2026-11-29: the free part starts where the card leaves her (by Natsuki's head)
 	P.call("lantern"); U.call(free)
 	# Ａ
 	P.call("tripod"); U.call(func(): return step == 1)

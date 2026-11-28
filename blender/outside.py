@@ -340,7 +340,12 @@ def roads(M):
             i += L + gap
         o = _mesh(f'ext_roadline', V, F, mat=M['ext_line']); _up(o)
     # the drive: gravel, down to the road
-    _strip('ext_drive', D, list(range(0, len(D.s), 2)) + [len(D.s) - 1], np.linspace(-D.hw, D.hw, 5), -.01, M['ext_gravel'], uvscale=2.0)
+    # 2026-11-29（ユーザー、試作300「道の▲、不自然だからなくす」、去年の夕方のポーチ下）: the strip lay at its centre line's height
+    # across, and where the ground at its edge stood higher the grass came up through it in teeth. No point of it under the ground
+    def _over(i, a, D=D):
+        q = D.P[i] + D.N[i] * a
+        return max(0.0, float(np.ravel(G.final(q[0], q[1], 'ok'))[0]) + .012 - (D.z[i] - .01))
+    _strip('ext_drive', D, list(range(0, len(D.s), 2)) + [len(D.s) - 1], np.linspace(-D.hw, D.hw, 5), -.01, M['ext_gravel'], uvscale=2.0, zfn=_over)
     return a0, a1
 
 def _up(o):

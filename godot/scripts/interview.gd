@@ -874,7 +874,7 @@ func _pick(e: Dictionary):
 		pick_rows.append({"card": c, "lb": lb})
 	pick_idx = 0
 	_show_pick()
-	note_lb.text = T("［Ｗ／Ｓ　言葉を選ぶ］　［Ｅ　言う］")
+	note_lb.text = ""   # 2026-11-29（ユーザー、試作300「左下のW／Sはいらないかな。これまでも選択肢を選んできているから」）
 	# the room goes on: the camera comes in, the interviewer waits, Mio looks down at her hands
 	if choose_cam:
 		frames = _choose_frames(); frame_dt = 1.0 / FPS; frame_t = 0.0; _set_cam(frames[0])
