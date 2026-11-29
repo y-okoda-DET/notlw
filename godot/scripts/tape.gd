@@ -190,7 +190,21 @@ func _hall_mio():
 	mio_h.main = main; mio_h.player = player
 	mio_h._load_mio()
 	if not main.S.has("mio_node"): mio_h = null; return
+	# 2026-11-29（ユーザー、試作300 #39「頭部が小さすぎる」、第11章 テープの早送りの中、扉の前に毛布で座る澪）: the dusk Mio
+	# (export_ch7.py) was made for a chapter where only her mouth and below are in the picture; whole, in the blanket, her head
+	# (14 cm across, the others' 20) read as a child's on a grown body. Her head and hair are made larger about the neck here
+	var msk: Skeleton3D = (main.S.mio_node as Node).find_children("*", "Skeleton3D", true, false)[0]
+	var hs := HeadScale.new(); hs.k = float(_arg("d11miohead", "1.22")); msk.add_child(hs)
 	_hall_mio_pose("gone")
+	if _arg("d11mio", "") != "": _hall_mio_pose(_arg("d11mio", ""))
+
+class HeadScale extends SkeletonModifier3D:
+	var k := 1.2
+	func _process_modification() -> void:
+		var sk := get_skeleton()
+		if sk == null: return
+		var bi := sk.find_bone("head")
+		if bi >= 0: sk.set_bone_pose_scale(bi, Vector3.ONE * k)
 
 func _hall_mio_pose(p: String):
 	if mio_h == null or p == mio_pose: return
