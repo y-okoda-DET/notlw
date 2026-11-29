@@ -488,7 +488,7 @@ void fragment() {
 			float L = dot(r4.rgb, vec3(0.3, 0.6, 0.1));
 			c = r4.a * mix(bcol, bhi, clamp(L * rk * 30.0, 0.0, 1.0)) * (0.7 + 0.3 * edge);
 			if (bmode > 2.5) {   // 試作262: between A and C. Her shape faint, the face's lights held down (no lit half), the eyes' and nose's shadow
-				// 18時53分（ユーザー「テレビの画面の凸面に写ってる計算だから顔が歪んで見える？」）: her picture is laid on the glass
+				// 18時53分（ユーザー: is the face out of shape because the glass is a dome?）: her picture is laid on the glass
 				// flat (a dome gives back a face a little smaller and rounder, not pulled out of shape); only her shape keeps the dome
 				vec2 rf = 0.5 + d / 1.35 * 0.84;
 				vec2 fu = (vec2(1.0 - rf.x, rf.y) - fc) * fsc + fp;
@@ -515,7 +515,7 @@ void fragment() {
 				}
 				a = (a / 8.0) * 0.6 + r4.a * 0.4;
 				r4.a = smoothstep(0.05, 0.95, a);
-				// 2026-11-29 18時（ユーザー「うつりこみはコレが基準」、11月19日の画：再生前の暗いガラスに映る澪）: there the glass
+				// 2026-11-29 18時（ユーザー「うつりこみはコレ」、11月19日の画が手本、11月19日の画：再生前の暗いガラスに映る澪）: there the glass
 				// itself was a lifted grey (the room behind her in it), and she was in it as the glass gives her back: her dark
 				// hair darker than the glass, her lit cheek and brow a little lighter, the body only a faint darker shape. Not a
 				// light figure cut out of black. So: the glass's own grey, and over it her picture mixed in, low in contrast
