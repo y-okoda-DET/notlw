@@ -977,7 +977,15 @@ float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 pa = p - a; vec2 ba = b - a; float t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return 1.0 - length(pa - ba * t) / r; }
-void vertex() { hp = (to_hand * vec4(VERTEX, 1.0)).xyz; }
+uniform mat4 from_hand;
+uniform float armk = 0.8;    // 2026-11-29 18時（ユーザー「前腕の太さも直す」）: the sleeve round the forearm, thinner toward the elbow
+uniform vec2 arm_c = vec2(0.0, 0.0);
+void vertex() {
+	hp = (to_hand * vec4(VERTEX, 1.0)).xyz;
+	float k = mix(1.0, armk, smoothstep(cuff, cuff + 0.07, hp.z));
+	vec3 q = vec3(arm_c + (hp.xy - arm_c) * k, hp.z);
+	VERTEX = (from_hand * vec4(q, 1.0)).xyz;
+}
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
 	if (has_nrm) NORMAL_MAP = texture(nrm, UV).rgb;
@@ -1042,6 +1050,7 @@ func _mk_arm(left: bool) -> Node3D:
 		var rel := Transform3D(); var nd: Node3D = m
 		while nd != h: rel = nd.transform * rel; nd = nd.get_parent()
 		sm.set_shader_parameter("to_hand", Projection(rel))
+		sm.set_shader_parameter("from_hand", Projection(rel.affine_inverse()))
 		m.material_override = sm; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.extra_cull_margin = 0.6
 		m.layers = 2    # the tripod's own light falls on the hands that hold it; the phone's glow (layer 1 only) does not: it burnt the hand that holds it to a white shape
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

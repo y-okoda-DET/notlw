@@ -441,6 +441,13 @@ uniform sampler2D face_tex : source_color, filter_linear, repeat_disable;
 uniform float fk = 0.7;
 uniform float fdbg = 0.0;
 uniform float fk3 = 0.75;
+uniform vec3 gbase = vec3(0.030, 0.034, 0.040);   // (bmode 3) the dead glass's own grey
+uniform float gmix = 1.0;      // (bmode 3) how much of her the glass gives back
+uniform float glift = 2.8;
+uniform float gthr = 0.22;
+uniform vec2 hc = vec2(0.5, 0.26);   // (bmode 3) her head in the picture
+uniform vec2 hr = vec2(0.19, 0.27);
+uniform float hk = 0.7;     // (bmode 3) below this her picture is dark in the glass     // (bmode 3) her lit face over the glass
 uniform float fsh = 9.0;
 uniform float ffl = 0.0;
 uniform vec2 fsc = vec2(1.65, 2.2);   // glass to picture: the head about a third of the glass
@@ -508,8 +515,20 @@ void fragment() {
 				}
 				a = (a / 8.0) * 0.6 + r4.a * 0.4;
 				r4.a = smoothstep(0.05, 0.95, a);
-				c = (vec3(0.0012, 0.002, 0.005) + g * inside) * r4.a * (0.6 + 0.4 * edge);
-				c = c * (0.6 + 0.25 * edge) + vec3(0.007, 0.008, 0.010) * sheen + vec3(0.004, 0.005, 0.007) * edge;
+				// 2026-11-29 18時（ユーザー「うつりこみはコレが基準」、11月19日の画：再生前の暗いガラスに映る澪）: there the glass
+				// itself was a lifted grey (the room behind her in it), and she was in it as the glass gives her back: her dark
+				// hair darker than the glass, her lit cheek and brow a little lighter, the body only a faint darker shape. Not a
+				// light figure cut out of black. So: the glass's own grey, and over it her picture mixed in, low in contrast
+				vec3 gl = gbase * (0.7 + 0.3 * edge) + vec3(0.010, 0.011, 0.013) * sheen;
+				float fa = r4.a * gmix * (0.35 + 0.65 * inside);
+				// her hair and the shade under the chin give back less than the glass's grey (they are dark): only what is lit
+				// (brow, cheek, nose, the chin's edge) comes up over it
+				float fl = dot(f / 1.28, vec3(0.3, 0.6, 0.1));
+				float sk = smoothstep(gthr, gthr + 0.4, fl);
+				c = mix(gl, gl * 0.3 + g * sk * inside * glift, fa);
+				// the head's round (her hair) where the glass gives back nothing lit: a dark oval in the picture's place of it
+				float hd = length((vec2(1.0 - fu.x, fu.y) - hc) / hr);
+				c = mix(c, gl * 0.4, (1.0 - smoothstep(0.8, 1.05, hd)) * (1.0 - sk) * hk);
 			} else if (bmode > 1.5) {
 				vec2 fu = (vec2(1.0 - ru.x, ru.y) - fc) * fsc + fp;
 				vec3 f = texture(face_tex, vec2(1.0 - fu.x, fu.y)).rgb;
@@ -662,8 +681,9 @@ func _back_light():
 		face_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; face_tr.modulate.a = 0.0; face_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; fl.add_child(face_tr)
 		if c11 or face11 != "":
 			scr_mat.set_shader_parameter("face_tex", face_vp.get_texture())
-			for k in ["fk", "ffl", "fdbg", "fk3", "fsh"]:
+			for k in ["fk", "ffl", "fdbg", "fk3", "fsh", "gmix", "glift", "gthr", "hk"]:
 				if _arg("d11" + k, "") != "": scr_mat.set_shader_parameter(k, float(_arg("d11" + k, "")))
+			if _arg("d11gbase", "") != "": var gb := _arg("d11gbase", "").split(","); scr_mat.set_shader_parameter("gbase", Vector3(float(gb[0]), float(gb[1]), float(gb[2])))
 	pan_cam = Camera3D.new(); pan_cam.fov = float(_arg("d11panfov", "38")); main.add_child(pan_cam)
 	pan_cam.cull_mask = 0xFFFFF   # it sees the set from outside, and her
 	pan_cam.global_transform = Transform3D(Basis(), ROOM + PAN_AT)
