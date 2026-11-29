@@ -183,6 +183,7 @@ func _settle():
 	var h1 := _nhead()
 	var o := nrig.global_position + Vector3(h0.x - h1.x, 0.0, h0.z - h1.z); o.y = 0.16
 	nrig.global_transform = Transform3D(rb, o)
+	head_to_floor(nsk, 0.0)   # 2026-11-29（試作300「夏希の頭が浮いている」）: fps.gd
 	if "--c0dbg" in OS.get_cmdline_user_args():
 		if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
 		for nm in ["pelvis", "spine_03", "head", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "hand_l", "hand_r"]:

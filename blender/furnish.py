@@ -383,6 +383,33 @@ def pantry(M):
         cyl('furn_petneck', x, y, z + .28, z + .3, .016, M['pet'], 10)
         cyl('furn_petcap', x, y, z + .3, z + .318, .017, lab[2], 10)
         cyl('furn_petlab', x, y, z + .08, z + .15, .0512, lab[0], 12)
+    # 2026-11-29（ユーザー、試作300 #16「ここのもの、もう少しリアルにしたい（食品庫）」）: the user's Tripo (amber_bottle, pat_box,
+    # fruit_jar; tripo/prep_props.py) in place of the built jars, bottles and cartons, fitted to the same places and sizes.
+    # Each model is read once and copied (its own mesh each: the lightmap). Without the file, the built stand-in as before
+    tp_master = {}
+    def tp(n, x, y, z0, z1, face, dx=None, dy=None, name='furn_ptp'):
+        if n not in tp_master:
+            m = tripo_prop(n, (0, 0, -50), 0.0, 1.0, name=f'pmaster_{n}')
+            tp_master[n] = (m, tuple(m.dimensions)) if m else None
+        if tp_master[n] is None: return False
+        m, (w0, d0, h0) = tp_master[n]
+        o = m.copy(); o.data = m.data.copy(); bpy.context.collection.objects.link(o); o.name = name
+        sz = (z1 - z0) / h0
+        if dx is None: sc = (sz, sz, sz)
+        elif face == 'w': sc = (dy / w0, dx / d0, sz)
+        else: sc = (dx / w0, dy / d0, sz)
+        o.rotation_mode = 'XYZ'; o.rotation_euler = (0, 0, -math.pi / 2 if face == 'w' else math.pi)
+        o.scale = sc; o.location = (X(x), Y(y), z0)
+        return True
+    _carton = carton
+    def carton(name, x0, y0, x1, y1, z0, z1, m, face):
+        if not tp('pat_box', (x0 + x1) / 2, (y0 + y1) / 2, z0, z1, face, x1 - x0, y1 - y0, name='furn_pbox'): _carton(name, x0, y0, x1, y1, z0, z1, m, face)
+    _bottle = bottle
+    def bottle(x, y, z):
+        if not tp('amber_bottle', x, y, z, z + .37, 'w', name='furn_pbottle'): _bottle(x, y, z)   # an isshobin (1.8 L)
+    def jar(x, y, z, r, face):
+        if not tp('fruit_jar', x, y, z, z + .12, face, name='furn_pjar'):
+            cyl('furn_jar', x, y, z, z + .13 + (r - .042) * 3, r, M['jar'], 14); cyl('furn_jarlid', x, y, z + .13 + (r - .042) * 3, z + .15 + (r - .042) * 3, r + .002, M['lid'], 14)
     def row_cans(xs, y, z, mats_):   # a row of tins along x (north run)
         for i, x in enumerate(xs): tin(x, y, z, mats_[i % len(mats_)])
     def col_cans(x, ys, z, mats_):   # along y (east run)
@@ -392,9 +419,9 @@ def pantry(M):
     col_cans(9.8, [6.86 + i * .08 for i in range(4)], .32, [M['can_y']])
     for i, y in enumerate((7.45, 7.6, 7.75)):
         carton('furn_pbox', 9.66, y - .06, 9.86, y + .06, .32, .32 + .22 + .03 * (i % 2), [M['box_r'], M['box_b'], M['paperbag']][i], 'w')
-    for i in range(5):   # jars of jam and pickles
-        y = 6.84 + i * .1
-        cyl('furn_jar', 9.74, y, .74, .87, .042, M['jar'], 14); cyl('furn_jarlid', 9.74, y, .87, .89, .044, M['lid'], 14)
+    for i in range(4):   # jars of jam and pickles (the Tripo jar is as wide as it is tall: four, not five)
+        y = 6.86 + i * .125
+        jar(9.74, y, .74, .042, 'w')
     for i in range(3):
         carton('furn_pbox', 9.66, 7.38 + i * .17 - .07, 9.86, 7.38 + i * .17 + .07, .74, .74 + .26, [M['box_b'], M['roux'], M['box_r']][i], 'w')
     for i in range(6):   # 2 L water
@@ -408,9 +435,9 @@ def pantry(M):
     row_cans([8.82 + i * .08 for i in range(5)], 7.76, .32, [M['can_y'], M['can_g']])
     for i in range(3):
         carton('furn_pbox', 9.22 + i * .11 - .045, 7.68, 9.22 + i * .11 + .045, 7.86, .32, .32 + .24, [M['box_r'], M['box_b'], M['box_r']][i], 's')
-    for i in range(6):
-        x = 8.82 + i * .12
-        cyl('furn_jar', x, 7.76, .74, .9, .045, M['jar'], 14); cyl('furn_jarlid', x, 7.76, .9, .92, .047, M['lid'], 14)
+    for i in range(5):
+        x = 8.84 + i * .14
+        jar(x, 7.76, .74, .045, 's')
     for i in range(4):
         carton('furn_pbox', 8.85 + i * .18 - .07, 7.68, 8.85 + i * .18 + .07, 7.86, 1.16, 1.16 + .2 + .03 * (i % 2), [M['paperbag'], M['box_b']][i % 2], 's')
     row_cans([8.82 + i * .085 for i in range(9)], 7.76, 1.58, [M['can_r'], M['can_y'], M['can_g'], M['can_r']])
@@ -423,6 +450,8 @@ def pantry(M):
     for i in range(6):
         prim('uv_sphere', 'furn_potato', loc=(X(9.28 + (i % 3) * .09), Y(6.82 + (i // 3) * .1), .21), scale=(.042, .03, .028), rot=(0, 0, i), mat=M['potato'], segments=10, ring_count=6)
     collide(8.72, 7.15, 9.58, 7.6, 0, .45)
+    for n, v in tp_master.items():
+        if v: bpy.data.objects.remove(v[0])
 
 def counter(M, x0, y0, x1, y1, wall):
     box('furn_cab', x0, y0 + (.05 if wall == 'n' else 0), x1, y1 - (.05 if wall == 's' else 0), .1, .82, M['cabinet'])

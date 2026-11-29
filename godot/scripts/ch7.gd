@@ -25,6 +25,7 @@ const STAND7 := {"natsuki": [1.95, 2.85], "mio": [0.95, 1.25]}
 const CHAIRS7 := {"natsuki": [1.15, 2.6], "mio": [0.8, 1.45]}       # 21時半: two of the dining chairs carried in, at the low table's west
 const HALL_NAT := [4.55, 2.35]                  # 夕方の扉: Natsuki in the hall behind Mio, the camera up
 const HALL_MIO := [5.0, 0.85]                   # Mio, who opens it
+const KITCHEN_MIO := [7.3, 6.95]                # 2026-11-29（ユーザー、試作300「窓を叩いたところで澪は陽太の特殊メイクにも気づいている」）: at the window she is not in the room; she is in the kitchen, at the sink
 const PARTY_ME := [2.2, 3.15]                   # Yota at the party, just inside the living room
 const SIDE_AT := [5.8, -0.78]                  # beside the door on its latch side (seen from outside, the leaf swings out to the west: at 4.2 he stood behind it)
 const OUT_AT := [5.0, -0.95]                    # on the porch, the door behind him
@@ -532,7 +533,7 @@ func _ready_dusk():
 	for k in SEATS:
 		_put(k, SEATS[k], _face(SEATS[k], [1.0, SEATS[k][1]])); main.set_stand(k, SIT[k], 0.0)
 	_put("natsuki", STAND7.natsuki, _face(STAND7.natsuki, TABLE)); _nat_cam_up(true)
-	_put("mio", STAND7.mio, _face(STAND7.mio, TABLE))
+	_put("mio", KITCHEN_MIO, _face(KITCHEN_MIO, [7.3, 7.8]))
 	_loop7("c7_higurashi", -14.0)
 	call_deferred("_place_dusk")
 
@@ -576,7 +577,8 @@ func _begin(st: String):
 			_set_mission(String(D.lines("七.夕方")[-1]).substr(1))
 		"to_door":
 			if _has("natsuki"): main.walk_to("natsuki", [[2.9, 3.2, 0.0], [3.55, 3.75, 0.0], [HALL_NAT[0], HALL_NAT[1], 0.0]], Callable(), _face(HALL_NAT, DOOR))
-			if _has("mio"): main.walk_to("mio", [[2.9, 3.2, 0.0], [3.55, 3.75, 0.0], [4.9, 2.6, 0.0], [HALL_MIO[0], HALL_MIO[1], -0.18]], Callable(), _face(HALL_MIO, DOOR))
+			# (the one who was told goes for her: she comes from the kitchen, round by the hall, knowing nothing)
+			if _has("mio"): main.walk_to("mio", [[6.5, 6.45, 0.0], [5.0, 6.35, 0.0], [4.6, 5.4, 0.0], [4.6, 2.6, 0.0], [HALL_MIO[0], HALL_MIO[1], -0.18]], Callable(), _face(HALL_MIO, DOOR))
 		"party":
 			_start(B("七.夜"))
 		"outside":
@@ -767,7 +769,9 @@ func _do(what: String):
 			talk_with = "mio"
 		"lunge":
 			_lunge()
-			_once7("mio", ["talk/startle", "talk/react"], "talk/idle")
+			# 2026-11-29（ユーザー、試作300「澪、驚く瞬間ターンしてる。変」）: the startle clip turns her on the spot. Only the small
+			# step back of react, facing him as she stands
+			_once7("mio", ["talk/react"], "talk/idle")
 			conte_done[1] = true; _conte_fill()
 		"fade_out":
 			stage = "fade"; script_q.clear(); mode = FREE
@@ -1166,22 +1170,44 @@ func _watch():
 	# hand now, a hair proud of the skin
 	watch.position = Vector3(0.0, 0.034, WATCH_Z)
 	var blackm := StandardMaterial3D.new(); blackm.albedo_color = Color(0.05, 0.05, 0.055); blackm.roughness = 0.6
-	var strap := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(0.07, 0.006, 0.022); strap.mesh = sm; strap.material_override = blackm; watch.add_child(strap)
-	var body := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.032, 0.011, 0.044); body.mesh = bm; body.material_override = blackm; body.position.y = 0.005; watch.add_child(body)
-	# 2026-11-27（ユーザー赤字 #542「時計、アナログに」）: a round face, two hands and the hour marks. The face is the pale stuff
-	# that glows green when he presses the light at night (seg_mat, as the digits' face was)
-	var ring := MeshInstance3D.new(); var rm := CylinderMesh.new(); rm.top_radius = 0.019; rm.bottom_radius = 0.019; rm.height = 0.009
-	ring.mesh = rm; ring.material_override = blackm; ring.position.y = 0.006; watch.add_child(ring)
-	var face := MeshInstance3D.new(); var fm := CylinderMesh.new(); fm.top_radius = 0.0158; fm.bottom_radius = 0.0158; fm.height = 0.001; face.mesh = fm
+	# 2026-11-29（ユーザー、試作300 #37「時計、手首からズレてる。四角はいらない。実際の腕時計を参考に直して」）: the strap was a flat
+	# bar 7 cm across standing off the wrist, under a square block. A real watch: a band round the wrist (its section measured
+	# from yota_arm_l at the watch: x -0.029..0.034, y -0.032..0.035 about the hand's origin), the round case on top of it
+	var wc := Vector3(0.0025, -0.0325, 0.0)   # the wrist's middle, from the watch's point on top of it
+	var dial_y := 0.0106                       # the face's height over the watch's point
+	var tw_glb := ResourceLoader.exists("res://props/wristwatch.glb")
+	if tw_glb:
+		# the user's Tripo (2026-11-29, minimalist wristwatch): its band an upright oval 1.0 by 0.7 in its own frame (glTF y up), the
+		# dial facing its -z at its middle height, the band across its x. Fitted round this wrist: across 7.2 cm, deep 8 cm
+		# (the case on top), the case about 3.6 cm across. Its own dial's printed hands are covered by the face below (the time moves)
+		var ww: Node3D = (load("res://props/wristwatch.glb") as PackedScene).instantiate(); watch.add_child(ww)
+		var sx := 0.065; var sy := 0.072; var sz := 0.114
+		var bw := Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)) * Basis.from_scale(Vector3(sx, sy, sz))
+		ww.transform = Transform3D(bw, wc - bw * Vector3(0, 0.5, 0))
+		dial_y = wc.y + 0.35 * sz + 0.0008
+	else:
+		var strap := MeshInstance3D.new(); var sm := TorusMesh.new(); sm.inner_radius = 0.0335; sm.outer_radius = 0.0375; sm.rings = 48; sm.ring_segments = 8
+		strap.mesh = sm; strap.material_override = blackm; watch.add_child(strap)
+		strap.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(0.95, 4.5, 1.0)), wc)   # 1.8 cm wide, 4 mm thick
+		for sd in [-1.0, 1.0]:   # the lugs: 12 and 6 lie along the band, across the wrist (3 toward the hand)
+			var lug := MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(0.008, 0.004, 0.016); lug.mesh = lb; lug.material_override = blackm
+			lug.position = Vector3(sd * 0.019, 0.002, 0.0); watch.add_child(lug)
+		# 2026-11-27（ユーザー赤字 #542「時計、アナログに」）: a round case
+		var ring := MeshInstance3D.new(); var rm := CylinderMesh.new(); rm.top_radius = 0.019; rm.bottom_radius = 0.0185; rm.height = 0.011
+		ring.mesh = rm; ring.material_override = blackm; ring.position.y = 0.0045; watch.add_child(ring)
+	# the face is the pale stuff that glows green when he presses the light at night (seg_mat, as the digits' face was)
+	var fr := 0.0142 if tw_glb else 0.0158
+	var face := MeshInstance3D.new(); var fm := CylinderMesh.new(); fm.top_radius = fr; fm.bottom_radius = fr; fm.height = 0.001; face.mesh = fm
 	seg_mat = StandardMaterial3D.new(); seg_mat.albedo_color = Color(0.86, 0.85, 0.78); seg_mat.roughness = 0.4
-	face.material_override = seg_mat; face.position.y = 0.0106; watch.add_child(face)
+	face.material_override = seg_mat; face.position.y = dial_y; watch.add_child(face)
 	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.06, 0.07, 0.06); dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var holder := Node3D.new(); holder.position.y = 0.0113; holder.rotation.y = PI / 2.0; watch.add_child(holder)   # 12 toward the hand
+	var holder := Node3D.new(); holder.position.y = dial_y + 0.0007; holder.rotation.y = PI / 2.0; watch.add_child(holder)   # 3 toward the hand
 	holder.set_meta("mat", dark)
+	var mr := fr - 0.0016
 	for k in 12:   # the hour marks (the quarters longer)
 		var a := TAU * k / 12.0; var ln := 0.0034 if k % 3 == 0 else 0.0018
 		var mk := MeshInstance3D.new(); var mq := BoxMesh.new(); mq.size = Vector3(0.0011 if k % 3 == 0 else 0.0007, 0.0002, ln); mk.mesh = mq
-		mk.material_override = dark; mk.position = Vector3(sin(a), 0, -cos(a)) * (0.0142 - ln / 2.0); mk.rotation.y = -a; holder.add_child(mk)
+		mk.material_override = dark; mk.position = Vector3(sin(a), 0, -cos(a)) * (mr - ln / 2.0); mk.rotation.y = -a; holder.add_child(mk)
 	var hands := Node3D.new(); hands.name = "hands"; holder.add_child(hands)
 	watch.set_meta("digits", hands)
 	for mi in watch.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers = 2 | 16; (mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -1255,12 +1281,29 @@ func _conte_fill(_added := false):
 	if part == "ch7b" and stage in ["cut", "end"]: conte_done[2] = true
 	for i in 3: (conte_rows[i + 1] as Control).visible = conte_done[i]
 
+# 2026-11-29（ユーザー、試作300「陽太の視点のシーン、酔っぱらい演出で画面が少しだけぐにゃぐにゃし続ける」）: at 2時 (ch7b) the
+# picture never quite settles: a slow roll, a drift of the eye and the field of view breathing, all small and out of step
+var drunk_t := 0.0
+var drunk_fov := 0.0
+func _drunk_tick(dt: float):
+	if part != "ch7b": return
+	var c := _cam()
+	if c == null: return
+	drunk_t += dt
+	if drunk_fov == 0.0: drunk_fov = c.fov
+	var w := drunk_t
+	c.rotation.z = sin(w * 0.43) * 0.014 + sin(w * 0.77 + 2.0) * 0.006
+	c.h_offset = sin(w * 0.53 + 1.0) * 0.012
+	c.v_offset = sin(w * 0.37) * 0.008
+	c.fov = drunk_fov * (1.0 + sin(w * 0.29 + 0.5) * 0.018)
+
 func _conte_show(on: bool):
 	conte_up = on; conte_layer.visible = on
 
 # ================================================================ every frame
 func _process(dt):
 	t_now += dt; t_stage += dt
+	_drunk_tick(dt)
 	_black_tick(dt)
 	_clock_tick(dt)
 	if card_t > 0.0:

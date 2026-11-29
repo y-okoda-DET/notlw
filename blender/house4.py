@@ -192,12 +192,19 @@ def stairs_up(M, z_bottom, z_top):
         y = y0 + (i + .5) * run; z = z_bottom + (i + 1) * rise
         h = max(.1, z_rail(y) - .03 - z)   # up to the rail's underside (they poked through it at the foot)
         prim('cube', 'baluster', loc=(X(x0), Y(y), z + h / 2), scale=(.016, .016, h / 2), mat=M['trim'])
-    hr = prim('cube', 'handrail', loc=(X(x0), (Y(y0) + Y(y1)) / 2 - run / 2, (z_bottom + z_top) / 2 + .92), rot=(-ang, 0, 0), scale=(.03, L / 2 + .05, .025), mat=M['door']); lib.uv_box(hr, 1.0)
+    # 2026-11-29（ユーザー、試作300 #3「階段の手すり、切れ目なくす」、序章）: the rail's foot stopped about 12 cm short of the newel
+    # (its centre half a run up, its length the stringer's), a gap of air between the rail and the cap. The top stays where it
+    # was; the foot now runs on down into the newel's middle
+    yc0 = (y0 + y1) / 2 + run / 2; y_hi = yc0 + (L / 2 + .05) * math.cos(ang); y_lo = y0 - .05
+    yc = (y_hi + y_lo) / 2; hl = (y_hi - y_lo) / 2 / math.cos(ang)
+    hr = prim('cube', 'handrail', loc=(X(x0), Y(yc), z_rail(yc)), rot=(-ang, 0, 0), scale=(.03, hl, .025), mat=M['door']); lib.uv_box(hr, 1.0)
     # 試作125 (ユーザー「カメラで覗くと、手すりを突き抜ける白い棒がまだ残ってる」): the newel stood 1.145 m, 37 cm over the
     # rail's foot, a white post through the rail in the camera. It ends at the rail now, its cap just over the rail's foot
     zn = z_rail(y0 - .05) + .03 - z_bottom
-    prim('cube', 'newel', loc=(X(x0), Y(y0) + .05, z_bottom + zn / 2), scale=(.05, .05, zn / 2), mat=M['trim'])
-    prim('cube', 'newelcap', loc=(X(x0), Y(y0) + .05, z_bottom + zn + .025), scale=(.065, .065, .025), mat=M['door'])
+    # 2026-11-29 18時（ユーザー「親柱、手すりの太さに合わせる」）: the post 10 cm square under a 6 cm rail read as another thing.
+    # The post is the rail's width (6 cm), its cap a little over it
+    prim('cube', 'newel', loc=(X(x0), Y(y0) + .05, z_bottom + zn / 2), scale=(.03, .03, zn / 2), mat=M['trim'])
+    prim('cube', 'newelcap', loc=(X(x0), Y(y0) + .05, z_bottom + zn + .02), scale=(.036, .036, .02), mat=M['door'])
 
 def stairs_down(M):
     """Cellar stair under the up-stair: from the cellar door at the stair's back end (plan y 5.6) down toward the front."""

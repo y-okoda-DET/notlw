@@ -53,6 +53,10 @@ func setup(m):
 		# 2026-11-28（ユーザー試作298 #29「扉が開かない設定なのに、中が丸見え」、2時の廊下）: the plans left the study's door open at
 		# some hours. It is locked all night: shut whatever the plans say
 		if key == "door_study" and absf(cur) > 0.01: piv.rotation.y = 0.0; cur = 0.0
+		# 2026-11-29（ユーザー、試作300 #22「前も指摘したけど、ここの部屋の中が見える」、4時半の階段の下から）: shut, it still showed
+		# the room. The leaf was there (its collision, ［扉｜Ｅ］; a red override did not show either): it stands in the wall's
+		# thickness, and the wall's occluder (baked when that wall was a fusuma's, whole) hid it. A leaf is never culled by occluders
+		mi.ignore_occlusion_culling = true
 		if piv == main.door_pivot: rest = float(main.S.get("door_rot", 0.0)) - deg_to_rad(float(ST.get("front", 0)))
 		doors[mi] = {"pivot": piv, "rest": rest, "open": cur, "is_open": absf(cur - rest) > 0.3, "locked": locked, "key": key, "box": bx, "body": sb}
 		# 試作97 (ユーザー「半開きみたいになっているのが変に感じた」): a door left ajar in the plans stood half open all night,

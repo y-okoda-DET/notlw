@@ -44,7 +44,9 @@ const IDLE_STEP := 90.0               # nothing done for this long: the cellar g
 # the cellar's steps, by the tapes peeled: 1 → 地下.一, 3 → 地下.三, 4 → 地下.四, 5 → 地下.五
 # 試作276 の感想（点検1、ユーザー OK 2026-11-23）: she falls at the third board outside, always (地下.四 inside came at the fourth
 # tape, and if the tapes went first her voice at the boards was never heard). The fall is in 外.板.三 now
-const BELOW := [[1, "地下.一"], [3, "地下.三"], [5, "地下.五"]]
+# 2026-11-29（ユーザー：第5章の作り直し）: the voice from below no longer comes by itself as the tapes come off. It comes when
+# she calls down the open cellar door (Ｅ there: _call_down), what she hears chosen by how many are off. BELOW stays empty
+const BELOW := []
 
 var stage := "card"     # card | t4 | follow | back | peel | done | end
 var card: Control
@@ -338,6 +340,7 @@ func _natsuki():
 		var away := Vector3(mio.x - nrig.global_position.x, 0.0, mio.z - nrig.global_position.z)
 		if away.length() > 0.01: mio += away.normalized() * 0.55   # a step back from her (as _place_for "t4")
 		fall_mio = mio
+	FPS.head_to_floor(nsk, 0.0)
 	# 試作127（ユーザー「このめり込み、どうにかしたいな」）: nothing of her under the boards
 	nrig.global_position.y += FPS.floor_lift(nsk, 0.0)
 	for mi in nat.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).extra_cull_margin = 3.0
@@ -913,6 +916,8 @@ func _begin(st: String):
 		"peel":
 			stage = "peel"; candle.visible = true; candle_held = true; main.clock_at(4, 10)
 			_below_start()
+			get_tree().create_timer(5.0).timeout.connect(_cellar_mine)   # (after Makoto's ＞makoto_cellar has set it ajar: 4 s)
+			get_tree().create_timer(9.0).timeout.connect(func(): if peeled_n == 0 and not mk_fell: _peel_mission())
 		"end":
 			_end_scene()
 
@@ -986,6 +991,15 @@ func _do(what: String):
 				var hit := ss.intersect_ray(q)
 				room[sd] = 0.95 if hit.is_empty() else Vector3(c.x, 0.45, c.z).distance_to(hit.position)
 			if room[-1.0] > room[1.0] + 0.05: side = -1.0
+			# 2026-11-29（ユーザー、試作300「真琴に被ってしまうので、澪の立っている場所変える」）: she knelt on Mio's side, under
+			# Mio's eye. When both sides have room for her, the side away from Mio; and Mio steps back a little either way
+			var pm: Vector3 = player.global_position
+			if room[-side] >= 0.7 and Vector2(c.x + 0.62 * side - pm.x, c.z - pm.z).length() < Vector2(c.x - 0.62 * side - pm.x, c.z - pm.z).length(): side = -side
+			var away := Vector3(pm.x - c.x, 0.0, pm.z - c.z)
+			var back_to := Vector3(c.x, pm.y, c.z) + away.normalized() * 1.3 if away.length() > 0.01 else pm
+			var qb := PhysicsRayQueryParameters3D.create(pm + Vector3(0, 0.5, 0), back_to + Vector3(0, 0.5, 0) + away.normalized() * 0.3); qb.exclude = [player.get_rid()]
+			if away.length() > 0.01 and away.length() < 1.3 and ss.intersect_ray(qb).is_empty():
+				create_tween().tween_property(player, "global_position", Vector3(c.x, pm.y, c.z) + away.normalized() * 1.3, 1.2).set_trans(Tween.TRANS_SINE)
 			var at := [c.x + 4.8 + 0.62 * side, c.z + 6.3 - 0.05]
 			hold = true
 			main.stand_anim["makoto"] = "talk/idle"
@@ -1162,6 +1176,9 @@ func _do(what: String):
 		"end":
 			script_q.clear()
 			get_tree().create_timer(1.5).timeout.connect(_end_card)
+		"mk_cough": Sound.one(self, "ch3_cough", -9.0, gp(5.5, 4.0, ZBASE + 1.0))
+		"mk_fall": _mk_fall()
+		"try_down", "try_cough", "try_back", "down_failed": _try_do(what)
 		_: super._do(what)
 
 # her eyes go to what the talk is about (the view turns by itself; she may look away again)
@@ -1273,18 +1290,21 @@ func _what_looked() -> String:
 	var gq := _near_tape()
 	if not gq.is_empty(): return "tape"
 	if _looking_at(gp(BACK_DOOR[0], BACK_DOOR[1], BACK_DOOR[2]), 1.9, 30.0): return "back"
+	# 2026-11-29（ユーザー、試作300 #8・#9 と第5章の作り直し）: the cellar door is where she talks with Makoto (and, after, where
+	# she tries to go down). Its own Ｅ, not the door's ［扉｜Ｅ］ (the door is taken out of doors.gd's hands: _cellar_mine)
+	if not _sixth() and not tried_down and _looking_at(gp(CELLAR_DOOR[0], CELLAR_DOOR[1], CELLAR_DOOR[2]), 2.2, 32.0): return "cellar"
 	# 地下の扉には Ｅ を出さない（2026-11-17 ユーザー「E 降りる はいらないよね？」）。下りないことは【五.終わり】の証言だけで言う
 	if _looking_at(gp(FRONT_DOOR[0], FRONT_DOOR[1], FRONT_DOOR[2]), 2.4, 25.0): return "front"
 	return ""
 
 func _peel_tick(dt: float):
 	idle_t += dt
-	if idle_t > IDLE_STEP and below_i < BELOW.size() and below_q.is_empty() and stage == "peel":
+	if BELOW.size() > 0 and idle_t > IDLE_STEP and below_i < BELOW.size() and below_q.is_empty() and stage == "peel":
 		idle_t = 0.0; _below_step()
 	_out_tick(dt)
 	if stage == "done" and end_wait >= 0.0 and not outside:
 		end_wait += dt
-		if end_wait > 40.0 and mode == FREE: _begin("end"); return
+		if end_wait > 40.0 and mode == FREE and tried_down: _begin("end"); return
 	if mode != FREE: note_lb.text = ""; return
 	look_k = _what_looked()
 	if outside: look_k = "board" if boards_off < 4 and _looking_at(gp(CWIN[0], CWIN[1], CWIN[2]), 2.6, 35.0) else ""
@@ -1292,7 +1312,7 @@ func _peel_tick(dt: float):
 		"board": note_lb.text = T(String(D.lines("外.板.案内")[0]))
 		"tape": note_lb.text = T(String(D.lines("はがす.案内")[0]))
 		"back": note_lb.text = ""   # 試作277: no Ｅ at the back door: she walks out (_out_tick)
-		"cellar": note_lb.text = T(String(D.lines("しない.地下")[0]))
+		"cellar": note_lb.text = T(String(D.lines("地下.案内.下りる" if mk_fell else "地下.案内.呼ぶ")[0]))
 		"front": note_lb.text = T(String(D.lines("しない.玄関")[0]))
 		_: note_lb.text = ""
 
@@ -1317,14 +1337,18 @@ func _press_peel():
 			if auto5: q.append_array(B("はがす.勝手口.最後"))
 			if peeled_n == 5:
 				q.append_array(B("はがす.五つ目"))
-				_cellar_lock("下りませんでした。真琴ちゃんが、来ないでって。")
 				stage = "done"; end_wait = 0.0
+			_peel_mission()
 			if not q.is_empty(): _start(q)
 			while below_i < BELOW.size() and int(BELOW[below_i][0]) <= _progress(): _below_step()
 		"back":
 			if boards_off < 4 and not has_flag("went_out_4am"): _go_out()   # 2026-11-21 (review): once out, the door is a door (no second 【外.出る】)
-		"cellar", "front":
-			var key: String = {"cellar": "しない.地下", "front": "しない.玄関"}[look_k]
+		"cellar":
+			idle_t = 0.0
+			if mk_fell: _try_down()
+			else: _call_down()
+		"front":
+			var key: String = {"front": "しない.玄関"}[look_k]
 			var e: Array = B(key).slice(1)   # the first line is the key's own prompt
 			if said.has(key): e = e.filter(func(x): return x.has("do"))   # once: the testimony; again, only the silence
 			said[key] = true
@@ -1488,7 +1512,7 @@ func _out_tick(dt: float):
 		back_sil = true; back_sil_t = 0.0; sil_counted = true
 		var r = _line_row("澪", "（沈黙）"); back_sil_lb = r[1]; page_clear_t = -1.0
 		Sound.one(self, "ch3_rattle", -10.0, gp(BACK_DOOR[0], BACK_DOOR[1], 1.0))   # the draught moves it on its hinge
-		if below_i == 0: _below_step()   # the voice from below, if it has not come yet: she counts with it in her ears
+		if below_i < BELOW.size() and below_i == 0: _below_step()   # the voice from below, if it has not come yet: she counts with it in her ears
 		if stage == "done": end_wait = maxf(end_wait, 22.0)
 	# 試作277（ユーザー「ここ、Eじゃなくて、普通に外に出られるように」）: walking on into the doorway takes her out (no Ｅ)
 	if mode == FREE and boards_off < 4 and stage in ["peel", "done"] and not has_flag("went_out_4am") and not outside:
@@ -1500,7 +1524,10 @@ func _out_tick(dt: float):
 		if not _back_near(): _back_sil_close()
 	# out there: crouched to the low window while she looks at it, the boards under her fingers while Ｅ is held
 	if outside:
-		var crouch := look_k == "board" and mode == FREE
+		# 2026-11-29（ユーザー、試作300「板を外したあと、視点が上がるのやめる」）: she stood up each time a board came off (the lines
+		# take the hands: mode TALK). Down at the low window she stays down, lines or not, until she steps away from it
+		var cw := gp(CWIN[0], CWIN[1], 0.0); var pq: Vector3 = player.global_position
+		var crouch: bool = (look_k == "board" and mode == FREE) or (player.eye_height < 1.4 and Vector2(pq.x - cw.x, pq.z - cw.z).length() < 1.4)
 		player.eye_height = move_toward(player.eye_height, 1.0 if crouch else 1.52, dt * 1.6)
 		var held := mode == FREE and look_k == "board" and (Input.is_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or demo_hold)
 		_gust_tick(dt)
@@ -1580,11 +1607,87 @@ func _board_off():
 		below_i = BELOW.size()
 		# 2026-11-28（ユーザー試作298 #31「板を外したあとも左上に表記が残る。扉を選ぶと『まずはテープ』と出るが、テープの窓は残っていない」）:
 		# the four boards are off: the errand at the top left goes, and the cellar door says what the tape's way says at its end
-		_set_mission(""); _cellar_lock("下りませんでした。真琴ちゃんが、来ないでって。")
+		pass   # (the mission comes with 外.板.四's last line: 地下へ、行こうとしました)
 	var q: Array = B("外.板." + ["一", "二", "三", "四"][boards_off - 1])
-	if boards_off == 3: get_tree().create_timer(3.6).timeout.connect(func(): gen_want = -7.0; mk_fell = true)   # (the fall at the end of 外.板.三)
-	if mk_fell: q = q.filter(func(e): return not String(e.get("who", "")).begins_with("真琴") and not String(e.get("note", "")).contains("咳"))   # she fell already (地下.四): only the generator
+	if mk_fell:   # she fell already (地下.五, called down to from inside): no voice, and none of Mio's to her; only the generator
+		q = q.filter(func(e): return not String(e.get("who", "")).begins_with("真琴") and not (String(e.get("who", "")) == "澪" and not e.get("testimony", false)) and not String(e.get("note", "")).contains("咳") and not String(e.get("note", "")).contains("倒れる"))
+	elif boards_off == 3: get_tree().create_timer(9.0).timeout.connect(func(): _mk_fall(gp(CWIN[0] - 1.2, CWIN[1], CWIN[2])))   # (the fall at the end of 外.板.三)
 	_start(q)
+
+# ---------------------------------------------------------------- 2026-11-29 第5章の作り直し（ユーザーの答え、決定事項）
+var tried_down := false
+var cellar_d := {}             # the cellar door's entry, taken out of doors.gd (its Ｅ is ours: call down, then go down)
+var said_below := {}
+
+func _cellar_mine():
+	if not dn or _sixth(): return
+	for k in dn.doors.keys():
+		if dn.doors[k].key == "door_cellar":
+			cellar_d = dn.doors[k]; cellar_d["leaf"] = k; dn.doors.erase(k); return
+
+# what is left, at the top left (ユーザー「テープの順はどこからでもOKにしたい」: the places, not an order)
+func _peel_mission():
+	if mk_fell or _sixth(): return
+	var left := []
+	for gq in gaps: if not gq.peeled: left.append(String(gq.name))
+	if left.is_empty(): _set_mission("地下の扉から、真琴ちゃんに、声をかけました。"); return
+	_set_mission("一階のテープを、はがしました。残りは、%s。" % "と、".join(left))
+
+func _call_down():
+	var k := "地下.まだ"
+	if not said_below.has("一"): k = "地下.一"; said_below["一"] = true
+	elif peeled_n >= 5: k = "地下.五"
+	elif peeled_n >= 3 and not said_below.has("三"): k = "地下.三"; said_below["三"] = true
+	elif said_below.has("まだ"): Sound.one(self, "ch3_cough", -12.0, gp(5.5, 4.0, ZBASE + 1.0)); return   # once said: only her cough comes up
+	if k == "地下.まだ": said_below["まだ"] = true
+	print("STORY ch5 call %s peeled=%d t=%.1f" % [k, peeled_n, t_now])
+	_start(B(k))
+
+func _mk_fall(at: Vector3 = Vector3.INF):
+	if mk_fell: return
+	mk_fell = true; gen_want = -7.0
+	Sound.one(self, "ch3_thud", -7.0, gp(8.5, 6.0, ZBASE + 0.5) if at == Vector3.INF else at)
+	print("STORY ch5 makoto falls t=%.1f" % t_now)
+
+# down the cellar stair, two steps, into the exhaust: her knees go, and she is sitting at its head
+func _try_down():
+	if tried_down: return
+	tried_down = true; stage = "trying"; note_lb.text = ""
+	_start(B("地下へ.下りる"))
+
+var try_fade: ColorRect
+func _try_do(what: String):
+	match what:
+		"try_down":
+			if not cellar_d.is_empty(): create_tween().tween_property(cellar_d.pivot, "rotation:y", float(cellar_d.open), 0.7).set_trans(Tween.TRANS_SINE)
+			Sound.one(self, "creak3", -8.0, gp(CELLAR_DOOR[0], CELLAR_DOOR[1], 1.0))
+			player.fly = true; player.velocity = Vector3.ZERO
+			var a := gp(5.5, 5.95, 0.0); var b := gp(5.5, 5.15, _ramp_z(5.15))
+			player.yaw = 0.0   # facing down the stair (plan -y, Godot -z)
+			var tw := create_tween()
+			tw.tween_property(player, "global_position", a, 0.8).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(player, "global_position", b, 1.6).set_trans(Tween.TRANS_SINE)
+			create_tween().tween_property(player, "pitch", deg_to_rad(-30.0), 1.6)
+			gen_want = -2.0
+		"try_cough":
+			Sound.one(self, "ch3_cough", -4.0, player.global_position)
+			var cl := CanvasLayer.new(); cl.layer = 11; add_child(cl)
+			try_fade = ColorRect.new(); try_fade.color = Color(0.92, 0.92, 0.9, 0.0); try_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			try_fade.set_anchors_preset(Control.PRESET_FULL_RECT); cl.add_child(try_fade)
+			create_tween().tween_property(try_fade, "color:a", 0.95, 2.2)
+			create_tween().tween_property(player, "pitch", deg_to_rad(-55.0), 2.2)
+		"try_back":
+			player.global_position = gp(5.5, 6.15, 0.0); player.velocity = Vector3.ZERO
+			player.eye_height = 0.9; player.get_node("Head").position.y = 0.9
+			player.yaw = 0.0; player.pitch = deg_to_rad(-25.0)
+			gen_want = -7.0
+			if is_instance_valid(try_fade):
+				try_fade.color = Color(0, 0, 0, 1)
+				var tw2 := create_tween(); tw2.tween_property(try_fade, "color:a", 0.0, 2.0); tw2.tween_callback(try_fade.get_parent().queue_free)
+		"down_failed":
+			player.fly = false
+			stage = "done"; end_wait = 0.0
+			get_tree().create_timer(3.0).timeout.connect(func(): if stage == "done": _begin("end"))
 
 func _blood_on(n: Node3D, k: int):
 	var m := MeshInstance3D.new(); var bx := BoxMesh.new()
@@ -1716,18 +1819,31 @@ func _demo_script() -> Array:
 		"g3": [[0.5, 5.6], [0.9, 5.2], [1.6, 5.2], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 5.9], [5.75, 6.42], [6.5, 6.42], [7.4, 7.1]],
 		"g4": [[7.4, 6.8], [7.9, 6.3], [9.4, 6.3], [9.5, 6.2]],
 		"g5": [[9.5, 5.0], [9.4, 4.9]]}
-	if order[0] != "g3":
-		st.append(["walk", [[8.4, 6.3], [7.6, 6.9], [7.4, 7.1]]]); st.append(["tape", "g3"]); st.append(["wait_free"])
+	# 2026-11-29 作り直し: three tapes, then down the cellar door twice (地下.一, 地下.三), out to the boards (she falls at the
+	# third), in again for the last two, and down the cellar stair (地下へ.下りる). --ch5stay: no boards; the fall at 地下.五
+	st.append(["walk", [[8.4, 6.3], [7.6, 6.9], [7.4, 7.1]]]); st.append(["tape", "g3"]); st.append(["wait_free"])
 	st.append(["walk", [[7.4, 6.8], [6.6, 6.42]]])
-	for k in ["g1", "g2", "g3", "g4", "g5"]:
+	for k in ["g1", "g2"]:
 		st.append(["walk", routes[k]]); st.append(["tape", k]); st.append(["wait_free"])
-	st.append(["walk", [[8.2, 4.9], [6.6, 6.42], [5.7, 6.42], [5.5, 6.1]]]); st.append(["aim", gp(CELLAR_DOOR[0], CELLAR_DOOR[1], CELLAR_DOOR[2])]); st.append(["press"]); st.append(["wait_free"])
-	st.append(["walk", [[5.75, 6.42], [8.0, 6.2], [9.3, 4.9]]]); st.append(["aim", gp(BACK_DOOR[0], BACK_DOOR[1], BACK_DOOR[2])]); st.append(["wait", 2.5])
-	if not "--ch5stay" in OS.get_cmdline_user_args():   # 2026-11-20: out, and the four boards (--ch5stay: she stays in, the seconds count)
+	var cel := gp(CELLAR_DOOR[0], CELLAR_DOOR[1], CELLAR_DOOR[2])
+	st.append(["walk", [[0.5, 5.6], [0.9, 5.2], [1.6, 5.2], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 6.15]]])
+	for i in 2: st.append(["aim", cel]); st.append(["press"]); st.append(["wait_free"])
+	var stay := "--ch5stay" in OS.get_cmdline_user_args()
+	if not stay:
+		st.append(["walk", [[5.75, 6.42], [8.0, 6.2], [9.3, 4.9]]]); st.append(["aim", gp(BACK_DOOR[0], BACK_DOOR[1], BACK_DOOR[2])]); st.append(["wait", 2.5])
 		st.append(["press"]); st.append(["wait_free"])
 		st.append(["walk", [[10.55, 4.9], [10.88, 5.8], [10.88, 8.5], [10.88, 8.95], [10.25, 8.7], [10.45, 7.75]]])
 		for i in 4: st.append(["board"]); st.append(["wait_free"])
 		for w in [[[10.25, 8.7], [10.88, 8.95], [10.88, 8.5]], [[10.88, 7.2]], [[10.88, 5.6]], [[10.6, 5.0], [9.9, 4.9]], [[9.3, 4.9], [8.4, 5.4]]]: st.append(["walk", w])   # up the porch stair a leg at a time (slower up it than the timed path)
+		st.append(["walk", [[9.5, 6.2]]]); st.append(["tape", "g4"]); st.append(["wait_free"])
+		st.append(["walk", routes["g5"]]); st.append(["tape", "g5"]); st.append(["wait_free"])
+		st.append(["walk", [[8.2, 4.9], [6.6, 6.42], [5.75, 6.42], [5.5, 6.15]]])
+	else:
+		st.append(["walk", [[5.75, 6.42], [8.0, 6.2], [9.5, 6.2]]]); st.append(["tape", "g4"]); st.append(["wait_free"])
+		st.append(["walk", routes["g5"]]); st.append(["tape", "g5"]); st.append(["wait_free"])
+		st.append(["walk", [[8.2, 4.9], [6.6, 6.42], [5.75, 6.42], [5.5, 6.15]]])
+		st.append(["aim", cel]); st.append(["press"]); st.append(["wait_free"])   # 地下.五: she falls
+	st.append(["aim", cel]); st.append(["press"]); st.append(["wait_free"])   # 地下へ.下りる
 	st.append(["wait_stage", "end"])
 	return st
 

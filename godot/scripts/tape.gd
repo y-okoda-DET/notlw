@@ -109,6 +109,7 @@ func _credits():
 	credits.reset_size(); credits.size.x = vs.x; credits_y0 = vs.y
 	Sound.one(self, "credits_joke", -3.0)
 var face_tr: TextureRect
+var mface_light: OmniLight3D   # (the dead glass) her face lit a little from the glass's side, for the mirror only
 var pan_cam: Camera3D
 const PAN_AT := Vector3(0.95, 0.70, 0.30)
 const MIO_LAYER := 128         # her body: the mirror and the last cut see it, her own eyes do not
@@ -190,7 +191,21 @@ func _hall_mio():
 	mio_h.main = main; mio_h.player = player
 	mio_h._load_mio()
 	if not main.S.has("mio_node"): mio_h = null; return
+	# 2026-11-29（ユーザー、試作300 #39「頭部が小さすぎる」、第11章 テープの早送りの中、扉の前に毛布で座る澪）: the dusk Mio
+	# (export_ch7.py) was made for a chapter where only her mouth and below are in the picture; whole, in the blanket, her head
+	# (14 cm across, the others' 20) read as a child's on a grown body. Her head and hair are made larger about the neck here
+	var msk: Skeleton3D = (main.S.mio_node as Node).find_children("*", "Skeleton3D", true, false)[0]
+	var hs := HeadScale.new(); hs.k = float(_arg("d11miohead", "1.22")); msk.add_child(hs)
 	_hall_mio_pose("gone")
+	if _arg("d11mio", "") != "": _hall_mio_pose(_arg("d11mio", ""))
+
+class HeadScale extends SkeletonModifier3D:
+	var k := 1.2
+	func _process_modification() -> void:
+		var sk := get_skeleton()
+		if sk == null: return
+		var bi := sk.find_bone("head")
+		if bi >= 0: sk.set_bone_pose_scale(bi, Vector3.ONE * k)
 
 func _hall_mio_pose(p: String):
 	if mio_h == null or p == mio_pose: return
@@ -426,7 +441,13 @@ uniform vec3 bhi = vec3(0.035, 0.075, 0.22);
 uniform sampler2D face_tex : source_color, filter_linear, repeat_disable;
 uniform float fk = 0.7;
 uniform float fdbg = 0.0;
-uniform float fk3 = 0.45;
+uniform float fk3 = 0.75;
+uniform vec3 gbase = vec3(0.030, 0.034, 0.040);   // (bmode 3) the dead glass's own grey
+uniform float gmix = 1.0;      // (bmode 3) how much of her the glass gives back
+uniform float mface = 1.0;
+uniform float mk = 0.5;   // (bmode 3, mface) the mirror's picture of her and the room behind her
+uniform float gk = 0.18;      // (bmode 3) her picture over the glass
+uniform float goff = 0.08;    // (bmode 3) what in her picture is darker than this is darker than the glass
 uniform float fsh = 9.0;
 uniform float ffl = 0.0;
 uniform vec2 fsc = vec2(1.65, 2.2);   // glass to picture: the head about a third of the glass
@@ -470,7 +491,10 @@ void fragment() {
 			float L = dot(r4.rgb, vec3(0.3, 0.6, 0.1));
 			c = r4.a * mix(bcol, bhi, clamp(L * rk * 30.0, 0.0, 1.0)) * (0.7 + 0.3 * edge);
 			if (bmode > 2.5) {   // 試作262: between A and C. Her shape faint, the face's lights held down (no lit half), the eyes' and nose's shadow
-				vec2 fu = (vec2(1.0 - ru.x, ru.y) - fc) * fsc + fp;
+				// 18時53分（ユーザー: is the face out of shape because the glass is a dome?）: her picture is laid on the glass
+				// flat (a dome gives back a face a little smaller and rounder, not pulled out of shape); only her shape keeps the dome
+				vec2 rf = 0.5 + d / 1.35 * 0.84;
+				vec2 fu = (vec2(1.0 - rf.x, rf.y) - fc) * fsc + fp;
 				// 試作297（赤字 #29「この映り込み不自然すぎる」）: it read as a lit photo pasted in the glass, cut straight across
 				// the chest. Now: softer (a few taps: the thick glass blurs what it gives back), a faint second image a little
 				// above (the tube's two surfaces), fading out downward and at the sides instead of a cut, dimmer, and the
@@ -485,8 +509,35 @@ void fragment() {
 				float inside = smoothstep(0.0, 0.12, fu.x) * smoothstep(1.0, 0.88, fu.x) * smoothstep(0.0, 0.05, fu.y) * smoothstep(0.98, 0.62, fu.y);
 				vec3 g = f * fk3 * 0.7; g = g / (1.0 + g * fsh);              // the shoulder: a lit cheek does not go bright
 				float sheen = exp(-pow((UV.x - 0.80 + 0.30 * (UV.y - 0.5)) / 0.12, 2.0)) * (1.0 - smoothstep(0.0, 0.8, UV.y));
-				c = (vec3(0.006, 0.010, 0.022) + g * inside) * r4.a * (0.6 + 0.4 * edge);
-				c = c * (0.6 + 0.25 * edge) + vec3(0.007, 0.008, 0.010) * sheen + vec3(0.004, 0.005, 0.007) * edge;
+				// 2026-11-29（ユーザー、試作300 #41「この画面、映り込みが変」）: still a flat blue cut-out of her, hard-edged, the face not in
+				// it. The thick glass gives back a soft edge (her shape taken over a wider ring of taps), the fill under the face
+				// half as light, so what is read in the glass is the face and the head's round, not a sticker of her outline
+				float a = 0.0;
+				for (int i = 0; i < 8; i++) {
+					float an = float(i) * 0.785398; a += texture(refl_tex, vec2(1.0 - ru.x, ru.y) + vec2(cos(an), sin(an)) * 0.012).a;
+				}
+				a = (a / 8.0) * 0.6 + r4.a * 0.4;
+				r4.a = smoothstep(0.05, 0.95, a);
+				// 2026-11-29 18時（ユーザー「うつりこみはコレ」、11月19日の画が手本、11月19日の画：再生前の暗いガラスに映る澪）: there the glass
+				// itself was a lifted grey (the room behind her in it), and she was in it as the glass gives her back: her dark
+				// hair darker than the glass, her lit cheek and brow a little lighter, the body only a faint darker shape. Not a
+				// light figure cut out of black. So: the glass's own grey, and over it her picture mixed in, low in contrast
+				vec3 gl = gbase * (0.7 + 0.3 * edge) + vec3(0.010, 0.011, 0.013) * sheen;
+				float fa = r4.a * gmix * (0.35 + 0.65 * inside);
+				// 18時41分（ユーザー「映り込み、顔が澪の顔になってないように見える」）: the cut at a threshold and the shoulder curve
+				// flattened her picture into a mask. Her picture as it is, only low in contrast over the glass's grey
+				vec3 fpic = f / 1.28;
+				// (her hair is mid-grey in her picture, and came out lighter than the glass: the head a pale dome. What is darker
+				// than her lit skin gives back less than the glass)
+				fpic = max(fpic - vec3(goff), vec3(0.0)) / (1.0 - goff);
+				// her hair is not in the mirror's shape (fa there was 0, the glass's grey: a bald pale head). Over her head's
+				// place in her picture the glass gives her picture back too
+				fa = max(fa, gmix * (1.0 - smoothstep(0.75, 1.0, length((fu - vec2(0.5, 0.36)) / vec2(0.2, 0.36)))));
+				c = mix(gl, gl * 0.35 + fpic * gk * (0.4 + 0.6 * inside), fa);
+				if (mface > 0.5) {   // her as the mirror itself sees her (her size and the room's light as they are), lifted
+					vec3 mr = r4.rgb * mk;
+					c = mix(gl, gl * 0.35 + mr, r4.a * gmix);
+				}
 			} else if (bmode > 1.5) {
 				vec2 fu = (vec2(1.0 - ru.x, ru.y) - fc) * fsc + fp;
 				vec3 f = texture(face_tex, vec2(1.0 - fu.x, fu.y)).rgb;
@@ -543,7 +594,13 @@ func _screen():
 		# C: the glass of A (the room in it as it is), only darker, so that it stays the dark glass and her face is what is read in it
 		# (her alone, drawn on a clear background, came out unlit: her shape only)
 		if not c11 and face11 == "": rvp.transparent_bg = true; rcam.cull_mask = MIO_LAYER; scr_mat.set_shader_parameter("bmode", 1.0)
-		elif face11 != "": rvp.transparent_bg = true; rcam.cull_mask = MIO_LAYER; scr_mat.set_shader_parameter("bmode", 3.0)
+		elif face11 != "":
+			rvp.transparent_bg = true; rcam.cull_mask = MIO_LAYER; scr_mat.set_shader_parameter("bmode", 3.0)
+			# 2026-11-29 21時半（ユーザー「映り込み直して」、11月19日の画）: the mirror sees the whole room again, not her alone on a clear
+			# ground. With the room in it she comes back lit by the deck's display (alone on a clear ground she came back unlit),
+			# her size, hair and bowed head as they are, and the glass gives back the room behind her (--d11gfull=0: as before)
+			if _arg("d11gfull", "1") == "1": rvp.transparent_bg = false; rcam.cull_mask = 0xFFFFF & ~(2 | SCR_LAYER)
+			else: scr_mat.set_shader_parameter("mface", 0.0)
 		# C: in the mirror camera she came out unlit (the door is behind her left; from the glass she is in her own shadow, and the
 		# print lifted the room instead). Her face in the glass is the set's-side picture (face_vp, the same place as the glass),
 		# turned as a mirror turns it, small, dark: the dark glass with her eyes' and nose's shadow faintly in it
@@ -614,6 +671,17 @@ func _back_light():
 	pass_light.shadow_enabled = true; pass_light.light_cull_mask = 1 | MIO_LAYER; pass_light.light_specular = 0.3
 	pass_light.set_meta("own_shadow", true); main.add_child(pass_light)
 	pass_light.global_position = ROOM + at + Vector3(0.0 if refl == "a" else 0.25, 1.15, -0.25 if refl == "a" else 0.0)
+	# 2026-11-29 21時（ユーザー「うつりこみはコレが基準」、11月19日の画）: in the dead glass she is given back by the mirror itself
+	# (her size, her hair, her bowed head as they are), not her face picture laid in. She was unlit from the glass's side (a dark
+	# shape with two white eyes): a faint light from the set's left lights half her face for the mirror. Its light is gone by the
+	# time the last cut dissolves in (_room_tick), so that picture is as it was. (A trial, --d11mface=1: the mirror still gave her
+	# back unlit, only the whites of her eyes. Not on by default; her face picture is laid in instead)
+	if b11 and face11 != "" and float(_arg("d11mfl", "0")) > 0.0:
+		mface_light = OmniLight3D.new(); mface_light.light_color = Color(0.92, 0.95, 1.0)
+		mface_light.light_energy = float(_arg("d11mfl", "0.5")); mface_light.omni_range = 1.4; mface_light.omni_attenuation = 1.6
+		mface_light.light_cull_mask = MIO_LAYER; mface_light.shadow_enabled = false; mface_light.light_specular = 0.1
+		main.add_child(mface_light); mface_light.global_position = ROOM + Vector3(seat_x - 0.32, EYE.y + 0.22, EYE.z - 0.42)
+		mface_light.set_meta("e", mface_light.light_energy)
 	if b11 and not c11 and face11 in ["", "b", "b2", "d2"]: _b_deck_light()   # 試作281（ユーザー「暗い所に青い胸像の影だけ」）: d2 (the default) had none: in the dead glass she was a blue shape
 	if b11: _b_finger()
 	# the last cut of d: from the set's side, at her face
@@ -639,8 +707,9 @@ func _back_light():
 		face_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; face_tr.modulate.a = 0.0; face_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; fl.add_child(face_tr)
 		if c11 or face11 != "":
 			scr_mat.set_shader_parameter("face_tex", face_vp.get_texture())
-			for k in ["fk", "ffl", "fdbg", "fk3", "fsh"]:
+			for k in ["fk", "ffl", "fdbg", "fk3", "fsh", "gmix", "gk", "goff", "mface", "mk"]:
 				if _arg("d11" + k, "") != "": scr_mat.set_shader_parameter(k, float(_arg("d11" + k, "")))
+			if _arg("d11gbase", "") != "": var gb := _arg("d11gbase", "").split(","); scr_mat.set_shader_parameter("gbase", Vector3(float(gb[0]), float(gb[1]), float(gb[2])))
 	pan_cam = Camera3D.new(); pan_cam.fov = float(_arg("d11panfov", "38")); main.add_child(pan_cam)
 	pan_cam.cull_mask = 0xFFFFF   # it sees the set from outside, and her
 	pan_cam.global_transform = Transform3D(Basis(), ROOM + PAN_AT)
@@ -761,6 +830,7 @@ func _room_tick(dt: float):
 				# そこからエンドロール。仮の文字を1分流して。音（音楽の冗談）を入れて」）
 				var frz := float(_arg("d11freeze", "23.0" if face11 in ["d2", "b2"] else "999"))
 				if end_t2 <= frz and (end_t2 > 16.0 or ((c11 or face11 != "") and off_t >= 0.0)): face_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+				if mface_light and face_tr: mface_light.light_energy = float(mface_light.get_meta("e")) * (1.0 - clampf(face_tr.modulate.a * 3.0, 0.0, 1.0))
 				# 試作264（ユーザー 2026-11-21 6時「もっとしっかり見せたい、大人は判ってくれない、みたいな」）: her eyes on the lens, then the
 				# picture stops dead, held into the black (the camera does not move)
 				if end_t2 > frz and face_vp.render_target_update_mode != SubViewport.UPDATE_DISABLED:
@@ -819,6 +889,7 @@ func _swing_rec() -> Array:
 	return r if first >= 0 else []
 
 var tqueue_made := false
+var drop_t := 0.0
 func _tape_queue():
 	if tqueue_made: return
 	tqueue_made = true
@@ -871,6 +942,14 @@ func _tape_swing(dt: float):
 			swing_hit = true
 			if tswing_what != "miss": _blow(tswing_what == "head")
 		if k >= 1.0: tswing = -1.0; swing_hit = false
+	# 2026-11-29（ユーザー、試作300 #40「三脚が映り続けているのはおかしいか」）: after the second blow to the head she stood on
+	# with it upright at her shoulder, in the picture to the tape's end. A little after she is down, it comes down out of the
+	# frame (to the boards beside her, under the camera, as 第4章 leaves it)
+	if head_hits >= 2 and tswing < 0.0:
+		drop_t += dt
+		var dk := smoothstep(2.5, 4.0, drop_t)
+		hands.y -= 1.2 * dk; ang = lerpf(ang, 1.2, dk)
+		weapon.visible = dk < 0.999
 	var axis := Vector3.UP.cross(dir).normalized()
 	weapon.global_transform = Transform3D(Basis(axis, ang) * Basis(Vector3.UP, atan2(dir.x, dir.z)), hands) * Transform3D(Basis(), Vector3(0, -0.42, 0))
 
