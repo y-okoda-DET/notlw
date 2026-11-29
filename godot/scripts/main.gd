@@ -731,6 +731,7 @@ func _lights_house():
 				var dir = b2g(L.dir)
 				d.look_at_from_position(Vector3.ZERO, dir, Vector3.UP if abs(dir.y) < 0.95 else Vector3.FORWARD)
 				l = d
+				if L.name == "moon": _moon_disc((dir as Vector3).normalized())
 			"bolt":
 				l = _mk_spot(L, 0.0, 55.0, 1.0)
 				lights.bolt = l
@@ -1144,8 +1145,33 @@ func _people_tone_tick():
 				dm.albedo_color = Color(c.r * k, c.g * k, c.b * k, c.a)
 				m.set_surface_override_material(si, dm)
 
+# 2026-11-29（ユーザー「去年の夏の空、リアルな月を見せたい」）: the moon itself, where its light comes from (times.moon: high in the
+# south-west over the drive). A photograph (NASA, public domain: props/moon.jpg, black round it, added so the black is the sky),
+# kept on the sky at a fixed distance from the eye so it does not swim as she walks. 1.1° across (the real moon is 0.5°: on a
+# screen it reads as small as it looks in the sky). Without the photograph, no moon (a drawn disc read as a hole: #36)
+var moon_disc: MeshInstance3D
+var moon_dir := Vector3.ZERO
+func _moon_disc(dir: Vector3):
+	if not ResourceLoader.exists("res://props/moon.jpg") or is_instance_valid(moon_disc): return
+	moon_dir = dir
+	moon_disc = MeshInstance3D.new(); moon_disc.name = "moon_disc"
+	var q := QuadMesh.new(); q.size = Vector2(0.46, 0.46); moon_disc.mesh = q
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = load("res://props/moon.jpg"); m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.disable_fog = true; m.no_depth_test = false
+	m.albedo_color = Color(0.9, 0.9, 0.9)
+	moon_disc.material_override = m; moon_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon_disc.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(moon_disc)
+
+func _moon_tick():
+	if not is_instance_valid(moon_disc): return
+	var cam := get_viewport().get_camera_3d()
+	if cam: moon_disc.global_position = cam.global_position - moon_dir * 24.0
+
 func _process(dt):
 	_clock_tick(dt)
+	_moon_tick()
 	_people_tone_tick()
 	if COVER:   # _cover(): off once this scene has drawn twice (its card is up by then)
 		cover_frames += 1
