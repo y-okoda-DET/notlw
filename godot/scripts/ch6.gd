@@ -1003,6 +1003,10 @@ void fragment() {
 	c = mix(c, c * vec3(0.62, 0.42, 0.30), halo * wash * 0.45);
 	c = mix(c, c * vec3(0.30, 0.15, 0.10), ring * wash * 0.95);
 	c = mix(c, c * vec3(0.28, 0.12, 0.10), blood * (1.0 - smoothstep(0.15, 0.95, wash)));   // (2026-11-27: darkens the cloth, its weave kept) dried, on dark grey wool: near black (a rust was the lit sleeve's own tone in the print, and was not seen)
+	// 2026-11-29（ユーザー、試作300 #18「スマホを夏希から取る時の腕、箱に見える」）: near the eye the sleeve was one even
+	// tone edge to edge, a flat slab. Cloth round an arm darkens where it turns away (its sides), and the light is on its top
+	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	c *= 1.0 - 0.55 * smoothstep(0.25, 0.95, fr);
 	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = 0.15;
 }
 """
@@ -1725,8 +1729,9 @@ func _act_press():
 # 「携帯調べる時のビジュアル、新鮮な感じにしたい」). It is drawn over the print, where the phone's glass is; its light
 # is paper-white on Natsuki's face. A deleted letter is un-printed. When the cord comes out the paper goes back under the ink.
 const KN := [4.98, 2.20]              # on her knees beside her (plan): her pocket and her face both in reach
-const PH_HOLD := Vector3(0.0, -0.085, -0.225)
+const PH_HOLD := Vector3(0.012, -0.105, -0.265)   # (#18: 4 cm farther and 2 cm lower than 試作300: the forearm runs off at the bottom, not past the eye)
 const PH_DEG := Vector3(66, 0, 180)
+const PH_TURN := 24.0
 var ph_mode := "off"           # off | dead | lock | chat
 var ph_lit := 0.0
 var ph_lit_want := 0.0
@@ -1937,7 +1942,15 @@ func _phone_in_hand():
 		phone.get_parent().remove_child(phone); hand_r.add_child(phone); phone.global_transform = gt
 	create_tween().tween_property(phone, "transform", _held("phone"), 0.7).set_trans(Tween.TRANS_SINE)
 	_grip(hand_r, "phone", 0.6)
-	_hold_to(hand_r, "phone", PH_HOLD, PH_DEG, Vector3(0, -0.020, -0.082), 0.9)
+	# (#18) the whole hold turned on the line from her eye to the phone, the top of the phone a little to the left: her
+	# forearm then comes up from the lower right of the picture, as when one looks down at a phone in one's hand, not in
+	# from the right edge level with the eye (it filled a third of the picture there, a box)
+	_hand_claim(hand_r)
+	var hx := _hold_xf("phone", PH_HOLD, PH_DEG, Vector3(0, -0.020, -0.082))
+	hx = Transform3D(Basis(PH_HOLD.normalized(), deg_to_rad(PH_TURN)), Vector3.ZERO) * hx
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(hand_r, "position", hx.origin, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(hand_r, "quaternion", hx.basis.get_rotation_quaternion(), 0.9).set_trans(Tween.TRANS_SINE)
 	create_tween().tween_property(player, "pitch", -0.42, 0.9).set_trans(Tween.TRANS_SINE)
 
 func _phone_find():
