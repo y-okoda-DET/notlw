@@ -1147,9 +1147,9 @@ func _people_tone_tick():
 				m.set_surface_override_material(si, dm)
 
 # 2026-11-29（ユーザー「去年の夏の空、リアルな月を見せたい」）: the moon itself, where its light comes from (times.moon: high in the
-# south-west over the drive). A photograph (NASA, public domain: props/moon.jpg, black round it, added so the black is the sky),
-# kept on the sky at a fixed distance from the eye so it does not swim as she walks. 1.1° across (the real moon is 0.5°: on a
-# screen it reads as small as it looks in the sky). Without the photograph, no moon (a drawn disc read as a hole: #36)
+# south-west over the drive). The user's photograph of the full moon (public domain, props/moon.png: cut round, its maria a
+# little darker so they survive the print), kept on the sky at a fixed distance from the eye so it does not swim as one walks.
+# About 4° across (the real moon is 0.5°: in the frame that is a dot, a film's moon is this size). Without the photograph, no moon
 var moon_disc: MeshInstance3D
 var moon_dir := Vector3.ZERO
 func _moon_disc(dir: Vector3):

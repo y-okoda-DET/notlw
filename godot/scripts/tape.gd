@@ -426,7 +426,7 @@ uniform vec3 bhi = vec3(0.035, 0.075, 0.22);
 uniform sampler2D face_tex : source_color, filter_linear, repeat_disable;
 uniform float fk = 0.7;
 uniform float fdbg = 0.0;
-uniform float fk3 = 0.45;
+uniform float fk3 = 0.75;
 uniform float fsh = 9.0;
 uniform float ffl = 0.0;
 uniform vec2 fsc = vec2(1.65, 2.2);   // glass to picture: the head about a third of the glass
@@ -485,7 +485,16 @@ void fragment() {
 				float inside = smoothstep(0.0, 0.12, fu.x) * smoothstep(1.0, 0.88, fu.x) * smoothstep(0.0, 0.05, fu.y) * smoothstep(0.98, 0.62, fu.y);
 				vec3 g = f * fk3 * 0.7; g = g / (1.0 + g * fsh);              // the shoulder: a lit cheek does not go bright
 				float sheen = exp(-pow((UV.x - 0.80 + 0.30 * (UV.y - 0.5)) / 0.12, 2.0)) * (1.0 - smoothstep(0.0, 0.8, UV.y));
-				c = (vec3(0.006, 0.010, 0.022) + g * inside) * r4.a * (0.6 + 0.4 * edge);
+				// 2026-11-29（ユーザー、試作300 #41「この画面、映り込みが変」）: still a flat blue cut-out of her, hard-edged, the face not in
+				// it. The thick glass gives back a soft edge (her shape taken over a wider ring of taps), the fill under the face
+				// half as light, so what is read in the glass is the face and the head's round, not a sticker of her outline
+				float a = 0.0;
+				for (int i = 0; i < 8; i++) {
+					float an = float(i) * 0.785398; a += texture(refl_tex, vec2(1.0 - ru.x, ru.y) + vec2(cos(an), sin(an)) * 0.012).a;
+				}
+				a = (a / 8.0) * 0.6 + r4.a * 0.4;
+				r4.a = smoothstep(0.05, 0.95, a);
+				c = (vec3(0.0012, 0.002, 0.005) + g * inside) * r4.a * (0.6 + 0.4 * edge);
 				c = c * (0.6 + 0.25 * edge) + vec3(0.007, 0.008, 0.010) * sheen + vec3(0.004, 0.005, 0.007) * edge;
 			} else if (bmode > 1.5) {
 				vec2 fu = (vec2(1.0 - ru.x, ru.y) - fc) * fsc + fp;

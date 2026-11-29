@@ -328,10 +328,12 @@ func _person(key: String, file: String, rest_form: String, facing: float) -> Dic
 		p.axes[bi] = [(gb * Vector3.RIGHT).normalized(), (gb * Vector3.UP).normalized(), (gb * Vector3(0, 0, facing)).normalized()]
 	return p
 
+var NECK_FIX := [14.0, 0.0, -10.0]   # (deg) the neck back up into the collar in the stroke form: pitch, yaw, roll; --neckfix=a,b,c
 var MIO_ADJ := [-4.0, 4.0, 3.0]   # clavicles about the facing axis (deg), neck and head up (deg); --mioadj=a,b,c for checks
 func _mio_adj_args():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--collarfix="): COLLAR_FIX = float(a.substr(12))
+		if a.begins_with("--neckfix="): NECK_FIX = Array(a.substr(10).split(",")).map(func(v): return float(v))
 		if a.begins_with("--mioadj="): MIO_ADJ = Array(a.substr(9).split(",")).map(func(v): return float(v))
 
 func _form_bone(p: Dictionary, form: String, bi: int) -> Array:
@@ -394,6 +396,16 @@ func _pose(p: Dictionary, dt: float):
 		# let down a little (the clip held them up into two points by the collar), the chin lifted off the collar
 		_turn(p, x, "clavicle_l", 2, MIO_ADJ[0]); _turn(p, x, "clavicle_r", 2, -MIO_ADJ[0])
 		_turn(p, x, "neck_01", 0, -f * MIO_ADJ[1]); _turn(p, x, "head", 0, -f * MIO_ADJ[2])
+	if p.key == "kikite":
+		# 2026-11-29（ユーザー、試作300 #32「首と体が合ってない」、証言二の頭 a_聞き手_顎）: in the stroke form (her fingers on the tape)
+		# the clip bends the neck far forward and to the side, out of the white collar: the neck's skin stood bare beside it. The
+		# neck is held back up into the collar and the head takes the bend instead, so she still looks down at the tape
+		var w := (float(p.k) if String(p.to) == "stroke" else 0.0) + ((1.0 - float(p.k)) if String(p.from) == "stroke" else 0.0)
+		if w > 0.0:
+			var nk := Vector3(NECK_FIX[0], NECK_FIX[1], NECK_FIX[2]) * w
+			_turn(p, x, "neck_01", 0, -f * nk.x); _turn(p, x, "head", 0, f * nk.x)
+			_turn(p, x, "neck_01", 2, -nk.z); _turn(p, x, "head", 2, nk.z)
+			_turn(p, x, "neck_01", 1, -nk.y); _turn(p, x, "head", 1, nk.y)
 	# the pen: writing is small turns of the wrist, a stop is the hand lifted off the page and held
 	if String(p.pen) != "" and p.has("pen_hand"):
 		p.pen_t = float(p.pen_t) + dt
@@ -447,11 +459,42 @@ func _pencil(p: Dictionary):
 	var L: Vector3 = (gw.basis * ax).normalized()
 	var d := Vector3(cos(deg_to_rad(20.0)), 0.0, sin(deg_to_rad(20.0)))
 	var grest := Transform3D(Basis(Quaternion(L, d)) * gw.basis, b2g([0.30, 0.47, 0.338]))
+	# 2026-11-29（ユーザー、試作300 #25「紙と鉛筆の位置が合ってない」、証言一 ペン）: the writing hand's pencil came down just off the
+	# notebook's near edge, writing on the table. The notebook is drawn up under the pencil's point (its point 4 cm inside the
+	# page), the page staying under her other hand; the pencil, laid down, goes with it
+	var pc: Vector3 = gw * ab.get_center(); var half: float = 0.5 * ab.size[ax.max_axis_index()] * (gw.basis * ax).length()
+	var shift := _notebook_under(pc - L * half, pc + L * half)
+	grest.origin += shift
 	for n in pencil:
 		var g := (n as Node3D).global_transform
 		pencil_rel.append(hg.affine_inverse() * g)
 		pencil_rest.append(grest * (gw.affine_inverse() * g))
 	_set_form_pose(p, "seiza", "seiza", 1.0)
+
+# moves the notebook (and its pages) in its own plane so the lower of the two ends given is 4 cm inside it; returns the move
+func _notebook_under(e0: Vector3, e1: Vector3) -> Vector3:
+	var tip := e0 if e0.y < e1.y else e1
+	var nb: MeshInstance3D = null; var parts := []
+	for n in find_children("notebook*", "MeshInstance3D", true, false):
+		parts.append(n)
+		if String(n.name) == "notebook" or nb == null: nb = n
+	if nb == null: print("IV no notebook"); return Vector3.ZERO
+	var bb := nb.get_aabb(); var lt := nb.global_transform.affine_inverse() * tip
+	var thin := bb.size.min_axis_index(); var mv := Vector3.ZERO; var m := float(_iv_arg("nbin", "0.04"))
+	for a in 3:
+		if a == thin: continue
+		var lo := bb.position[a] + m; var hi := bb.end[a] - m
+		if lt[a] < lo: mv[a] = lt[a] - lo
+		elif lt[a] > hi: mv[a] = lt[a] - hi
+	var g := nb.global_transform.basis * mv
+	for n in parts: (n as Node3D).global_position += g
+	print("IV notebook moved ", g, " tip ", tip)
+	return g
+
+func _iv_arg(k: String, d: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + k + "="): return a.substr(k.length() + 3)
+	return d
 
 func _pencil_tick(p: Dictionary):
 	if pencil.is_empty(): return

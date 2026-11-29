@@ -406,7 +406,7 @@ def pantry(M):
         if not tp('pat_box', (x0 + x1) / 2, (y0 + y1) / 2, z0, z1, face, x1 - x0, y1 - y0, name='furn_pbox'): _carton(name, x0, y0, x1, y1, z0, z1, m, face)
     _bottle = bottle
     def bottle(x, y, z):
-        if not tp('amber_bottle', x, y, z, z + .37, 'w', name='furn_pbottle')   # an isshobin (1.8 L): _bottle(x, y, z)
+        if not tp('amber_bottle', x, y, z, z + .37, 'w', name='furn_pbottle'): _bottle(x, y, z)   # an isshobin (1.8 L)
     def jar(x, y, z, r, face):
         if not tp('fruit_jar', x, y, z, z + .12, face, name='furn_pjar'):
             cyl('furn_jar', x, y, z, z + .13 + (r - .042) * 3, r, M['jar'], 14); cyl('furn_jarlid', x, y, z + .13 + (r - .042) * 3, z + .15 + (r - .042) * 3, r + .002, M['lid'], 14)

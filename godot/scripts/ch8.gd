@@ -74,6 +74,9 @@ var mio_shake: Shake
 var blanket: MeshInstance3D
 var nat_phone: OmniLight3D
 var nat_phone_want := 0.0
+var nat_rim: OmniLight3D
+var nat_head_ba: BoneAttachment3D
+const NAT_HAIR_LAYER := 1 << 12
 var knocks := 0
 var knock_ready := true
 var door_shake := 0.0
@@ -160,6 +163,11 @@ static func _load_story(file: String):
 		elif key != "": D.blocks[key].append(String(raw).rstrip(" \t\r"))
 
 # ---------------------------------------------------------------- small helpers
+func _natrim_e() -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--natrim="): return float(a.substr(9))
+	return 3.0
+
 func _has(k: String) -> bool:
 	return main.S.has(k + "_node")
 
@@ -262,6 +270,26 @@ func _load_natsuki():
 	nat_phone = OmniLight3D.new(); nat_phone.light_color = Color(0.74, 0.86, 1.0); nat_phone.light_energy = 0.0
 	nat_phone.omni_range = 2.6; nat_phone.omni_attenuation = 1.3; nat_phone.shadow_enabled = false; nat_phone.light_specular = 0.1
 	main._rig_of("natsuki").add_child(nat_phone); nat_phone.position = Vector3(0.18, 1.52, 0.3)
+	# 2026-11-29（ユーザー、試作300 #31「このシークエンス一連、なつきの表示がバグってる」、車の横、2時29分）: in the rain at night
+	# her black hair printed as the black of the sky behind it, and only the face lit by the camera's lamp was left: a pale
+	# mask with no head (the arm raised over it in her talk made it worse). A little cold light from above and behind lies on
+	# her hair alone (its own layer), so the head keeps its round against the dark from any side
+	nat_rim = OmniLight3D.new(); nat_rim.light_color = Color(0.72, 0.8, 0.95); nat_rim.light_energy = _natrim_e()
+	nat_rim.omni_range = 0.75; nat_rim.omni_attenuation = 0.8; nat_rim.shadow_enabled = false; nat_rim.light_specular = 0.3
+	nat_rim.light_cull_mask = NAT_HAIR_LAYER; nat_rim.light_bake_mode = Light3D.BAKE_DISABLED
+	var hd := inst.find_child("natsuki_head", true, false) as MeshInstance3D
+	if hd:
+		hd.layers |= NAT_HAIR_LAYER
+		# and the hair, black, takes the lamp as wet black hair does: a sheen (the face's own surface is left as it is)
+		for si in hd.mesh.get_surface_count():
+			var hm := hd.get_active_material(si) as BaseMaterial3D
+			if hm == null or String(hm.resource_name).ends_with("_face"): continue
+			var dm := hm.duplicate() as BaseMaterial3D; dm.roughness = 0.32; dm.metallic_specular = 0.8
+			dm.rim_enabled = true; dm.rim = 0.6; dm.rim_tint = 0.2
+			hd.set_surface_override_material(si, dm)
+		var hb := sk.find_bone("head")
+		if hb >= 0: nat_head_ba = BoneAttachment3D.new(); nat_head_ba.bone_idx = hb; sk.add_child(nat_head_ba)
+	main._rig_of("natsuki").add_child(nat_rim); nat_rim.position = Vector3(0.0, 1.8, -0.22)
 	_hide("natsuki")
 
 # 澪の体（第7章のスレッドの export_ch7.py。ch7.gd _load_mio と同じ持ち方）。この章では口元から下しか画に入らない
@@ -1483,6 +1511,7 @@ func _process(dt):
 		if bolt_next < 0.0: bolt_next = t_now + randf_range(14.0, 30.0)
 		if t_now > bolt_next: bolt_next = -1.0; _bolt(randf_range(0.5, 1.0))
 	if nat_phone: nat_phone.light_energy = move_toward(nat_phone.light_energy, 0.9 * nat_phone_want, dt * 1.5)
+	if nat_rim and nat_head_ba: nat_rim.global_position = nat_head_ba.global_position + main._rig_of("natsuki").global_basis * Vector3(0.0, 0.16, -0.2)   # above and behind the crown, wherever her head goes
 	finder8.queue_redraw()
 	if demo8: _demo8_tick(dt)
 
