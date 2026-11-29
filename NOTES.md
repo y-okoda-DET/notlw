@@ -718,3 +718,6 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - 撮らない間は `get_viewport().disable_3d = true` にし、SubViewport を `UPDATE_DISABLED` にすると、1コマ 0.03秒ほどに落ちた（第3章の 720コマ：4分 → 23秒）。撮る直前に戻し、4コマ描いてから保存する（2〜12コマで画は変わらなかった。違いは動きだけ）。
 - PV の clip.gd（/mnt/project-files/PV/作り方/）も同じ理由で重かったはず。長く撮るなら同じ直しを入れる。
 - 2026-11-28（試作297〜298）：コンタクトシートの demo では証言の場面が早送りされ、撮れる画は「札を受けたときの止め画」（RECEIVE、k3*）などになる。赤字の画がどのカットか、shots.tsv のカメラとカット名で確かめてから直すこと（証言二 #505/506 を a/b のカットと取り違えた）。テープの遊びの自動の通しは、ロールを「最初の空いた区画」の頭に合わせないと、区画の途中から貼り始めて永久に閉じない。夜の刷りで血を赤く出すには、暗い赤ではなく emission で「明るい暖色」にする（0.34 では青に落ちた）。
+- 2026-11-29（試作300 #22「書斎の中が見える」）：扉の葉が見えないのは開け閉めのせいではなかった。閉じた（rotation 0、当たり判定もある）のに画に出ず、赤い material_override も出なかった。葉は壁の厚みの中に立っていて、家の焼いたオクルーダ（その壁がふすまで塞がっていた時の物）に隠されていた。doors.gd で扉の葉はすべて ignore_occlusion_culling = true。「物が見えない」はまず赤で塗って、出なければオクルーダを疑う。
+- 2026-11-29：usershots.py の --shots は、プレイヤーの Head/Camera の向きを直さない（そのフレームの cam.basis は yaw 0 のまま）。撮る向きを調べるときは player.yaw から向きを作る。
+- 2026-11-29（入口、試作301）：新しい作業機で SETUP.md 6 の prep を回すとき、mio と yota の prep は回さない（SETUP の5人だけ）。prep_mio.py・prep_yota.py は tripo/mio_open.png などリポジトリに入った画を、頬を埋めた途中の画で上書きし、*_headtex_*.png も増やす。上書きしたら `git checkout -- tripo/mio_* tripo/yota_*` で戻し、headtex を消す（試作300 の pck にも assets/faces/mio_* は入っていない。澪の顔は mio_prep.blend に入った物）。
