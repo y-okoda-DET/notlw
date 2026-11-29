@@ -78,6 +78,7 @@ func _ready():
 		if a.begins_with("--record="): record = a.substr(9)
 		if a.begins_with("--pose="): ARGS["pose"] = Array(a.substr(7).split(",")).map(func(x): return float(x))
 		if a.begins_with("--hold="): ARGS["hold"] = a.substr(7)
+		if a.begins_with("--moonk="): ARGS["moonk"] = a.substr(8)
 		if a.begins_with("--at="): ARGS["at"] = a.substr(5)
 		if a.begins_with("--chklight="): ARGS["chklight"] = a.substr(11)
 		if a.begins_with("--poses="):   # check stills: "x,z,yaw,pitch;x,z,yaw,pitch;..." held 1.5 s each, then quit
@@ -1152,14 +1153,14 @@ func _people_tone_tick():
 var moon_disc: MeshInstance3D
 var moon_dir := Vector3.ZERO
 func _moon_disc(dir: Vector3):
-	if not ResourceLoader.exists("res://props/moon.jpg") or is_instance_valid(moon_disc): return
+	if not ResourceLoader.exists("res://props/moon.png") or is_instance_valid(moon_disc): return
 	moon_dir = dir
 	moon_disc = MeshInstance3D.new(); moon_disc.name = "moon_disc"
-	var q := QuadMesh.new(); q.size = Vector2(0.46, 0.46); moon_disc.mesh = q
+	var q := QuadMesh.new(); q.size = Vector2(1.6, 1.6); moon_disc.mesh = q   # 写真の月は 0.5°。画の中で月と読めるよう、映画の月の大きさ（約4°）
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_texture = load("res://props/moon.jpg"); m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = load("res://props/moon.png"); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # 加算だと刷りで白く飛び、海（暗い所）が消えた
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.disable_fog = true; m.no_depth_test = false
-	m.albedo_color = Color(0.9, 0.9, 0.9)
+	m.albedo_color = Color(float(ARGS.get("moonk", "0.7")), float(ARGS.get("moonk", "0.7")), float(ARGS.get("moonk", "0.7")))
 	moon_disc.material_override = m; moon_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	moon_disc.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(moon_disc)
@@ -1637,7 +1638,7 @@ func _torch_beam(sp: SpotLight3D) -> MeshInstance3D:
 	gr.set_color(0, Color(1, 1, 1)); gr.set_color(1, Color(0, 0, 0)); gr.add_point(0.35, Color(0.45, 0.45, 0.45))
 	gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1); gt.width = 4; gt.height = 64
 	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # 加算だと刷りで白く飛び、海（暗い所）が消えた
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	m.albedo_texture = gt; m.albedo_color = Color(0.07, 0.075, 0.085)
 	m.proximity_fade_enabled = true; m.proximity_fade_distance = 0.25
