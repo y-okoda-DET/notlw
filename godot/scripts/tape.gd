@@ -109,6 +109,7 @@ func _credits():
 	credits.reset_size(); credits.size.x = vs.x; credits_y0 = vs.y
 	Sound.one(self, "credits_joke", -3.0)
 var face_tr: TextureRect
+var mface_light: OmniLight3D   # (the dead glass) her face lit a little from the glass's side, for the mirror only
 var pan_cam: Camera3D
 const PAN_AT := Vector3(0.95, 0.70, 0.30)
 const MIO_LAYER := 128         # her body: the mirror and the last cut see it, her own eyes do not
@@ -443,6 +444,8 @@ uniform float fdbg = 0.0;
 uniform float fk3 = 0.75;
 uniform vec3 gbase = vec3(0.030, 0.034, 0.040);   // (bmode 3) the dead glass's own grey
 uniform float gmix = 1.0;      // (bmode 3) how much of her the glass gives back
+uniform float mface = 0.0;
+uniform float mk = 8.0;   // (bmode 3, mface) the mirror's picture of her, lifted
 uniform float gk = 0.18;      // (bmode 3) her picture over the glass
 uniform float goff = 0.08;    // (bmode 3) what in her picture is darker than this is darker than the glass
 uniform float fsh = 9.0;
@@ -531,6 +534,10 @@ void fragment() {
 				// place in her picture the glass gives her picture back too
 				fa = max(fa, gmix * (1.0 - smoothstep(0.75, 1.0, length((fu - vec2(0.5, 0.36)) / vec2(0.2, 0.36)))));
 				c = mix(gl, gl * 0.35 + fpic * gk * (0.4 + 0.6 * inside), fa);
+				if (mface > 0.5) {   // her as the mirror itself sees her (her size and the room's light as they are), lifted
+					vec3 mr = r4.rgb * mk;
+					c = mix(gl, gl * 0.35 + mr, r4.a * gmix);
+				}
 			} else if (bmode > 1.5) {
 				vec2 fu = (vec2(1.0 - ru.x, ru.y) - fc) * fsc + fp;
 				vec3 f = texture(face_tex, vec2(1.0 - fu.x, fu.y)).rgb;
@@ -658,6 +665,17 @@ func _back_light():
 	pass_light.shadow_enabled = true; pass_light.light_cull_mask = 1 | MIO_LAYER; pass_light.light_specular = 0.3
 	pass_light.set_meta("own_shadow", true); main.add_child(pass_light)
 	pass_light.global_position = ROOM + at + Vector3(0.0 if refl == "a" else 0.25, 1.15, -0.25 if refl == "a" else 0.0)
+	# 2026-11-29 21時（ユーザー「うつりこみはコレが基準」、11月19日の画）: in the dead glass she is given back by the mirror itself
+	# (her size, her hair, her bowed head as they are), not her face picture laid in. She was unlit from the glass's side (a dark
+	# shape with two white eyes): a faint light from the set's left lights half her face for the mirror. Its light is gone by the
+	# time the last cut dissolves in (_room_tick), so that picture is as it was. (A trial, --d11mface=1: the mirror still gave her
+	# back unlit, only the whites of her eyes. Not on by default; her face picture is laid in instead)
+	if b11 and face11 != "" and _arg("d11mface", "0") == "1":
+		mface_light = OmniLight3D.new(); mface_light.light_color = Color(0.92, 0.95, 1.0)
+		mface_light.light_energy = float(_arg("d11mfl", "0.5")); mface_light.omni_range = 1.4; mface_light.omni_attenuation = 1.6
+		mface_light.light_cull_mask = MIO_LAYER; mface_light.shadow_enabled = false; mface_light.light_specular = 0.1
+		main.add_child(mface_light); mface_light.global_position = ROOM + Vector3(seat_x - 0.32, EYE.y + 0.22, EYE.z - 0.42)
+		mface_light.set_meta("e", mface_light.light_energy)
 	if b11 and not c11 and face11 in ["", "b", "b2", "d2"]: _b_deck_light()   # 試作281（ユーザー「暗い所に青い胸像の影だけ」）: d2 (the default) had none: in the dead glass she was a blue shape
 	if b11: _b_finger()
 	# the last cut of d: from the set's side, at her face
@@ -683,7 +701,7 @@ func _back_light():
 		face_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; face_tr.modulate.a = 0.0; face_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; fl.add_child(face_tr)
 		if c11 or face11 != "":
 			scr_mat.set_shader_parameter("face_tex", face_vp.get_texture())
-			for k in ["fk", "ffl", "fdbg", "fk3", "fsh", "gmix", "gk", "goff"]:
+			for k in ["fk", "ffl", "fdbg", "fk3", "fsh", "gmix", "gk", "goff", "mface", "mk"]:
 				if _arg("d11" + k, "") != "": scr_mat.set_shader_parameter(k, float(_arg("d11" + k, "")))
 			if _arg("d11gbase", "") != "": var gb := _arg("d11gbase", "").split(","); scr_mat.set_shader_parameter("gbase", Vector3(float(gb[0]), float(gb[1]), float(gb[2])))
 	pan_cam = Camera3D.new(); pan_cam.fov = float(_arg("d11panfov", "38")); main.add_child(pan_cam)
@@ -806,6 +824,7 @@ func _room_tick(dt: float):
 				# そこからエンドロール。仮の文字を1分流して。音（音楽の冗談）を入れて」）
 				var frz := float(_arg("d11freeze", "23.0" if face11 in ["d2", "b2"] else "999"))
 				if end_t2 <= frz and (end_t2 > 16.0 or ((c11 or face11 != "") and off_t >= 0.0)): face_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+				if mface_light and face_tr: mface_light.light_energy = float(mface_light.get_meta("e")) * (1.0 - clampf(face_tr.modulate.a * 3.0, 0.0, 1.0))
 				# 試作264（ユーザー 2026-11-21 6時「もっとしっかり見せたい、大人は判ってくれない、みたいな」）: her eyes on the lens, then the
 				# picture stops dead, held into the black (the camera does not move)
 				if end_t2 > frz and face_vp.render_target_update_mode != SubViewport.UPDATE_DISABLED:
