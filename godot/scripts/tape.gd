@@ -444,8 +444,8 @@ uniform float fdbg = 0.0;
 uniform float fk3 = 0.75;
 uniform vec3 gbase = vec3(0.030, 0.034, 0.040);   // (bmode 3) the dead glass's own grey
 uniform float gmix = 1.0;      // (bmode 3) how much of her the glass gives back
-uniform float mface = 0.0;
-uniform float mk = 8.0;   // (bmode 3, mface) the mirror's picture of her, lifted
+uniform float mface = 1.0;
+uniform float mk = 0.5;   // (bmode 3, mface) the mirror's picture of her and the room behind her
 uniform float gk = 0.18;      // (bmode 3) her picture over the glass
 uniform float goff = 0.08;    // (bmode 3) what in her picture is darker than this is darker than the glass
 uniform float fsh = 9.0;
@@ -594,7 +594,13 @@ func _screen():
 		# C: the glass of A (the room in it as it is), only darker, so that it stays the dark glass and her face is what is read in it
 		# (her alone, drawn on a clear background, came out unlit: her shape only)
 		if not c11 and face11 == "": rvp.transparent_bg = true; rcam.cull_mask = MIO_LAYER; scr_mat.set_shader_parameter("bmode", 1.0)
-		elif face11 != "": rvp.transparent_bg = true; rcam.cull_mask = MIO_LAYER; scr_mat.set_shader_parameter("bmode", 3.0)
+		elif face11 != "":
+			rvp.transparent_bg = true; rcam.cull_mask = MIO_LAYER; scr_mat.set_shader_parameter("bmode", 3.0)
+			# 2026-11-29 21時半（ユーザー「映り込み直して」、11月19日の画）: the mirror sees the whole room again, not her alone on a clear
+			# ground. With the room in it she comes back lit by the deck's display (alone on a clear ground she came back unlit),
+			# her size, hair and bowed head as they are, and the glass gives back the room behind her (--d11gfull=0: as before)
+			if _arg("d11gfull", "1") == "1": rvp.transparent_bg = false; rcam.cull_mask = 0xFFFFF & ~(2 | SCR_LAYER)
+			else: scr_mat.set_shader_parameter("mface", 0.0)
 		# C: in the mirror camera she came out unlit (the door is behind her left; from the glass she is in her own shadow, and the
 		# print lifted the room instead). Her face in the glass is the set's-side picture (face_vp, the same place as the glass),
 		# turned as a mirror turns it, small, dark: the dark glass with her eyes' and nose's shadow faintly in it
@@ -670,7 +676,7 @@ func _back_light():
 	# shape with two white eyes): a faint light from the set's left lights half her face for the mirror. Its light is gone by the
 	# time the last cut dissolves in (_room_tick), so that picture is as it was. (A trial, --d11mface=1: the mirror still gave her
 	# back unlit, only the whites of her eyes. Not on by default; her face picture is laid in instead)
-	if b11 and face11 != "" and _arg("d11mface", "0") == "1":
+	if b11 and face11 != "" and float(_arg("d11mfl", "0")) > 0.0:
 		mface_light = OmniLight3D.new(); mface_light.light_color = Color(0.92, 0.95, 1.0)
 		mface_light.light_energy = float(_arg("d11mfl", "0.5")); mface_light.omni_range = 1.4; mface_light.omni_attenuation = 1.6
 		mface_light.light_cull_mask = MIO_LAYER; mface_light.shadow_enabled = false; mface_light.light_specular = 0.1
