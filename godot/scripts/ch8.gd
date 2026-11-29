@@ -1737,7 +1737,7 @@ func _demo_there(r := 0.5) -> bool:
 		demo_route.push_front(demo_leg_to); _demo_leg(); return false
 	if player.auto_path.size() > 0 and player.auto_t > float(player.auto_path[-1][0]) + 4.0:
 		print("DEMO ch8 stuck at (%.2f, %.2f) y=%.2f for %s" % [p[0], p[1], player.global_position.y, stage]); DEMO_FAILS += 1
-		for i in player.get_slide_collision_count(): print("C8SLIDE ", (player.get_slide_collision(i).get_collider() as Node).get_path(), " n=", player.get_slide_collision(i).get_normal())
+		for i in player.get_slide_collision_count(): print("C8SLIDE ", (player.get_slide_collision(i).get_collider() as Node).get_path(), " n=", player.get_slide_collision(i).get_normal(), " at=", (player.get_slide_collision(i).get_collider() as Node3D).global_transform, " parent=", (player.get_slide_collision(i).get_collider() as Node).get_parent().name)
 		player.auto_path = []; demo_goal = []; demo_route = []
 		return true
 	return false
@@ -1783,7 +1783,7 @@ func _demo8_tick(dt: float):
 		"to_door":
 			if mode != FREE or t_stage < 2.0: return
 			if _near_door(1.2): player.auto_path = []; demo_goal = []; demo_route = []; _demo_look(gp(DOOR[0], DOOR[1], 1.3)); demo_wait = 1.0; _press8()
-			elif demo_goal.is_empty(): _demo_go([[5.42, 1.85], [5.38, 0.95], [5.05, 0.6]])
+			elif demo_goal.is_empty(): _demo_go([[4.45, 3.95], [4.25, 3.4], [4.28, 2.8], [4.6, 2.3], [5.42, 1.85], [5.38, 0.95], [5.05, 0.6]])   # (試作301: since #28 he stands past the fresnel's stand, plan 4.7, 3.4: round it on its west side)
 			else: _demo_there(0.3)
 		"leaving":
 			if demo_goal.is_empty(): _demo_go([[5.0, -0.4], [5.0, -1.2]])
