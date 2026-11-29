@@ -1178,7 +1178,7 @@ func _do(what: String):
 			get_tree().create_timer(1.5).timeout.connect(_end_card)
 		"mk_cough": Sound.one(self, "ch3_cough", -9.0, gp(5.5, 4.0, ZBASE + 1.0))
 		"mk_fall": _mk_fall()
-		"try_down", "try_cough", "try_back", "tried": _try_do(what)
+		"try_down", "try_cough", "try_back", "down_failed": _try_do(what)
 		_: super._do(what)
 
 # her eyes go to what the talk is about (the view turns by itself; she may look away again)
@@ -1684,7 +1684,7 @@ func _try_do(what: String):
 			if is_instance_valid(try_fade):
 				try_fade.color = Color(0, 0, 0, 1)
 				var tw2 := create_tween(); tw2.tween_property(try_fade, "color:a", 0.0, 2.0); tw2.tween_callback(try_fade.get_parent().queue_free)
-		"tried":
+		"down_failed":
 			player.fly = false
 			stage = "done"; end_wait = 0.0
 			get_tree().create_timer(3.0).timeout.connect(func(): if stage == "done": _begin("end"))
