@@ -61,6 +61,10 @@ var nat_line_i := 0
 var nat_was_speaking := false
 var light_want := 0.0
 var car_dome: OmniLight3D
+var car_body: MeshInstance3D   # #30: the car's one mesh; her door is cut from it while it is open
+var car_door: Node3D            # the door's hinge (a child of the body)
+var car_cut: ShaderMaterial
+var car_mat0: Material
 var door_gap: OmniLight3D
 var bolt8: DirectionalLight3D
 var bolt_e := 0.0
@@ -472,6 +476,9 @@ func _car():
 		bb = b if i == 0 else bb.merge(b)
 	car_at = bb.get_center(); car_r = maxf(bb.size.x, bb.size.z) * 0.5
 	_car_level(cars)
+	car_body = cars[0] as MeshInstance3D
+	for c in cars:
+		if (c as MeshInstance3D).get_aabb().get_volume() > car_body.get_aabb().get_volume(): car_body = c
 	# her phone inside: a faint cold light in the car (ch3.gd _car_glow)
 	var gl := OmniLight3D.new(); gl.name = "car_glow"; gl.light_color = Color(0.78, 0.86, 1.0); gl.light_energy = 0.9
 	gl.omni_range = 1.4; gl.omni_attenuation = 1.2; gl.shadow_enabled = false
@@ -900,29 +907,111 @@ func _left():
 # ---------------------------------------------------------------- 車の夏希
 func _natsuki_out():
 	if not _has("natsuki"): return
-	# she gets out on the far side and comes round the back of the car, and stops when he says so
+	# she gets out on the side of the car he sees, and comes round to him, and stops when he says so
 	var me := Vector3(player.global_position.x, 0, player.global_position.z); var c := Vector3(car_at.x, 0, car_at.z)
 	var away := (c - me).normalized(); var side := away.cross(Vector3.UP)
+	# 2026-11-29（ユーザー、試作300 #30「車の扉が開いて夏希が出てくるようにしたい」）: the car is one Tripo mesh. Her front
+	# door is cut out of it (the same mesh, kept only inside the door's box) and swings on its hinge; she comes up out of
+	# the seat behind it, steps out, shuts it, then walks
+	var dr := _car_door_make(side)
+	var nodoor := dr.is_empty() or "--c8nodoor" in OS.get_cmdline_user_args()   # (--c8nodoor: check only, the picture before)
+	var out_at := c + side * 1.25
+	var seat := c + side * 0.5
+	if not nodoor:
+		seat = Vector3(dr.c.x, 0, dr.c.z) - (dr.out as Vector3) * 0.25
+		out_at = Vector3(dr.c.x, 0, dr.c.z) + (dr.out as Vector3) * 0.6
+	for a in OS.get_cmdline_user_args():   # check only: stand off her door, a little behind it (the door seen opening)
+		if a.begins_with("--c8near=") and not dr.is_empty():
+			var rear := -car_body.global_transform.basis.z; rear.y = 0.0
+			var st: Vector3 = Vector3(dr.c.x, 0, dr.c.z) + (dr.out as Vector3) * float(a.substr(9)) + rear.normalized() * float(a.substr(9)) * 0.6
+			_stand_at([st.x + 4.8, st.z + 6.3], 0.0); player.yaw = _yaw_to(dr.c + Vector3(0, 0.3, 0))
 	# she stops where he says to: two and a half metres off, a little to one side of the line to the car (the car stays in the picture behind her)
-	var p0 := c + side * 1.25; var p1 := c + side * 1.2 - away * (car_r + 0.4); var p2 := me + away * 2.6 + side * 0.45
+	var p0 := out_at; var p1 := c + side * 1.2 - away * (car_r + 0.4); var p2 := me + away * 2.6 + side * 0.45
 	var pl := func(v: Vector3) -> Array: return [v.x + 4.8, v.z + 6.3]
-	if car_dome: car_dome.global_position = c + side * 0.95 + Vector3(0, car_at.y + 0.5, 0)
+	if car_dome: car_dome.global_position = (c + side * 0.95 if nodoor else seat) + Vector3(0, car_at.y + 0.5, 0)
 	_show("natsuki")
-	_put("natsuki", pl.call(p0), _face(pl.call(p0), pl.call(p1)), _ground(pl.call(p0)[0], pl.call(p0)[1]))
-	# 試作277（ユーザー「パッと、夏希が急に現れるように見える。自然なスピードで扉開けて出てくるように見せたい」）: she stood
-	# beside the car at once. Now she comes up out of her seat: from inside the car's side, low (the car hides her legs), up
-	# and out to where she stood over 1.3 s, a breath after the door's sound; then she walks
+	_put("natsuki", pl.call(p0), _face(pl.call(seat), pl.call(p0)), _ground(pl.call(p0)[0], pl.call(p0)[1]))
+	# 試作277（ユーザー「パッと、夏希が急に現れるように見える。自然なスピードで扉開けて出てくるように見せたい」）: she comes up
+	# out of her seat: from inside, low (the car hides her legs), up and out over 1.3 s, a breath after the door's sound
 	var r: Node3D = main._rig_of("natsuki")
-	var out_at := r.global_position
-	r.global_position = out_at - side * 0.75 + Vector3(0, -0.5, 0)
+	var at := r.global_position
+	r.global_position = Vector3(seat.x, at.y - 0.5, seat.z)
 	main.set_stand("natsuki", "talk/idle", 0.0)
+	if not nodoor: _car_door_swing(true, 0.55)
 	var tw := create_tween()
 	tw.tween_interval(0.5)
-	tw.tween_property(r, "global_position", out_at - side * 0.3 + Vector3(0, -0.12, 0), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tw.tween_property(r, "global_position", out_at, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(r, "global_position", at.lerp(Vector3(seat.x, at.y, seat.z), 0.55) + Vector3(0, -0.12, 0), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(r, "global_position", at, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if not nodoor:
+		tw.tween_interval(0.25)
+		tw.tween_callback(func(): _car_door_swing(false, 0.35))
+		tw.tween_interval(0.45)
 	# 試作232（全体レビュー6「約50秒の会話の間、腕を下ろした棒立ち」）: where she stops she talks with her hands (talk_a), not idle
 	tw.tween_callback(func(): main.walk_to("natsuki", _way([pl.call(p1), pl.call(p2)]), func(): main.set_stand("natsuki", "talk/talk_a", 0.5), _face(pl.call(p2), _plan())))
 	talk_with = "natsuki"
+
+# #30 the door. The Tripo car (tripo/car_prop.glb, 0.446 x 0.383 x 0.982 before its scale of 4; Blender's front -Y is the
+# mesh's +Z here, up +Y): the front door from z -0.04 to 0.205, y 0.07 to 0.33, its skin outside |x| 0.135. The hinge
+# is its front edge. Returns {c: the door's middle (world), out: outward (world, flat)} or {} when there is no car
+const CAR_DOOR_SH := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec4 col : source_color = vec4(1.0);
+uniform float rough = 0.55;
+uniform vec3 bmin;
+uniform vec3 bmax;
+uniform float keep = 0.0;     // 0: the body, the door's part left out; 1: the door, only that part
+varying vec3 lp;
+void vertex() { lp = VERTEX; }
+void fragment() {
+	bool inb = all(greaterThan(lp, bmin)) && all(lessThan(lp, bmax));
+	if ((keep > 0.5) != inb) discard;
+	vec4 a = texture(tex, UV) * col;
+	ALBEDO = FRONT_FACING ? a.rgb : vec3(0.012, 0.011, 0.010);   // inside the shell: the dark of the cabin
+	ROUGHNESS = rough;
+}
+"""
+func _car_door_make(side: Vector3) -> Dictionary:
+	if car_body == null or car_body.mesh == null: return {}
+	var la := car_body.get_aabb()
+	if absf(la.size.z - 0.982) > 0.05 or absf(la.size.x - 0.446) > 0.05:
+		print("CH8 CARDOOR the car is not the one measured: ", la); return {}
+	var gt := car_body.global_transform
+	var sg := 1.0 if gt.basis.x.dot(side) > 0.0 else -1.0
+	var m0 := car_body.get_active_material(0)
+	var tex: Texture2D = null; var col := Color.WHITE; var rough := 0.55
+	if m0 is BaseMaterial3D:
+		tex = (m0 as BaseMaterial3D).albedo_texture; col = (m0 as BaseMaterial3D).albedo_color; rough = (m0 as BaseMaterial3D).roughness
+	var bmin := Vector3(0.135 if sg > 0 else -0.3, 0.07, -0.04); var bmax := Vector3(0.3 if sg > 0 else -0.135, 0.33, 0.205)
+	var mk := func(keep: float) -> ShaderMaterial:
+		var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = CAR_DOOR_SH; sm.shader = sh
+		sm.set_shader_parameter("tex", tex); sm.set_shader_parameter("col", col); sm.set_shader_parameter("rough", rough)
+		sm.set_shader_parameter("bmin", bmin); sm.set_shader_parameter("bmax", bmax); sm.set_shader_parameter("keep", keep)
+		return sm
+	car_mat0 = car_body.material_override
+	car_cut = mk.call(0.0)
+	var hinge := Vector3(sg * 0.2, 0.2, 0.205)
+	car_door = Node3D.new(); car_door.name = "car_door"; car_body.add_child(car_door); car_door.position = hinge
+	var dm := MeshInstance3D.new(); dm.name = "car_door_skin"; dm.mesh = car_body.mesh; dm.material_override = mk.call(1.0)
+	dm.position = -hinge; dm.layers = car_body.layers
+	car_door.add_child(dm); car_door.visible = false
+	car_door.set_meta("open", -sg * deg_to_rad(62.0))
+	var dc: Vector3 = gt * Vector3(sg * 0.22, 0.2, 0.08)
+	var ow: Vector3 = gt.basis.x * sg; ow.y = 0.0
+	print("CH8 CARDOOR side %d at %s" % [int(sg), dc])
+	return {"c": dc, "out": ow.normalized()}
+
+func _car_door_swing(open: bool, dur: float):
+	if car_door == null: return
+	if open:
+		car_body.material_override = car_cut; car_door.visible = true; car_door.rotation = Vector3.ZERO
+	else:
+		_one("car_door", -9.0, car_door.global_position)
+	var tw := create_tween()
+	tw.tween_property(car_door, "rotation:y", float(car_door.get_meta("open")) if open else 0.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN)
+	if not open:
+		tw.tween_callback(func(): car_body.material_override = car_mat0; car_door.visible = false)
 
 # the operator keeps her in the picture: her face a little above the middle
 func _frame8(k: String, h: float, dt: float):
