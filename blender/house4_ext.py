@@ -78,7 +78,8 @@ def window(M, ax, fixed, n, a, b, z0, z1, front, kind):
     _box('ext_headcap', ax, fixed, n, c, d0 + .03, z1 + .135, w / 2 + .13, .05, .012, tm)
     if kind == 'win':
         _box('ext_sill', ax, fixed, n, c, d0 + .02, z0 - .03, w / 2 + .12, .06, .025, tm)
-        g = _box('ext_mullion', ax, fixed, n, c, WOFF - .02, z0 + h / 2, .02, .015, h / 2, tm)
+        # 2026-12-01（ユーザー、試作303「小窓の縦の棒、なくす」、序章の玄関の細い窓）: a 20 cm slit has no upright down its middle
+        if w > .4: g = _box('ext_mullion', ax, fixed, n, c, WOFF - .02, z0 + h / 2, .02, .015, h / 2, tm)
         _box('ext_mullion', ax, fixed, n, c, WOFF - .016, z0 + h * .55, w / 2, .015, .018, tm)
         if front and w > .5:
             for s in (-1, 1):

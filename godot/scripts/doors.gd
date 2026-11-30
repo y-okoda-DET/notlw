@@ -142,8 +142,50 @@ func _fusuma() -> bool:
 	var c: Node = hit.collider
 	return String(c.name).to_lower().contains("fusuma") or (c.get_parent() != null and String(c.get_parent().name).to_lower().contains("fusuma"))
 
+# 2026-12-01（ユーザー、試作303「扉を開いて出ていくように」「ここも扉がしまったまま人が出ていく」、21時の玄関・1時の廊下）:
+# people walked through shut doors. A door on someone's way (main.walk_to: the segment they are on passes its doorway) opens
+# before them, and one they opened shuts again once they are well past it
+var npc_open := {}          # leaf -> its lock as it was: opened for someone on their way
+func _doorway(mi: MeshInstance3D) -> Vector3:
+	var d: Dictionary = doors[mi]; var piv: Node3D = d.pivot
+	var c_l: Vector3 = mi.transform * mi.get_aabb().get_center()
+	var par: Node3D = piv.get_parent() as Node3D
+	var xf := Transform3D(Basis(Vector3.UP, float(d.rest)), piv.position)
+	return (par.global_transform if par else Transform3D()) * (xf * c_l)
+
+func _npc_doors():
+	if main == null or not ("walkers" in main): return
+	var near := {}
+	for k in main.walkers.keys():
+		var w: Dictionary = main.walkers[k]
+		if not main.S.has(k + "_node"): continue
+		var p: Vector3 = w.get("pos", (main._rig_of(k) as Node3D).global_position)
+		var to: Vector3 = w.pts[mini(int(w.i), w.pts.size() - 1)]
+		for mi in doors:
+			var m := _doorway(mi)
+			if absf(m.y - 1.0 - p.y) > 1.4: continue
+			var a := Vector2(p.x, p.z); var b := Vector2(to.x, to.z); var c := Vector2(m.x, m.z)
+			var ab := b - a; var tt := clampf((c - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+			var dist := (a + ab * tt).distance_to(c)
+			# (through it: the doorway lies along the way, not at its end: someone who stops at a door to open it by hand is left to)
+			if dist < 0.5 and tt > 0.05 and tt < 0.95 and a.distance_to(c) < 1.8:
+				near[mi] = true
+				if not doors[mi].is_open:
+					npc_open[mi] = String(doors[mi].locked)   # (the lock comes back when it shuts)
+					open_force(String(doors[mi].key), 0.6); Sound.one(self, "door_open", -12.0, m)
+	for mi in npc_open.keys():
+		if near.has(mi) or not doors[mi].is_open: continue
+		var m := _doorway(mi); var clear := true
+		for k in main.CHARS:
+			if main.S.has(k + "_node") and (main.S[k + "_node"] as Node3D).is_visible_in_tree() and Vector2(m.x, m.z).distance_to(Vector2((main._rig_of(k) as Node3D).global_position.x, (main._rig_of(k) as Node3D).global_position.z)) < 1.6: clear = false
+		if clear:
+			var s: Dictionary = doors[mi]; s.is_open = false; s.locked = String(npc_open[mi]); npc_open.erase(mi)
+			create_tween().tween_property(s.pivot, "rotation:y", s.rest, SWING).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			get_tree().create_timer(SWING * 0.75).timeout.connect(func(): Sound.one(self, "door_close", -12.0, m))
+
 func _process(dt):
 	t += dt
+	_npc_doors()
 	cam = main.player.get_node_or_null("Head/Camera") if main.player else null
 	if cam == null: return
 	var d := _looked()

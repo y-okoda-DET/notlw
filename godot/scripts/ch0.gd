@@ -196,9 +196,11 @@ func _pool():
 	var rng := RandomNumberGenerator.new(); rng.seed = 5
 	# 試作297（赤字 #2「血溜まりが影に見える」）: it was near black (.13), and the print read it as a shadow. Red enough that the
 	# print lays its orange in it, wet (a clearcoat: the lamps and the dawn catch on it)
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.4, 0.03, 0.02); mat.roughness = 0.06; mat.metallic_specular = 1.0
-	mat.emission_enabled = true; mat.emission = Color(0.72, 0.08, 0.02)   # (0.34 was too dark to be "lit": it printed blue, lost in the floor) the night print gives orange only to what is warm and lit: the red is made to stand in its own light
-	mat.clearcoat_enabled = true; mat.clearcoat = 1.0; mat.clearcoat_roughness = 0.02
+	# 2026-12-01（ユーザー、試作303「血が白色に」）: lit that strongly, with a mirror-wet top, it went past the print's orange to
+	# its paper: a pale pool. Darker and less glossy: the deep orange of a red that is lit, the wet only a sheen
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.30, 0.02, 0.012); mat.roughness = 0.18; mat.metallic_specular = 0.4
+	mat.emission_enabled = true; mat.emission = Color(0.46, 0.035, 0.008)   # (0.34 was too dark to be "lit": it printed blue, lost in the floor) the night print gives orange only to what is warm and lit: the red is made to stand in its own light
+	mat.clearcoat_enabled = true; mat.clearcoat = 0.4; mat.clearcoat_roughness = 0.1
 	for i in 7:
 		var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
 		var r := rng.randf_range(0.10, 0.22) * (1.0 if i == 0 else 0.8)
@@ -262,16 +264,28 @@ func _police():
 		brim.material_override = navy; police.add_child(brim); brim.position = Vector3(0, 1.655, -0.085); brim.scale = Vector3(1.4, 1.0, 1.0)
 		# 試作281（ユーザー「帽子が浮いて見える」）: the cap sat at a fixed 1.69 m; the model's crown is lower. Measured from the mesh:
 		# the cap's band comes down over the top of his head
-		var top := -1e9; var hx := 0.0; var hz := 0.0; var hn := 0
+		# 2026-12-01（ユーザー、試作303「警察官の帽子がまた浮いている」）: the crown was taken from the meshes' boxes (higher than
+		# the head, and the cap's middle at the model's origin, not over his head). From the vertices: the top 20 cm of him is
+		# his head; the cap is set on its middle, its band its width, pulled down over the crown
+		var pts := PackedVector3Array()
 		for g in pb.find_children("*", "MeshInstance3D", true, false):
-			var mi := g as MeshInstance3D; var ab := mi.get_aabb(); var xf := pb.transform * mi.transform
-			for k in 8:
-				var c: Vector3 = xf * ab.get_endpoint(k)
-				top = maxf(top, c.y)
-			var ct: Vector3 = xf * ab.get_center(); hx += ct.x; hz += ct.z; hn += 1
+			var mi := g as MeshInstance3D; var xf := pb.transform * mi.transform
+			for si in mi.mesh.get_surface_count():
+				var arr: Array = mi.mesh.surface_get_arrays(si)
+				for v in (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array): pts.append(xf * v)
+		var top := -1e9
+		for v in pts: top = maxf(top, v.y)
 		if top > 0.5:
-			cap.position = Vector3(cap.position.x, top - 0.02, cap.position.z)
-			brim.position = Vector3(brim.position.x, top - 0.055, brim.position.z)
+			var hx := 0.0; var hz := 0.0; var hn := 0; var rx := 0.0
+			for v in pts:
+				if v.y > top - 0.20: hx += v.x; hz += v.z; hn += 1
+			hx /= maxf(hn, 1); hz /= maxf(hn, 1)
+			for v in pts:
+				if v.y > top - 0.12: rx = maxf(rx, Vector2(v.x - hx, v.z - hz).length())
+			var r := clampf(rx + 0.008, 0.085, 0.12)
+			cy.bottom_radius = r; cy.top_radius = r + 0.01
+			cap.position = Vector3(hx, top + 0.085 * 0.5 - 0.05, hz)
+			brim.position = Vector3(hx, top - 0.045, hz - r - 0.02)
 		police.global_transform = Transform3D(Basis(Vector3.UP, PI - 0.2), gp(5.3, -0.95, 0.0))   # facing in, just past the leaf's swing (1.1 m round the hinge at x 4.45)
 		police.visible = false
 		return

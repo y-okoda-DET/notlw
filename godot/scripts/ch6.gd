@@ -657,9 +657,7 @@ func _process(dt):
 	for hh in [hand_l, hand_r]:
 		if hh and is_instance_valid(hh):
 			var so := (hh as Node3D).get_node_or_null("sleeve_on")
-			if so:
-				var tip: Vector3 = (hh as Node3D).transform * ((so as Node3D).position + Vector3(0, 0, 0.275))
-				(so as Node3D).visible = (hh as Node3D).position.length() > 0.42 and tip.length() > 0.12
+			if so: _upper_sleeve(hh as Node3D, so as Node3D)
 	if body_sh:
 		body_sh.global_position = player.global_position; body_sh.rotation.y = player.yaw
 		body_sh.scale = Vector3(1.0, clampf(player.eye_height / 1.52, 0.5, 1.0), 1.0)
@@ -1087,13 +1085,35 @@ func _mk_arm(left: bool) -> Node3D:
 	# 試作277（ユーザー「腕、途中で消えている」、4時半の定点カメラ）: the arm's model ends 33 cm behind the wrist; reached up and
 	# out, its open end came into the picture. The sleeve goes on back, past the eye, to where her shoulder would be
 	var ext := MeshInstance3D.new(); ext.name = "sleeve_on"
-	var em := CylinderMesh.new(); em.top_radius = 0.058; em.bottom_radius = 0.068; em.height = 0.55; em.radial_segments = 20
+	# 2026-12-01（ユーザー、試作303「携帯を取るとき、戻すときに腕が円柱として表示される」、箱の場面も）: a straight 55 cm tube
+	# along the forearm's line, plain grey: a pipe out of the picture whichever way the hand went. It now runs from the
+	# sleeve's end up to her shoulder (_sleeve_tick: the upper arm), wider there, with the cloth's folds in it
+	var em := CylinderMesh.new(); em.top_radius = 0.058; em.bottom_radius = 0.074; em.height = 1.0; em.radial_segments = 24; em.rings = 6
 	em.cap_top = false; em.cap_bottom = false; ext.mesh = em
 	var xm := StandardMaterial3D.new(); xm.albedo_color = CLOTH.darkened(0.08); xm.roughness = 0.95; xm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var nz := FastNoiseLite.new(); nz.frequency = 0.035; nz.fractal_octaves = 3
+	var nt := NoiseTexture2D.new(); nt.noise = nz; nt.as_normal_map = true; nt.bump_strength = 6.0; nt.width = 256; nt.height = 256; nt.seamless = true
+	xm.normal_enabled = true; xm.normal_texture = nt; xm.normal_scale = 0.9; xm.uv1_scale = Vector3(2.0, 1.0, 1.0)
 	ext.material_override = xm; ext.layers = 2; ext.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; ext.extra_cull_margin = 0.6
 	h.add_child(ext); ext.position = Vector3(0.022, -0.032, 0.30 + 0.27); ext.rotation = Vector3(PI / 2.0, 0, 0)
 	_curl(h, 0.25)
 	return h
+
+# the upper arm's sleeve: from the forearm's open end (in the hand's frame) to her shoulder (in the eye's: a little out,
+# down and back), in the rig's space; hidden when it would pass the lens
+func _upper_sleeve(hh: Node3D, so: Node3D):
+	var sg := -1.0 if hh == hand_l else 1.0
+	var c: Vector3 = hh.transform * Vector3(0.022, -0.032, 0.30)
+	var sh := Vector3(sg * 0.19, -0.26, 0.12)
+	var d := c - sh; var ln := d.length()
+	var t := clampf(-sh.dot(d) / maxf(ln * ln, 1e-6), 0.0, 1.0)
+	var near := (sh + d * t).length()
+	so.visible = hh.visible and ln > 0.08 and near > 0.11 and hh.position.length() > 0.25
+	if not so.visible: return
+	var y := (c - sh).normalized()   # the cylinder's +Y (its narrow end) toward the cuff
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized(); var z := x.cross(y)
+	var b := Basis(x, y * ln, z)
+	so.transform = hh.transform.affine_inverse() * Transform3D(b, (c + sh) * 0.5)
 
 func _mk_hand(left: bool) -> Node3D:
 	if ResourceLoader.exists("res://props/mio_arm_l.glb") and not OS.get_cmdline_user_args().has("--boxhands"): return _mk_arm(left)
@@ -1923,7 +1943,7 @@ func _phone_ui_tick(dt: float):
 		var a: Vector3 = phone.global_transform * Vector3(0, 0, 0.073); var b: Vector3 = pack.global_position
 		var d := b - a
 		if d.length() > 0.01:
-			cable.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled(Vector3(1, d.length(), 1)), (a + b) * 0.5)
+			cable.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(1, d.length(), 1)), (a + b) * 0.5)
 
 func _nat_hips() -> Vector3:
 	var c := _nat_chest(); var h := _nat_head()
@@ -2046,16 +2066,26 @@ func _phone_plug():
 	var at := KN
 	_go(at, KNEEL_EYE, ph_spot)
 	_candle_down(gp(5.32, 2.2, 0.0))
+	# 2026-12-01（ユーザー、試作303「充電器をつなげているのがよくわからないので、スマホを手に持って、充電ケーブルをさすとかに
+	# しようか」）: it was laid on the boards by her face, the cord to the battery beside it, too small to read. She holds the
+	# phone in her right hand, the battery in her left, and pushes the cord's end into the phone's foot; its screen wakes
 	_after(1.3, func():
-		# on the boards by her face, the cord to the spare battery (Mio's)
-		for n in [phone, pack]:
-			(n as Node3D).get_parent().remove_child(n); main.add_child(n); (n as Node3D).visible = true
-		var yaw := atan2(gp(KN[0], KN[1], 0.0).x - ph_spot.x, gp(KN[0], KN[1], 0.0).z - ph_spot.z)
-		phone.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, PI), ph_spot)
-		pack.global_transform = Transform3D(Basis(Vector3.UP, yaw + 0.4), ph_spot + Vector3(0.17, 0.0, 0.11))
-		cable.visible = true
-		Sound.one(self, "lock", -16.0, ph_spot)
-		_flow_start("スマホ.待つ", func(): step = 4; _show_prompt("スマホ.開ける")))
+		hand_r.visible = true; hand_r.position = Vector3(0.22, -0.5, -0.3)
+		phone.visible = true
+		phone.get_parent().remove_child(phone); hand_r.add_child(phone); phone.transform = _held("phone"); _ang_set(hand_r, GRIPS["phone"])
+		_phone_in_hand()
+		pack.get_parent().remove_child(pack); hand_l.add_child(pack); pack.visible = true
+		pack.transform = _held("pack")
+		hand_l.position = Vector3(-0.2, -0.6, -0.3); _grip(hand_l, "pack", 0.05)
+		_hold_to(hand_l, "pack", Vector3(-0.07, -0.16, -0.25), Vector3(62, -8, 180), Vector3(0, -0.024, -0.085), 0.9)
+		_after(1.2, func():
+			# the cord's end goes into the phone's foot
+			cable.visible = true
+			_after(0.5, func():
+				Sound.one(self, "lock", -14.0)
+				ph_mode = "dead"; ph_lit = 1.0; ph_lit_want = 1.0
+				_after(1.6, func(): ph_lit_want = 0.25)
+				_flow_start("スマホ.待つ", func(): step = 4; _show_prompt("スマホ.開ける")))))
 
 func _phone_open():
 	step = 5; note_lb.text = ""
@@ -2087,6 +2117,7 @@ func _phone_tick(dt: float):
 					# the cord out: the flat battery's mark, and the paper goes back under the ink
 					cable.visible = false
 					Sound.one(self, "lock", -16.0)
+					_hand_away(hand_l, 0.7); _after(0.7, func(): pack.visible = false)
 					ph_mode = "dead"
 					_after(1.2, func(): ph_lit_want = 0.0)
 					_after(3.2, func(): ph_mode = "off"; step = 8; _show_prompt("スマホ.戻す")))
@@ -2126,8 +2157,13 @@ func _aim6() -> String:
 	if left.size() == 3: return look
 	return "まだ、%sが、そのままでした。" % "と、".join(left)
 
+var box_wait := 0.0
 func _box_tick():
-	if box_st == 0 and done6.has("tripod") and done6.has("cam") and done6.has("phone") and act == "" and mode == FREE and not _ret_busy():
+	# 2026-12-01（ユーザー、試作303「6章、全て片付けを終えても進行しない」）: the next part waited for the page (ret) and the
+	# hands to be free at one and the same moment. With the three done it now comes within a few seconds whatever is on the page
+	var three: bool = done6.has("tripod") and done6.has("cam") and done6.has("phone")
+	if box_st == 0 and three and act == "": box_wait += get_process_delta_time()
+	if box_st == 0 and three and act == "" and mode == FREE and (not _ret_busy() or box_wait > 6.0):
 		box_st = 1; _run_block("箱.合図")
 	if act == "box" and step == 1 and mode == FREE and box_talk:
 		step = 2; box_st = 3; _show_prompt("箱.戻す")
