@@ -187,9 +187,19 @@ def living(M):
         lib.smooth(o)
     # a floor lamp at the sofa's back end, short of the door (from the far corner it lit only the wall), on: the sun does not reach far past the front windows, and the room read black
     LY = 2.93
-    cyl('furn_lampbase', 3.75, LY, 0, .03, .14, M['iron'])
-    cyl('furn_lamppole', 3.75, LY, .03, 1.05, .012, M['iron'], 8)
-    cyl('furn_lampshade', 3.75, LY, 1.0, 1.22, .16, M['shade'], 20)
+    # 2026-12-01（ユーザー、試作303「この照明もまだ箱っぽいな」、0時半の居間）: a straight drum of 20 sides on a plain pole read as
+    # a can on a stick. A tapered linen shade (open top and bottom, thin rims), a weighted dish base, a harp and a finial
+    o = cyl('furn_lampbase', 3.75, LY, 0, .022, .13, M['iron'], 40); lib.smooth(o)
+    o = cyl('furn_lampfoot', 3.75, LY, .022, .05, .045, M['iron'], 24); lib.smooth(o)
+    o = cyl('furn_lamppole', 3.75, LY, .05, 1.06, .009, M['iron'], 12); lib.smooth(o)
+    bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=.19, radius2=.12, depth=.24, end_fill_type='NOTHING', location=(X(3.75), Y(LY), 1.11))
+    o = bpy.context.active_object; o.name = 'furn_lampshade'; o.data.materials.append(M['shade']); lib.smooth(o, 80)
+    for (zz, rr) in ((.99, .19), (1.23, .12)):   # the rims
+        bpy.ops.mesh.primitive_torus_add(major_radius=rr, minor_radius=.004, major_segments=48, minor_segments=6, location=(X(3.75), Y(LY), zz))
+        o = bpy.context.active_object; o.name = 'furn_lamprim'; o.data.materials.append(M['iron'])
+    o = cyl('furn_lampharp', 3.75, LY, 1.06, 1.25, .004, M['iron'], 8)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=.014, location=(X(3.75), Y(LY), 1.265))
+    o = bpy.context.active_object; o.name = 'furn_lampfinial'; o.data.materials.append(M['iron']); lib.smooth(o)
     lib.point('lamp_living', (X(3.75), Y(LY), 1.08), 130, k=2800, radius=.1)
     collide(3.6, LY - .15, 3.9, LY + .15, 0, 1.25)   # shade below the eye: at 1.5 m it filled the view in from the door
 

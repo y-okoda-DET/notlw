@@ -1635,12 +1635,14 @@ func _torch_beam(sp: SpotLight3D) -> MeshInstance3D:
 	mi.rotation.x = PI / 2; mi.position = Vector3(0, 0, -L / 2)   # its narrow end at the lens, along the spot's -Z
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	var gt := GradientTexture2D.new(); var gr := Gradient.new()
-	gr.set_color(0, Color(1, 1, 1)); gr.set_color(1, Color(0, 0, 0)); gr.add_point(0.35, Color(0.45, 0.45, 0.45))
+	# 2026-12-01（ユーザー「大河のスマホの光が黒くなっている場面がある、他の人のスマホの光も」）: the cone was opaque and
+	# near black (its gradient faded the colour, not the alpha): a black wedge on the floor. It is a pale haze now, its alpha fading
+	gr.set_color(0, Color(1, 1, 1, 1)); gr.set_color(1, Color(1, 1, 1, 0)); gr.add_point(0.35, Color(1, 1, 1, 0.45))
 	gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1); gt.width = 4; gt.height = 64
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # 加算だと刷りで白く飛び、海（暗い所）が消えた
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	m.albedo_texture = gt; m.albedo_color = Color(0.07, 0.075, 0.085)
+	m.albedo_texture = gt; m.albedo_color = Color(0.80, 0.86, 0.95, 0.10)
 	m.proximity_fade_enabled = true; m.proximity_fade_distance = 0.25
 	mi.material_override = m
 	return mi
@@ -2140,13 +2142,32 @@ func _perf(checking0: bool):
 # 太陽・月（DirectionalLight3D）は別。--allshadows で前のまま。
 var shadow_n := 4
 var _sb_t := 0.0
+# 2026-12-01（ユーザー、試作303「部屋の明るさが立つ場所によって変わる」「立ち位置で部屋の明るさが変わる。これ系のバグ、全体で
+# 洗いたい」、夕方の廊下と1時の2階の廊下。127・166・175・232・298 に続いて）: the budget below chose its lamps (which keep
+# their shadow, which go out unseen) from the eye's own place, so a step in the same hall changed the room's light. It
+# chooses from the room the eye is in: every place in a room sees the house lit the same; the light changes only through
+# a door. Rooms by the plan (blender/house4.py F1_WALLS, F2_WALLS, B1): living and dining are one (the wide opening)
+const ROOMS_1F := [[0.0, 0.0, 4.0, 8.0], [4.0, 0.0, 6.0, 8.0], [6.0, 0.0, 10.0, 3.6], [6.0, 3.6, 10.0, 8.0]]
+const ROOMS_2F := [[0.0, 0.0, 4.0, 4.2], [0.0, 4.2, 4.0, 8.0], [4.0, 0.0, 6.0, 8.0], [6.0, 0.0, 10.0, 4.2], [6.0, 4.2, 10.0, 8.0]]
+const ROOMS_B1 := [[4.0, 1.0, 10.0, 7.0]]
+func _room_anchor(e: Vector3) -> Vector3:
+	if SCENE != "house" or ARGS.has("eyebudget"): return e
+	var px := e.x + 4.8; var py := e.z + 6.3
+	var rooms: Array = ROOMS_B1 if e.y < -0.6 else (ROOMS_2F if e.y > 1.9 else ROOMS_1F)
+	var fy := -2.45 if e.y < -0.6 else (2.75 if e.y > 1.9 else 0.0)
+	for r in rooms:
+		if px >= r[0] and px <= r[2] and py >= r[1] and py <= r[3]:
+			var ax: float = 4.5 if r[0] == 4.0 and r[2] == 6.0 else (r[0] + r[2]) * 0.5   # the hall: west of the stair, not in it
+			return Vector3(ax - 4.8, fy + 1.5, (r[1] + r[3]) * 0.5 - 6.3)
+	return e
+
 func _shadow_budget(dt: float):
 	_sb_t -= dt
 	if _sb_t > 0.0 or ARGS.has("allshadows"): return
 	_sb_t = 0.25
 	var eye: Node3D = get_meta("shadow_eye") if has_meta("shadow_eye") and is_instance_valid(get_meta("shadow_eye")) else get_viewport().get_camera_3d()
 	if eye == null: return
-	var e := eye.global_position
+	var e := _room_anchor(eye.global_position)
 	var cand: Array = []
 	for l in find_children("*", "Light3D", true, false):
 		if l is DirectionalLight3D or l.has_meta("own_shadow"): continue

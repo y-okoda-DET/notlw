@@ -577,6 +577,11 @@ func _do(what: String):
 			# and Kiryu turns to him
 			main.walk_to("taiga", [[4.99, 5.91, 0.0]], func(): pass, _face([4.99, 5.91], AT0.kiryu))
 			_turn_plan("kiryu", [4.99, 5.91])
+			# 2026-12-01（ユーザー、試作303「真琴が虚空に向かって語りかけているようなアニメーションが続く。しかも腕が大河の体を突き抜け
+			# ながら」）: she stayed where she had held his arm, her talking hands going on at the place he had left, and through him
+			# as he stepped past her. She steps back out of his way, turns to him, and only stands
+			main.set_stand("makoto", "talk/idle")
+			main.walk_to("makoto", [[4.55, 5.42, 0.0]], func(): pass, _face([4.55, 5.42], [4.99, 5.91]))
 			_line_face("taiga", ph, Color(0.82, 0.88, 1.0), 1.6, 3.0)
 		"face_makoto": _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 0.9)
 		"taiga_arm":
@@ -587,7 +592,8 @@ func _do(what: String):
 			main.walk_to("makoto", [[4.66, 5.55, 0.0], [4.72, 5.82, 0.0]], _pulse_on, _face([4.72, 5.82], AT0.taiga))   # (2026-11-17 夜: his new place, a step out of the cellar door)
 		"makoto_wipe":
 			_pulse_off()
-			main.set_stand("makoto", "talk/think"); _vary("makoto", "talk/think", "talk/idle")
+			main.set_stand("makoto", "talk/think")
+			get_tree().create_timer(2.5).timeout.connect(func(): if main.stand_anim.get("makoto", "") == "talk/think": main.set_stand("makoto", "talk/idle"))
 		"taiga_down":
 			talk_with = ""
 			if dn: dn.open_key("door_cellar"); dn.open_key("door_barred")
