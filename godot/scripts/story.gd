@@ -106,7 +106,7 @@ func _ready():
 				_boards_start(); script_q.clear(); mode = FREE; _boards_take()
 				player.global_position = gp(4.26, 6.0, 0.0) + Vector3.UP * player.global_position.y
 				demo_on = true; demo_i = 0; demo_t = 0.0
-				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["use", "w_5"], ["until_free"], ["gop", 2.2, 6.5],
+				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["use", "w_5"], ["until_free"],
 					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["use", "w_4"], ["until_free"],
 					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["use", "w_0"], ["until_free"], ["wait", 3.0], ["say", "BOARDNOW DONE"], ["quit"]])
 		if "--hamnow" in OS.get_cmdline_user_args():   # stills only: straight to the hammer at the cellar window
@@ -1701,7 +1701,7 @@ static var DEMO_HOUSE := false   # the unattended playthrough came from 第1章:
 
 func _demo_fail(what: String):
 	demo_fails += 1
-	print("DEMO FAIL step %d: %s  t=%.1f" % [demo_i, what, t_now])
+	print("DEMO FAIL step %d: %s  t=%.1f (she is at plan %.2f,%.2f)" % [demo_i, what, t_now, player.global_position.x + 4.8, player.global_position.z + 6.3])
 
 # the head turns as a person's does (no jump), the feet go to (x, z)
 func _demo_face(dt: float, yaw_deg: float, pitch_deg: float, x: float, z: float, rate := 4.0):
@@ -2981,7 +2981,7 @@ func _demo_house():
 		["rup", true], ["until", "hs", 5, 120.0], ["until_free"],
 		["gop", 4.26, 5.9], ["until", "taiga_still", true, 60.0], ["until_free"], ["use", "taiga"], ["until_free"],   # 試作282: the boards from his hands first
 		# three windows: the dining room's, the kitchen's two (the dining room and kitchen are reached from the hall; the living room can be walked into past Makoto’s north side since 試作96)
-		["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["use", "w_5"], ["until_free"], ["gop", 2.2, 6.5],
+		["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["use", "w_5"], ["until_free"],
 		["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["use", "w_4"], ["until_free"],
 		["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["use", "w_0"], ["until_free"],
 		# out by the back door, down the porch stair, to the cellar's little window in Taiga's light

@@ -49,6 +49,7 @@ var miss_n := 0
 var loose_n := 0
 var fell_n := 0
 var arrived := false
+var back_to := Vector3.ZERO
 func who_at() -> bool: return arrived or who == ""
 var mat: Material
 var steel: StandardMaterial3D
@@ -87,6 +88,8 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	var sp := _partner_side()
 	W["sp"] = sp
 	var me: Vector3 = W.o + W.out * 0.95 - W.s * sp * 0.22
+	back_to = player.global_position
+	player.auto_path = []   # (the unattended run steers her by it: it would pull her back and turn her head)   # (her place before the window may be in a chair's or a table's box: she goes back here after)
 	player.global_position = Vector3(me.x, player.global_position.y, me.z)
 	player.yaw = atan2(W.out.x, W.out.z)   # looking at the wall (-out)
 	player.pitch = deg_to_rad(-42.0)
@@ -132,8 +135,12 @@ func _window(c: Vector3) -> Dictionary:
 	return best
 
 func _partner_side() -> int:
+	# the end away from where she came up to the window (they would stand in her way out), if the wall has room there
 	var need: float = W.w * 0.5 + 0.75
 	var room_hi: float = W.hi - need; var room_lo: float = -W.lo - need
+	var her: float = (player.global_position - W.o).dot(W.s)
+	var away := -1 if her > 0.0 else 1
+	if (room_hi if away > 0 else room_lo) >= 0.0: return away
 	return 1 if room_hi >= room_lo else -1
 
 # a point on the boards' plane (front face of a board at this proud) from (along, height)
@@ -536,6 +543,8 @@ func _end_window():
 	for g in gaps: _beam(g[0], g[1])
 	_hands_off()
 	player.look_enabled = true
+	player.global_position = back_to
+	print("BOARDS back to plan %.2f,%.2f" % [back_to.x + 4.8, back_to.z + 6.3])
 	if who != "": main.set_stand(who, "talk/idle", 0.3)
 	_record(gaps, cov.open)
 	print("BOARDS hand window %s done boards=%d open=%.3f gaps=%d bent=%d miss=%d loose=%d t=%.1f" % [W.key, placed.size(), cov.open, gaps.size(), bent_n, miss_n, loose_n, st.t_now])
