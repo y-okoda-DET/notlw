@@ -323,10 +323,16 @@ def _apply_pose_as_rest(rig, meshes):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 SLEEVE_SMOOTH = 12   # passes of weight smoothing over the sleeve under the shoulder (raised arms fold it)
-CUT_WEB = set(os.environ['CUT_WEB'].split(',')) if os.environ.get('CUT_WEB') is not None else {'taiga'}   # (CUT_WEB=taiga,natsuki to try) generations where the sleeve came out fused to the side of the body (free-plan Natsuki; Taiga, whose arms go up to the door)
+CUT_WEB = set(os.environ['CUT_WEB'].split(',')) if os.environ.get('CUT_WEB') is not None else {'taiga', 'natsuki_s'}   # (CUT_WEB=taiga to try without)
+# 試作304 #7（ユーザー「夏希の服の脇の部分、直す」、夕方の夏希のゾンビ歩きの見本の画）: natsuki_s's sleeve is fused to the side up
+# past the armpit line, to the back of the shoulder; the cut there starts 6 cm higher (CUT_HIGH), and the opening is left open
+# (NO_CAP): a lid joins the arm side to the body side again and stretches into the same sheet. With the arm down it is hidden generations where the sleeve came out fused to the side of the body (free-plan Natsuki; Taiga, whose arms go up to the door)
+FLAT_CAP = set(os.environ.get('FLAT_CAP', '').split(','))
+CUT_HIGH = {'natsuki_s': .06}   # the armpit line this much under the top of the arms (else .12)
+NO_CAP = {'natsuki_s'}
 ARM_CHAIN = ('clavicle', 'upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
 
-def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False):
+def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False, flat_cap=False, armpit_off=.12, no_cap=False):
     bones = set(rig.data.bones.keys())
     """Copy skin weights from the MakeHuman donor (posed to match) onto the generated mesh. Nearest-surface alone
     lets a hand hanging beside the jeans grab the thigh, so below the armpit every target vertex is first sorted
@@ -353,7 +359,7 @@ def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False):
     # below the armpit, the hanging arms are separate pieces of the surface from the torso and legs:
     # split the mesh there and take the connected pieces that sit where the donor's arms are
     DA = np.array([tuple(d[0]) for d in dv if d[2]])
-    armpit = float(np.percentile(DA[:, 2], 97)) - .12
+    armpit = float(np.percentile(DA[:, 2], 97)) - float(os.environ.get('ARMPIT_OFF', armpit_off))
     below = P[:, 2] < armpit
     adj = [[] for _ in P]
     for e in target.data.edges:
@@ -565,13 +571,35 @@ def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False):
             loops_.append(comp)
         print('cut web: open loops', sorted(len(c_) for c_ in loops_))
         rim = [e for c_ in loops_ if len(c_) < 400 for e in c_]
+        if no_cap or (flat_cap and os.environ.get('NOCAP')): rim = []
         caps = bmesh.ops.holes_fill(bm, edges=rim, sides=0)['faces']
+        if not rim:
+            caps = []
+        elif flat_cap:
+            # 試作304 #7: a flat lid across a 100-edge opening showed as a faceted plate with dark spikes. Poke each
+            # cap (a centre vertex, its weights the average of the rim's) and relax the new vertices into a soft patch
+            pk = bmesh.ops.poke(bm, faces=caps)
+            inner = [v for v in pk['verts']]
+            for _ in range(8):
+                bmesh.ops.smooth_vert(bm, verts=inner, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+            caps = pk['faces']
         caps = bmesh.ops.triangulate(bm, faces=caps)['faces']
         uvl = bm.loops.layers.uv.active
         if uvl:
+            capset = set(caps)
             for f in caps:
+                if flat_cap:
+                    # 試作304 #7: one texel for the whole cap face (the loops' own neighbours could sit in other UV
+                    # islands, and a cap then showed the jeans' blue across it)
+                    uv0 = None
+                    for l in f.loops:
+                        nb_ = [l2 for l2 in l.vert.link_loops if l2.face not in capset]
+                        if nb_: uv0 = nb_[0][uvl].uv.copy(); break
+                    if uv0 is not None:
+                        for l in f.loops: l[uvl].uv = uv0
+                    continue
                 for l in f.loops:
-                    nb_ = [l2 for l2 in l.vert.link_loops if l2.face not in caps]
+                    nb_ = [l2 for l2 in l.vert.link_loops if l2.face not in capset]
                     if nb_: l[uvl].uv = nb_[0][uvl].uv
         print('cut web: capped', len(caps), 'faces over', len(rim), 'open edges')
     bm.to_mesh(target.data); bm.free()
@@ -741,7 +769,7 @@ def make_tripo(key, label=None):
             print('thumb fit', s, 'mesh', round(b2.length * 100, 1), 'rig', round(a2.length * 100, 1), 'turned', round(math.degrees(a2.angle(b2)), 1))
         print('hand fit', s, 'mesh', round(b.length * 100, 1), 'cm rig', round(a.length * 100, 1), 'cm, turned', round(math.degrees(a.angle(b)), 1), 'deg, err', round((bone_tail(rig, f'middle_03_{s}') - tip_m).length * 100, 2), 'cm')
     _apply_pose_as_rest(rig, [donor])
-    _transfer_weights_gated(donor, body, rig, cut_web=key in CUT_WEB)
+    _transfer_weights_gated(donor, body, rig, cut_web=key in CUT_WEB, flat_cap=key in FLAT_CAP, armpit_off=CUT_HIGH.get(key, .12), no_cap=key in NO_CAP)
     add_forearm_twist(rig, body)
     hz = bone_head(rig, 'head').z; nz = bone_head(rig, 'neck_01').z
     # one rule for the whole neck, on the head mesh AND the body's collar: by height alone, so the two meshes move
