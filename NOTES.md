@@ -733,3 +733,6 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - 確かめ方：`--scene=house --time=t20 --ch2 --nocard --boardnow --boardat=8 --boardsnow`（--demo つき）で、3つの窓を自動で打って止まる。画は snap.sh に同じ引数を SARGS で渡し、`@s.hand!=null&&s.hand.phase=="nail"` のような式で撮る。
 - 窓の座標は boarding.gd WINS（house4.py F1_WALLS の外壁の窓）。板の面は壁の線から 0.107 内側（rooms2.boards）。窓の開いた所は sill 0.85〜2.10。
 - 後の章：澪の板は env の下に board_mio_* の名で入る（ch3 の隙間探し・ch5 の板探しの find_children("board_*") に乗る）。家の元の板は old_board_* に名を変えて隠す。
+
+### 長い書き出しと作業機の再起動（2026-12-01、試作310）
+- setsid nohup で切り離しても、こちらが見張る処理（run_in_background の待ち）が無いと、ターンの終わりから数分で作業機が止まり、build.sh も消える（uptime が 0 分、ログが途中で切れる）。書き出しの間は、build.sh の終わりを待つ run_in_background を必ず置き、2時間で切れたらすぐ置き直す。止まったら同じコマンドで続き（焼き込みはキャッシュ）。
