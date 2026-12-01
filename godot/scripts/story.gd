@@ -2463,6 +2463,7 @@ func _boards_start():
 
 var boards_wait := false
 var hand: Node = null   # 手の遊び②（boarding.gd）: the window she is boarding by hand
+const BOARDS_BY_HAND := true   # false: 前の板打ち（窓に Ｅ ひとつで板が付く）に戻す
 func _boards_take():
 	boards_wait = false
 	for i in range(wins.size()):
@@ -2483,8 +2484,9 @@ func _board_use(key: String):
 		return
 	var w: Dictionary = wins[int(key.substr(2))]
 	items.erase(key)
-	# 2026-12-01（決定事項 19時30分、試し）: by hand, as the title's OPTIONS has it (WINDOWS BY HAND / ONE KEY: ユーザー「現在の仕様にも戻せるように」)
-	if preload("res://scripts/title.gd").boards_by_hand():
+	# 2026-12-01（決定事項 19時30分、試し）: by hand. ユーザー 20時31分「ダメだったらすぐに前のように戻せるように」: BOARDS_BY_HAND = false
+	# (or --boards=key for a check) gives back the one-key windows; the code of both stays
+	if BOARDS_BY_HAND and not "--boards=key" in OS.get_cmdline_user_args():
 		if hand == null: hand = preload("res://scripts/boarding.gd").new(self); hand.name = "boarding"; add_child(hand)
 		hand.begin(w.c, w.boards, wins_done, func(open: float): _board_after(open))
 		return

@@ -78,7 +78,7 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	W = _window(win_c)
 	W["env"] = []
 	for b in env_boards: W.env.append(String((b as Node).name)); (b as Node3D).visible = false
-	if env_boards.size() > 0: mat = (env_boards[0] as MeshInstance3D).get_active_material(0)
+	mat = board_mat(env_boards[0].get_active_material(0) if env_boards.size() > 0 else null)
 	steel = StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.72, 0.74); steel.metallic = 0.6; steel.roughness = 0.3
 	on = true; phase = "walk"; placed = []; bd = {}; nails = []; nail_cur = {}; said = {}; scars = []
 	bent_n = 0; miss_n = 0; loose_n = 0; t = 0.0; need_release = true; arrived = false
@@ -174,9 +174,19 @@ func _piles():
 			p.nodes.append(n)
 		piles.append(p)
 
+# the house's boards are baked into its lightmap (their material came out black on a board that is not): a plain wood
+# of our own, with the house's grain if it has one
+static func board_mat(src: Material) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.5, 0.4, 0.3); m.roughness = 0.85
+	if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture:
+		m.albedo_texture = (src as BaseMaterial3D).albedo_texture; m.albedo_color = Color(0.85, 0.8, 0.75)
+		m.uv1_scale = Vector3(2.0, 0.5, 1.0)
+	return m
+
 func _board_mesh(L: float, w: float) -> MeshInstance3D:
 	var n := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(L, w, TH); n.mesh = bm
 	n.material_override = mat
+	n.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC   # (a static one that was never baked takes no light from the lightmap's probes: it stood black)
 	return n
 
 # ---------------------------------------------------------------- per frame (story.gd _process)
@@ -252,7 +262,11 @@ func _look_at(p: Vector2, secs: float):
 	var cam: Camera3D = player.get_node("Head/Camera")
 	var to: Vector3 = _at(p) - cam.global_position
 	var want := atan2(to.y, Vector2(to.x, to.z).length())
-	create_tween().tween_property(player, "pitch", want, secs).set_trans(Tween.TRANS_SINE)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(player, "pitch", want, secs).set_trans(Tween.TRANS_SINE)
+	# and back round to the window (she turned to the boards at her feet)
+	var yw: float = atan2(W.out.x, W.out.z)
+	tw.tween_property(player, "yaw", player.yaw + wrapf(yw - player.yaw, -PI, PI), secs).set_trans(Tween.TRANS_SINE)
 
 # how far the board sits off the wall: on top of any of hers it overlaps (they lap like the house's own)
 func _proud_for(b: Dictionary) -> float:
@@ -274,10 +288,13 @@ func _place_pose():
 	var n: MeshInstance3D = bd.node
 	if t - float(bd.t0) < 0.47: return   # (the lift from the floor runs its tween first)
 	n.global_transform = _board_tf(bd)
-	# her eye follows the board up and down
+	_eye_to(Vector2(bd.s, bd.h))   # her eye follows the board
+
+func _eye_to(p: Vector2):
 	var cam: Camera3D = player.get_node("Head/Camera")
-	var to: Vector3 = _at(Vector2(bd.s, bd.h)) - cam.global_position
-	player.pitch = lerpf(player.pitch, atan2(to.y, Vector2(to.x, to.z).length()), 0.15)
+	var to: Vector3 = _at(p) - cam.global_position
+	player.pitch = lerpf(player.pitch, atan2(to.y, Vector2(to.x, to.z).length()), 0.08)
+	player.yaw = lerp_angle(player.yaw, atan2(-to.x, -to.z), 0.08)
 
 func input(e: InputEvent) -> bool:
 	if not on: return false
@@ -344,6 +361,7 @@ func _nail_tick(dt: float, held: bool):
 	if nail_cur.is_empty(): return
 	if float(nail_cur.sunk) <= 0.0: nail_cur.p = aim   # not in yet: the nail goes where she puts it
 	_nail_pose(nail_cur)
+	_eye_to(Vector2(bd.s, bd.h).lerp(aim, 0.45))   # (all the way to the end turned her head 45° along the wall)
 	match swing:
 		"ready":
 			ang = move_toward(ang, 14.0, dt * 60.0)
@@ -535,6 +553,7 @@ func _end_window():
 	if not on: return
 	on = false; phase = ""
 	if is_instance_valid(st.ham): st.ham.queue_free()
+	if is_instance_valid(torch): torch.queue_free()   # (they pick their phone up again)
 	for p in piles:
 		for n in p.nodes: if is_instance_valid(n): n.queue_free()
 	piles = []
@@ -591,6 +610,16 @@ func _light():
 	var c: Vector3 = W.o + Vector3.UP * 1.5
 	bolt.look_at_from_position(c - W.out * 2.2 + Vector3.UP * 1.2, c + W.out * 2.0 - Vector3.UP * 0.9, Vector3.UP)
 	flash_t = 2.5
+	# the partner's phone, set on the sill beside them, its torch on the window (原案の試作98：照らしている): without it the
+	# boards were black (only the lightmap lights the room at 20:00, and her boards are not in it)
+	if is_instance_valid(torch): torch.queue_free()
+	torch = SpotLight3D.new(); torch.light_color = Color(0.86, 0.9, 1.0); torch.light_energy = 2.2
+	torch.spot_range = 3.5; torch.spot_angle = 50.0; torch.spot_attenuation = 1.2; torch.shadow_enabled = true; torch.light_volumetric_fog_energy = 0.0
+	add_child(torch)
+	var tp: Vector3 = W.o + W.s * float(W.sp) * (W.w * 0.5 + 0.45) + W.out * 0.55 + Vector3.UP * 1.15
+	torch.look_at_from_position(tp, W.o + Vector3.UP * 1.45 - W.s * float(W.sp) * 0.15, Vector3.UP)
+
+var torch: SpotLight3D
 
 func _light_tick(dt: float):
 	if not is_instance_valid(bolt) and beams.is_empty(): return
@@ -673,8 +702,8 @@ static func apply(m: Node):
 	var holder := Node3D.new(); holder.name = "mio_boards"; root.add_child(holder)
 	var bmat: Material = null
 	for mi in root.find_children("board_*", "MeshInstance3D", true, false):
-		bmat = (mi as MeshInstance3D).get_active_material(0)
-		if bmat: break
+		bmat = board_mat((mi as MeshInstance3D).get_active_material(0))
+		break
 	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.72, 0.74); steel.metallic = 0.6; steel.roughness = 0.3
 	var dent := StandardMaterial3D.new(); dent.albedo_color = Color(0.16, 0.11, 0.07, 0.85); dent.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for rec in all:
@@ -683,7 +712,7 @@ static func apply(m: Node):
 			if e: e.visible = false; e.name = "old_" + String(nm)   # (not board_* any more: the finders take hers)
 		var i := 0
 		for b in rec.boards:
-			var n := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(float(b.len), float(b.w), TH); n.mesh = bm; n.material_override = bmat
+			var n := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(float(b.len), float(b.w), TH); n.mesh = bm; n.material_override = bmat; n.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 			n.name = "board_mio_%s_%d" % [String(rec.key).replace(".", "_"), i]; i += 1
 			holder.add_child(n); n.global_transform = b.tf
 			if b.loose: n.set_meta("loose", true)
