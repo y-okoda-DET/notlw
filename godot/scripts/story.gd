@@ -401,7 +401,31 @@ func _page():
 # one line: kind "say" (said in the hall: centred), "testimony" (her answer, months later: top left), "note" (the
 # bracketed stage note), "choose" (what she could say). Typed in by _type() so a centred line does not slide as it grows.
 const SAY_SIZE := 32.0   # ユーザー 2026-11-11: 32 is the default (46 and 42 were too loud for the picture)
+# 試作304（#1「必要じゃないト書きはとりたい。入れなければいけない音も入れたい」）: a bracketed note that only says what is heard
+# or done（（ノックの音）（間）（閂の音））is no longer printed: the sound says it. If nothing played its sound around it, the
+# note plays it (NOTE_SFX). Notes with words after the bracket（（声）……ねえ。）and the ［Ｅ …］ prompts stay
+const NOTE_SFX := [["ノック", "knock", -4.0], ["うめき", "ch3_moan", -10.0], ["閂", "ch3_bar", -6.0], ["鍵の音", "lock", -8.0],
+	["扉の閉まる", "door_close", -8.0], ["叩きつけ", "shutter_slam", -4.0], ["咳", "ch3_cough", -8.0], ["足音", "ch3_steps", -10.0],
+	["サイレン", "siren_far", -14.0], ["車のドア", "car_door", -14.0], ["倒れ", "ch3_thud", -4.0], ["ずれ", "ch3_thud", -6.0],
+	["鈍い音", "ch3_thud", -4.0], ["裂ける", "tape_rip", -6.0], ["止まる", "generator_stop", -8.0], ["カチッ", "tape_clunk", -6.0],
+	["滑る", "c7_slip", -8.0], ["笑い声", "c7_laugh", -12.0], ["肩で押す", "ch3_rattle", -6.0]]
+static func note_hidden(text: String) -> bool:
+	var t := text.strip_edges()
+	return t.begins_with("（") and t.ends_with("）") and t.count("（") == 1 and not "--allnotes" in OS.get_cmdline_user_args()
+func _note_sound(text: String):
+	for e in NOTE_SFX:
+		if not text.contains(String(e[0])): continue
+		var nm: String = e[1]
+		get_tree().create_timer(1.5).timeout.connect(func():
+			var SN = preload("res://scripts/sound.gd")
+			if Time.get_ticks_msec() - int(SN.last_at.get(nm, -100000)) > 4500: SN.one(self, nm, float(e[2]), null))
+		return
 func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Array:
+	if kind == "note" and note_hidden(text):
+		_note_sound(text)
+		var orow := HBoxContainer.new(); var olb := _label(size); olb.text = text; orow.add_child(olb)
+		orow.queue_free()   # (never shown: the callers get a row that is gone, as a pushed-out line is)
+		return [orow, olb]
 	var tes := kind == "testimony"
 	if not tes and kind != "choose": _choice_unplace()
 	var box: VBoxContainer = tes_box if tes else lines_box
@@ -650,6 +674,7 @@ class Look extends SkeletonModifier3D:
 	var max_yaw := 0.56
 	var yaw_now := 0.0
 	var max_pitch := 0.0          # 試作291: >0 also tips the chain up/down to the eye (off by default; 4時 Makoto on the cellar stair)
+	var lift := 0.0               # 試作304（#10）: the head raised this much more (rad) over the clip, eased in and out with w
 	var bones: Array = []
 	var props: Array = []          # [node, where it stands]: what she holds turns with her
 	var carry := -1
@@ -694,11 +719,11 @@ class Look extends SkeletonModifier3D:
 				var r := Transform3D(Basis(Vector3.UP, yaw * e * pair[1]), Vector3.ZERO)
 				for pr in props: (pr[0] as Node3D).global_transform = Transform3D.IDENTITY.translated(piv) * r * Transform3D.IDENTITY.translated(-piv) * pr[1]
 			sk.set_bone_global_pose(pair[0], Transform3D(Basis(up_sk, yaw * e * pair[1]) * p.basis, p.origin))
-		if max_pitch > 0.0:
+		if max_pitch > 0.0 or lift > 0.0:
 			var t3 := target - (sk.global_transform * sk.get_bone_global_pose(head)).origin
 			var th := Vector3(t3.x, 0.0, t3.z)
 			if th.length() > 0.05:
-				var pit := clampf(atan2(t3.y, th.length()), -max_pitch, max_pitch)
+				var pit := clampf(atan2(t3.y, th.length()), -max_pitch, max_pitch) + lift
 				var ax := (sk.global_basis.inverse() * th.normalized().cross(Vector3.UP)).normalized()
 				for pair in bones:
 					if pair[0] < 0 or pair[1] <= 0.0 or pair[0] == carry: continue
@@ -717,7 +742,11 @@ func _lookers():
 		if k == "makoto":
 			# one spine bone: the reflector turns about it exactly. 2026-11-18（試作166 の感想「真琴の顔が動きでゆがむ」）: half of a
 			# 60° turn in neck_01 alone twisted the skin of her jaw and face; the head takes its share as the others' does
-			lm.chain = [["spine_03", 0.4], ["neck_01", 0.25], ["head", 0.35]]; lm.max_yaw = 1.05
+			lm.chain = [["spine_03", 0.4], ["neck_01", 0.25], ["head", 0.35]]; lm.max_yaw = 0.6   # 試作304（#15「真琴の頭が動きとともに歪む」）: 60° wrung her hair and jaw; a third less
+		elif k == "taiga" or k == "kiryu":
+			# 試作304（#14「ここ、首がちょっと変？」、23時の扉の大河）: the turn to Mio was all in his neck and head; the chest takes
+			# a share, as a man turning to look over his shoulder does
+			lm.chain = [["spine_02", 0.15], ["spine_03", 0.25], ["neck_01", 0.25], ["head", 0.35]]; lm.max_yaw = 0.5
 		sk.add_child(lm)
 		var fwd := (sk.global_basis * Vector3(0, 0, 1)); fwd.y = 0.0
 		lm.setup(fwd.normalized())
@@ -745,6 +774,12 @@ func _update_looks():
 		# turn their heads to it (the set where it stands or in her hands)
 		if radio_on and is_instance_valid(radio) and lm.want < 0.5:
 			lm.target = radio.global_position; lm.want = 0.9
+		# 試作304（#10「夏希がしゃべるときずっとスマホ見てるの不自然。台詞のタイミングで顔を上げる」）: on her own lines she
+		# lifts her eyes from the phone to the one she talks to (Mio's eye), and goes back to it after
+		if k == "natsuki":
+			var speaking: bool = mode == TALK and WHO_KEY.get(String(cur.get("who", "")), "") == "natsuki"
+			lm.lift = 0.42 if ch2 else 0.0   # (kept while w eases out, so the head comes down smoothly; 20時 only, where she reads her phone)
+			if speaking and lm.want < 0.5: lm.target = eye; lm.want = 1.0
 
 # ================================================================ where the camera would rest
 func _rest_for(eye: Vector3, dir: Vector3) -> Dictionary:
@@ -1049,10 +1084,12 @@ func _next():
 		var d := String(cur.do)   # (_do may start another block and replace cur: 試作277 の通しで silence_nail・silence)
 		# 試作282（ユーザー「「ゾンビなんていない」の台詞、ここもっと立たせたい」）: ＞hush clears the foot, holds a silence,
 		# and the next line comes alone, a size larger, and stays
+		# 試作304（#25「文字大きくするのは露骨すぎるから避けたい。間で効かせたい」）: the same size as every line; the silence
+		# before it is longer instead, and it stays alone as before
 		if d == "hush":
 			_clear_page(); named.clear(); last_who = ""; hush_next = true
 			nod_hold = true
-			get_tree().create_timer(2.2).timeout.connect(func():
+			get_tree().create_timer(3.4).timeout.connect(func():
 				nod_hold = false
 				if mode != END: _next())
 			return
@@ -1083,7 +1120,7 @@ func _next():
 		return
 	cur["who_key"] = WHO_KEY.get(cur.who, "")
 	if ch2 and cur.who_key != "": talk_with = cur.who_key
-	var r2 = _line_row(cur.who, "", SAY_SIZE * (1.22 if hush_next else 1.0), "testimony" if cur.get("testimony", false) else "say")
+	var r2 = _line_row(cur.who, "", SAY_SIZE, "testimony" if cur.get("testimony", false) else "say")
 	cur_lb = r2[1]
 	if hush_next: hush_next = false; cur["hush"] = true   # it stays a while alone (_talk_tick)
 
@@ -1220,11 +1257,13 @@ func _enter_tree():
 		if a.begins_with("--shotat="): shot_at = float(a.substr(9))
 		if a.begins_with("--faceshot="): shot_out = a.substr(11)
 	var shot_cam := []   # check stills: --shotcam=x,z,yaw,pitch puts the camera (the player) there for the last second before --shotat
+	var shot_lead := 1.0   # (--shotlead=<s>: that many seconds before instead, for a run of contact frames)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shotcam="): shot_cam = Array(a.substr(10).split(",")).map(func(x): return float(x))
+		if a.begins_with("--shotlead="): shot_lead = float(a.substr(11))
 	if shot_at > 0.0 and shot_out != "":
 		get_tree().process_frame.connect(func():
-			if shot_cam.size() == 4 and shot_at > 0.0 and t_now >= shot_at - 1.0:
+			if shot_cam.size() == 4 and shot_at > 0.0 and t_now >= shot_at - shot_lead:
 				player.global_position = Vector3(shot_cam[0], player.global_position.y, shot_cam[1])
 				player.yaw = deg_to_rad(shot_cam[2]); player.pitch = deg_to_rad(shot_cam[3]); player.move_enabled = false
 			if shot_at > 0.0 and t_now >= shot_at: shot_at = -1.0; _save_shot(shot_out))
@@ -2439,7 +2478,7 @@ func _board_use(key: String):
 	_start(k)
 
 # ---------------------------------------------------------------- 手の遊び①：地下の小窓の板打ち（決定事項 2026-11-23 7時33分）
-# 試作281（ユーザー「何をすればいいのか混乱した。手と金槌の絵が実際に打っているように見えない。カメラ設置シーンみたいな感じで
+# 試作281（ユーザー「何をすればいいのか混乱した。手とかなづちの絵が実際に打っているように見えない。カメラ設置シーンみたいな感じで
 # ちょっと別の絵になってもいい。ベストなやり方を」）: a cut to the board from beside it, lit by Taiga's phone held over it. Her
 # right hand and the hammer in it come in from the right. Ｅ held draws the hammer back; let go, it comes down on the nail.
 # Drawn back well (a breath), the nail goes a third in; let go at once, it only taps; held too long, the arm shakes and the
@@ -2603,7 +2642,7 @@ func _ham_hand():
 	var elbow := hand_at + fore * 0.27
 	ham.set_meta("elbow", elbow)
 	var grip := Node3D.new(); ham.add_child(grip)
-	# 試作281（ユーザー「板打ちの金槌が箱の組み合わせに見える」）: a claw hammer, not a bar on a stick: an oval wooden handle that
+	# 試作281（ユーザー「板打ちのかなづちが箱の組み合わせに見える」）: a claw hammer, not a bar on a stick: an oval wooden handle that
 	# flares to a knob at her fist; on its top a round striking face toward the wall, a waisted neck through the eye, and the
 	# claw's two prongs curving down away from the wall (the same place and reach as the bar it was, so the blow lands the same)
 	# the handle: oval in section (deeper along the head than across), a swell for the fist, thinner in the shank, a flared foot
@@ -2651,7 +2690,7 @@ func _ham_hand():
 		# 試作281（ユーザー「金づち、手が棒の部分を握ってない」）: the arm came with its wrist on the handle's line and the fist 7 cm off
 		# it. Turn the arm so the fist's knuckle line runs along the handle, and set it so the handle passes through the curled fingers
 		_ham_fit_fist(arm, grip, Vector3(0, -0.205, 0.035))
-	# 試作282（ユーザー「釘に金槌がヒットしてない。当てて、釘が入り込んでいくようにする」）: the pivot put the grip's origin (the
+	# 試作282（ユーザー「釘にかなづちがヒットしてない。当てて、釘が入り込んでいくようにする」）: the pivot put the grip's origin (the
 	# handle's top) on the nail's head, so the face came down 3.5 cm above it and 3.7 cm into the board. Now the face's
 	# middle (0, hy, -0.0368) is what lands on the head
 	ham.set_meta("face", Vector3(0.0, hy, -0.0368))
@@ -2733,7 +2772,7 @@ func _ham_pose():
 	if ham_st == "raise" and ham_hold > HAM_GOOD[1]: shake = minf(1.0, (ham_hold - HAM_GOOD[1]) * 1.4)
 	var wob := Vector3(sin(ham_t * 41.0), sin(ham_t * 33.0 + 1.0), 0.0) * 0.006 * shake
 	var fc: Vector3 = ham.get_meta("face", Vector3.ZERO)
-	# 2026-11-28（試作298の感想18「釘の頭と金槌が当たってない」）: the grip is set back by -elbow - fc, so the face sits at the
+	# 2026-11-28（試作298の感想18「釘の頭とかなづちが当たってない」）: the grip is set back by -elbow - fc, so the face sits at the
 	# pivot's -elbow; the pivot went at nail_head + elbow + fc, and the face landed fc off the head (3.5 cm up, 3.7 cm into the
 	# board: HAMDBG). The pivot (her elbow) at nail_head + elbow puts the face's middle on the head
 	var piv := nail_head + b * (elbow + (fc if "--hamold" in OS.get_cmdline_user_args() else Vector3.ZERO)) + wob

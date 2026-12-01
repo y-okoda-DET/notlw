@@ -111,6 +111,8 @@ func _ready():
 		if a == "--minicam": ARGS["minicam"] = true    # check stills: 澪の小さなカメラ, the old boxes and the new model side by side
 		if a.begins_with("--refl="): ARGS["refl"] = a.substr(7)   # 試作125: the reflector bounce scale (check shots)
 		if a == "--stairold": ARGS["stairold"] = true   # 試作176: the stair pace as before (to compare)
+		if a.begins_with("--beam="): ARGS["beam"] = a.substr(7)   # 試作304: the phone beam's haze (0.04)
+		if a == "--stairline": ARGS["stairline"] = true   # 試作304: the stair ways straight from landing to floor, as before (to compare)
 		if a == "--leak": ARGS["leak"] = true   # 試作125: the lamps past the shadow budget light through walls as before (to compare)
 		if a == "--sbdbg": ARGS["sbdbg"] = true
 		if a == "--duskleak": ARGS["duskleak"] = true   # 試作175 A3: at dusk a lamp past the shadow budget lights where the eye sees it, as before (to compare)
@@ -1634,16 +1636,36 @@ func _torch_beam(sp: SpotLight3D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.name = "beam"; mi.mesh = cm
 	mi.rotation.x = PI / 2; mi.position = Vector3(0, 0, -L / 2)   # its narrow end at the lens, along the spot's -Z
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	var gt := GradientTexture2D.new(); var gr := Gradient.new()
-	gr.set_color(0, Color(1, 1, 1)); gr.set_color(1, Color(0, 0, 0)); gr.add_point(0.35, Color(0.45, 0.45, 0.45))
-	gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1); gt.width = 4; gt.height = 64
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # 加算だと刷りで白く飛び、海（暗い所）が消えた
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	m.albedo_texture = gt; m.albedo_color = Color(0.07, 0.075, 0.085)
-	m.proximity_fade_enabled = true; m.proximity_fade_distance = 0.25
+	# 2026-12-01（ユーザー「大河のスマホの光が黒くなっている場面がある、他の人のスマホの光も」）: the cone was opaque and
+	# near black (its gradient faded the colour, not the alpha): a black wedge on the floor. Made a pale haze (試作304), it
+	# showed as a flat white wedge with hard edges in the print. The haze now thins toward the cone's edge as seen (the side
+	# turned away from the eye: |N·V|) and along its length, so the beam has no outline
+	var m := ShaderMaterial.new(); m.shader = _beam_shader()
+	m.set_shader_parameter("tint", Color(0.80, 0.86, 0.95)); m.set_shader_parameter("strength", float(ARGS.get("beam", "0.04")))
 	mi.material_override = m
 	return mi
+
+var _beam_sh: Shader = null
+func _beam_shader() -> Shader:
+	if _beam_sh: return _beam_sh
+	_beam_sh = Shader.new()
+	_beam_sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+uniform vec3 tint;
+uniform float strength = 0.1;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+void fragment() {
+	float along = clamp(UV.y, 0.0, 1.0);                 // 0 at the lens, 1 at the far end
+	float fall = (1.0 - along) * (1.0 - along);
+	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 3.0);
+	float d = texture(depth_tex, SCREEN_UV).r;
+	vec4 wp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
+	float near = clamp((VERTEX.z - wp.z / wp.w) / 0.25, 0.0, 1.0);   // fades where it meets a wall or the floor
+	ALBEDO = tint;
+	ALPHA = strength * fall * edge * near;
+}
+"""
+	return _beam_sh
 
 func _aim_torches():
 	for e in torches:
@@ -1798,6 +1820,30 @@ func carry_boards(k: String, on: bool):
 	cm.active = on
 	if not on: ap.play(stand_of(k), 0.5)
 
+# 2026-12-01（ユーザー、試作303 #24「階段を降りるモーションがまたおかしくなってる」、3時半）: the ways up and down the stair
+# (ch3, ch5, ch8) ran straight from the landing (plan y 5.7) to the hall floor (y 2.45-2.55), a line 13-17 cm under the
+# treads (house4 stairs_up: 13 steps, plan y 2.6-5.6, 0-2.75 m): the feet sank into the steps and she went down crouched.
+# A leg of a way that crosses the stair now goes by the treads' middles (the first and the last tread's centre)
+const TREAD_LO := [2.6 + 3.0 / 26.0, 2.75 / 13.0]
+const TREAD_HI := [5.6 - 3.0 / 26.0, 2.75]
+func _on_treads(plan_pts: Array) -> Array:
+	if ARGS.has("stairline"): return plan_pts
+	var out := []
+	for i in plan_pts.size():
+		var b: Array = plan_pts[i]
+		if i > 0:
+			var a: Array = plan_pts[i - 1]
+			var za := float(a[2]) if a.size() > 2 else 0.0
+			var zb := float(b[2]) if b.size() > 2 else 0.0
+			var on_x: bool = a[0] > 5.05 and a[0] < 6.0 and b[0] > 5.05 and b[0] < 6.0
+			if on_x and absf(za - zb) > 2.5:
+				var lo := [lerpf(a[0], b[0], 0.5), TREAD_LO[0], TREAD_LO[1]]
+				var hi := [lerpf(a[0], b[0], 0.5), TREAD_HI[0], TREAD_HI[1]]
+				if za < zb: out.append(lo); out.append(hi)
+				else: out.append(hi); out.append(lo)
+		out.append(b)
+	return out
+
 func walk_to(k: String, plan_pts: Array, done := Callable(), end_yaw = null):
 	if not S.has(k + "_node"): return
 	var ap: AnimationPlayer = S[k + "_node"].find_children("*", "AnimationPlayer", true, false)[0]
@@ -1806,7 +1852,7 @@ func walk_to(k: String, plan_pts: Array, done := Callable(), end_yaw = null):
 		if done.is_valid(): done.call()
 		return
 	var pts := []
-	for q in plan_pts: pts.append(b2g([q[0] - 4.8, 6.3 - q[1], q[2]]))
+	for q in _on_treads(plan_pts): pts.append(b2g([q[0] - 4.8, 6.3 - q[1], q[2]]))
 	walkers[k] = {"pts": pts, "i": 0, "mode": "", "done": done, "ap": ap, "yaw": end_yaw}
 
 func _walk_tick(dt: float):
@@ -2140,13 +2186,32 @@ func _perf(checking0: bool):
 # 太陽・月（DirectionalLight3D）は別。--allshadows で前のまま。
 var shadow_n := 4
 var _sb_t := 0.0
+# 2026-12-01（ユーザー、試作303「部屋の明るさが立つ場所によって変わる」「立ち位置で部屋の明るさが変わる。これ系のバグ、全体で
+# 洗いたい」、夕方の廊下と1時の2階の廊下。127・166・175・232・298 に続いて）: the budget below chose its lamps (which keep
+# their shadow, which go out unseen) from the eye's own place, so a step in the same hall changed the room's light. It
+# chooses from the room the eye is in: every place in a room sees the house lit the same; the light changes only through
+# a door. Rooms by the plan (blender/house4.py F1_WALLS, F2_WALLS, B1): living and dining are one (the wide opening)
+const ROOMS_1F := [[0.0, 0.0, 4.0, 8.0], [4.0, 0.0, 6.0, 8.0], [6.0, 0.0, 10.0, 3.6], [6.0, 3.6, 10.0, 8.0]]
+const ROOMS_2F := [[0.0, 0.0, 4.0, 4.2], [0.0, 4.2, 4.0, 8.0], [4.0, 0.0, 6.0, 8.0], [6.0, 0.0, 10.0, 4.2], [6.0, 4.2, 10.0, 8.0]]
+const ROOMS_B1 := [[4.0, 1.0, 10.0, 7.0]]
+func _room_anchor(e: Vector3) -> Vector3:
+	if SCENE != "house" or ARGS.has("eyebudget"): return e
+	var px := e.x + 4.8; var py := e.z + 6.3
+	var rooms: Array = ROOMS_B1 if e.y < -0.6 else (ROOMS_2F if e.y > 1.9 else ROOMS_1F)
+	var fy := -2.45 if e.y < -0.6 else (2.75 if e.y > 1.9 else 0.0)
+	for r in rooms:
+		if px >= r[0] and px <= r[2] and py >= r[1] and py <= r[3]:
+			var ax: float = 4.5 if r[0] == 4.0 and r[2] == 6.0 else (r[0] + r[2]) * 0.5   # the hall: west of the stair, not in it
+			return Vector3(ax - 4.8, fy + 1.5, (r[1] + r[3]) * 0.5 - 6.3)
+	return e
+
 func _shadow_budget(dt: float):
 	_sb_t -= dt
 	if _sb_t > 0.0 or ARGS.has("allshadows"): return
 	_sb_t = 0.25
 	var eye: Node3D = get_meta("shadow_eye") if has_meta("shadow_eye") and is_instance_valid(get_meta("shadow_eye")) else get_viewport().get_camera_3d()
 	if eye == null: return
-	var e := eye.global_position
+	var e := _room_anchor(eye.global_position)
 	var cand: Array = []
 	for l in find_children("*", "Light3D", true, false):
 		if l is DirectionalLight3D or l.has_meta("own_shadow"): continue

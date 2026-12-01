@@ -195,12 +195,15 @@ def stairs_up(M, z_bottom, z_top):
     # 2026-11-29（ユーザー、試作300 #3「階段の手すり、切れ目なくす」、序章）: the rail's foot stopped about 12 cm short of the newel
     # (its centre half a run up, its length the stringer's), a gap of air between the rail and the cap. The top stays where it
     # was; the foot now runs on down into the newel's middle
-    yc0 = (y0 + y1) / 2 + run / 2; y_hi = yc0 + (L / 2 + .05) * math.cos(ang); y_lo = y0 - .05
+    # 2026-12-01（ユーザー、試作303「親柱を手すりが突き抜けている。直す」、4時半に2階から）: with the post the rail's own width, the
+    # rail run on into the post's middle and its end showed through the far face. It stops at the post's near face (the post
+    # stands at plan y0 - .05, 3 cm each way)
+    yc0 = (y0 + y1) / 2 + run / 2; y_hi = yc0 + (L / 2 + .05) * math.cos(ang); y_lo = y0 - .05 + .03
     yc = (y_hi + y_lo) / 2; hl = (y_hi - y_lo) / 2 / math.cos(ang)
     hr = prim('cube', 'handrail', loc=(X(x0), Y(yc), z_rail(yc)), rot=(-ang, 0, 0), scale=(.03, hl, .025), mat=M['door']); lib.uv_box(hr, 1.0)
     # 試作125 (ユーザー「カメラで覗くと、手すりを突き抜ける白い棒がまだ残ってる」): the newel stood 1.145 m, 37 cm over the
     # rail's foot, a white post through the rail in the camera. It ends at the rail now, its cap just over the rail's foot
-    zn = z_rail(y0 - .05) + .03 - z_bottom
+    zn = z_rail(y0 - .05 + .03) + .03 - z_bottom
     # 2026-11-29 18時（ユーザー「親柱、手すりの太さに合わせる」）: the post 10 cm square under a 6 cm rail read as another thing.
     # The post is the rail's width (6 cm), its cap a little over it
     prim('cube', 'newel', loc=(X(x0), Y(y0) + .05, z_bottom + zn / 2), scale=(.03, .03, zn / 2), mat=M['trim'])

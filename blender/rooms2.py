@@ -791,13 +791,16 @@ def boards(M):
             z = s0
             off = fixed + (-outer) * (.06 + .035 + .012)
             while z < s1:
-                bw = rng.uniform(.12, .21); gap = rng.choice((.0, .01, .02, .035, .05))
-                z1 = min(s1 + .02, z + bw); tilt = rng.uniform(-.035, .035)
+                # 試作304（#17「隙間がまだまだあって、テープを貼る意味がわからない」）: gaps up to 5 cm and a 2° tilt read as a
+                # window left half open. The boards now butt (a hairline here and there, where the lightning still shows)
+                bw = rng.uniform(.12, .21); gap = rng.choice((.0, .0, .003, .006, .01)) - .004
+                z1 = min(s1 + .02, z + bw); tilt = rng.uniform(-.012, .012)
                 a0, b0 = a - rng.uniform(.06, .14), b + rng.uniform(.06, .14)
                 if ax == 'X' and fixed == 0 and b < 4:   # 試作97: the living room's front wall: the deer head hangs at x 2.1
                     # between its two windows; the boards stop at the casing on its side (ユーザー「鹿の剥製にかからないように」)
                     if b <= DEER_X: b0 = min(b0, b + .03)
                     if a >= DEER_X: a0 = max(a0, a - .03)
+                off = fixed + (-outer) * (.06 + .035 + .012 + (.005 if n % 2 else 0.0))   # (every other one a little proud: they overlap)
                 if ax == 'X':
                     o = prim('cube', f'board_{n}', loc=((X(a0) + X(b0)) / 2, Y(off), (z + z1) / 2), rot=(0, tilt, 0), scale=((b0 - a0) / 2, .011, (z1 - z) / 2), mat=M['board'])
                 else:

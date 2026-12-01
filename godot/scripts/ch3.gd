@@ -415,7 +415,7 @@ func _candle_tick(dt: float):
 	for rc in candle_hands: rc.w = move_toward(rc.w, 1.0 if (candle and candle.visible) else 0.0, dt * 3.0)
 	if candle == null or not candle.visible: return
 	var r := _rig("makoto")
-	candle.global_position = r.global_transform * Vector3(0.0, 1.0, 0.30)
+	candle.global_position = r.global_transform * Vector3(0.0, 0.88, 0.27)   # 試作304（#22「ロウソクの皿を掌で支える」）: lower, before her chest, not at her chin
 	if candle_hands.is_empty() and main.S.has("makoto_node"):
 		var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
 		for sd in ["r", "l"]:
@@ -427,9 +427,11 @@ func _candle_tick(dt: float):
 		var b := r.global_basis
 		# 2026-11-28（ユーザー試作298 #26「真琴の右手は下からお皿を支えて」）: the wrist below the saucer's near edge, the palm up
 		# under it (reach.gd palm_up); it held the saucer's rim from the side
-		candle_hands[0].offset = b * Vector3(-0.01, -0.055, -0.07)   # right: under the saucer, the near side
+		# 試作304（#22「ロウソクの皿を掌で支える」）: the hand flat under it (flat_dir), the wrist a palm's length back
+		candle_hands[0].offset = b * Vector3(-0.01, -0.04, _arg_f("--wristback=", -0.075))   # right: under the saucer, the near side
+		candle_hands[0].flat_dir = b * Vector3(0.15, 0.0, 1.0)
 		candle_hands[0].palm_up = not "--nopalmup" in OS.get_cmdline_user_args()
-		candle_hands[0].palm_sign = _arg_f("--palmsign=", 1.0)
+		candle_hands[0].palm_sign = _arg_f("--palmsign=", -1.0)   # (flat_dir: checked on a still, 試作304)
 		candle_hands[1].offset = b * Vector3(0.06, 0.03, -0.02)     # left: cupped at its side
 		candle_hands[0].pole = b * Vector3(-1.0, -1.0, -0.3); candle_hands[1].pole = b * Vector3(1.0, -1.0, -0.3)
 	# 試作127（ユーザー「ろうそくの炎が傾くってのは目に見えない＆重くなる原因になるのではないかと懸念」）: no lean to the
@@ -577,6 +579,11 @@ func _do(what: String):
 			# and Kiryu turns to him
 			main.walk_to("taiga", [[4.99, 5.91, 0.0]], func(): pass, _face([4.99, 5.91], AT0.kiryu))
 			_turn_plan("kiryu", [4.99, 5.91])
+			# 2026-12-01（ユーザー、試作303「真琴が虚空に向かって語りかけているようなアニメーションが続く。しかも腕が大河の体を突き抜け
+			# ながら」）: she stayed where she had held his arm, her talking hands going on at the place he had left, and through him
+			# as he stepped past her. She steps back out of his way, turns to him, and only stands
+			main.set_stand("makoto", "talk/idle")
+			main.walk_to("makoto", [[4.55, 5.42, 0.0]], func(): pass, _face([4.55, 5.42], [4.99, 5.91]))
 			_line_face("taiga", ph, Color(0.82, 0.88, 1.0), 1.6, 3.0)
 		"face_makoto": _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 0.9)
 		"taiga_arm":
@@ -587,7 +594,8 @@ func _do(what: String):
 			main.walk_to("makoto", [[4.66, 5.55, 0.0], [4.72, 5.82, 0.0]], _pulse_on, _face([4.72, 5.82], AT0.taiga))   # (2026-11-17 夜: his new place, a step out of the cellar door)
 		"makoto_wipe":
 			_pulse_off()
-			main.set_stand("makoto", "talk/think"); _vary("makoto", "talk/think", "talk/idle")
+			main.set_stand("makoto", "talk/think")
+			get_tree().create_timer(2.5).timeout.connect(func(): if main.stand_anim.get("makoto", "") == "talk/think": main.set_stand("makoto", "talk/idle"))
 		"taiga_down":
 			talk_with = ""
 			if dn: dn.open_key("door_cellar"); dn.open_key("door_barred")
@@ -905,6 +913,7 @@ func _looking_at(p: Vector3, reach: float, deg: float) -> bool:
 
 func _seal_tick(dt: float):
 	if not trace.is_empty(): _trace_tick(dt); return
+	if not ftry.is_empty(): _front_try_tick(dt); return
 	_makoto_follow(dt)
 	# 試作127（ユーザー「虚空に向かって話している。変。直す。」）: when she speaks (or Mio does) she turns to Mio
 	if mode == TALK and not main.walking("makoto"):
@@ -1243,6 +1252,81 @@ func _multi_tick(dt: float, held: bool):
 				trace["shot"] = true
 				get_viewport().get_texture().get_image().save_png(a.substr(11)); print("TAPESHOT ", a.substr(11)); get_tree().create_timer(0.3).timeout.connect(get_tree().quit)
 
+# 試作304（#19）: the front door's foot. The same close shot and the same hold-Ｅ run of the roll as the window seams; but the
+# wood is wet from the rain under it: each strip, cut, lifts at its end, curls off the door and drops to the wet tiles. Three
+# tries; after the third Mio lets the roll down and Makoto says what both see (目張り.玄関). Nothing to fail: it cannot be done
+var ftry := {}
+const FTRY_N := 3
+func _front_try_start():
+	var y_door: float = 6.3 - FRONT_DOOR[1] - 0.06    # (godot z of the door's inside face: the house is toward -z)
+	var s0 := Vector3(FRONT_DOOR[0] - 4.8 - 0.36, 0.035, y_door)
+	var s1 := Vector3(FRONT_DOOR[0] - 4.8 + 0.36, 0.035, y_door)
+	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
+	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.72, 0.72, 0.7); rmat.roughness = 0.5; roll.material_override = rmat
+	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); roll.basis = Basis(Vector3.RIGHT, PI * 0.5)
+	var cc := Camera3D.new(); cc.fov = 50.0; cc.near = 0.02; add_child(cc)
+	var mid := s0.lerp(s1, 0.5)
+	cc.look_at_from_position(mid + Vector3(-0.15, 0.42, -0.72), mid + Vector3(0, 0.06, 0), Vector3.UP)
+	cc.make_current()
+	player.look_enabled = false; player.move_enabled = false
+	ftry = {"s0": s0, "s1": s1, "at": 0.0, "n": 0, "cur": null, "cc": cc, "roll": roll, "snd": 0.0, "wait": 0.0, "fallen": []}
+	Sound.one(self, "ch3_tape", -10.0, mid)
+	note_lb.text = T("［Ｅ（押したまま）　貼る］")
+
+func _front_try_tick(dt: float):
+	var s0: Vector3 = ftry.s0; var s1: Vector3 = ftry.s1
+	var L := s0.distance_to(s1); var dir := (s1 - s0).normalized()
+	if float(ftry.wait) > 0.0:
+		ftry.wait = float(ftry.wait) - dt
+		if float(ftry.wait) <= 0.0 and int(ftry.n) >= FTRY_N: _front_try_end()
+		return
+	var held: bool = Input.is_key_pressed(KEY_E) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	if demo_on: held = float(ftry.at) < 0.24 + 0.08 * int(ftry.n)   # (the playthrough: three pulls, each a little longer)
+	var p := s0 + dir * float(ftry.at)
+	(ftry.roll as Node3D).global_position = p + Vector3(0, 0.03, -0.035)
+	if held and ftry.cur == null:
+		var st := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.0, 0.05, 0.002); st.mesh = bm
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.86, 0.86, 0.83); m.roughness = 0.45; m.metallic = 0.05
+		st.material_override = m; st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(st)
+		st.set_meta("a0", float(ftry.at))
+		ftry.cur = st
+		Sound.one(self, "ch3_tape", -12.0, p)
+	if ftry.cur != null:
+		var st: MeshInstance3D = ftry.cur
+		if held:
+			ftry.at = minf(L, float(ftry.at) + dt * SEAM_SPEED)
+			ftry.snd = float(ftry.snd) + dt
+			if float(ftry.snd) > 0.12:
+				ftry.snd = 0.0
+				var pl := Sound.one(self, "ch3_tape", -17.0, p)
+				if pl is AudioStreamPlayer3D: (pl as AudioStreamPlayer3D).pitch_scale = randf_range(0.95, 1.15)
+		var a0: float = st.get_meta("a0"); var ln := maxf(0.004, float(ftry.at) - a0)
+		st.global_transform = Transform3D(Basis.from_scale(Vector3(ln, 1, 1)), s0 + dir * (a0 + ln * 0.5))
+		if not held or float(ftry.at) >= L:   # cut: and it lets go of the wet wood
+			Sound.one(self, "ch3_tape", -7.0, p)
+			ftry.cur = null; ftry.n = int(ftry.n) + 1
+			var t0 := st.global_transform
+			var tw := create_tween()
+			tw.tween_interval(0.35)
+			# its far end lifts first, then the whole strip curls off and lies on the tiles, darker where it is wet
+			tw.tween_property(st, "global_transform", Transform3D(t0.basis.rotated(Vector3.RIGHT, -0.5).rotated(Vector3.UP, 0.12), t0.origin + Vector3(0, -0.006, -0.02)), 0.45).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(st, "global_transform", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).rotated(Vector3.UP, randf_range(-0.3, 0.3)) * Basis.from_scale(Vector3(maxf(0.004, ln * 0.8), 1, 1)), t0.origin + Vector3(0, -0.03, -0.07)), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_callback(func(): (st.material_override as StandardMaterial3D).albedo_color = Color(0.62, 0.62, 0.6); Sound.one(self, "ch3_gapfront", -14.0, t0.origin))
+			(ftry.fallen as Array).append(st)
+			ftry.at = 0.0   # (the next try from the start again: nothing of it held)
+			ftry.wait = 1.4 if int(ftry.n) < FTRY_N else 2.0
+
+func _front_try_end():
+	if is_instance_valid(ftry.cc): (ftry.cc as Camera3D).queue_free()
+	if is_instance_valid(ftry.roll): (ftry.roll as Node).queue_free()
+	(player.get_node("Head/Camera") as Camera3D).make_current()
+	player.look_enabled = true; player.move_enabled = true; note_lb.text = ""
+	ftry = {}   # (the fallen strips stay on the tiles)
+	front_seen = true
+	var q: Array = B("目張り.玄関")
+	if sealed_n >= 5: q.append_array(B("目張り.終わり"))
+	_start(q)
+
 func _press_seal():
 	var gq := _near_gap()
 	if gq.is_empty() or not _makoto_near(gq.at): return false
@@ -1360,26 +1444,28 @@ func _wash_mirror_tick():
 	if mirror_done or mode != FREE: return
 	var looking: bool = (-cam.global_basis.z).angle_to(at - e) < deg_to_rad(22.0) and e.distance_to(at) < 1.6
 	if not looking: return
-	if _seen("kiryu"): return   # 試作282（ユーザー「桐生がパッと消えた」）: he went from where she could see him to behind her
 	mirror_done = true
 	print("STORY ch3 mirror t=%.1f" % t_now)
-	var r := _rig("kiryu")
-	if r:
-		r.visible = true
-		r.global_transform = Transform3D(Basis(Vector3.UP, _face(WASH_PATH[0], WASH_PATH[1])), gp(WASH_PATH[0][0], WASH_PATH[0][1], F2))
-		# his torch, low in his hand: what the glass catches of him is the light going by
-		if not r.has_node("wm_torch"):
-			var tl := OmniLight3D.new(); tl.name = "wm_torch"; tl.light_color = Color(1.0, 0.86, 0.66); tl.light_energy = 1.4
-			tl.omni_range = 2.6; tl.shadow_enabled = false; tl.position = Vector3(0.25, 1.0, -0.3); r.add_child(tl)
-		var pts := []
-		for p in WASH_PATH.slice(1): pts.append([p[0], p[1], F2])
-		main.walk_to("kiryu", pts, func():
-			get_tree().create_timer(4.5).timeout.connect(func():
-				_turn_plan("kiryu", [9.9, 6.6], 1.0)
-				for i in 3: get_tree().create_timer(1.6 + 1.3 * i).timeout.connect(func(): Sound.one(self, "ch3_tape", -14.0, gp(9.4, 6.3, F2 + 1.4))))
-			, _face(WASH_PATH[2], [WASH_MIRROR[0] + 0.6, WASH_MIRROR[1]]))
-	get_tree().create_timer(0.9).timeout.connect(func():
-		Sound.one(self, "creak2", -4.0, gp(7.4, 6.2, F2 + 0.1))
+	# 試作304（#21「桐生が消えている。廊下の音が鳴るじゃなくて別のプチジャンプスケアにしよう。音も入れて」）: he no longer leaves
+	# his window to cross behind her in the glass (from the stair he was seen gone). He stays at his taping; as she looks into
+	# the glass, two blows of his hammer land on the other side of its wall, a hand from her face: the glass jumps on the
+	# wall and its bottles rattle. Then his voice from the hall
+	var wall := at + Vector3(-0.25, 0.0, 0.0)
+	Sound.one(self, "hit", 2.0, wall)
+	get_tree().create_timer(0.32).timeout.connect(func(): Sound.one(self, "hit", 0.0, wall); Sound.one(self, "ch3_rattle", -8.0, at))
+	if wm_quad:
+		var q0: Transform3D = wm_quad.global_transform
+		var tw := create_tween()
+		for i in 6:
+			var d := Vector3(0.0, 0.006 * (1.0 if i % 2 == 0 else -1.0), 0.004 * (1.0 if i % 2 == 1 else -1.0)) * (1.0 - i / 6.0)
+			tw.tween_property(wm_quad, "global_transform", Transform3D(q0.basis.rotated(Vector3.RIGHT, 0.01 * (1.0 - i / 6.0) * (1.0 if i % 2 == 0 else -1.0)), q0.origin + d), 0.05)
+		tw.tween_property(wm_quad, "global_transform", q0, 0.08)
+	var head: Node3D = player.get_node("Head")
+	var hr := head.rotation
+	var tw2 := create_tween()
+	tw2.tween_property(head, "rotation", hr + Vector3(0.05, 0.0, 0.02), 0.06)
+	tw2.tween_property(head, "rotation", hr, 0.35).set_trans(Tween.TRANS_SINE)
+	get_tree().create_timer(1.6).timeout.connect(func():
 		if mode == FREE and stage in ["up", "back"]: _start(B("二階.鏡")))   # (not over a talk begun in that second)
 
 # 一時: whom she can talk to, once each (T1_TALK keeps who: 第10章・第11章)
@@ -1967,6 +2053,11 @@ func _press():
 			if _press_seal(): return
 			if _looking_at(gp(FRONT_GAP[0], FRONT_GAP[1], 0.4), 2.2, 30.0):
 				talk_with = "makoto"
+				# 試作304（#19「ここでも貼るミニゲームは入れたい。何度かやって、でも貼れないみたいな」）: the first time, she tries
+				# the tape on the door's foot as at the windows; the strip will not take on the wet wood (three tries)
+				if not front_seen and ftry.is_empty():
+					_front_try_start(); return
+				if not ftry.is_empty(): return
 				if sealed_n >= 5:
 					var q: Array = [] if front_seen else B("目張り.玄関")
 					q.append_array(B("目張り.終わり"))
