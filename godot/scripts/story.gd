@@ -101,6 +101,14 @@ func _ready():
 	if house:
 		_house_ready()
 		if DEMO_HOUSE or "--demo" in OS.get_cmdline_user_args(): _demo_house()
+		if "--boardnow" in OS.get_cmdline_user_args():   # checks only: straight to the three windows (by hand: boarding.gd), played by the demo
+			get_tree().create_timer(_arg_f("--boardat=", 20.0)).timeout.connect(func():
+				_boards_start(); script_q.clear(); mode = FREE; _boards_take()
+				player.global_position = gp(4.26, 6.0, 0.0) + Vector3.UP * player.global_position.y
+				demo_on = true; demo_i = 0; demo_t = 0.0
+				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
+					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
+					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", 3.0], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]]))
 		if "--hamnow" in OS.get_cmdline_user_args():   # stills only: straight to the hammer at the cellar window
 			get_tree().create_timer(_arg_f("--hamat=", 40.0)).timeout.connect(func():
 				_boards_start(); player.global_position = gp(CELLAR_WIN[0] + 0.95, CELLAR_WIN[1], -1.88); _hammer_start()
@@ -816,6 +824,7 @@ func _process(dt):
 	finder_ui.queue_redraw()
 	if mode == END: _end_tick(dt); return
 	if ham_on: _ham_tick(dt)
+	if board_hand: board_hand.tick(dt)
 	if house: _house_tick(dt)
 	if ch2: _radio_tick(dt)
 	# the head and the camera
@@ -849,6 +858,8 @@ func _process(dt):
 	# what she is looking at
 	if ham_on:   # 試作281: the hammer's key stayed blank in 280 (the line below cleared it every frame)
 		note_lb.text = "" if ham_any else T(HAM_KEY)
+	elif board_hand and board_hand.on and mode == FREE:
+		note_lb.text = board_hand.note()
 	elif mode == FREE:
 		focus = _focus(eye, dir)
 		if holding_radio:
@@ -864,7 +875,7 @@ func _process(dt):
 		note_lb.text = ""
 	if mode == TALK: _talk_tick(dt)
 	_update_looks()
-	player.move_enabled = (mode == FREE)
+	player.move_enabled = (mode == FREE) and not (board_hand and board_hand.on)
 	# who is talking moves their mouth (main.gd _update_faces)
 	main.talk_now = _speaking(dt) if mode == TALK and cur.has("who") else ""
 	main.story_talking = (mode == TALK)
@@ -919,6 +930,7 @@ func _focus(eye: Vector3, dir: Vector3) -> String:
 # ================================================================ input
 func _unhandled_input(e):
 	if main.card.visible or mode == END: return
+	if board_hand and board_hand.on and mode == FREE and board_hand.input(e): return
 	if e is InputEventMouseMotion and radio_up and mode == FREE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		tune = clamp(tune + e.relative.x * 0.00035, 0.0, 1.0)   # the whole band is about 2900 px of the mouse
 		return
@@ -945,6 +957,7 @@ func _set_finder(on: bool):
 func _press():
 	if ham_on: _ham_press(); return
 	if mode == TALK: _advance(); return
+	if board_hand and board_hand.on: return   # (her hands are on the board: boarding.gd reads E itself)
 	if mode != FREE: return
 	if finder and holding_cam:
 		if finder_rest.get("ok", false): _place()
@@ -1615,7 +1628,7 @@ func _demo_tick(dt):
 		"board": board_up = s[1]; done = true
 		"until_free":
 			if mode == TALK: _demo_read()
-			elif ham_on: demo_t = 0.0   # (the hammer: _ham_tick strikes in time)
+			elif ham_on or (board_hand and board_hand.on): demo_t = 0.0   # (the hammer: _ham_tick strikes in time; by hand: boarding.gd plays itself)
 			else:
 				done = demo_t > 0.3
 		"until_end": done = false
@@ -1639,6 +1652,13 @@ func _demo_tick(dt):
 		"aim":   # ["aim", key, secs] turn to a thing
 			if not items.has(s[1]): _demo_fail("aim: no " + String(s[1])); done = true
 			else: _demo_aim(dt, items[s[1]].pos); done = demo_t >= float(s[2])
+		"usewin":   # ["usewin", x, y] the window nearest this plan point (the w_ keys follow the house's node order, which a re-export changes)
+			var bk := ""; var bdist := 1e9
+			for k in items:
+				if not String(k).begins_with("w_") or k == "w_cellar": continue
+				var dd: float = (items[k].pos as Vector3).distance_to(gp(float(s[1]), float(s[2]), 1.4))
+				if dd < bdist: bdist = dd; bk = k
+			demo[demo_i] = ["use", bk]; demo_t = 0.0
 		"use":   # ["use", key] turn to a thing and press E when it is the thing she is looking at ("placed": the camera she set down)
 			var has: bool = items.has(s[1]) or (s[1] == "placed" and cam_placed)
 			if not has: _demo_fail("use: no " + String(s[1])); done = true
@@ -1656,6 +1676,7 @@ func _demo_tick(dt):
 			done = v == s[2] or (typeof(v) == TYPE_INT and int(v) >= int(s[2]))
 			if not done and demo_t > float(s[3]): _demo_fail("until %s %s (is %s)" % [s[1], str(s[2]), str(v)]); done = true
 		"say": print("DEMO ", s[1], " t=%.1f" % t_now); done = true
+		"cut": Engine.set_meta("ch2_left", true); _do("ch2_cut"); done = true   # (checks: on to 23:00 with what was done here)
 		"dump":   # where the things are, in plan metres (for writing these steps)
 			for k in items: print("DEMO item %s plan %.2f,%.2f z %.2f" % [k, items[k].pos.x + 4.8, 6.3 + items[k].pos.z, items[k].pos.y])
 			print("DEMO mio plan %.2f,%.2f z %.2f" % [player.global_position.x + 4.8, 6.3 + player.global_position.z, player.global_position.y]); done = true
@@ -1688,7 +1709,7 @@ static var DEMO_HOUSE := false   # the unattended playthrough came from 第1章:
 
 func _demo_fail(what: String):
 	demo_fails += 1
-	print("DEMO FAIL step %d: %s  t=%.1f" % [demo_i, what, t_now])
+	print("DEMO FAIL step %d: %s  t=%.1f (she is at plan %.2f,%.2f)" % [demo_i, what, t_now, player.global_position.x + 4.8, player.global_position.z + 6.3])
 
 # the head turns as a person's does (no jump), the feet go to (x, z)
 func _demo_face(dt: float, yaw_deg: float, pitch_deg: float, x: float, z: float, rate := 4.0):
@@ -2449,6 +2470,8 @@ func _boards_start():
 			else: script_q.append_array(B("板.始まり")), PI))
 
 var boards_wait := false
+var board_hand: Node = null   # 手の遊び②（boarding.gd）: the window she is boarding by hand
+const BOARDS_BY_HAND := true   # false: 前の板打ち（窓に Ｅ ひとつで板が付く）に戻す
 func _boards_take():
 	boards_wait = false
 	for i in range(wins.size()):
@@ -2469,9 +2492,20 @@ func _board_use(key: String):
 		return
 	var w: Dictionary = wins[int(key.substr(2))]
 	items.erase(key)
+	# 2026-12-01（決定事項 19時30分、試し）: by hand. ユーザー 20時31分「ダメだったらすぐに前のように戻せるように」: BOARDS_BY_HAND = false
+	# (or --boards=key for a check) gives back the one-key windows; the code of both stays
+	if BOARDS_BY_HAND and not "--boards=key" in OS.get_cmdline_user_args():
+		if board_hand == null: board_hand = preload("res://scripts/boarding.gd").new(self); board_hand.name = "boarding"; add_child(board_hand)
+		board_hand.begin(w.c, w.boards, wins_done, func(open: float): _board_after(open))
+		return
 	for b in w.boards: (b as Node3D).visible = true
+	_board_after(-1.0)
+
+func _board_after(open: float):
+	talk_with = ""
 	wins_done += 1
 	var k := B(["板.一つ目", "板.二つ目", "板.三つ目"][min(wins_done - 1, 2)])
+	if wins_done == 2 and open >= 0.0 and open < 0.02: k = B("板.二つ目.隙間なし")   # (by hand: the line about the gap only when she left one)
 	if wins_done == 3:
 		talk_with = "taiga"
 		k += B("板.残りはみんなが")
@@ -2957,9 +2991,9 @@ func _demo_house():
 		["rup", true], ["until", "hs", 5, 120.0], ["until_free"],
 		["gop", 4.26, 5.9], ["until", "taiga_still", true, 60.0], ["until_free"], ["use", "taiga"], ["until_free"],   # 試作282: the boards from his hands first
 		# three windows: the dining room's, the kitchen's two (the dining room and kitchen are reached from the hall; the living room can be walked into past Makoto’s north side since 試作96)
-		["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["use", "w_5"], ["until_free"],
-		["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["use", "w_4"], ["until_free"],
-		["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["use", "w_0"], ["until_free"],
+		["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
+		["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
+		["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"],
 		# out by the back door, down the porch stair, to the cellar's little window in Taiga's light
 		["until", "taiga", "out", 60.0],
 		["gop", 9.5, 4.9], ["gop", 10.55, 4.9], ["gop", 10.88, 5.8], ["gop", 10.88, 8.5, -20.0], ["gop", 10.88, 8.95], ["gop", 10.5, 8.4],

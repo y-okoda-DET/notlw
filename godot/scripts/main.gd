@@ -135,7 +135,7 @@ func _ready():
 		if a == "--genoff": ARGS["genoff"] = true
 		if a == "--noocc": ARGS["noocc"] = true   # 試作92: without the occluders and the far cedars' shadows cut (to compare)
 		if a == "--sugishadow": ARGS["sugishadow"] = true   # 試作97: 第1章 with the cedars' shadows left on (to compare)
-		if a == "--ch2": ARGS["ch2"] = true   # 試作91: the house at 20:00 as 第2章 has it (the people; the story too unless checking)
+		if a == "--ch2" and not Engine.has_meta("ch2_left"): ARGS["ch2"] = true   # 試作91: the house at 20:00 as 第2章 has it (the people; the story too unless checking)
 		if a == "--nochars": ARGS["nochars"] = true   # the storyboard is drawn of the empty hall (ui/make_conte.py)
 		if a.begins_with("--fov="): ARGS["fov"] = float(a.substr(6))   # the storyboard's frame is shot at the small camera's angle (ui/make_conte.py)
 	# 証言と、まだ無い章の仮のカードを直に開く（--play=i1|i2|i3|ch8。開発と確認用。scripts/order.gd）
@@ -183,6 +183,7 @@ func _ready():
 	if play in ["h21", "ch3", "ch5", "ch7", "ch7n", "ch1car"] and not ARGS.has("nochars"): _t20_people()   # ステップ E: 21時・22時, the people of 20:00 (ch2_21.gd places them); ステップ F: 第3章も（ch3.gd の _ready で呼ぶと、扉や当たりより後になって廊下で詰まった）。ch1car: 行きの車の夏希と真琴（car.gd が座らせる）
 	if play == "h21":   # every board is up by then
 		for mi in S.env_node.find_children("board_*", "MeshInstance3D", true, false): mi.visible = true
+		preload("res://scripts/boarding.gd").apply(self)   # 2026-12-01: the windows Mio boarded by hand, as she left them
 	if ch2_house and "--taigagen" in OS.get_cmdline_user_args() and S.has("taiga_node"):
 		place_person("taiga", T20.taiga_gen.pos, T20.taiga_gen.yaw)
 	if ARGS.has("nochars"):   # the people's things go too (the reflector Makoto holds, the box and the tape)
@@ -202,6 +203,7 @@ func _ready():
 	if ARGS.has("minicam"): _minicam_dbg()
 	if SCENE == "house":
 		_house_state(); _lights_house()
+		if ST.get("boards", false): preload("res://scripts/boarding.gd").apply(self)   # 2026-12-01: hers, from 20:00 (boarding.gd)
 		_night_ground()
 		if _stand_gone():
 			for mi in S.env_node.find_children("*", "MeshInstance3D", true, false):

@@ -2207,7 +2207,7 @@ func _demo_tick(dt):
 			if dwait > 1.2 and mode == FREE and not gq.sealed and trace.is_empty(): _press()
 			if not trace.is_empty(): trace.hold = true   # (the run holds E)
 			if gq.sealed and mode == FREE: done = true
-			if dwait > 25.0: _dfail("gap %s: cannot seal (Mio %s, candle %s)" % [s[1], _plan_of(player), _plan_of(candle) if candle else []]); _seal(gq); sealed_n += 1; done = true
+			if dwait > 40.0: _dfail("gap %s: cannot seal (Mio %s, candle %s)" % [s[1], _plan_of(player), _plan_of(candle) if candle else []]); _seal(gq); sealed_n += 1; done = true   # (40: 25 was cut fine — the talk after g3 runs long, and her boards by hand make its seam a little longer)
 		"open":
 			if dn: dn.open_key(s[1])
 			done = true
