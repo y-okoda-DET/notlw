@@ -415,7 +415,7 @@ func _candle_tick(dt: float):
 	for rc in candle_hands: rc.w = move_toward(rc.w, 1.0 if (candle and candle.visible) else 0.0, dt * 3.0)
 	if candle == null or not candle.visible: return
 	var r := _rig("makoto")
-	candle.global_position = r.global_transform * Vector3(0.0, 1.0, 0.30)
+	candle.global_position = r.global_transform * Vector3(0.0, 0.88, 0.27)   # 試作304（#22「ロウソクの皿を掌で支える」）: lower, before her chest, not at her chin
 	if candle_hands.is_empty() and main.S.has("makoto_node"):
 		var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
 		for sd in ["r", "l"]:
@@ -427,9 +427,11 @@ func _candle_tick(dt: float):
 		var b := r.global_basis
 		# 2026-11-28（ユーザー試作298 #26「真琴の右手は下からお皿を支えて」）: the wrist below the saucer's near edge, the palm up
 		# under it (reach.gd palm_up); it held the saucer's rim from the side
-		candle_hands[0].offset = b * Vector3(-0.01, -0.055, -0.07)   # right: under the saucer, the near side
+		# 試作304（#22「ロウソクの皿を掌で支える」）: the hand flat under it (flat_dir), the wrist a palm's length back
+		candle_hands[0].offset = b * Vector3(-0.01, -0.04, _arg_f("--wristback=", -0.075))   # right: under the saucer, the near side
+		candle_hands[0].flat_dir = b * Vector3(0.15, 0.0, 1.0)
 		candle_hands[0].palm_up = not "--nopalmup" in OS.get_cmdline_user_args()
-		candle_hands[0].palm_sign = _arg_f("--palmsign=", 1.0)
+		candle_hands[0].palm_sign = _arg_f("--palmsign=", -1.0)   # (flat_dir: checked on a still, 試作304)
 		candle_hands[1].offset = b * Vector3(0.06, 0.03, -0.02)     # left: cupped at its side
 		candle_hands[0].pole = b * Vector3(-1.0, -1.0, -0.3); candle_hands[1].pole = b * Vector3(1.0, -1.0, -0.3)
 	# 試作127（ユーザー「ろうそくの炎が傾くってのは目に見えない＆重くなる原因になるのではないかと懸念」）: no lean to the
