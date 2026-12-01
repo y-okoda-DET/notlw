@@ -388,7 +388,7 @@ func _inside():
 	_box(inn, Vector3(1.44, 0.04, 0.40), Vector3(0, 0.98, 1.62), cloth_d, Vector3.ZERO, "parcel")
 	# the seats: two in front, the bench behind
 	for x in [SEAT_MIO.x, SEAT_NAT.x]:
-		_box(inn, Vector3(0.50, 0.12, 0.52), Vector3(x, 0.40, 0.10 - (_natfwd() if x == SEAT_NAT.x else 0.0)), cloth, Vector3(0.08, 0, 0), "cushion")
+		_box(inn, Vector3(0.50, 0.12, 0.52), Vector3(x, 0.40, 0.10 - (_natfwd() + _natseat() if x == SEAT_NAT.x else 0.0)), cloth, Vector3(0.08, 0, 0), "cushion")
 		_slab(inn, Vector3(x, 0.47, 0.38), Vector3(x, 1.10, 0.50), 0.50, 0.12, cloth, "back")
 		_box(inn, Vector3(0.26, 0.19, 0.10), Vector3(x, 1.21, 0.53), cloth, Vector3(-0.1, 0, 0), "headrest")
 	_box(inn, Vector3(1.36, 0.12, 0.50), Vector3(0, 0.42, 0.98), cloth, Vector3(0.06, 0, 0), "bench")
@@ -488,7 +488,7 @@ func _tripo_inside(inn: Node3D):
 			var bb := _local_aabb(inn, st); var k := 1.02 / bb.size.y
 			st.scale = Vector3(k, k, k); bb = _local_aabb(inn, st)
 			# 2026-11-27（ユーザー「シート、前に出して背中付けて運転している姿勢に」）: her seat slid up to the wheel (NAT_FWD), she with it
-			st.position += Vector3(x - bb.get_center().x, 0.28 - bb.position.y, 0.24 - (_natfwd() if x == SEAT_NAT.x else 0.0) - bb.get_center().z)
+			st.position += Vector3(x - bb.get_center().x, 0.28 - bb.position.y, 0.24 - (_natfwd() + _natseat() if x == SEAT_NAT.x else 0.0) - bb.get_center().z)
 		hide += ["cushion", "back", "headrest"]
 	if ResourceLoader.exists("res://props/car_bench.glb"):
 		var bn := _prop_in(inn, "res://props/car_bench.glb", 90.0)
@@ -568,8 +568,9 @@ func _people():
 	# 試作282（ユーザー「夏希、シートに埋もれている。直す」）: the Tripo seat's cushion is higher than the box one SIT_HIP was set
 	# for; her thighs were under its top. Up 6 cm and a little forward off the back
 	# 試作304（#5「シートの背もたれに夏希の背中を沿わせたい」）: she sat on the front of the cushion, her back a hand's breadth off
-	# the seat's back; she sits back into it (natback, the seat stays), her arms longer to the wheel
-	_seat("natsuki", SEAT_NAT + NAT_LIFT + Vector3(0, 0, -_natfwd() + float(_carg("natback", "0.08"))), "res://assets/dusk/natsuki_c7.res", "sit_idle")
+	# the seat's back. 2026-12-01（ユーザー「座る位置を8cm後ろにするんじゃなくてシートを8cm前に出す」）: she stays where she
+	# sat; her seat comes 8 cm on toward the wheel (NAT_SEAT_FWD) to her back
+	_seat("natsuki", SEAT_NAT + NAT_LIFT + Vector3(0, 0, -_natfwd() + float(_carg("natback", "0.0"))), "res://assets/dusk/natsuki_c7.res", "sit_idle")
 	main.phones(false)   # 試作277（ユーザー「夏希の手持ちのスマホなくす」）：夏希のスマホは吹き出し口の一台だけ。手の中の物は消す
 	_seat("makoto", SEAT_MK, "res://assets/dusk/makoto_talk.res", "sit_a")
 	for k in ["natsuki", "makoto"]:   # layer 5: the face fill (_inside) lights them and nothing else
@@ -1387,6 +1388,8 @@ class ReachIK extends SkeletonModifier3D:
 		sk.set_bone_global_pose(b, Transform3D(Basis(q2) * gb2.basis, gb2.origin))
 
 func _natfwd() -> float: return float(_carg("natfwd", str(NAT_FWD)))
+const NAT_SEAT_FWD := 0.08   # 試作304 #5: her seat only (not she), on toward the wheel to her back (--natseat=0: as 試作303)
+func _natseat() -> float: return float(_carg("natseat", str(NAT_SEAT_FWD)))
 func _carg(k: String, d: String) -> String:   # check stills: --k=value
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--" + k + "="): return a.substr(k.length() + 3)
