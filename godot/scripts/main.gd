@@ -135,7 +135,7 @@ func _ready():
 		if a == "--genoff": ARGS["genoff"] = true
 		if a == "--noocc": ARGS["noocc"] = true   # 試作92: without the occluders and the far cedars' shadows cut (to compare)
 		if a == "--sugishadow": ARGS["sugishadow"] = true   # 試作97: 第1章 with the cedars' shadows left on (to compare)
-		if a == "--ch2": ARGS["ch2"] = true   # 試作91: the house at 20:00 as 第2章 has it (the people; the story too unless checking)
+		if a == "--ch2" and not Engine.has_meta("ch2_left"): ARGS["ch2"] = true   # 試作91: the house at 20:00 as 第2章 has it (the people; the story too unless checking)
 		if a == "--nochars": ARGS["nochars"] = true   # the storyboard is drawn of the empty hall (ui/make_conte.py)
 		if a.begins_with("--fov="): ARGS["fov"] = float(a.substr(6))   # the storyboard's frame is shot at the small camera's angle (ui/make_conte.py)
 	# 証言と、まだ無い章の仮のカードを直に開く（--play=i1|i2|i3|ch8。開発と確認用。scripts/order.gd）

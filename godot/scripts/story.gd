@@ -106,9 +106,9 @@ func _ready():
 				_boards_start(); script_q.clear(); mode = FREE; _boards_take()
 				player.global_position = gp(4.26, 6.0, 0.0) + Vector3.UP * player.global_position.y
 				demo_on = true; demo_i = 0; demo_t = 0.0
-				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["use", "w_5"], ["until_free"],
-					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["use", "w_4"], ["until_free"],
-					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["use", "w_0"], ["until_free"], ["wait", 3.0], ["say", "BOARDNOW DONE"], ["quit"]])
+				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
+					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
+					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", 3.0], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]]))
 		if "--hamnow" in OS.get_cmdline_user_args():   # stills only: straight to the hammer at the cellar window
 			get_tree().create_timer(_arg_f("--hamat=", 40.0)).timeout.connect(func():
 				_boards_start(); player.global_position = gp(CELLAR_WIN[0] + 0.95, CELLAR_WIN[1], -1.88); _hammer_start()
@@ -1652,6 +1652,13 @@ func _demo_tick(dt):
 		"aim":   # ["aim", key, secs] turn to a thing
 			if not items.has(s[1]): _demo_fail("aim: no " + String(s[1])); done = true
 			else: _demo_aim(dt, items[s[1]].pos); done = demo_t >= float(s[2])
+		"usewin":   # ["usewin", x, y] the window nearest this plan point (the w_ keys follow the house's node order, which a re-export changes)
+			var bk := ""; var bdist := 1e9
+			for k in items:
+				if not String(k).begins_with("w_") or k == "w_cellar": continue
+				var dd: float = (items[k].pos as Vector3).distance_to(gp(float(s[1]), float(s[2]), 1.4))
+				if dd < bdist: bdist = dd; bk = k
+			demo[demo_i] = ["use", bk]; demo_t = 0.0
 		"use":   # ["use", key] turn to a thing and press E when it is the thing she is looking at ("placed": the camera she set down)
 			var has: bool = items.has(s[1]) or (s[1] == "placed" and cam_placed)
 			if not has: _demo_fail("use: no " + String(s[1])); done = true
@@ -1669,6 +1676,7 @@ func _demo_tick(dt):
 			done = v == s[2] or (typeof(v) == TYPE_INT and int(v) >= int(s[2]))
 			if not done and demo_t > float(s[3]): _demo_fail("until %s %s (is %s)" % [s[1], str(s[2]), str(v)]); done = true
 		"say": print("DEMO ", s[1], " t=%.1f" % t_now); done = true
+		"cut": Engine.set_meta("ch2_left", true); _do("ch2_cut"); done = true   # (checks: on to 23:00 with what was done here)
 		"dump":   # where the things are, in plan metres (for writing these steps)
 			for k in items: print("DEMO item %s plan %.2f,%.2f z %.2f" % [k, items[k].pos.x + 4.8, 6.3 + items[k].pos.z, items[k].pos.y])
 			print("DEMO mio plan %.2f,%.2f z %.2f" % [player.global_position.x + 4.8, 6.3 + player.global_position.z, player.global_position.y]); done = true
@@ -2983,9 +2991,9 @@ func _demo_house():
 		["rup", true], ["until", "hs", 5, 120.0], ["until_free"],
 		["gop", 4.26, 5.9], ["until", "taiga_still", true, 60.0], ["until_free"], ["use", "taiga"], ["until_free"],   # 試作282: the boards from his hands first
 		# three windows: the dining room's, the kitchen's two (the dining room and kitchen are reached from the hall; the living room can be walked into past Makoto’s north side since 試作96)
-		["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["use", "w_5"], ["until_free"],
-		["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["use", "w_4"], ["until_free"],
-		["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["use", "w_0"], ["until_free"],
+		["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
+		["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
+		["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"],
 		# out by the back door, down the porch stair, to the cellar's little window in Taiga's light
 		["until", "taiga", "out", 60.0],
 		["gop", 9.5, 4.9], ["gop", 10.55, 4.9], ["gop", 10.88, 5.8], ["gop", 10.88, 8.5, -20.0], ["gop", 10.88, 8.95], ["gop", 10.5, 8.4],

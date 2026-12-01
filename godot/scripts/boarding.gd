@@ -706,10 +706,11 @@ static func apply(m: Node):
 		break
 	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.72, 0.74); steel.metallic = 0.6; steel.roughness = 0.3
 	var dent := StandardMaterial3D.new(); dent.albedo_color = Color(0.16, 0.11, 0.07, 0.85); dent.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var hid := 0
 	for rec in all:
 		for nm in rec.env:
 			var e := root.find_child(String(nm), true, false) as Node3D
-			if e: e.visible = false; e.name = "old_" + String(nm)   # (not board_* any more: the finders take hers)
+			if e: e.visible = false; e.name = "old_" + String(nm); hid += 1   # (not board_* any more: the finders take hers)
 		var i := 0
 		for b in rec.boards:
 			var n := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(float(b.len), float(b.w), TH); n.mesh = bm; n.material_override = bmat; n.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
@@ -730,11 +731,11 @@ static func apply(m: Node):
 	tk.name = "mio_light"; tk.main = m; holder.add_child(tk)
 	for rec in all:
 		for g in rec.gaps: tk.beams.append(beam_mesh(g.slice(0, 4), g[4], g[5], holder))
-	print("BOARDS applied %d windows of hers, %d streaks" % [all.size(), tk.beams.size()])
+	print("BOARDS applied %d windows of hers, %d streaks, %d of the house's boards hidden (of %d named)" % [all.size(), tk.beams.size(), hid, all.reduce(func(a, r): return a + r.env.size(), 0)])
 
 func _process(_dt: float):
 	if st != null or main == null: return   # (the 20:00 one is ticked by story.gd)
-	var k := 0.015
+	var k := 0.006
 	if main.TIME == "t0430": k = 0.09
 	elif main.lights.has("bolt") and is_instance_valid(main.lights.bolt): k += 0.35 * clampf(float(main.lights.bolt.light_energy) / 22.0, 0.0, 1.0)
 	for b in beams:
