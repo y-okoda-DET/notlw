@@ -16,10 +16,11 @@ if [ "$MODE" = movie ]; then
   timeout 14400 xvfb-run -a -s "-screen 0 ${RES}x24" $GODOT $BASE --windowed --resolution $RES --write-movie $O/通し.avi --fixed-fps ${FPS:-6} --quit-after ${FRAMES:-3400} -- $UA $HP --demo --demoquit --mfps=${FPS:-6} --lite=${LITE:-t} > $L 2>&1
   ffmpeg -y -loglevel error -i $O/通し.avi -c:v libx264 -crf 23 -pix_fmt yuv420p $O/通し.mp4 && rm -f $O/通し.avi
 else
-  timeout 3600 $GODOT $BASE --headless --fixed-fps 24 --quit-after 90000 -- $UA $HP --demo --demoquit --frameclock > $L 2>&1
+  timeout 5400 $GODOT $BASE --headless --fixed-fps 24 --quit-after 120000 -- $UA $HP --demo --demoquit --frameclock > $L 2>&1
 fi
 grep "^SAY " $L | sed 's/^SAY //' > $O/通し_台詞.txt
 F=$(grep -c "DEMO FAIL" $L); E=$(grep -c "SCRIPT ERROR" $L)
+# 試作309: 手で打つ板打ち（窓3つで 200 秒ほど）が入り、90000 コマ（3750 秒）では第11章の再生の途中で切れた。120000 に
 # 試作281: 最後（第11章の再生）の DEMO DONE だけを見る。証言一の「DEMO DONE interview」で ○ にしていて、第8章で止まったのを見逃した
 D=$(grep "DEMO DONE.*ch11" $L | tail -1)
 if [ -n "$D" ] && [ "$F" = 0 ] && [ "$E" = 0 ]; then echo "通し ○（$(grep -c . $O/通し_台詞.txt) 行、$(echo "$D" | sed 's/DEMO DONE //')）"; exit 0; fi
