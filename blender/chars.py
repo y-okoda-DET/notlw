@@ -323,7 +323,7 @@ def _apply_pose_as_rest(rig, meshes):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 SLEEVE_SMOOTH = 12   # passes of weight smoothing over the sleeve under the shoulder (raised arms fold it)
-CUT_WEB = {'taiga'}   # generations where the sleeve came out fused to the side of the body (free-plan Natsuki; Taiga, whose arms go up to the door)
+CUT_WEB = set(os.environ['CUT_WEB'].split(',')) if os.environ.get('CUT_WEB') is not None else {'taiga'}   # (CUT_WEB=taiga,natsuki to try) generations where the sleeve came out fused to the side of the body (free-plan Natsuki; Taiga, whose arms go up to the door)
 ARM_CHAIN = ('clavicle', 'upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
 
 def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False):
