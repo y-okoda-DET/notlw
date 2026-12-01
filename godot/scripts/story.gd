@@ -2478,7 +2478,7 @@ func _board_use(key: String):
 	_start(k)
 
 # ---------------------------------------------------------------- 手の遊び①：地下の小窓の板打ち（決定事項 2026-11-23 7時33分）
-# 試作281（ユーザー「何をすればいいのか混乱した。手と金槌の絵が実際に打っているように見えない。カメラ設置シーンみたいな感じで
+# 試作281（ユーザー「何をすればいいのか混乱した。手とかなづちの絵が実際に打っているように見えない。カメラ設置シーンみたいな感じで
 # ちょっと別の絵になってもいい。ベストなやり方を」）: a cut to the board from beside it, lit by Taiga's phone held over it. Her
 # right hand and the hammer in it come in from the right. Ｅ held draws the hammer back; let go, it comes down on the nail.
 # Drawn back well (a breath), the nail goes a third in; let go at once, it only taps; held too long, the arm shakes and the
@@ -2642,7 +2642,7 @@ func _ham_hand():
 	var elbow := hand_at + fore * 0.27
 	ham.set_meta("elbow", elbow)
 	var grip := Node3D.new(); ham.add_child(grip)
-	# 試作281（ユーザー「板打ちの金槌が箱の組み合わせに見える」）: a claw hammer, not a bar on a stick: an oval wooden handle that
+	# 試作281（ユーザー「板打ちのかなづちが箱の組み合わせに見える」）: a claw hammer, not a bar on a stick: an oval wooden handle that
 	# flares to a knob at her fist; on its top a round striking face toward the wall, a waisted neck through the eye, and the
 	# claw's two prongs curving down away from the wall (the same place and reach as the bar it was, so the blow lands the same)
 	# the handle: oval in section (deeper along the head than across), a swell for the fist, thinner in the shank, a flared foot
@@ -2690,7 +2690,7 @@ func _ham_hand():
 		# 試作281（ユーザー「金づち、手が棒の部分を握ってない」）: the arm came with its wrist on the handle's line and the fist 7 cm off
 		# it. Turn the arm so the fist's knuckle line runs along the handle, and set it so the handle passes through the curled fingers
 		_ham_fit_fist(arm, grip, Vector3(0, -0.205, 0.035))
-	# 試作282（ユーザー「釘に金槌がヒットしてない。当てて、釘が入り込んでいくようにする」）: the pivot put the grip's origin (the
+	# 試作282（ユーザー「釘にかなづちがヒットしてない。当てて、釘が入り込んでいくようにする」）: the pivot put the grip's origin (the
 	# handle's top) on the nail's head, so the face came down 3.5 cm above it and 3.7 cm into the board. Now the face's
 	# middle (0, hy, -0.0368) is what lands on the head
 	ham.set_meta("face", Vector3(0.0, hy, -0.0368))
@@ -2772,7 +2772,7 @@ func _ham_pose():
 	if ham_st == "raise" and ham_hold > HAM_GOOD[1]: shake = minf(1.0, (ham_hold - HAM_GOOD[1]) * 1.4)
 	var wob := Vector3(sin(ham_t * 41.0), sin(ham_t * 33.0 + 1.0), 0.0) * 0.006 * shake
 	var fc: Vector3 = ham.get_meta("face", Vector3.ZERO)
-	# 2026-11-28（試作298の感想18「釘の頭と金槌が当たってない」）: the grip is set back by -elbow - fc, so the face sits at the
+	# 2026-11-28（試作298の感想18「釘の頭とかなづちが当たってない」）: the grip is set back by -elbow - fc, so the face sits at the
 	# pivot's -elbow; the pivot went at nail_head + elbow + fc, and the face landed fc off the head (3.5 cm up, 3.7 cm into the
 	# board: HAMDBG). The pivot (her elbow) at nail_head + elbow puts the face's middle on the head
 	var piv := nail_head + b * (elbow + (fc if "--hamold" in OS.get_cmdline_user_args() else Vector3.ZERO)) + wob
