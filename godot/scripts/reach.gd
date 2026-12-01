@@ -10,6 +10,7 @@ var w := 0.0
 var pole := Vector3(0.0, -1.0, -0.4)   # where the elbow hangs (world): down and a little back
 var palm_up := false
 var palm_sign := 1.0            # which way the palm's normal comes out of the knuckles' cross (checked on a still)
+var flat_dir := Vector3.ZERO    # with palm_up: the fingers point this way (world, level), the hand laid flat under a thing
 
 func _process_modification():
 	var sk := get_skeleton()
@@ -51,6 +52,16 @@ func _process_modification():
 		var nrm := along.cross(across).normalized() * (1.0 if side == "r" else -1.0) * palm_sign
 		var axis := along.normalized()
 		var up_l: Vector3 = (inv.basis * Vector3.UP).normalized()
+		# 試作304（#22「ロウソクの皿を掌で支える」）: the twist alone left a hand that hung from the wrist palm down; with flat_dir
+		# the whole hand turns, its fingers level along flat_dir and the palm up, so the saucer sits on it
+		if flat_dir != Vector3.ZERO:
+			var fd: Vector3 = (inv.basis * flat_dir); fd = (fd - up_l * fd.dot(up_l)).normalized()
+			var n0 := (nrm - axis * nrm.dot(axis)).normalized()
+			var cur := Basis(axis, n0, axis.cross(n0)).orthonormalized()
+			var des := Basis(fd, up_l, fd.cross(up_l)).orthonormalized()
+			var rq := Quaternion().slerp(Quaternion(des * cur.inverse()), w)
+			sk.set_bone_global_pose(ha, Transform3D(Basis(rq) * gh.basis, gh.origin))
+			return
 		var a0 := nrm - axis * nrm.dot(axis); var a1 := up_l - axis * up_l.dot(axis)
 		if a0.length() < 0.01 or a1.length() < 0.01: return
 		var ang := a0.normalized().signed_angle_to(a1.normalized(), axis) * w

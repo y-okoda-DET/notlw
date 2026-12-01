@@ -650,6 +650,7 @@ class Look extends SkeletonModifier3D:
 	var max_yaw := 0.56
 	var yaw_now := 0.0
 	var max_pitch := 0.0          # 試作291: >0 also tips the chain up/down to the eye (off by default; 4時 Makoto on the cellar stair)
+	var lift := 0.0               # 試作304（#10）: the head raised this much more (rad) over the clip, eased in and out with w
 	var bones: Array = []
 	var props: Array = []          # [node, where it stands]: what she holds turns with her
 	var carry := -1
@@ -694,11 +695,11 @@ class Look extends SkeletonModifier3D:
 				var r := Transform3D(Basis(Vector3.UP, yaw * e * pair[1]), Vector3.ZERO)
 				for pr in props: (pr[0] as Node3D).global_transform = Transform3D.IDENTITY.translated(piv) * r * Transform3D.IDENTITY.translated(-piv) * pr[1]
 			sk.set_bone_global_pose(pair[0], Transform3D(Basis(up_sk, yaw * e * pair[1]) * p.basis, p.origin))
-		if max_pitch > 0.0:
+		if max_pitch > 0.0 or lift > 0.0:
 			var t3 := target - (sk.global_transform * sk.get_bone_global_pose(head)).origin
 			var th := Vector3(t3.x, 0.0, t3.z)
 			if th.length() > 0.05:
-				var pit := clampf(atan2(t3.y, th.length()), -max_pitch, max_pitch)
+				var pit := clampf(atan2(t3.y, th.length()), -max_pitch, max_pitch) + lift
 				var ax := (sk.global_basis.inverse() * th.normalized().cross(Vector3.UP)).normalized()
 				for pair in bones:
 					if pair[0] < 0 or pair[1] <= 0.0 or pair[0] == carry: continue
@@ -717,7 +718,7 @@ func _lookers():
 		if k == "makoto":
 			# one spine bone: the reflector turns about it exactly. 2026-11-18（試作166 の感想「真琴の顔が動きでゆがむ」）: half of a
 			# 60° turn in neck_01 alone twisted the skin of her jaw and face; the head takes its share as the others' does
-			lm.chain = [["spine_03", 0.4], ["neck_01", 0.25], ["head", 0.35]]; lm.max_yaw = 1.05
+			lm.chain = [["spine_03", 0.4], ["neck_01", 0.25], ["head", 0.35]]; lm.max_yaw = 0.6   # 試作304（#15「真琴の頭が動きとともに歪む」）: 60° wrung her hair and jaw; a third less
 		sk.add_child(lm)
 		var fwd := (sk.global_basis * Vector3(0, 0, 1)); fwd.y = 0.0
 		lm.setup(fwd.normalized())
@@ -745,6 +746,12 @@ func _update_looks():
 		# turn their heads to it (the set where it stands or in her hands)
 		if radio_on and is_instance_valid(radio) and lm.want < 0.5:
 			lm.target = radio.global_position; lm.want = 0.9
+		# 試作304（#10「夏希がしゃべるときずっとスマホ見てるの不自然。台詞のタイミングで顔を上げる」）: on her own lines she
+		# lifts her eyes from the phone to the one she talks to (Mio's eye), and goes back to it after
+		if k == "natsuki":
+			var speaking: bool = mode == TALK and WHO_KEY.get(String(cur.get("who", "")), "") == "natsuki"
+			lm.lift = 0.42 if ch2 else 0.0   # (kept while w eases out, so the head comes down smoothly; 20時 only, where she reads her phone)
+			if speaking and lm.want < 0.5: lm.target = eye; lm.want = 1.0
 
 # ================================================================ where the camera would rest
 func _rest_for(eye: Vector3, dir: Vector3) -> Dictionary:
@@ -1049,10 +1056,12 @@ func _next():
 		var d := String(cur.do)   # (_do may start another block and replace cur: 試作277 の通しで silence_nail・silence)
 		# 試作282（ユーザー「「ゾンビなんていない」の台詞、ここもっと立たせたい」）: ＞hush clears the foot, holds a silence,
 		# and the next line comes alone, a size larger, and stays
+		# 試作304（#25「文字大きくするのは露骨すぎるから避けたい。間で効かせたい」）: the same size as every line; the silence
+		# before it is longer instead, and it stays alone as before
 		if d == "hush":
 			_clear_page(); named.clear(); last_who = ""; hush_next = true
 			nod_hold = true
-			get_tree().create_timer(2.2).timeout.connect(func():
+			get_tree().create_timer(3.4).timeout.connect(func():
 				nod_hold = false
 				if mode != END: _next())
 			return
@@ -1083,7 +1092,7 @@ func _next():
 		return
 	cur["who_key"] = WHO_KEY.get(cur.who, "")
 	if ch2 and cur.who_key != "": talk_with = cur.who_key
-	var r2 = _line_row(cur.who, "", SAY_SIZE * (1.22 if hush_next else 1.0), "testimony" if cur.get("testimony", false) else "say")
+	var r2 = _line_row(cur.who, "", SAY_SIZE, "testimony" if cur.get("testimony", false) else "say")
 	cur_lb = r2[1]
 	if hush_next: hush_next = false; cur["hush"] = true   # it stays a while alone (_talk_tick)
 

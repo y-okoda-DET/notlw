@@ -408,7 +408,9 @@ func _ret_tick(dt: float):
 			ret_tw = create_tween(); ret_tw.tween_property(ret_box, "modulate:a", 0.0, 1.8)
 			ret_tw.tween_callback(_ret_clear)
 	# the mission line steps aside while the page has lines on it (story.gd does this for tes_box)
-	if mission_box and ret_box.get_child_count() > 0 and ret_box.offset_top < 140 * u: mission_box.visible = false
+	# 2026-12-01（ユーザー、試作303「左上テキスト、表示位置が違う？」）: the page's rows began at 150 under a mission line that was
+	# often not there, so her words stood lower than everywhere else (92). With the line away they take its place
+	ret_box.offset_top = (150.0 if mission_box and mission_box.visible else 92.0) * u
 
 func _ret_busy() -> bool:
 	return not ret_q.is_empty() or not type_q.is_empty()

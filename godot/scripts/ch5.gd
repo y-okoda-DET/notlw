@@ -1134,8 +1134,20 @@ func _do(what: String):
 			pass
 		"makoto_candle":
 			# a candle from the kitchen, lit, into her hand: the light on Mio's hands first
-			candle.visible = true; candle_held = true
-			Sound.one(self, "ch3_blanket", -18.0, player.global_position)
+			# 試作304（#25「ロウソクを手渡すはずなのに真琴が向こうを向いたままなのは変」）: she turns from the sink to Mio first,
+			# and the candle comes into Mio's hand as she faces her
+			hold = true; talk_with = "makoto"
+			var mr: Node3D = _rig("makoto")
+			if mr:
+				var dv: Vector3 = player.global_position - mr.global_position
+				var yaw := atan2(dv.x, dv.z)
+				main.set_stand("makoto", "talk/idle", 0.4)
+				create_tween().tween_property(mr, "rotation:y", mr.rotation.y + wrapf(yaw - mr.rotation.y, -PI, PI), 0.9).set_trans(Tween.TRANS_SINE)
+				if demo_on: _turn_to(mr.global_position + Vector3.UP * 1.2, 0.8)   # (the playthrough looks at her as she gives it)
+			get_tree().create_timer(1.1).timeout.connect(func():
+				candle.visible = true; candle_held = true
+				Sound.one(self, "ch3_blanket", -18.0, player.global_position)
+				get_tree().create_timer(0.6).timeout.connect(_release))
 		"makoto_go":
 			hold = true
 			get_tree().create_timer(1.0).timeout.connect(func(): _turn_to(gp(7.3, 6.15, 1.4), 1.5))
