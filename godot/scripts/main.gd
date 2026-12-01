@@ -111,6 +111,7 @@ func _ready():
 		if a == "--minicam": ARGS["minicam"] = true    # check stills: 澪の小さなカメラ, the old boxes and the new model side by side
 		if a.begins_with("--refl="): ARGS["refl"] = a.substr(7)   # 試作125: the reflector bounce scale (check shots)
 		if a == "--stairold": ARGS["stairold"] = true   # 試作176: the stair pace as before (to compare)
+		if a == "--stairline": ARGS["stairline"] = true   # 試作304: the stair ways straight from landing to floor, as before (to compare)
 		if a == "--leak": ARGS["leak"] = true   # 試作125: the lamps past the shadow budget light through walls as before (to compare)
 		if a == "--sbdbg": ARGS["sbdbg"] = true
 		if a == "--duskleak": ARGS["duskleak"] = true   # 試作175 A3: at dusk a lamp past the shadow budget lights where the eye sees it, as before (to compare)
@@ -1800,6 +1801,30 @@ func carry_boards(k: String, on: bool):
 	cm.active = on
 	if not on: ap.play(stand_of(k), 0.5)
 
+# 2026-12-01（ユーザー、試作303 #24「階段を降りるモーションがまたおかしくなってる」、3時半）: the ways up and down the stair
+# (ch3, ch5, ch8) ran straight from the landing (plan y 5.7) to the hall floor (y 2.45-2.55), a line 13-17 cm under the
+# treads (house4 stairs_up: 13 steps, plan y 2.6-5.6, 0-2.75 m): the feet sank into the steps and she went down crouched.
+# A leg of a way that crosses the stair now goes by the treads' middles (the first and the last tread's centre)
+const TREAD_LO := [2.6 + 3.0 / 26.0, 2.75 / 13.0]
+const TREAD_HI := [5.6 - 3.0 / 26.0, 2.75]
+func _on_treads(plan_pts: Array) -> Array:
+	if ARGS.has("stairline"): return plan_pts
+	var out := []
+	for i in plan_pts.size():
+		var b: Array = plan_pts[i]
+		if i > 0:
+			var a: Array = plan_pts[i - 1]
+			var za := float(a[2]) if a.size() > 2 else 0.0
+			var zb := float(b[2]) if b.size() > 2 else 0.0
+			var on_x: bool = a[0] > 5.05 and a[0] < 6.0 and b[0] > 5.05 and b[0] < 6.0
+			if on_x and absf(za - zb) > 2.5:
+				var lo := [lerpf(a[0], b[0], 0.5), TREAD_LO[0], TREAD_LO[1]]
+				var hi := [lerpf(a[0], b[0], 0.5), TREAD_HI[0], TREAD_HI[1]]
+				if za < zb: out.append(lo); out.append(hi)
+				else: out.append(hi); out.append(lo)
+		out.append(b)
+	return out
+
 func walk_to(k: String, plan_pts: Array, done := Callable(), end_yaw = null):
 	if not S.has(k + "_node"): return
 	var ap: AnimationPlayer = S[k + "_node"].find_children("*", "AnimationPlayer", true, false)[0]
@@ -1808,7 +1833,7 @@ func walk_to(k: String, plan_pts: Array, done := Callable(), end_yaw = null):
 		if done.is_valid(): done.call()
 		return
 	var pts := []
-	for q in plan_pts: pts.append(b2g([q[0] - 4.8, 6.3 - q[1], q[2]]))
+	for q in _on_treads(plan_pts): pts.append(b2g([q[0] - 4.8, 6.3 - q[1], q[2]]))
 	walkers[k] = {"pts": pts, "i": 0, "mode": "", "done": done, "ap": ap, "yaw": end_yaw}
 
 func _walk_tick(dt: float):
