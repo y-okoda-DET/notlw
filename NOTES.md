@@ -722,3 +722,14 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - 2026-11-29：usershots.py の --shots は、プレイヤーの Head/Camera の向きを直さない（そのフレームの cam.basis は yaw 0 のまま）。撮る向きを調べるときは player.yaw から向きを作る。
 - 2026-11-29（入口、試作301）：新しい作業機で SETUP.md 6 の prep を回すとき、mio と yota の prep は回さない（SETUP の5人だけ）。prep_mio.py・prep_yota.py は tripo/mio_open.png などリポジトリに入った画を、頬を埋めた途中の画で上書きし、*_headtex_*.png も増やす。上書きしたら `git checkout -- tripo/mio_* tripo/yota_*` で戻し、headtex を消す（試作300 の pck にも assets/faces/mio_* は入っていない。澪の顔は mio_prep.blend に入った物）。
 - 2026-12-01 SSR の遊ぶ形のレビューでは、止め画に半透明で残る字幕の行（表示し終えた台詞）が「重なって読めない」と受け取られる（ユーザー指摘）。次に回すときは、頼みの文に「半透明の行は前に表示し終えた台詞」と書くか、止め画から薄い行を消して撮る。
+
+### 夕方の夏希（natsuki_s）の脇の膜（2026-12-01、試作303 #7。第4章のゾンビ歩きの見本の画）
+- 左の脇の下から肩の後ろまで、袖と胴の脇がつながっている。腕を前に垂らすと、そのあいだの面が脇から肘まで縞の板のように伸びる（Blender：$WORK の外、ゾンビ歩きの 26 コマ目。伸びた辺 483 本、多いのは spine_03 どうし・spine_03 と upperarm）。
+- 試してだめだったこと：(1) CUT_WEB に natsuki_s を入れる（脇より下だけを切るので、肩の後ろの膜は残る。伸びた辺 420）。(2) ゾンビ歩きで3倍より伸びる辺の面を切ってふさぐ（2541 面。穴から中が見え、ふたも足りない）。(3) 伸びる所の重みを周り3輪ごとにならす（伸びは 269 本に減るが、大きなひだと UV の継ぎ目の割れ目が出る）。(4) ゾンビ歩きの肩と上腕を休みの形へ半分戻す（腕が横に開くだけで膜は残る）。どれも入れていない。chars.py の CUT_WEB は環境変数 CUT_WEB=taiga,natsuki_s で試せる。
+- 画：/mnt/project-files/テストプレイ/試作303_感想1/直し/07_脇_試したこと.png
+
+### 手で打つ板打ち（2026-12-01、boarding.gd）
+- 一階の窓の板打ちは boarding.gd（story.gd の子）。かなづちと腕は地下の小窓の物（story.gd _ham_hand・_ham_pose）を使い回す：story の ham_side・ham_out・ham_nails（at と sunk の1つだけ）・ham_ang・ham_st・ham_hold を毎フレーム入れて _ham_pose を呼ぶ。_ham_pose は cellar_boards が空だと何もしないので、_boards_start のあとでだけ使える。
+- 確かめ方：`--scene=house --time=t20 --ch2 --nocard --boardnow --boardat=8 --boardsnow`（--demo つき）で、3つの窓を自動で打って止まる。画は snap.sh に同じ引数を SARGS で渡し、`@s.hand!=null&&s.hand.phase=="nail"` のような式で撮る。
+- 窓の座標は boarding.gd WINS（house4.py F1_WALLS の外壁の窓）。板の面は壁の線から 0.107 内側（rooms2.boards）。窓の開いた所は sill 0.85〜2.10。
+- 後の章：澪の板は env の下に board_mio_* の名で入る（ch3 の隙間探し・ch5 の板探しの find_children("board_*") に乗る）。家の元の板は old_board_* に名を変えて隠す。
