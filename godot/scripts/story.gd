@@ -824,7 +824,7 @@ func _process(dt):
 	finder_ui.queue_redraw()
 	if mode == END: _end_tick(dt); return
 	if ham_on: _ham_tick(dt)
-	if hand: hand.tick(dt)
+	if board_hand: board_hand.tick(dt)
 	if house: _house_tick(dt)
 	if ch2: _radio_tick(dt)
 	# the head and the camera
@@ -858,8 +858,8 @@ func _process(dt):
 	# what she is looking at
 	if ham_on:   # 試作281: the hammer's key stayed blank in 280 (the line below cleared it every frame)
 		note_lb.text = "" if ham_any else T(HAM_KEY)
-	elif hand and hand.on and mode == FREE:
-		note_lb.text = hand.note()
+	elif board_hand and board_hand.on and mode == FREE:
+		note_lb.text = board_hand.note()
 	elif mode == FREE:
 		focus = _focus(eye, dir)
 		if holding_radio:
@@ -875,7 +875,7 @@ func _process(dt):
 		note_lb.text = ""
 	if mode == TALK: _talk_tick(dt)
 	_update_looks()
-	player.move_enabled = (mode == FREE) and not (hand and hand.on)
+	player.move_enabled = (mode == FREE) and not (board_hand and board_hand.on)
 	# who is talking moves their mouth (main.gd _update_faces)
 	main.talk_now = _speaking(dt) if mode == TALK and cur.has("who") else ""
 	main.story_talking = (mode == TALK)
@@ -930,7 +930,7 @@ func _focus(eye: Vector3, dir: Vector3) -> String:
 # ================================================================ input
 func _unhandled_input(e):
 	if main.card.visible or mode == END: return
-	if hand and hand.on and mode == FREE and hand.input(e): return
+	if board_hand and board_hand.on and mode == FREE and board_hand.input(e): return
 	if e is InputEventMouseMotion and radio_up and mode == FREE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		tune = clamp(tune + e.relative.x * 0.00035, 0.0, 1.0)   # the whole band is about 2900 px of the mouse
 		return
@@ -957,7 +957,7 @@ func _set_finder(on: bool):
 func _press():
 	if ham_on: _ham_press(); return
 	if mode == TALK: _advance(); return
-	if hand and hand.on: return   # (her hands are on the board: boarding.gd reads E itself)
+	if board_hand and board_hand.on: return   # (her hands are on the board: boarding.gd reads E itself)
 	if mode != FREE: return
 	if finder and holding_cam:
 		if finder_rest.get("ok", false): _place()
@@ -1628,7 +1628,7 @@ func _demo_tick(dt):
 		"board": board_up = s[1]; done = true
 		"until_free":
 			if mode == TALK: _demo_read()
-			elif ham_on or (hand and hand.on): demo_t = 0.0   # (the hammer: _ham_tick strikes in time; by hand: boarding.gd plays itself)
+			elif ham_on or (board_hand and board_hand.on): demo_t = 0.0   # (the hammer: _ham_tick strikes in time; by hand: boarding.gd plays itself)
 			else:
 				done = demo_t > 0.3
 		"until_end": done = false
@@ -2470,7 +2470,7 @@ func _boards_start():
 			else: script_q.append_array(B("板.始まり")), PI))
 
 var boards_wait := false
-var hand: Node = null   # 手の遊び②（boarding.gd）: the window she is boarding by hand
+var board_hand: Node = null   # 手の遊び②（boarding.gd）: the window she is boarding by hand
 const BOARDS_BY_HAND := true   # false: 前の板打ち（窓に Ｅ ひとつで板が付く）に戻す
 func _boards_take():
 	boards_wait = false
@@ -2495,8 +2495,8 @@ func _board_use(key: String):
 	# 2026-12-01（決定事項 19時30分、試し）: by hand. ユーザー 20時31分「ダメだったらすぐに前のように戻せるように」: BOARDS_BY_HAND = false
 	# (or --boards=key for a check) gives back the one-key windows; the code of both stays
 	if BOARDS_BY_HAND and not "--boards=key" in OS.get_cmdline_user_args():
-		if hand == null: hand = preload("res://scripts/boarding.gd").new(self); hand.name = "boarding"; add_child(hand)
-		hand.begin(w.c, w.boards, wins_done, func(open: float): _board_after(open))
+		if board_hand == null: board_hand = preload("res://scripts/boarding.gd").new(self); board_hand.name = "boarding"; add_child(board_hand)
+		board_hand.begin(w.c, w.boards, wins_done, func(open: float): _board_after(open))
 		return
 	for b in w.boards: (b as Node3D).visible = true
 	_board_after(-1.0)
