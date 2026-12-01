@@ -141,6 +141,7 @@ func _set_part(p: int):
 		player.global_position = gp(MIO21[0], MIO21[1], 0.0)
 	else:
 		for k in AT22: _put(k, AT22[k], _face(AT22[k], MIO22)); main.set_stand(k, LISTEN[k], 0.0)
+		_nat_fill.call_deferred()
 		player.global_position = gp(MIO22[0], MIO22[1], 0.0)
 	_look_from(MIO21 if p == 21 else MIO22, FACE21 if p == 21 else AT22.natsuki)
 	if card: card.queue_free()
@@ -166,7 +167,9 @@ func _turn_to_speaker(dt: float):
 		main.set_stand(k, SPEAK[k] if who == k and part == 21 else LISTEN[k])
 		var me := [rig.global_position.x + 4.8, rig.global_position.z + 6.3]
 		var target: Array
-		if who == "" or who == "mio":
+		# 試作304（#12「ここの会話シーン、夏希の顔を見せたい」）: at 22:00 she turned to each speaker and showed Mio her back.
+		# She is the one going out: she keeps her face to Mio, whoever speaks
+		if (who == "" or who == "mio") or (part == 22 and k == "natsuki"):
 			target = FACE21 if part == 21 else mio
 		elif who == k:
 			var txt := String(cur.get("text", ""))
@@ -185,6 +188,31 @@ func _turn_to_speaker(dt: float):
 		var y0 := rig.global_rotation.y
 		var y := y0 + wrapf(y1 - y0, -PI, PI) * minf(1.0, dt * 2.5)
 		rig.global_transform = Transform3D(Basis(Vector3.UP, y), rig.global_position)
+
+
+# 試作304（#12）: from the start of the 22時 talk, not from the walk to the door: in the dark hall her face was not seen at all
+func _nat_fill():
+	# 試作232（ユーザー「夏希が暗すぎる」、22時の玄関）: in the genkan she was a shape against the black door. The lobby's
+	# light on her face and front (a soft fill that goes with her; out of the door it goes with her too)
+	var r: Node3D = main._rig_of("natsuki")
+	if r and r.get_node_or_null("see_off_fill") == null:
+		var f := OmniLight3D.new(); f.name = "see_off_fill"; f.light_color = Color(1.0, 0.86, 0.68); f.light_energy = 0.0
+		f.omni_range = 1.7; f.omni_attenuation = 1.6; f.shadow_enabled = false; f.light_specular = 0.08
+		# 試作282（ユーザー「ここ、なにの光源が夏希にあたっている？ここで照らされるなら後ろ姿が照らされてもいい気が」）: it
+		# came from in front of her, where nothing shines. Now from behind and above, as the lobby's bulb would: her back,
+		# her hair and shoulders lit, her face toward Mio in its shadow
+		r.add_child(f); f.position = Vector3(-0.1, 2.0, -0.85)
+		# 試作233: it lit the genkan wall beside her into a blown orange patch: it lights her alone (her meshes on layer 20)
+		f.light_cull_mask = 1 << 19
+		for m in r.find_children("*", "VisualInstance3D", true, false): (m as VisualInstance3D).layers |= 1 << 19
+		create_tween().tween_property(f, "light_energy", 0.55, 1.5)
+		# 試作304（#12「ここの会話シーン、夏希の顔を見せたい」）: from behind alone her face to Mio was black. The hall's light
+		# behind Mio comes to her front too, softer (the same layer: it lights her alone)
+		var f2 := OmniLight3D.new(); f2.name = "see_off_front"; f2.light_color = Color(1.0, 0.88, 0.72); f2.light_energy = 0.0
+		f2.omni_range = 1.8; f2.omni_attenuation = 1.4; f2.shadow_enabled = false; f2.light_specular = 0.05
+		f2.light_cull_mask = 1 << 19
+		r.add_child(f2); f2.position = Vector3(0.25, 1.85, 0.95)
+		create_tween().tween_property(f2, "light_energy", 0.6, 1.5)
 
 # Mio's view from a to b (plan points)
 func _look_from(a: Array, b: Array):
@@ -353,20 +381,7 @@ func _do(what: String):
 		"natsuki_door":
 			stage = "see_off"; see_t = 0.0
 			main.walk_to("natsuki", [[4.85, 1.2, 0.0], NAT_DOOR], Callable(), _face(NAT_DOOR, MIO22))
-			# 試作232（ユーザー「夏希が暗すぎる」、22時の玄関）: in the genkan she was a shape against the black door. The lobby's
-			# light on her face and front (a soft fill that goes with her; out of the door it goes with her too)
-			var r: Node3D = main._rig_of("natsuki")
-			if r and r.get_node_or_null("see_off_fill") == null:
-				var f := OmniLight3D.new(); f.name = "see_off_fill"; f.light_color = Color(1.0, 0.86, 0.68); f.light_energy = 0.0
-				f.omni_range = 1.7; f.omni_attenuation = 1.6; f.shadow_enabled = false; f.light_specular = 0.08
-				# 試作282（ユーザー「ここ、なにの光源が夏希にあたっている？ここで照らされるなら後ろ姿が照らされてもいい気が」）: it
-				# came from in front of her, where nothing shines. Now from behind and above, as the lobby's bulb would: her back,
-				# her hair and shoulders lit, her face toward Mio in its shadow
-				r.add_child(f); f.position = Vector3(-0.1, 2.0, -0.85)
-				# 試作233: it lit the genkan wall beside her into a blown orange patch: it lights her alone (her meshes on layer 20)
-				f.light_cull_mask = 1 << 19
-				for m in r.find_children("*", "VisualInstance3D", true, false): (m as VisualInstance3D).layers |= 1 << 19
-				create_tween().tween_property(f, "light_energy", 0.55, 1.5)
+			_nat_fill()
 		"natsuki_out":
 			# 2026-11-13 (ユーザー「扉開いて出るアニメーション、もう少しきれいに」): she opens it, waits for it, goes through, and it shuts
 			# behind her once she is out of sight (not while she is in the doorway)
