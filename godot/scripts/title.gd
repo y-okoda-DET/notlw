@@ -114,7 +114,10 @@ func _page_top():
 func _page_opt():
 	page = "opt"
 	var q: bool = bool(_prefs().get("q", true)); var v: int = int(_prefs().get("vol", 2))
-	_set_rows([["q", "QUALITY  " + ("HIGH" if q else "LOW")], ["vol", "VOLUME  " + ["I", "II", "III"][clampi(v - 1, 0, 2)]], ["back", "BACK"]], 0)
+	# 2026-12-01（ユーザー「現在の仕様にも戻せるようにしておいて」）: 20時の一階の窓の板打ち。BY HAND = 板を当てて釘を打つ遊び（boarding.gd）、
+	# ONE KEY = 前の形（Ｅ ひとつで板が付く）
+	var bh: bool = boards_by_hand()
+	_set_rows([["q", "QUALITY  " + ("HIGH" if q else "LOW")], ["vol", "VOLUME  " + ["I", "II", "III"][clampi(v - 1, 0, 2)]], ["boards", "WINDOWS  " + ("BY HAND" if bh else "ONE KEY")], ["back", "BACK"]], 0)
 
 func _move(d: int):
 	if going or rows.is_empty(): return
@@ -133,6 +136,8 @@ func _choose():
 			_one("dial_tick", -8.0); _page_opt(); sel = 0
 		"vol":
 			var p := _prefs(); p["vol"] = (int(p.get("vol", 2)) % 3) + 1; _save_prefs(p); _apply_vol(); _one("dial_tick", -8.0); _page_opt(); sel = 1
+		"boards":
+			var p := _prefs(); p["boards"] = "key" if boards_by_hand() else "hand"; _save_prefs(p); _one("dial_tick", -8.0); _page_opt(); sel = 2
 		"back": _one("dial_tick", -8.0); _page_top(); sel = rows.size() - 2
 
 func _go(cont: String):
@@ -235,6 +240,11 @@ static func _prefs() -> Dictionary:
 static func _save_prefs(p: Dictionary):
 	var f := FileAccess.open("user://progress.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(p))
+# the 20:00 ground-floor windows: boarded by hand (the default) or with one key as before. --boards=key / --boards=hand override
+static func boards_by_hand() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--boards="): return a.substr(9) != "key"
+	return String(_prefs().get("boards", "hand")) != "key"
 static func _progress() -> String: return String(_prefs().get("play", ""))
 static func save_progress(play: String):
 	var p := _prefs(); p["play"] = play; _save_prefs(p)

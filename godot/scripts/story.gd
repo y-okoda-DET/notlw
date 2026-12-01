@@ -101,6 +101,14 @@ func _ready():
 	if house:
 		_house_ready()
 		if DEMO_HOUSE or "--demo" in OS.get_cmdline_user_args(): _demo_house()
+		if "--boardnow" in OS.get_cmdline_user_args():   # checks only: straight to the three windows (by hand: boarding.gd), played by the demo
+			get_tree().create_timer(_arg_f("--boardat=", 20.0)).timeout.connect(func():
+				_boards_start(); script_q.clear(); mode = FREE; _boards_take()
+				player.global_position = gp(4.26, 6.0, 0.0) + Vector3.UP * player.global_position.y
+				demo_on = true; demo_i = 0; demo_t = 0.0
+				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["use", "w_5"], ["until_free"], ["gop", 2.2, 6.5],
+					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["use", "w_4"], ["until_free"],
+					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["use", "w_0"], ["until_free"], ["wait", 3.0], ["say", "BOARDNOW DONE"], ["quit"]])
 		if "--hamnow" in OS.get_cmdline_user_args():   # stills only: straight to the hammer at the cellar window
 			get_tree().create_timer(_arg_f("--hamat=", 40.0)).timeout.connect(func():
 				_boards_start(); player.global_position = gp(CELLAR_WIN[0] + 0.95, CELLAR_WIN[1], -1.88); _hammer_start()
@@ -816,6 +824,7 @@ func _process(dt):
 	finder_ui.queue_redraw()
 	if mode == END: _end_tick(dt); return
 	if ham_on: _ham_tick(dt)
+	if hand: hand.tick(dt)
 	if house: _house_tick(dt)
 	if ch2: _radio_tick(dt)
 	# the head and the camera
@@ -849,6 +858,8 @@ func _process(dt):
 	# what she is looking at
 	if ham_on:   # 試作281: the hammer's key stayed blank in 280 (the line below cleared it every frame)
 		note_lb.text = "" if ham_any else T(HAM_KEY)
+	elif hand and hand.on and mode == FREE:
+		note_lb.text = hand.note()
 	elif mode == FREE:
 		focus = _focus(eye, dir)
 		if holding_radio:
@@ -864,7 +875,7 @@ func _process(dt):
 		note_lb.text = ""
 	if mode == TALK: _talk_tick(dt)
 	_update_looks()
-	player.move_enabled = (mode == FREE)
+	player.move_enabled = (mode == FREE) and not (hand and hand.on)
 	# who is talking moves their mouth (main.gd _update_faces)
 	main.talk_now = _speaking(dt) if mode == TALK and cur.has("who") else ""
 	main.story_talking = (mode == TALK)
@@ -919,6 +930,7 @@ func _focus(eye: Vector3, dir: Vector3) -> String:
 # ================================================================ input
 func _unhandled_input(e):
 	if main.card.visible or mode == END: return
+	if hand and hand.on and mode == FREE and hand.input(e): return
 	if e is InputEventMouseMotion and radio_up and mode == FREE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		tune = clamp(tune + e.relative.x * 0.00035, 0.0, 1.0)   # the whole band is about 2900 px of the mouse
 		return
@@ -945,6 +957,7 @@ func _set_finder(on: bool):
 func _press():
 	if ham_on: _ham_press(); return
 	if mode == TALK: _advance(); return
+	if hand and hand.on: return   # (her hands are on the board: boarding.gd reads E itself)
 	if mode != FREE: return
 	if finder and holding_cam:
 		if finder_rest.get("ok", false): _place()
@@ -1615,7 +1628,7 @@ func _demo_tick(dt):
 		"board": board_up = s[1]; done = true
 		"until_free":
 			if mode == TALK: _demo_read()
-			elif ham_on: demo_t = 0.0   # (the hammer: _ham_tick strikes in time)
+			elif ham_on or (hand and hand.on): demo_t = 0.0   # (the hammer: _ham_tick strikes in time; by hand: boarding.gd plays itself)
 			else:
 				done = demo_t > 0.3
 		"until_end": done = false
@@ -2449,6 +2462,7 @@ func _boards_start():
 			else: script_q.append_array(B("板.始まり")), PI))
 
 var boards_wait := false
+var hand: Node = null   # 手の遊び②（boarding.gd）: the window she is boarding by hand
 func _boards_take():
 	boards_wait = false
 	for i in range(wins.size()):
@@ -2469,9 +2483,19 @@ func _board_use(key: String):
 		return
 	var w: Dictionary = wins[int(key.substr(2))]
 	items.erase(key)
+	# 2026-12-01（決定事項 19時30分、試し）: by hand, as the title's OPTIONS has it (WINDOWS BY HAND / ONE KEY: ユーザー「現在の仕様にも戻せるように」)
+	if preload("res://scripts/title.gd").boards_by_hand():
+		if hand == null: hand = preload("res://scripts/boarding.gd").new(self); hand.name = "boarding"; add_child(hand)
+		hand.begin(w.c, w.boards, wins_done, func(open: float): _board_after(open))
+		return
 	for b in w.boards: (b as Node3D).visible = true
+	_board_after(-1.0)
+
+func _board_after(open: float):
+	talk_with = ""
 	wins_done += 1
 	var k := B(["板.一つ目", "板.二つ目", "板.三つ目"][min(wins_done - 1, 2)])
+	if wins_done == 2 and open >= 0.0 and open < 0.02: k = B("板.二つ目.隙間なし")   # (by hand: the line about the gap only when she left one)
 	if wins_done == 3:
 		talk_with = "taiga"
 		k += B("板.残りはみんなが")
@@ -2957,7 +2981,7 @@ func _demo_house():
 		["rup", true], ["until", "hs", 5, 120.0], ["until_free"],
 		["gop", 4.26, 5.9], ["until", "taiga_still", true, 60.0], ["until_free"], ["use", "taiga"], ["until_free"],   # 試作282: the boards from his hands first
 		# three windows: the dining room's, the kitchen's two (the dining room and kitchen are reached from the hall; the living room can be walked into past Makoto’s north side since 試作96)
-		["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["use", "w_5"], ["until_free"],
+		["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["use", "w_5"], ["until_free"], ["gop", 2.2, 6.5],
 		["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["use", "w_4"], ["until_free"],
 		["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["use", "w_0"], ["until_free"],
 		# out by the back door, down the porch stair, to the cellar's little window in Taiga's light
