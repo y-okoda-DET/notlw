@@ -145,14 +145,27 @@ def kitchen(M):
         lib.tube('lived_khandle', [(X(7.93), Y(3.98), 1.12), (X(8.0), Y(3.98), 1.2), (X(8.07), Y(3.98), 1.12)], [.007] * 3, M['plastic'], seg=6, sub=3)
     # 2026-11-28（試作298の感想17「ここも箱にしか見えない」、台所の調理台）: the tea tin with its lid, the sake's isshobin with
     # its shoulder, neck and cap and a label round it (not a card stuck on), the yunomi narrower at the foot with a dark rim
-    cyl('lived_teatin', 6.8, 3.9, .862, .975, .045, M['tin'], 18)
-    cyl('lived_teatinlid', 6.8, 3.9, .975, 1.0, .047, M['kettle_al'], 18)
-    cyl('lived_sake', 6.98, 3.86, .862, 1.17, .05, M['bottle'], 18)
-    prim('cone', 'lived_sakeshoulder', loc=(X(6.98), Y(3.86), 1.2), radius1=.05, radius2=.019, depth=.06, vertices=18, mat=M['bottle'])
-    cyl('lived_sakeneck', 6.98, 3.86, 1.23, 1.32, .018, M['bottle'], 12)
-    cyl('lived_sakecap', 6.98, 3.86, 1.32, 1.345, .02, M['label'], 12)
-    cyl('lived_sakelabel', 6.98, 3.86, .97, 1.11, .0508, M['label'], 18)
+    ot = F.tripo_prop('teatin', (X(6.8), Y(3.9), .862), .2, 1.0, name='lived_teatin')
+    if ot:
+        k = .138 / max(ot.dimensions[2], 1e-3); ot.scale = (k, k, k)
+    else:
+        cyl('lived_teatin', 6.8, 3.9, .862, .975, .045, M['tin'], 18)
+        cyl('lived_teatinlid', 6.8, 3.9, .975, 1.0, .047, M['kettle_al'], 18)
+    # 試作304（#11「つくりものっぽい」、台所の調理台）: the isshobin is the user's Tripo bottle (the pantry's, amber_bottle), 48 cm;
+    # the tea tin and the yunomi wait for theirs (段階2/画像生成とTripo_10回目.md: yunomi, teatin)
+    ob = F.tripo_prop('amber_bottle', (X(6.98), Y(3.86), .862), .4, 1.0, name='lived_sake')
+    if ob:
+        k = .48 / max(ob.dimensions[2], 1e-3); ob.scale = (k, k, k)
+    else:
+        cyl('lived_sake', 6.98, 3.86, .862, 1.17, .05, M['bottle'], 18)
+        prim('cone', 'lived_sakeshoulder', loc=(X(6.98), Y(3.86), 1.2), radius1=.05, radius2=.019, depth=.06, vertices=18, mat=M['bottle'])
+        cyl('lived_sakeneck', 6.98, 3.86, 1.23, 1.32, .018, M['bottle'], 12)
+        cyl('lived_sakecap', 6.98, 3.86, 1.32, 1.345, .02, M['label'], 12)
+        cyl('lived_sakelabel', 6.98, 3.86, .97, 1.11, .0508, M['label'], 18)
     def yunomi(x, y, z0, m):
+        o = F.tripo_prop('yunomi', (X(x), Y(y), z0), x * 7.0, 1.0, name='lived_yunomi')
+        if o:
+            k = .088 / max(o.dimensions[2], 1e-3); o.scale = (k, k, k); return
         prim('cone', 'lived_yunomi', loc=(X(x), Y(y), z0 + .046), radius1=.029, radius2=.036, depth=.08, vertices=18, mat=m)
         cyl('lived_yunomifoot', x, y, z0, z0 + .006, .026, M['soot'], 18)
         prim('torus', 'lived_yunomirim', loc=(X(x), Y(y), z0 + .086), major_radius=.034, minor_radius=.003, major_segments=18, minor_segments=4, mat=M['soot'])

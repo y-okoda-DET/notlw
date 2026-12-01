@@ -401,7 +401,31 @@ func _page():
 # one line: kind "say" (said in the hall: centred), "testimony" (her answer, months later: top left), "note" (the
 # bracketed stage note), "choose" (what she could say). Typed in by _type() so a centred line does not slide as it grows.
 const SAY_SIZE := 32.0   # ユーザー 2026-11-11: 32 is the default (46 and 42 were too loud for the picture)
+# 試作304（#1「必要じゃないト書きはとりたい。入れなければいけない音も入れたい」）: a bracketed note that only says what is heard
+# or done（（ノックの音）（間）（閂の音））is no longer printed: the sound says it. If nothing played its sound around it, the
+# note plays it (NOTE_SFX). Notes with words after the bracket（（声）……ねえ。）and the ［Ｅ …］ prompts stay
+const NOTE_SFX := [["ノック", "knock", -4.0], ["うめき", "ch3_moan", -10.0], ["閂", "ch3_bar", -6.0], ["鍵の音", "lock", -8.0],
+	["扉の閉まる", "door_close", -8.0], ["叩きつけ", "shutter_slam", -4.0], ["咳", "ch3_cough", -8.0], ["足音", "ch3_steps", -10.0],
+	["サイレン", "siren_far", -14.0], ["車のドア", "car_door", -14.0], ["倒れ", "ch3_thud", -4.0], ["ずれ", "ch3_thud", -6.0],
+	["鈍い音", "ch3_thud", -4.0], ["裂ける", "tape_rip", -6.0], ["止まる", "generator_stop", -8.0], ["カチッ", "tape_clunk", -6.0],
+	["滑る", "c7_slip", -8.0], ["笑い声", "c7_laugh", -12.0], ["肩で押す", "ch3_rattle", -6.0]]
+static func note_hidden(text: String) -> bool:
+	var t := text.strip_edges()
+	return t.begins_with("（") and t.ends_with("）") and t.count("（") == 1 and not "--allnotes" in OS.get_cmdline_user_args()
+func _note_sound(text: String):
+	for e in NOTE_SFX:
+		if not text.contains(String(e[0])): continue
+		var nm: String = e[1]
+		get_tree().create_timer(1.5).timeout.connect(func():
+			var SN = preload("res://scripts/sound.gd")
+			if Time.get_ticks_msec() - int(SN.last_at.get(nm, -100000)) > 4500: SN.one(self, nm, float(e[2]), null))
+		return
 func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Array:
+	if kind == "note" and note_hidden(text):
+		_note_sound(text)
+		var orow := HBoxContainer.new(); var olb := _label(size); olb.text = text; orow.add_child(olb)
+		orow.queue_free()   # (never shown: the callers get a row that is gone, as a pushed-out line is)
+		return [orow, olb]
 	var tes := kind == "testimony"
 	if not tes and kind != "choose": _choice_unplace()
 	var box: VBoxContainer = tes_box if tes else lines_box
@@ -719,6 +743,10 @@ func _lookers():
 			# one spine bone: the reflector turns about it exactly. 2026-11-18（試作166 の感想「真琴の顔が動きでゆがむ」）: half of a
 			# 60° turn in neck_01 alone twisted the skin of her jaw and face; the head takes its share as the others' does
 			lm.chain = [["spine_03", 0.4], ["neck_01", 0.25], ["head", 0.35]]; lm.max_yaw = 0.6   # 試作304（#15「真琴の頭が動きとともに歪む」）: 60° wrung her hair and jaw; a third less
+		elif k == "taiga" or k == "kiryu":
+			# 試作304（#14「ここ、首がちょっと変？」、23時の扉の大河）: the turn to Mio was all in his neck and head; the chest takes
+			# a share, as a man turning to look over his shoulder does
+			lm.chain = [["spine_02", 0.15], ["spine_03", 0.25], ["neck_01", 0.25], ["head", 0.35]]; lm.max_yaw = 0.5
 		sk.add_child(lm)
 		var fwd := (sk.global_basis * Vector3(0, 0, 1)); fwd.y = 0.0
 		lm.setup(fwd.normalized())
@@ -1229,11 +1257,13 @@ func _enter_tree():
 		if a.begins_with("--shotat="): shot_at = float(a.substr(9))
 		if a.begins_with("--faceshot="): shot_out = a.substr(11)
 	var shot_cam := []   # check stills: --shotcam=x,z,yaw,pitch puts the camera (the player) there for the last second before --shotat
+	var shot_lead := 1.0   # (--shotlead=<s>: that many seconds before instead, for a run of contact frames)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shotcam="): shot_cam = Array(a.substr(10).split(",")).map(func(x): return float(x))
+		if a.begins_with("--shotlead="): shot_lead = float(a.substr(11))
 	if shot_at > 0.0 and shot_out != "":
 		get_tree().process_frame.connect(func():
-			if shot_cam.size() == 4 and shot_at > 0.0 and t_now >= shot_at - 1.0:
+			if shot_cam.size() == 4 and shot_at > 0.0 and t_now >= shot_at - shot_lead:
 				player.global_position = Vector3(shot_cam[0], player.global_position.y, shot_cam[1])
 				player.yaw = deg_to_rad(shot_cam[2]); player.pitch = deg_to_rad(shot_cam[3]); player.move_enabled = false
 			if shot_at > 0.0 and t_now >= shot_at: shot_at = -1.0; _save_shot(shot_out))

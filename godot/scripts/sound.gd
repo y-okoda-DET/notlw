@@ -53,9 +53,11 @@ static func stream(name: String, loop := false) -> AudioStream:
 	return s
 
 ## one sound, once: at a place (Vector3) or everywhere (null)
+static var last_at := {}   # name -> the clock (ms) it was last played (試作304: a stage note that hides itself plays its sound if no one did)
 static func one(parent: Node, name: String, db := 0.0, at = null) -> Node:
 	var s := stream(name)
 	if s == null: return null
+	last_at[name] = Time.get_ticks_msec()
 	var p: Node
 	if at is Vector3:
 		var p3 := AudioStreamPlayer3D.new(); p3.stream = s; p3.volume_db = db; p3.unit_size = 3.0; p3.max_db = 3.0
