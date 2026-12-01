@@ -111,6 +111,7 @@ func _ready():
 		if a == "--minicam": ARGS["minicam"] = true    # check stills: 澪の小さなカメラ, the old boxes and the new model side by side
 		if a.begins_with("--refl="): ARGS["refl"] = a.substr(7)   # 試作125: the reflector bounce scale (check shots)
 		if a == "--stairold": ARGS["stairold"] = true   # 試作176: the stair pace as before (to compare)
+		if a.begins_with("--beam="): ARGS["beam"] = a.substr(7)   # 試作304: the phone beam's haze (0.04)
 		if a == "--stairline": ARGS["stairline"] = true   # 試作304: the stair ways straight from landing to floor, as before (to compare)
 		if a == "--leak": ARGS["leak"] = true   # 試作125: the lamps past the shadow budget light through walls as before (to compare)
 		if a == "--sbdbg": ARGS["sbdbg"] = true
@@ -1635,18 +1636,36 @@ func _torch_beam(sp: SpotLight3D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.name = "beam"; mi.mesh = cm
 	mi.rotation.x = PI / 2; mi.position = Vector3(0, 0, -L / 2)   # its narrow end at the lens, along the spot's -Z
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	var gt := GradientTexture2D.new(); var gr := Gradient.new()
 	# 2026-12-01（ユーザー「大河のスマホの光が黒くなっている場面がある、他の人のスマホの光も」）: the cone was opaque and
-	# near black (its gradient faded the colour, not the alpha): a black wedge on the floor. It is a pale haze now, its alpha fading
-	gr.set_color(0, Color(1, 1, 1, 1)); gr.set_color(1, Color(1, 1, 1, 0)); gr.add_point(0.35, Color(1, 1, 1, 0.45))
-	gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1); gt.width = 4; gt.height = 64
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # 加算だと刷りで白く飛び、海（暗い所）が消えた
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	m.albedo_texture = gt; m.albedo_color = Color(0.80, 0.86, 0.95, 0.10)
-	m.proximity_fade_enabled = true; m.proximity_fade_distance = 0.25
+	# near black (its gradient faded the colour, not the alpha): a black wedge on the floor. Made a pale haze (試作304), it
+	# showed as a flat white wedge with hard edges in the print. The haze now thins toward the cone's edge as seen (the side
+	# turned away from the eye: |N·V|) and along its length, so the beam has no outline
+	var m := ShaderMaterial.new(); m.shader = _beam_shader()
+	m.set_shader_parameter("tint", Color(0.80, 0.86, 0.95)); m.set_shader_parameter("strength", float(ARGS.get("beam", "0.04")))
 	mi.material_override = m
 	return mi
+
+var _beam_sh: Shader = null
+func _beam_shader() -> Shader:
+	if _beam_sh: return _beam_sh
+	_beam_sh = Shader.new()
+	_beam_sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+uniform vec3 tint;
+uniform float strength = 0.1;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+void fragment() {
+	float along = clamp(UV.y, 0.0, 1.0);                 // 0 at the lens, 1 at the far end
+	float fall = (1.0 - along) * (1.0 - along);
+	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 3.0);
+	float d = texture(depth_tex, SCREEN_UV).r;
+	vec4 wp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
+	float near = clamp((VERTEX.z - wp.z / wp.w) / 0.25, 0.0, 1.0);   // fades where it meets a wall or the floor
+	ALBEDO = tint;
+	ALPHA = strength * fall * edge * near;
+}
+"""
+	return _beam_sh
 
 func _aim_torches():
 	for e in torches:
