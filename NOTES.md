@@ -721,3 +721,4 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - 2026-11-29（試作300 #22「書斎の中が見える」）：扉の葉が見えないのは開け閉めのせいではなかった。閉じた（rotation 0、当たり判定もある）のに画に出ず、赤い material_override も出なかった。葉は壁の厚みの中に立っていて、家の焼いたオクルーダ（その壁がふすまで塞がっていた時の物）に隠されていた。doors.gd で扉の葉はすべて ignore_occlusion_culling = true。「物が見えない」はまず赤で塗って、出なければオクルーダを疑う。
 - 2026-11-29：usershots.py の --shots は、プレイヤーの Head/Camera の向きを直さない（そのフレームの cam.basis は yaw 0 のまま）。撮る向きを調べるときは player.yaw から向きを作る。
 - 2026-11-29（入口、試作301）：新しい作業機で SETUP.md 6 の prep を回すとき、mio と yota の prep は回さない（SETUP の5人だけ）。prep_mio.py・prep_yota.py は tripo/mio_open.png などリポジトリに入った画を、頬を埋めた途中の画で上書きし、*_headtex_*.png も増やす。上書きしたら `git checkout -- tripo/mio_* tripo/yota_*` で戻し、headtex を消す（試作300 の pck にも assets/faces/mio_* は入っていない。澪の顔は mio_prep.blend に入った物）。
+- 2026-12-01 SSR の遊ぶ形のレビューでは、止め画に半透明で残る字幕の行（表示し終えた台詞）が「重なって読めない」と受け取られる（ユーザー指摘）。次に回すときは、頼みの文に「半透明の行は前に表示し終えた台詞」と書くか、止め画から薄い行を消して撮る。
