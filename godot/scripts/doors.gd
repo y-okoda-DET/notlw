@@ -158,7 +158,7 @@ func _npc_doors():
 	var near := {}
 	for k in main.walkers.keys():
 		var w: Dictionary = main.walkers[k]
-		if not main.S.has(k + "_node"): continue
+		if not main.S.has(k + "_node") or (w.pts as Array).is_empty(): continue   # (main.turn_person: turning where they stand)
 		var p: Vector3 = w.get("pos", (main._rig_of(k) as Node3D).global_position)
 		var to: Vector3 = w.pts[mini(int(w.i), w.pts.size() - 1)]
 		for mi in doors:

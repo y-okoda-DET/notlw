@@ -328,11 +328,70 @@ CUT_WEB = set(os.environ['CUT_WEB'].split(',')) if os.environ.get('CUT_WEB') is 
 # past the armpit line, to the back of the shoulder; the cut there starts 6 cm higher (CUT_HIGH), and the opening is left open
 # (NO_CAP): a lid joins the arm side to the body side again and stretches into the same sheet. With the arm down it is hidden generations where the sleeve came out fused to the side of the body (free-plan Natsuki; Taiga, whose arms go up to the door)
 FLAT_CAP = set(os.environ.get('FLAT_CAP', '').split(','))
-CUT_HIGH = {'natsuki_s': .06}   # the armpit line this much under the top of the arms (else .12)
+CUT_HIGH = {'natsuki_s': .06, 'natsuki': float(os.environ.get('NAT_HIGH', '.12'))}   # the armpit line this much under the top of the arms (else .12)
 NO_CAP = {'natsuki_s'}
+SPLIT_CAP = set(os.environ['SPLIT_CAP'].split(',')) if os.environ.get('SPLIT_CAP') is not None else set()   # _split_caps
 ARM_CHAIN = ('clavicle', 'upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
 
-def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False, flat_cap=False, armpit_off=.12, no_cap=False):
+def _split_caps(bm, loops, lab):
+    """2026-12-02（ユーザー「向き替えと一緒に進めて」、袖の膜）: the opening the cut leaves is ONE loop that runs down the side of
+    the body and back up the inside of the sleeve (they meet at the armpit and where the fused part ends). Filled whole, the
+    lid joins arm to body again and stretches into the same sheet (the holes seen before on night Natsuki, and NO_CAP on
+    natsuki_s). Split the loop where it passes from body to arm, and close each side on its own: a fan from the run's first
+    vertex across its chord. Each lid's vertices are the run's own, so it moves with its side; the lid faces turn outward."""
+    out = []
+    # walk each opening by its faces' corners (a vertex where the opening pinches has four open edges: the walk turns
+    # the right way there and each opening comes out as its own cycle)
+    comp_e = set(e for c in loops for e in c); done_e = set(); cycles = []
+    for e0 in comp_e:
+        if e0 in done_e or not e0.link_loops: continue
+        l = e0.link_loops[0]; cyc = []
+        for _ in range(4000):
+            if l.edge in done_e: break
+            done_e.add(l.edge); cyc.append(l.vert)
+            l2 = l.link_loop_next
+            for _ in range(64):
+                if l2.edge.is_boundary: break
+                l2 = l2.link_loop_radial_next.link_loop_next
+            l = l2
+        if len(cyc) >= 3: cycles.append(cyc)
+    for order in cycles:
+        L = [v[lab] for v in order]
+        if len(set(L)) < 2: runs = [order]
+        else:
+            k0 = next(i for i in range(len(order)) if L[i] != L[i - 1])   # rotate so a run starts at 0
+            order = order[k0:] + order[:k0]; L = L[k0:] + L[:k0]
+            runs = []; r = [order[0]]
+            for i in range(1, len(order)):
+                if L[i] == L[i - 1]: r.append(order[i])
+                else: runs.append(r); r = [order[i]]
+            runs.append(r)
+        for r in runs:
+            if len(r) < 3: continue
+            # sew the run's two halves together like a seam (r[0] with r[-1], r[1] with r[-2], ...): the closing follows
+            # the run's own curve (a fan across the chord made big flat plates where the run bends round the shoulder)
+            # the run goes out along one edge of the slit and back along the other: fold it at the vertex farthest from
+            # both its ends, and stitch the two edges together, each step taking the shorter diagonal
+            m = max(range(1, len(r) - 1), key=lambda i: min((r[i].co - r[0].co).length, (r[i].co - r[-1].co).length))
+            A = r[:m + 1]; B = r[m:][::-1]
+            i_, j_ = 0, 0; tris = []
+            while i_ < len(A) - 1 or j_ < len(B) - 1:
+                if i_ == len(A) - 1: tris.append((A[i_], B[j_ + 1], B[j_])); j_ += 1
+                elif j_ == len(B) - 1: tris.append((A[i_], A[i_ + 1], B[j_])); i_ += 1
+                elif (A[i_ + 1].co - B[j_].co).length <= (A[i_].co - B[j_ + 1].co).length: tris.append((A[i_], A[i_ + 1], B[j_])); i_ += 1
+                else: tris.append((A[i_], B[j_ + 1], B[j_])); j_ += 1
+            for t_ in tris:
+                if len(set(t_)) < 3: continue
+                try: f = bm.faces.new(t_)
+                except ValueError: continue
+                n_avg = sum((v.normal for v in f.verts), Vector())
+                f.normal_update()
+                if f.normal.dot(n_avg) < 0: f.normal_flip()
+                out.append(f)
+    print('split caps', len(out), 'faces')
+    return out
+
+def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False, flat_cap=False, armpit_off=.12, no_cap=False, split_cap=False):
     bones = set(rig.data.bones.keys())
     """Copy skin weights from the MakeHuman donor (posed to match) onto the generated mesh. Nearest-surface alone
     lets a hand hanging beside the jeans grab the thigh, so below the armpit every target vertex is first sorted
@@ -541,6 +600,8 @@ def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False, flat_cap=Fal
     # where the generator fused the sleeve to the side of the sweater, the surface between them would stretch into
     # a sheet when the arm lifts: cut those faces out
     bm = bmesh.new(); bm.from_mesh(target.data); bm.faces.ensure_lookup_table()
+    lab_ = bm.verts.layers.int.new('armlab')
+    for v in bm.verts: v[lab_] = 1 if arm[v.index] else 0
     web = [f for f in bm.faces if all(below[v.index] for v in f.verts) and len({bool(arm[v.index]) for v in f.verts}) > 1] if cut_web else []
     cutv = {v for f in web for v in f.verts}
     bmesh.ops.delete(bm, geom=web, context='FACES_ONLY')
@@ -571,9 +632,11 @@ def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False, flat_cap=Fal
             loops_.append(comp)
         print('cut web: open loops', sorted(len(c_) for c_ in loops_))
         rim = [e for c_ in loops_ if len(c_) < 400 for e in c_]
-        if no_cap or (flat_cap and os.environ.get('NOCAP')): rim = []
-        caps = bmesh.ops.holes_fill(bm, edges=rim, sides=0)['faces']
-        if not rim:
+        if (no_cap and not split_cap) or (flat_cap and os.environ.get('NOCAP')): rim = []
+        if split_cap and rim:
+            caps = _split_caps(bm, [c_ for c_ in loops_ if len(c_) < 400], lab_); rim = []
+        else: caps = bmesh.ops.holes_fill(bm, edges=rim, sides=0)['faces']
+        if not rim and not split_cap:
             caps = []
         elif flat_cap:
             # 試作304 #7: a flat lid across a 100-edge opening showed as a faceted plate with dark spikes. Poke each
@@ -769,7 +832,7 @@ def make_tripo(key, label=None):
             print('thumb fit', s, 'mesh', round(b2.length * 100, 1), 'rig', round(a2.length * 100, 1), 'turned', round(math.degrees(a2.angle(b2)), 1))
         print('hand fit', s, 'mesh', round(b.length * 100, 1), 'cm rig', round(a.length * 100, 1), 'cm, turned', round(math.degrees(a.angle(b)), 1), 'deg, err', round((bone_tail(rig, f'middle_03_{s}') - tip_m).length * 100, 2), 'cm')
     _apply_pose_as_rest(rig, [donor])
-    _transfer_weights_gated(donor, body, rig, cut_web=key in CUT_WEB, flat_cap=key in FLAT_CAP, armpit_off=CUT_HIGH.get(key, .12), no_cap=key in NO_CAP)
+    _transfer_weights_gated(donor, body, rig, cut_web=key in CUT_WEB, flat_cap=key in FLAT_CAP, armpit_off=CUT_HIGH.get(key, .12), no_cap=key in NO_CAP, split_cap=key in SPLIT_CAP)
     add_forearm_twist(rig, body)
     hz = bone_head(rig, 'head').z; nz = bone_head(rig, 'neck_01').z
     # one rule for the whole neck, on the head mesh AND the body's collar: by height alone, so the two meshes move

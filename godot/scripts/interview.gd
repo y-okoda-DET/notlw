@@ -293,10 +293,81 @@ func _collar_fix(root: Node):
 		(mi as MeshInstance3D).mesh = nm
 		print("COLLAR_FIX moved ", moved)
 
+# 2026-12-02（ユーザー「証言の聞き手の首の付け根に、継ぎ目が見える」、仕上げからいまへ）: the head's neck (Tripo) ends 2 cm above
+# the body's, and between them the body's own neck stump showed, flat and a shade off, with a line across. The head's neck is
+# carried down into the collar (its lowest 3.5 cm stretched down by NECK_EXT): it is a little wider than the stump and covers it
+var NECK_EXT := 0.035
+var NECK_BAND := 0.025   # the band above the neck's lowest point that is carried down (the front ends higher, under the chin)
+func _neck_ext(root: Node):
+	for mi in root.find_children("kikite_head*", "MeshInstance3D", true, false):
+		var am := (mi as MeshInstance3D).mesh as ArrayMesh
+		if am == null: continue
+		var nm := ArrayMesh.new(); var moved := 0
+		var b := am.get_aabb().position.y
+		# the neck's end is not level (higher in front, under the chin): its own lowest point round the neck, in 24 sectors
+		var cx := 0.0; var cz := 0.0; var n := 0
+		var all: Array = []
+		for si in am.get_surface_count():
+			var vv: PackedVector3Array = am.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]; all.append(vv)
+			for q in vv: if q.y < b + 0.01: cx += q.x; cz += q.z; n += 1
+		cx /= maxf(n, 1); cz /= maxf(n, 1)
+		var lo := []; lo.resize(24); lo.fill(INF)
+		for vv in all:
+			for q in vv:
+				if q.y > b + 0.08 or Vector2(q.x - cx, q.z - cz).length() > 0.075: continue
+				var s := int(fposmod(atan2(q.x - cx, q.z - cz), TAU) / TAU * 24.0) % 24
+				lo[s] = minf(lo[s], q.y)
+		for si in am.get_surface_count():
+			var arr := am.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			for i in v.size():
+				var q := v[i]
+				if q.y > b + 0.08 or Vector2(q.x - cx, q.z - cz).length() > 0.075: continue
+				var s := int(fposmod(atan2(q.x - cx, q.z - cz), TAU) / TAU * 24.0) % 24
+				var h := q.y - float(lo[s])
+				if h < NECK_BAND:
+					var k := clampf(1.0 - h / NECK_BAND, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k)
+					v[i] = Vector3(q.x, q.y - (NECK_EXT + float(lo[s]) - b) * k, q.z); moved += 1   # each sector's end down to one level, NECK_EXT under the lowest
+			arr[Mesh.ARRAY_VERTEX] = v
+			var bs := am.surface_get_blend_shape_arrays(si)
+			nm.add_surface_from_arrays(am.surface_get_primitive_type(si), arr, bs, {}, am.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			nm.surface_set_material(si, am.surface_get_material(si))
+		(mi as MeshInstance3D).mesh = nm
+		print("NECK_EXT moved ", moved, " centre ", cx, ",", cz)
+		_stump_in(root, cx, cz, b)
+
+# the body's own neck stump stood a little proud of the head's neck in front (a flat plate under the chin, with a pale line
+# across): drawn in toward the neck's axis, under the head's neck, it is hidden
+var STUMP_K := 0.8
+func _stump_in(root: Node, cx: float, cz: float, hb: float):
+	for mi in root.find_children("kikite_body*", "MeshInstance3D", true, false):
+		var am := (mi as MeshInstance3D).mesh as ArrayMesh
+		if am == null: continue
+		var nm := ArrayMesh.new(); var moved := 0
+		for si in am.get_surface_count():
+			var arr := am.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			for i in v.size():
+				var q := v[i]
+				var r := Vector2(q.x - cx, q.z - cz)
+				if q.y > hb - STUMP_Y and r.length() < STUMP_R:
+					var k := clampf((q.y - (hb - STUMP_Y)) / 0.01, 0.0, 1.0)
+					var r2 := r * lerpf(1.0, STUMP_K, k)
+					v[i] = Vector3(cx + r2.x, q.y, cz + r2.y); moved += 1
+			arr[Mesh.ARRAY_VERTEX] = v
+			var bs := am.surface_get_blend_shape_arrays(si)
+			nm.add_surface_from_arrays(am.surface_get_primitive_type(si), arr, bs, {}, am.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			nm.surface_set_material(si, am.surface_get_material(si))
+		(mi as MeshInstance3D).mesh = nm
+		print("STUMP_IN moved ", moved)
+var STUMP_Y := 0.035   # from this far under the head's neck end
+var STUMP_R := 0.062
+
 func _person(key: String, file: String, rest_form: String, facing: float) -> Dictionary:
 	var root: Node3D = (load(A + file) as PackedScene).instantiate(); add_child(root)
 	_two_sided(root)
 	if key == "kikite" and COLLAR_FIX > 0.0: _collar_fix(root)
+	if key == "kikite" and NECK_EXT > 0.0: _neck_ext(root)
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
 	var ap: AnimationPlayer = root.find_children("*", "AnimationPlayer", true, false)[0]
 	var forms := {}
@@ -333,6 +404,9 @@ var MIO_ADJ := [-4.0, 4.0, 3.0]   # clavicles about the facing axis (deg), neck 
 func _mio_adj_args():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--collarfix="): COLLAR_FIX = float(a.substr(12))
+		if a.begins_with("--neckext="): NECK_EXT = float(a.substr(10))
+		if a.begins_with("--neckband="): NECK_BAND = float(a.substr(11))
+		if a.begins_with("--stump="): var st_ = a.substr(8).split(","); STUMP_K = float(st_[0]); STUMP_Y = float(st_[1]); STUMP_R = float(st_[2])
 		if a.begins_with("--neckfix="): NECK_FIX = Array(a.substr(10).split(",")).map(func(v): return float(v))
 		if a.begins_with("--mioadj="): MIO_ADJ = Array(a.substr(9).split(",")).map(func(v): return float(v))
 

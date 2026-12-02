@@ -186,6 +186,8 @@ func _turn_to_speaker(dt: float):
 			target = [sr.global_position.x + 4.8, sr.global_position.z + 6.3] if sr else FACE21
 		var y1 := _face(me, target)
 		var y0 := rig.global_rotation.y
+		# 2026-12-02 向き替え: a big turn is stepped (main.turn_person), a small one eases as before
+		if absf(wrapf(y1 - y0, -PI, PI)) > main.TURN_MIN: main.turn_person(k, y1); continue
 		var y := y0 + wrapf(y1 - y0, -PI, PI) * minf(1.0, dt * 2.5)
 		rig.global_transform = Transform3D(Basis(Vector3.UP, y), rig.global_position)
 

@@ -921,7 +921,9 @@ func _seal_tick(dt: float):
 		if rig and rig.visible:
 			var y1 := _face([rig.global_position.x + 4.8, rig.global_position.z + 6.3], [player.global_position.x + 4.8, player.global_position.z + 6.3])
 			var y0 := rig.global_rotation.y
-			rig.global_transform = Transform3D(Basis(Vector3.UP, y0 + wrapf(y1 - y0, -PI, PI) * minf(1.0, dt * 2.5)), rig.global_position)
+			# 2026-12-02 向き替え: a big turn is stepped (main.turn_person), a small one eases as before
+			if absf(wrapf(y1 - y0, -PI, PI)) > main.TURN_MIN: main.turn_person("makoto", y1)
+			else: rig.global_transform = Transform3D(Basis(Vector3.UP, y0 + wrapf(y1 - y0, -PI, PI) * minf(1.0, dt * 2.5)), rig.global_position)
 	if mode != FREE: note_lb.text = ""; return
 	var gq := _near_gap()
 	if not gq.is_empty() and _makoto_near(gq.at): note_lb.text = T(String(D.lines("目張り.案内")[0]))
