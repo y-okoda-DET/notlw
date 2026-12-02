@@ -1314,6 +1314,9 @@ func _camcorder_lcd():
 	add_child(lab)
 	var tw_px: float = Type.cam().get_string_size("● REC  0:00:00", HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
 	if tw_px > 0.0 and scr_w > 0.01: lab.pixel_size = minf(0.000125, scr_w * 0.8 / tw_px)
+	# 試作310 の感想 #21（ユーザー「カメラ画面のREC表記がモニターからはみ出してる」）: a left-aligned Label3D starts its line at
+	# its origin (the screen's middle), so the counter ran off the right edge. Its line's middle on the screen's middle
+	lab.offset = Vector2(-tw_px * 0.5, 0.0)
 	lab.global_transform = Transform3D(Basis(rt, up, n), ctr + n * 0.0015 + up * minf(0.016, scr_h * 0.3))
 	var base: float = {"night": 2465.0, "dusk": 252.0}.get(SCENE, 0.0)
 	if SCENE == "house": base = {"dusk": 252.0, "t20": 1000.0, "t23": 2465.0, "t02": 3757.0, "t0330": 4438.0, "t0430": 4880.0}.get(TIME, 0.0)
