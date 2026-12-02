@@ -1260,7 +1260,9 @@ func _multi_tick(dt: float, held: bool):
 var ftry := {}
 const FTRY_N := 3
 func _front_try_start():
-	var y_door: float = 6.3 - FRONT_DOOR[1] - 0.06    # (godot z of the door's inside face: the house is toward -z)
+	# 試作310 の感想 #23（ユーザー「玄関の下のテープを貼ろうとしたら画面が外になっていた」）: the plan's y was turned the wrong way
+	# (6.3 - y): the strip and the camera stood 12 m out in the wood. Godot z = plan y - 6.3; the room is toward +z
+	var y_door: float = FRONT_DOOR[1] + 0.06 - 6.3    # (godot z of the door's inside face)
 	var s0 := Vector3(FRONT_DOOR[0] - 4.8 - 0.36, 0.035, y_door)
 	var s1 := Vector3(FRONT_DOOR[0] - 4.8 + 0.36, 0.035, y_door)
 	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
@@ -1268,7 +1270,7 @@ func _front_try_start():
 	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); roll.basis = Basis(Vector3.RIGHT, PI * 0.5)
 	var cc := Camera3D.new(); cc.fov = 50.0; cc.near = 0.02; add_child(cc)
 	var mid := s0.lerp(s1, 0.5)
-	cc.look_at_from_position(mid + Vector3(-0.15, 0.42, -0.72), mid + Vector3(0, 0.06, 0), Vector3.UP)
+	cc.look_at_from_position(mid + Vector3(-0.15, 0.42, 0.72), mid + Vector3(0, 0.06, 0), Vector3.UP)
 	cc.make_current()
 	player.look_enabled = false; player.move_enabled = false
 	ftry = {"s0": s0, "s1": s1, "at": 0.0, "n": 0, "cur": null, "cc": cc, "roll": roll, "snd": 0.0, "wait": 0.0, "fallen": []}
@@ -1285,7 +1287,7 @@ func _front_try_tick(dt: float):
 	var held: bool = Input.is_key_pressed(KEY_E) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if demo_on: held = float(ftry.at) < 0.24 + 0.08 * int(ftry.n)   # (the playthrough: three pulls, each a little longer)
 	var p := s0 + dir * float(ftry.at)
-	(ftry.roll as Node3D).global_position = p + Vector3(0, 0.03, -0.035)
+	(ftry.roll as Node3D).global_position = p + Vector3(0, 0.03, 0.035)
 	if held and ftry.cur == null:
 		var st := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.0, 0.05, 0.002); st.mesh = bm
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.86, 0.86, 0.83); m.roughness = 0.45; m.metallic = 0.05
@@ -1311,8 +1313,8 @@ func _front_try_tick(dt: float):
 			var tw := create_tween()
 			tw.tween_interval(0.35)
 			# its far end lifts first, then the whole strip curls off and lies on the tiles, darker where it is wet
-			tw.tween_property(st, "global_transform", Transform3D(t0.basis.rotated(Vector3.RIGHT, -0.5).rotated(Vector3.UP, 0.12), t0.origin + Vector3(0, -0.006, -0.02)), 0.45).set_trans(Tween.TRANS_SINE)
-			tw.tween_property(st, "global_transform", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).rotated(Vector3.UP, randf_range(-0.3, 0.3)) * Basis.from_scale(Vector3(maxf(0.004, ln * 0.8), 1, 1)), t0.origin + Vector3(0, -0.03, -0.07)), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_property(st, "global_transform", Transform3D(t0.basis.rotated(Vector3.RIGHT, 0.5).rotated(Vector3.UP, 0.12), t0.origin + Vector3(0, -0.006, 0.02)), 0.45).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(st, "global_transform", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).rotated(Vector3.UP, randf_range(-0.3, 0.3)) * Basis.from_scale(Vector3(maxf(0.004, ln * 0.8), 1, 1)), t0.origin + Vector3(0, -0.03, 0.07)), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_callback(func(): (st.material_override as StandardMaterial3D).albedo_color = Color(0.62, 0.62, 0.6); Sound.one(self, "ch3_gapfront", -14.0, t0.origin))
 			(ftry.fallen as Array).append(st)
 			ftry.at = 0.0   # (the next try from the start again: nothing of it held)
@@ -1448,6 +1450,9 @@ func _wash_mirror_tick():
 	if not looking: return
 	mirror_done = true
 	print("STORY ch3 mirror t=%.1f" % t_now)
+	# 試作310 の感想 #24（ユーザー「毛布を取って1階に降りるとき桐生が音で驚かせるのなしにする。で、桐生から声がかけられるように」）:
+	# the glass only shows the haze now; Kiryu speaks to her once she has the blanket (_press_up)
+	if not "--mirrorscare" in OS.get_cmdline_user_args(): return
 	# 試作304（#21「桐生が消えている。廊下の音が鳴るじゃなくて別のプチジャンプスケアにしよう。音も入れて」）: he no longer leaves
 	# his window to cross behind her in the glass (from the stair he was seen gone). He stays at his taping; as she looks into
 	# the glass, two blows of his hammer land on the other side of its wall, a hand from her face: the glass jumps on the
@@ -1505,6 +1510,8 @@ func _press_up():
 		stage = "back"
 		_say_tes(B("二階.取った")[0].text)
 		_set_mission("毛布を持って、玄関に戻りました。")
+		get_tree().create_timer(1.4).timeout.connect(func():   # (#24) his voice from the bath, where he is taping
+			if mode == FREE and stage == "back": talk_with = "kiryu"; _start(B("二階.桐生の声")))
 		return
 	if k != "":
 		var e: Array = B(up_items[k].block)
