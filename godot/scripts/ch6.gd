@@ -1384,6 +1384,9 @@ func _props6():
 		tripod_h = bb.end.y
 		for mi in tripod.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers |= 2
 		_tri_rig(bb)
+		# 試作310 の感想 #30（ユーザー「三脚の形がぐちゃぐちゃになっている」）: it lay as it had stood, its three legs open, one up
+		# in the air and the lower tubes fanned across the floor. Fallen, it lies with its legs together
+		tri_close = 1.0; _tri_pose()
 		tri_blood = MeshInstance3D.new(); tri_blood.name = "nocol_blood"; var cy := CylinderMesh.new(); cy.top_radius = 0.075; cy.bottom_radius = 0.07; cy.height = 0.16; tri_blood.mesh = cy
 		var rm := StandardMaterial3D.new(); rm.albedo_color = Color(0.13, 0.008, 0.008, 0.92); rm.roughness = 0.25; rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		tri_blood.material_override = rm; tri_blood.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
