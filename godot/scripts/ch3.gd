@@ -1219,7 +1219,7 @@ func _seam_tick(dt: float, held: bool):
 	var mv: Vector2 = trace.mv; trace.mv = Vector2.ZERO
 	var at0: float = trace.at
 	if bool(trace.hold):   # the run: an even hand along the line
-		held = true
+		held = float(trace.at) < L   # (and lets go at the end)
 		trace.at = minf(L, float(trace.at) + dt * 0.3); trace.off = move_toward(float(trace.off), 0.0, dt * 0.1)
 		if "--tapebad" in OS.get_cmdline_user_args():   # (the check only: a stretch pulled too fast, a stretch off the line)
 			var u := float(trace.at) / L
