@@ -2248,6 +2248,15 @@ func _house_cheaper():
 		var oc := OccluderInstance3D.new(); var bo := BoxOccluder3D.new()
 		bo.size = Vector3(sz[0], sz[2], sz[1]) * 0.98   # a hair inside the wall: never hides the wall's own face
 		oc.occluder = bo; oc.position = b2g(b.c); add_child(oc); n += 1
+	# 試作310 の感想 #25（ユーザー「三脚の描画が遅れて出てきて（立つ場所によって脚一本だったりする）」）: the occlusion buffer is
+	# coarse, and a thin leg standing on the floor was taken as behind it from the stair (each leg is its own mesh). The crew's
+	# gear is small and few: never culled by the occluders
+	var gear := 0
+	for mi in S.env_node.find_children("*", "GeometryInstance3D", true, false):
+		var nm := String(mi.name)
+		for pre in ["tpd_", "vcam_", "lcd", "recled", "ledface", "fresnel", "fres_", "barndoor", "yoke", "cs", "tapebox", "cable"]:
+			if nm.begins_with(pre): (mi as GeometryInstance3D).ignore_occlusion_culling = true; gear += 1; break
+	print("house gear never occluded %d" % gear)
 	var far := 0
 	for mi in S.env_node.find_children("ext_sugi*", "MeshInstance3D", true, false):
 		if Vector2(mi.global_position.x, mi.global_position.z).length() > 28.0:
