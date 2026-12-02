@@ -1259,8 +1259,18 @@ func _hand_claim(h: Node3D):
 		if candle_held: c_block = h; print("CANDLEHAND taken from the candle: %s act=%s step=%d" % [h.name, act, step])
 	if h.has_meta("tw") and (h.get_meta("tw") as Tween).is_valid(): (h.get_meta("tw") as Tween).kill()
 
+# 試作310 の感想 #31（ユーザー「手が棒になっている」、4時半に夏希のポケットへ）: the hand was sent to her hips from where the eye
+# stood, 90 cm off: the forearm and the sleeve up to the shoulder drew out into one long straight pole. A reach is an arm's
+# length from the shoulder at most
+const ARM_REACH := 0.60
+func _reach_clamp(h: Node3D, pos: Vector3) -> Vector3:
+	var sh := Vector3((-1.0 if h == hand_l else 1.0) * 0.19, -0.26, 0.12)
+	var d := pos - sh
+	return sh + d.normalized() * ARM_REACH if d.length() > ARM_REACH else pos
+
 func _hand_to(h: Node3D, pos: Vector3, deg: Vector3, dur := 0.6) -> Tween:
 	_hand_claim(h)
+	pos = _reach_clamp(h, pos)
 	h.visible = true
 	var q := Quaternion(Basis.from_euler(Vector3(deg_to_rad(deg.x), deg_to_rad(deg.y), deg_to_rad(deg.z)), EULER_ORDER_YXZ))
 	var tw := create_tween().set_parallel(true)
