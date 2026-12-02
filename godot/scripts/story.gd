@@ -39,7 +39,7 @@ var RESTS := [
 	["rail", [0.30, 3.65, 1.20], [0.30, 0.95, 3.69]],    # handrail: newel cap at the foot up to near the top (filled in _ready)
 	["point", [0.30, 3.65, 1.19], 0.09],                 # the newel cap
 	["box", [0.97, 5.60, 0.75], [0.20, 0.55]],           # shoe cabinet top (half sizes x, y)
-	["box", [-0.49, 3.85, 0.20], [0.15, 0.08]],            # the apple box (its top at .20: export_dusk applebox; .24 left the camera 4 cm in the air)
+	["box", [-0.58, 3.85, 0.20], [0.08, 0.15]],            # the apple box (stage.APPLEBOX, its long side along the wall: APPLEBOX_RZ) (its top at .20: export_dusk applebox; .24 left the camera 4 cm in the air)
 ]
 static var PLACED := {}        # where she set the small camera (Godot): the 23:00 scene shows it there, still recording
 var items := {}     # key -> {pos (Godot), r, kind, name}
@@ -1649,7 +1649,7 @@ func _demo_tick(dt):
 			var yaw_to := rad_to_deg(atan2(-d2.x, -d2.y)) if d2.length() > 0.25 else rad_to_deg(player.yaw)
 			_demo_face(dt, yaw_to, float(s[3]) if s.size() > 3 else -7.0, q.x, q.z, 3.2)
 			if d2.length() < 0.1: done = true
-			elif demo_t > demo_len / 1.05 * 1.8 + 3.0: _demo_fail("gop %.2f,%.2f (%.2f m short)" % [s[1], s[2], d2.length()]); done = true
+			elif demo_t > demo_len / 1.05 * 1.8 + 3.0: _demo_fail("gop %.2f,%.2f (%.2f m short, against %s)" % [s[1], s[2], d2.length(), _near_bodies(player.global_position)]); done = true
 		"aim":   # ["aim", key, secs] turn to a thing
 			if not items.has(s[1]): _demo_fail("aim: no " + String(s[1])); done = true
 			else: _demo_aim(dt, items[s[1]].pos); done = demo_t >= float(s[2])
@@ -3136,3 +3136,15 @@ func _car_level(cars: Array):
 	for r in rows:
 		var after: float = r[2] + lift + a * r[0] + b * r[1]
 		print("CAR wheel (%.2f, %.2f): bottom %.3f ground %.3f -> bottom %.3f (%.3f %s the ground)" % [r[0], r[1], r[2], r[3], after, absf(after - r[3]), "under" if after < r[3] else "over"])
+
+func _near_bodies(p: Vector3) -> String:
+	# what she is stuck against (the playthrough's log: a name and a place to look for)
+	var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.45
+	q.shape = sh; q.transform = Transform3D(Basis(), p + Vector3(0, 0.6, 0)); q.exclude = [player.get_rid()]
+	var out := []
+	for h in player.get_world_3d().direct_space_state.intersect_shape(q, 12):
+		var c: Object = h.collider
+		if c is Node3D:
+			var n3 := c as Node3D
+			out.append("%s/%s at %.2f,%.2f" % [n3.get_parent().name, n3.name, n3.global_position.x + 4.8, n3.global_position.z + 6.3])
+	return ", ".join(out)

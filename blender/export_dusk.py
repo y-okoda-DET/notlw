@@ -52,7 +52,7 @@ def build():
     D.fresnel(St.FRESNEL, 2.0, (*St.MARK, 0), M, energy=160, size=30)
     D.tripod(St.TRIPOD_D, math.radians(205), M)
     Hm.tape_mark(*St.MARK, CAM[:2], 'tape_natsuki.png')
-    ab = prim('cube', 'applebox', loc=(*St.APPLEBOX, .1), rot=(0, 0, .3), scale=(.25, .15, .1), mat=M['agari']); lib.uv_box(ab, 1.25)
+    ab = prim('cube', 'applebox', loc=(*St.APPLEBOX, .1), rot=(0, 0, St.APPLEBOX_RZ), scale=(.25, .15, .1), mat=M['agari']); lib.uv_box(ab, 1.25)
     # the reflector is held by Makoto (the new member helps: she holds things, lights hands), no stand
     # people
     n = C.make_tripo('natsuki_s', label='natsuki')[0]; n.location = (*St.NATSUKI_D, 0);   # indoors: the socks body

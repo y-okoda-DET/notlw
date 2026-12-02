@@ -2211,6 +2211,23 @@ func _press():
 			if _looking_at(gp(FRONT_DOOR[0], FRONT_DOOR[1], FRONT_DOOR[2]), 2.3, 25.0): _lock_now()
 
 # ---------------------------------------------------------------- the unattended playthrough (--demo): every step a player has to take
+func _near_bodies(p: Vector3) -> String:
+	# what she is stuck against (the playthrough's log: a name to look for)
+	var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.45
+	q.shape = sh; q.transform = Transform3D(Basis(), p + Vector3(0, 0.6, 0)); q.exclude = [player.get_rid()]
+	var out := []
+	for h in player.get_world_3d().direct_space_state.intersect_shape(q, 12):
+		var c: Object = h.collider
+		if c is Node3D:
+			var n3 := c as Node3D; var ext := ""
+			for ch in n3.get_children():
+				ext += " " + String(ch.name)
+				if ch is CollisionShape3D: ext += ":" + str((ch as CollisionShape3D).shape)
+				if ch is CollisionShape3D and (ch as CollisionShape3D).shape is BoxShape3D: ext += " box %s" % str(((ch as CollisionShape3D).shape as BoxShape3D).size)
+			if n3.has_meta("src"): ext += " src " + str(n3.get_meta("src"))
+			out.append("%s/%s at %s%s%s" % [n3.get_parent().name, n3.name, str(_plan_of(n3)), ext, (" meta " + str(n3.get_meta_list())) if n3.get_meta_list().size() else ""])
+	return ", ".join(out)
+
 func _demo_script():
 	var steps := []
 	# 零時: the talk runs by itself; then the camera on the handrail
@@ -2302,7 +2319,7 @@ func _demo_tick(dt):
 				var at: Vector3 = gp(last[0], last[1], 0.0)
 				var off := Vector2(player.global_position.x - at.x, player.global_position.z - at.z).length()
 				if off > 0.3 and player.auto_t < float(s[2]) + 12.0: return
-				if off > 0.6: _dfail("walk: stuck at %s on the way to %s" % [_plan_of(player), last])
+				if off > 0.6: _dfail("walk: stuck at %s on the way to %s (against %s)" % [_plan_of(player), last, _near_bodies(player.global_position)])
 				player.auto_path = []; done = true
 		"aim":
 			var cam: Camera3D = player.get_node("Head/Camera")

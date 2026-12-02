@@ -602,8 +602,15 @@ func _end_window():
 	# (the partner now stands where she had pressed Ｅ, at the window's end: she would come back inside them and stick.
 	# Then she stays where she stood to work)
 	var prig: Node3D = main._rig_of(who) if who != "" else null
-	if prig and Vector2(prig.global_position.x - back_to.x, prig.global_position.z - back_to.z).length() < 0.75 and W.has("me"): player.global_position = W.me
-	print("BOARDS back to plan %.2f,%.2f" % [back_to.x + 4.8, back_to.z + 6.3])
+	# Then she steps out of them, away from where they stand (at the wall itself, where she worked, she stuck too)
+	if prig:
+		var away := Vector2(back_to.x - prig.global_position.x, back_to.z - prig.global_position.z)
+		if away.length() < 0.75:
+			# into the room from them (W.out points into the room): between them and the wall she would be shut in
+			# (試作312 の通し: the table on one side, the partner on the other)
+			away = Vector2(W.out.x, W.out.z).normalized() * 0.75
+			player.global_position = Vector3(prig.global_position.x + away.x, back_to.y, prig.global_position.z + away.y)
+	print("BOARDS back to plan %.2f,%.2f" % [player.global_position.x + 4.8, player.global_position.z + 6.3])
 	if who != "": main.set_stand(who, "talk/idle", 0.3)
 	_record(gaps, cov.open)
 	print("BOARDS hand window %s done boards=%d open=%.3f gaps=%d bent=%d miss=%d loose=%d t=%.1f" % [W.key, placed.size(), cov.open, gaps.size(), bent_n, miss_n, loose_n, st.t_now])

@@ -181,7 +181,7 @@ def build():
     spl.bezier_points.add(len(pts) - 1)
     for bp, p in zip(spl.bezier_points, pts): bp.co = p; bp.handle_left_type = bp.handle_right_type = 'AUTO'
     co = bpy.data.objects.new('cable', cu); lib.link(co); co.data.materials.append(M['rubber'])
-    ab = prim('cube', 'applebox', loc=(*St.APPLEBOX, .1), rot=(0, 0, .3), scale=(.25, .15, .1), mat=M['agari']); lib.uv_box(ab, 1.25)
+    ab = prim('cube', 'applebox', loc=(*St.APPLEBOX, .1), rot=(0, 0, St.APPLEBOX_RZ), scale=(.25, .15, .1), mat=M['agari']); lib.uv_box(ab, 1.25)
     bx, by, bz = St.SHOECAB_TOP; bz += .12; dt = Vector((St.DOOR_C, St.YF - .1, 1.2))   # on the shoe cabinet, aimed at the door
     pnl = prim('cube', 'blue_panel', loc=(bx, by, bz), scale=(.13, .02, .1), mat=M['black'])
     d = (dt - Vector((bx, by, bz))); pnl.rotation_euler = d.to_track_quat('-Y', 'Z').to_euler()
