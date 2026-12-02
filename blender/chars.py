@@ -790,15 +790,22 @@ def _torso_only(body, rig):
     gi = {g.index: g.name for g in body.vertex_groups}
     arm_g = {i for i, n in gi.items() if n.split('_')[0] in ARM_CHAIN}
     spine = body.vertex_groups.get('spine_03') or body.vertex_groups.new(name='spine_03')
-    n = 0
+    n = 0; xe = {}
     for sx in (1, -1):
         z1 = (rig.matrix_world @ rig.data.bones['upperarm_' + ('l' if sx > 0 else 'r')].head_local).z - .06
+        xt_last = None
         for z in np.arange(z0, z1, .01):
             sl = np.where((P[:, 2] >= z) & (P[:, 2] < z + .01) & (sx * P[:, 0] > 0))[0]
             if len(sl) < 10: continue
-            xs = np.sort(sx * P[sl, 0]); gaps = np.where(np.diff(xs) > .015)[0]
-            xt = xs[gaps[0]] if len(gaps) else None
+            xs = np.sort(sx * P[sl, 0]); gaps = np.where((np.diff(xs) > .015) & (xs[:-1] > .12))[0]
+            # gaps nearer the middle are folds in the sweater (ユーザー「肘周りが変」: by the bust they cut the edge short
+            # and the side kept the upper arm's weight); a slice where the arm touches the side takes the last edge
+            xt = xs[gaps[0]] if len(gaps) else xt_last
+            if xt is not None and xt_last is not None and xt > xt_last + .02: xt = xt_last   # the sleeve against the side
+            xt_last = xt
+            if os.environ.get('TORSO_DBG'): print('slice', sx, round(z, 2), None if xt is None else round(float(xt), 3), round(float(xs[-1]), 3))
             if xt is None: continue
+            if z < z0 + .12: xe.setdefault(sx, []).append(float(xt))
             for i in sl[sx * P[sl, 0] <= xt + .004]:
                 v = body.data.vertices[int(i)]
                 arm_w = [(g.group, g.weight) for g in v.groups if g.group in arm_g]
@@ -810,17 +817,95 @@ def _torso_only(body, rig):
                     for g in v.groups: g.weight /= left
                 n += 1
     print('torso only: arm weights taken off', n, 'vertices')
+    # and the other way (ユーザー「肘周りが変」): the inner side of the elbow took the donor's chest (spine_03) weight,
+    # stayed by the waist when the arm bent and stood out as a flap. Round the forearm and the lower half of the upper
+    # arm, clear of the torso, only the arm moves the sleeve
+    n2 = 0
+    for sx, sd in ((1, 'l'), (-1, 'r')):
+        bn = rig.data.bones
+        a = np.array(tuple(rig.matrix_world @ bn['upperarm_' + sd].head_local))
+        e = np.array(tuple(rig.matrix_world @ bn['lowerarm_' + sd].head_local))
+        h = np.array(tuple(rig.matrix_world @ bn['hand_' + sd].head_local))
+        a = (a + e) / 2
+        edge = max(xe.get(sx, [.16])) + float(os.environ.get("ARM_EDGE", ".015"))
+        def seg_d(q, p0, p1):
+            t = np.clip(((q - p0) @ (p1 - p0)) / ((p1 - p0) @ (p1 - p0)), 0, 1)
+            return np.linalg.norm(q - (p0[None] + t[:, None] * (p1 - p0)[None]), axis=1)
+        d = np.minimum(seg_d(P, a, e), seg_d(P, e, h))
+        for i in np.where((d < .10) & (sx * P[:, 0] > edge))[0]:
+            v = body.data.vertices[int(i)]
+            off = [g.group for g in v.groups if g.group in gi and g.group not in arm_g]
+            if not off: continue
+            if sum(g.weight for g in v.groups if g.group in arm_g) < 1e-3: continue
+            for gidx in off: body.vertex_groups[gidx].remove([v.index])
+            left = sum(g.weight for g in v.groups if g.group in gi)
+            for g in v.groups: g.weight /= left
+            n2 += 1
+    print('arm only: torso weights taken off', n2, 'vertices')
     # the elbow: the generated sleeve is loose and the donor's crease sits at one ring, so a bent arm buckled the
-    # sleeve there into a jagged fold. The upper and lower arm weights are smoothed over a few rings either side
-    bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
-    for nm in ('upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r'):
-        g = body.vertex_groups.get(nm)
-        if g is None: continue
-        body.vertex_groups.active_index = g.index
-        bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
-        bpy.ops.object.vertex_group_smooth(group_select_mode='ACTIVE', factor=.5, repeat=int(os.environ.get('ELBOW_SMOOTH', '6')))
-        bpy.ops.object.mode_set(mode='OBJECT')
-    bpy.ops.object.mode_set(mode='WEIGHT_PAINT'); bpy.ops.object.vertex_group_normalize_all(lock_active=False); bpy.ops.object.mode_set(mode='OBJECT')
+    # sleeve there into a jagged fold. The upper and lower arm weights are smoothed over the rings round the elbow.
+    # The mesh is split along its UV seams: the copies of a point are smoothed as one, or the seam tears open
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(P))
+    for i, q in enumerate(P): kd.insert(q, i)
+    kd.balance()
+    nb = [set() for _ in P]
+    for e in body.data.edges:
+        a_, b_ = e.vertices; nb[a_].add(b_); nb[b_].add(a_)
+    twin = [[j for _, j, _ in kd.find_range(q, .0012)] for q in P]
+    for i in range(len(P)):
+        for j in twin[i]: nb[i] |= nb[j]
+    def w_of(g, i):
+        try: return g.weight(i)
+        except RuntimeError: return 0.0
+    def smooth(cen, rad, names, its):
+        gs = [body.vertex_groups.get(n) for n in names]
+        gs = [g for g in gs if g is not None]
+        if len(gs) < 2: return
+        near = [i for i in np.where(np.linalg.norm(P - cen, axis=1) < rad)[0].tolist()]
+        K = len(gs)
+        W = {i: [w_of(g, i) for g in gs] for i in set(near) | {j for i in near for j in nb[i]}}
+        for _ in range(its):
+            W2 = dict(W)
+            for i in near:
+                ns = [j for j in nb[i] if j in W]
+                if not ns: continue
+                avg = [sum(W[j][k] for j in ns) / len(ns) for k in range(K)]
+                W2[i] = [.5 * W[i][k] + .5 * avg[k] for k in range(K)]
+            for i in near:   # the copies of a point: one value
+                tw = [j for j in twin[i] if j in W2]
+                avg = [sum(W2[j][k] for j in tw) / len(tw) for k in range(K)]
+                for j in tw: W2[j] = avg
+            W = W2
+        idx = {g.index for g in gs}
+        for i in near:
+            old = sum(w_of(g, i) for g in gs); new = sum(W[i])
+            # the set keeps its share of the vertex; the other bones keep theirs
+            for k, g in enumerate(gs):
+                if W[i][k] > 1e-4 and old > 1e-6: g.add([i], W[i][k] * old / new, 'REPLACE')
+                elif any(x.group == g.index for x in body.data.vertices[i].groups): g.remove([i])
+    for sd in ('l', 'r'):
+        el = np.array(tuple(rig.matrix_world @ rig.data.bones['lowerarm_' + sd].head_local))
+        smooth(el, float(os.environ.get('ELBOW_R', '.13')), [f'upperarm_{sd}', f'lowerarm_{sd}'], int(os.environ.get('ELBOW_SMOOTH', '8')))
+        # the armpit (ユーザー「肘周りが変」, the arm raised forward): the underside of the sleeve went from the arm to the
+        # side in a ring or two and stretched into a sheet. Spread the change over the armpit
+        sh = np.array(tuple(rig.matrix_world @ rig.data.bones['upperarm_' + sd].head_local))
+        el2 = np.array(tuple(rig.matrix_world @ rig.data.bones['upperarm_' + sd].tail_local))
+        ap = sh + .35 * (el2 - sh); ap[2] -= .03
+        smooth(ap, float(os.environ.get('PIT_R', '.12')), [f'upperarm_{sd}', 'spine_03', f'clavicle_{sd}', 'spine_02'], int(os.environ.get('PIT_SMOOTH', '8')))
+    # every seam copy of a point gets the same weights in the end (a tear at the seam otherwise)
+    gall = list(body.vertex_groups)
+    done = set()
+    for i in range(len(P)):
+        if i in done or len(twin[i]) < 2: continue
+        tw = twin[i]; done |= set(tw)
+        acc = {}
+        for j in tw:
+            for g in body.data.vertices[j].groups: acc[g.group] = acc.get(g.group, 0.0) + g.weight / len(tw)
+        for j in tw:
+            for g in list(body.data.vertices[j].groups):
+                if g.group not in acc: gall[g.group].remove([j])
+            for gi_, w in acc.items(): gall[gi_].add([j], w, 'REPLACE')
 
 def make_tripo(key, label=None):
     """Character from Tripo meshes (prepared by tripo/prep_<key>.py), rigged with the same game_engine skeleton as
@@ -855,6 +940,15 @@ def make_tripo(key, label=None):
             tip = T.z
         print('wrist', s, round(tip, 3), tuple(round(x, 3) for x in sum(band, Vector()) / len(band)))
         wrist = sum(band, Vector()) / len(band)
+        if key in A_POSE:
+            # (ユーザー「肘周りが変」) the MakeHuman arm is longer than the generated one: reaching the wrist it bent the
+            # elbow out, 7 cm off the mesh's arm, so every bend turned the sleeve about a point outside it and the
+            # inside of the sleeve stood out as flaps. Scale the arm to the mesh's, nearly straight as the mesh's is
+            sh = bone_head(rig, f'upperarm_{s}')
+            L = (bone_tail(rig, f'upperarm_{s}') - sh).length + (bone_tail(rig, f'lowerarm_{s}') - bone_head(rig, f'lowerarm_{s}')).length
+            k = min(1.0, (wrist - sh).length * 1.003 / L)
+            rig.pose.bones[f'upperarm_{s}'].scale = (k, k, k); bpy.context.view_layer.update()
+            print('arm fit', s, 'mesh', round((wrist - sh).length * 100, 1), 'cm rig', round(L * 100, 1), 'cm, scaled', round(k, 3))
         arm_to(rig, s, wrist, Vector((sx * .3, .3, 0)))
         fv = [c for c in V if sx * c.x > .02 and c.z < .12]
         ank = sum((c for c in fv if c.z > .07), Vector()) / max(1, len([c for c in fv if c.z > .07]))
@@ -881,7 +975,9 @@ def make_tripo(key, label=None):
             far_t = max((c - h1).dot(td) for c in cone); tt = [c for c in cone if (c - h1).dot(td) > far_t - .006]
             tip_t = sum(tt, Vector()) / len(tt); a2 = t3 - h1; b2 = tip_t - h1
             if a2.cross(b2).length > 1e-6: rot_world(rig, f'thumb_01_{s}', a2.cross(b2).normalized(), math.degrees(a2.angle(b2)))
-            k2 = b2.length / a2.length; rig.pose.bones[f'thumb_01_{s}'].scale = (k2, k2, k2); bpy.context.view_layer.update()
+            k2 = b2.length / a2.length
+            if key in A_POSE: k2 = min(k2, 1.0)   # (ユーザー「親指がめっちゃ長い」: on the A-pose hands the cone found a finger past the thumb's tip)
+            rig.pose.bones[f'thumb_01_{s}'].scale = (k2, k2, k2); bpy.context.view_layer.update()
             print('thumb fit', s, 'mesh', round(b2.length * 100, 1), 'rig', round(a2.length * 100, 1), 'turned', round(math.degrees(a2.angle(b2)), 1))
         print('hand fit', s, 'mesh', round(b.length * 100, 1), 'cm rig', round(a.length * 100, 1), 'cm, turned', round(math.degrees(a.angle(b)), 1), 'deg, err', round((bone_tail(rig, f'middle_03_{s}') - tip_m).length * 100, 2), 'cm')
     _apply_pose_as_rest(rig, [donor])
