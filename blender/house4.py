@@ -198,7 +198,9 @@ def stairs_up(M, z_bottom, z_top):
     # 2026-12-01（ユーザー、試作303「親柱を手すりが突き抜けている。直す」、4時半に2階から）: with the post the rail's own width, the
     # rail run on into the post's middle and its end showed through the far face. It stops at the post's near face (the post
     # stands at plan y0 - .05, 3 cm each way)
-    yc0 = (y0 + y1) / 2 + run / 2; y_hi = yc0 + (L / 2 + .05) * math.cos(ang); y_lo = y0 - .05 + .03
+    # 試作310 の感想 #32（ユーザー「手すりが親柱を突き抜けている」、4時半に2階から）: at the top the rail ran 5 cm past the stair's end,
+    # through the landing's corner post (wellpost, 8 cm square at plan y1). It stops at the post's near face now
+    yc0 = (y0 + y1) / 2 + run / 2; y_hi = min(yc0 + (L / 2 + .05) * math.cos(ang), y1 - .04); y_lo = y0 - .05 + .03
     yc = (y_hi + y_lo) / 2; hl = (y_hi - y_lo) / 2 / math.cos(ang)
     hr = prim('cube', 'handrail', loc=(X(x0), Y(yc), z_rail(yc)), rot=(-ang, 0, 0), scale=(.03, hl, .025), mat=M['door']); lib.uv_box(hr, 1.0)
     # 試作125 (ユーザー「カメラで覗くと、手すりを突き抜ける白い棒がまだ残ってる」): the newel stood 1.145 m, 37 cm over the
