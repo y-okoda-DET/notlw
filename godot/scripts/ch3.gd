@@ -1285,15 +1285,16 @@ func _seam_piece(gq: Dictionary, bi: int, nb: int, kind: int, off: float):
 	var st := MeshInstance3D.new(); var bm := BoxMesh.new()
 	var w := 0.05 if kind != 2 else 0.036   # a wrinkled piece gathers up narrower
 	bm.size = Vector3(seg * 1.12, w, 0.002) if trace.along_x else Vector3(0.002, w, seg * 1.12); st.mesh = bm
-	var m := StandardMaterial3D.new(); m.roughness = 0.45; m.metallic = 0.05
-	m.albedo_color = Color(0.86, 0.86, 0.83).darkened(randf() * 0.04 + (0.16 if kind == 2 else 0.0))
+	# 試作311: the light cloth tape of 283 was lost on the lamp-lit boards in the print; the grey of duct tape, a little sheen
+	var m := StandardMaterial3D.new(); m.roughness = 0.38; m.metallic = 0.25
+	m.albedo_color = Color(0.5, 0.52, 0.55).darkened(randf() * 0.05 + (0.3 if kind == 2 else 0.0))
 	st.material_override = m; st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(st)
 	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
 	var c := s0 + dir * ((float(bi) + 0.5) * seg) + Vector3.UP * off + nn * (0.0005 * float((trace.strips as Array).size() % 3))
 	var bs := Basis(nn, deg_to_rad(randf_range(-1.0, 1.0)))
 	if kind == 2:   # the creases: the piece buckles off the wood, each a little differently
-		bs = Basis(nn, deg_to_rad(randf_range(-9.0, 9.0))) * Basis(dir.cross(nn).normalized(), deg_to_rad(randf_range(-25.0, 25.0)))
-		c += nn * 0.004
+		bs = Basis(nn, deg_to_rad(randf_range(-14.0, 14.0))) * Basis(dir.cross(nn).normalized(), deg_to_rad(randf_range(-35.0, 35.0)))
+		c += nn * 0.006
 	st.global_transform = Transform3D(bs, c)
 	(trace.strips as Array).append(st)
 
