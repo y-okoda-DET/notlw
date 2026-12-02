@@ -38,7 +38,7 @@ A_CUT = {c['A_CUT']}
 
 # Natsuki indoors (socks body n3, the same head): the template with her socks-body measurements
 s = src
-for a_, b_ in (("A_HEIGHT = .9778", "A_HEIGHT = .9799"), ("A_CHIN = .840", "A_CHIN = .845"), ("A_CUT = .826", "A_CUT = .828"), ("n2_body.glb", "n3_body.glb")):
+for a_, b_ in (("A_CUT = .847", "A_CUT = .846"), ("n2_body.glb", "n3_body.glb")):
     assert a_ in s, a_; s = s.replace(a_, b_)
 s = s.replace('natsuki', 'natsuki_s')
 s = s.replace('faces_style/natsuki_s_', 'faces_style/natsuki_').replace("['natsuki_s']", "['natsuki']")

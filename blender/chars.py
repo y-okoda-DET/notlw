@@ -330,6 +330,7 @@ CUT_WEB = set(os.environ['CUT_WEB'].split(',')) if os.environ.get('CUT_WEB') is 
 FLAT_CAP = set(os.environ.get('FLAT_CAP', '').split(','))
 CUT_HIGH = {'natsuki_s': .06, 'natsuki': float(os.environ.get('NAT_HIGH', '.12'))}   # the armpit line this much under the top of the arms (else .12)
 NO_CAP = {'natsuki_s'}
+A_POSE = {'natsuki', 'natsuki_s', 'taiga'}   # 2026-12-02: the bodies remade with the arms 45 deg off (Tripo 11回目): their wrists are found up the arm (make_tripo)
 SPLIT_CAP = set(os.environ['SPLIT_CAP'].split(',')) if os.environ.get('SPLIT_CAP') is not None else set()   # _split_caps
 ARM_CHAIN = ('clavicle', 'upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
 
@@ -800,6 +801,14 @@ def make_tripo(key, label=None):
         tip = min(c.z for c in hv)
         wz = tip + .15
         band = [c for c in hv if abs(c.z - wz) < .012]
+        if not band or key in A_POSE:
+            # 2026-12-02 (Tripo 11回目, the A-pose bodies: arms 45 deg off the sides): the hand hangs out along a slanted
+            # arm, so "15 cm above the lowest fingertip" is in the air. Go 15 cm back up the arm from the fingertip
+            # (the farthest point down and out) toward the shoulder
+            T = max((c for c in V if .3 * Hh < c.z < .7 * Hh), key=lambda c: sx * c.x - .3 * c.z)
+            Sh = Vector((sx * .11 * Hh, 0.0, .81 * Hh)); d = (Sh - T).normalized()
+            band = [c for c in V if abs((c - T).dot(d) - .15) < .008 and ((c - T) - d * (c - T).dot(d)).length < .06]
+            tip = T.z
         print('wrist', s, round(tip, 3), tuple(round(x, 3) for x in sum(band, Vector()) / len(band)))
         wrist = sum(band, Vector()) / len(band)
         arm_to(rig, s, wrist, Vector((sx * .3, .3, 0)))

@@ -172,11 +172,11 @@
   "B_CUT": 0.0
  },
  "taiga": {
-  "A_HEIGHT": 0.98,
+  "A_HEIGHT": 1.0,
   "H": 1.83,
   "S_HEAD": 0.35,
-  "A_CHIN": 0.888,
-  "A_CUT": 0.842,
+  "A_CHIN": 0.896,
+  "A_CUT": 0.848,
   "B_CHIN": 0.486,
   "B_EYE_Z": 0.585,
   "B_EYE_X": -0.003,
@@ -347,7 +347,8 @@
    0.631
   ]
  },
- "makoto": {"collar_ring": true, 
+ "makoto": {
+  "collar_ring": true,
   "A_HEIGHT": 0.9799,
   "H": 1.55,
   "S_HEAD": 0.38,

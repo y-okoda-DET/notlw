@@ -10,15 +10,15 @@ from mathutils import Vector
 import json
 
 T = P.TRIPO
-A_HEIGHT = 0.98
+A_HEIGHT = 1.0
 H_BODY = 1.83 / A_HEIGHT
 S_HEAD = 0.35
-A_CHIN = 0.888
+A_CHIN = 0.896
 B_CHIN = 0.486
 B_EYE_Z = 0.585; B_EYE_X = -0.003; B_EYED = 0.205
 B_CUT = 0.17
 NECK_K = 1.03
-A_CUT = 0.842
+A_CUT = 0.848
 
 def imp(f):
     before = set(bpy.data.objects)

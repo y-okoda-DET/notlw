@@ -11,16 +11,16 @@ from mathutils import Vector
 import json
 
 T = P.TRIPO
-A_HEIGHT = .9799        # raw body height (Tripo units)
+A_HEIGHT = 1.0        # raw body height (Tripo units)
 H_BODY = 1.58 / A_HEIGHT # scale applied to the body
 S_HEAD = .29             # head scale: eyes 70 mm apart, between real (62) and the body's own stylised head (75)
-# measured on orthographic renders of the raw Tripo meshes (Tripo units)
-A_CHIN = .845            # body: chin line
+# measured on orthographic renders of the raw Tripo meshes (Tripo units). 2026-12-02: the A-pose body (Tripo 11回目, arms 45° off)
+A_CHIN = .854            # body: chin line
 B_CHIN = .228            # head: chin
 B_EYE_Z = .543; B_EYE_X = 0.0; B_EYED = .242
 B_CUT = .0               # head mesh: keep above this (neck runs down into the collar)
 NECK_K = 1.0
-A_CUT = .828             # body mesh: keep below this (just above the crew neck)
+A_CUT = .846             # body mesh: keep below this (just above the crew neck)
 
 def imp(f):
     before = set(bpy.data.objects)
