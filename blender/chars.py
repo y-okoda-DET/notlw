@@ -778,6 +778,50 @@ def fill_collar_gap(body, face, zc, neck_w, center, n=48):
     bpy.context.view_layer.objects.active = body; bpy.ops.object.join()
     print('collar gap: disc at z %.3f, collar r %.3f..%.3f' % (z, min(rc), max(rc)))
 
+def _torso_only(body, rig):
+    """2026-12-02 (ユーザー「アフターも脇の部分が変」, the A-pose bodies of Tripo 11回目): the sides of the sweater under the
+    armpit took weights from the donor's upper arm, which in the A-pose lies close by, and fanned out when the arm came
+    down. On these bodies the arm stands clear of the torso: in each 1 cm slice between the waist and the armpit, the
+    torso runs out from the middle to the first gap of 1.5 cm; what is inside it keeps no arm weight."""
+    import numpy as np
+    mw = body.matrix_world
+    P = np.array([tuple(mw @ v.co) for v in body.data.vertices])
+    z0 = (rig.matrix_world @ rig.data.bones['spine_01'].head_local).z
+    gi = {g.index: g.name for g in body.vertex_groups}
+    arm_g = {i for i, n in gi.items() if n.split('_')[0] in ARM_CHAIN}
+    spine = body.vertex_groups.get('spine_03') or body.vertex_groups.new(name='spine_03')
+    n = 0
+    for sx in (1, -1):
+        z1 = (rig.matrix_world @ rig.data.bones['upperarm_' + ('l' if sx > 0 else 'r')].head_local).z - .06
+        for z in np.arange(z0, z1, .01):
+            sl = np.where((P[:, 2] >= z) & (P[:, 2] < z + .01) & (sx * P[:, 0] > 0))[0]
+            if len(sl) < 10: continue
+            xs = np.sort(sx * P[sl, 0]); gaps = np.where(np.diff(xs) > .015)[0]
+            xt = xs[gaps[0]] if len(gaps) else None
+            if xt is None: continue
+            for i in sl[sx * P[sl, 0] <= xt + .004]:
+                v = body.data.vertices[int(i)]
+                arm_w = [(g.group, g.weight) for g in v.groups if g.group in arm_g]
+                if not arm_w: continue
+                for gidx, _ in arm_w: body.vertex_groups[gidx].remove([v.index])
+                left = sum(g.weight for g in v.groups if g.group in gi)
+                if left < 1e-3: spine.add([v.index], 1.0, 'REPLACE')
+                else:
+                    for g in v.groups: g.weight /= left
+                n += 1
+    print('torso only: arm weights taken off', n, 'vertices')
+    # the elbow: the generated sleeve is loose and the donor's crease sits at one ring, so a bent arm buckled the
+    # sleeve there into a jagged fold. The upper and lower arm weights are smoothed over a few rings either side
+    bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
+    for nm in ('upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r'):
+        g = body.vertex_groups.get(nm)
+        if g is None: continue
+        body.vertex_groups.active_index = g.index
+        bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+        bpy.ops.object.vertex_group_smooth(group_select_mode='ACTIVE', factor=.5, repeat=int(os.environ.get('ELBOW_SMOOTH', '6')))
+        bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.mode_set(mode='WEIGHT_PAINT'); bpy.ops.object.vertex_group_normalize_all(lock_active=False); bpy.ops.object.mode_set(mode='OBJECT')
+
 def make_tripo(key, label=None):
     """Character from Tripo meshes (prepared by tripo/prep_<key>.py), rigged with the same game_engine skeleton as
     the MakeHuman characters so every pose function works unchanged. Returns (rig, body)."""
@@ -842,6 +886,7 @@ def make_tripo(key, label=None):
         print('hand fit', s, 'mesh', round(b.length * 100, 1), 'cm rig', round(a.length * 100, 1), 'cm, turned', round(math.degrees(a.angle(b)), 1), 'deg, err', round((bone_tail(rig, f'middle_03_{s}') - tip_m).length * 100, 2), 'cm')
     _apply_pose_as_rest(rig, [donor])
     _transfer_weights_gated(donor, body, rig, cut_web=key in CUT_WEB, flat_cap=key in FLAT_CAP, armpit_off=CUT_HIGH.get(key, .12), no_cap=key in NO_CAP, split_cap=key in SPLIT_CAP)
+    if key in A_POSE: _torso_only(body, rig)
     add_forearm_twist(rig, body)
     hz = bone_head(rig, 'head').z; nz = bone_head(rig, 'neck_01').z
     # one rule for the whole neck, on the head mesh AND the body's collar: by height alone, so the two meshes move
