@@ -2510,7 +2510,7 @@ func _board_after(open: float):
 	if wins_done == 3:
 		talk_with = "taiga"
 		k += B("板.残りはみんなが")
-	elif open >= 0.0:   # 試作310 の感想（ユーザー「板をすべて使ったら、次の窓へいくように」）: by hand, on to the next window
+	elif open >= 0.0 and not demo_on:   # (the unattended run walks to each window itself)  試作310 の感想（ユーザー「板をすべて使ったら、次の窓へいくように」）: by hand, on to the next window
 		k = k + [{"do": "boards_next"}]
 	_start(k)
 
