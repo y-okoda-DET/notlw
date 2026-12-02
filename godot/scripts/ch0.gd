@@ -449,6 +449,7 @@ func _process(dt):
 	_car_tick(dt)
 	_knock_tick()
 	_silence_tick(dt)
+	_call_tick()
 	_stand_tick(dt)
 	_open_tick(dt)
 	if demo0: _demo0(dt)
@@ -496,6 +497,22 @@ func _gen_off():
 			var m := mi.get_surface_override_material(i) as StandardMaterial3D
 			if m: m.emission_enabled = false; m.albedo_color = m.albedo_color * Color(0.3, 0.3, 0.3, 1.0)
 	print("STORY ch0 generator off t=%.1f lights=%s" % [clock, main.lights.keys().filter(func(k): return String(k).begins_with("lamp"))])
+
+# 2026-12-02（ユーザー、試作310「沈黙60秒ごとに、警察官は別の言葉で声をかけてくるように」）: while she says nothing at the
+# door, every minute of it he knocks again and says something else (序.呼びかけ, in order; when they are used up, the
+# knock alone). Each closes the silence that was running and a new one starts under it
+var call_i := 0
+func _call_tick():
+	if not can_stand or opened_t >= 0.0 or not silence0.has("t0"): return
+	if clock - float(silence0.t0) < 60.0: return
+	_do0("knock")
+	var ls: Array = D.lines("序.呼びかけ")
+	if call_i < ls.size():
+		var ln := String(ls[call_i]); call_i += 1
+		var at := ln.find("：")
+		_close_silence0()
+		_say(ln.substr(0, at) if at > 0 else "警察官", ln.substr(at + 1) if at > 0 else ln)
+	_do0("silence")
 
 func _close_silence0():
 	if silence0.has("lb"):

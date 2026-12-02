@@ -365,7 +365,15 @@ func _inside():
 	for x in [-0.37, 0.37]:
 		_box(inn, Vector3(0.38, 0.014, 0.16), Vector3(x, 1.338, -0.12), _mat(Color(0.44, 0.43, 0.40), 1.0), Vector3.ZERO, "visor")
 		_rod(inn, Vector3(x - 0.20 * signf(x), 1.342, -0.19), Vector3(x + 0.18 * signf(x), 1.342, -0.19), 0.006, 0.006, dash2, "visor_hinge", Vector3(0, -1, 0))
-	_box(inn, Vector3(0.16, 0.018, 0.09), Vector3(0, 1.340, 0.12), _mat(Color(0.70, 0.69, 0.64), 0.6), Vector3.ZERO, "dome")
+	# 2026-12-02（ユーザー、試作310「ルームライト、箱物っぽい」）: the dome lamp was a pale box with square edges. A car's: an oval
+	# moulded bezel in the lining's grey, a milky domed lens in it with its edge rounded off, the little switch at its end
+	var bez := MeshInstance3D.new(); var bzm := SphereMesh.new(); bzm.radius = 0.5; bzm.height = 1.0; bzm.radial_segments = 32; bzm.rings = 12
+	bez.mesh = bzm; bez.material_override = _mat(Color(0.40, 0.39, 0.37), 0.8); bez.name = "dome_bezel"
+	bez.position = Vector3(0, 1.346, 0.12); bez.scale = Vector3(0.19, 0.022, 0.115); inn.add_child(bez)
+	var lens := MeshInstance3D.new(); var lm := SphereMesh.new(); lm.radius = 0.5; lm.height = 1.0; lm.radial_segments = 32; lm.rings = 12
+	lens.mesh = lm; lens.material_override = _mat(Color(0.74, 0.72, 0.66), 0.35); lens.name = "dome"
+	lens.position = Vector3(0, 1.338, 0.12); lens.scale = Vector3(0.13, 0.016, 0.07); inn.add_child(lens)
+	_rod(inn, Vector3(0.075, 1.336, 0.12), Vector3(0.087, 1.336, 0.12), 0.006, 0.004, dash2, "dome_switch", Vector3(0, -1, 0))
 	for sx in [-1.0, 1.0]:
 		_rod(inn, Vector3(sx * 0.66, 1.33, 0.52), Vector3(sx * 0.66, 1.33, 0.70), 0.010, 0.014, dash2, "grab", Vector3(sx, 0, 0))
 	# the windshield's frame: the pillars (A, B, C), the roof's front edge, the doors' tops (the belt line) and the doors
