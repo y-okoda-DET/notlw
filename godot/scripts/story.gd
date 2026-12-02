@@ -1445,6 +1445,7 @@ func _do(what: String):
 		"taiga_up": _walk_taiga("door")
 		"taiga_reel": _taiga_reel()
 		"boards_take": _boards_take()
+		"boards_next": _boards_next()
 		"boards_start": _boards_start()
 		"boards_rest": _boards_show_rest()
 		"board":
@@ -2509,7 +2510,26 @@ func _board_after(open: float):
 	if wins_done == 3:
 		talk_with = "taiga"
 		k += B("板.残りはみんなが")
+	elif open >= 0.0:   # 試作310 の感想（ユーザー「板をすべて使ったら、次の窓へいくように」）: by hand, on to the next window
+		k = k + [{"do": "boards_next"}]
 	_start(k)
+
+func _boards_next():
+	var best := ""; var bd2 := 1e9
+	for key in items.keys():
+		if not String(key).begins_with("w_") or key == "w_cellar": continue
+		var d: float = (items[key].pos as Vector3).distance_to(player.global_position)
+		if d < bd2: bd2 = d; best = key
+	if best == "": return
+	# a short dip to black: she carries the rest of the boards over (begin() sets her before the window)
+	var cl := CanvasLayer.new(); cl.layer = 50; add_child(cl)
+	var r := ColorRect.new(); r.color = Color(0, 0, 0, 0); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(r)
+	var tw := create_tween()
+	tw.tween_property(r, "color:a", 1.0, 0.35)
+	tw.tween_callback(func(): _board_use(best))
+	tw.tween_interval(0.25)
+	tw.tween_property(r, "color:a", 0.0, 0.45)
+	tw.tween_callback(cl.queue_free)
 
 # ---------------------------------------------------------------- 手の遊び①：地下の小窓の板打ち（決定事項 2026-11-23 7時33分）
 # 試作281（ユーザー「何をすればいいのか混乱した。手とかなづちの絵が実際に打っているように見えない。カメラ設置シーンみたいな感じで

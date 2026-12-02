@@ -19,7 +19,11 @@ const SILL := 0.85
 const TOP := 2.10
 const PLANE := 0.107          # the boards' middle, in from the wall's line (rooms2.boards)
 const TH := 0.022             # a board's thickness
-const KINDS := [["短い板", 0.14, 2], ["ふつうの板", 0.32, 3], ["長い板", 0.58, 2]]   # name, length over the window's width, how many
+# 試作310 の感想（ユーザー「板のサイズは選ばないでOK」「板をすべて使ったら、次の窓へいくように」「途中でやめる選択肢はなくす」）:
+# one length, six to a window; the window is done when they are all up (or it is shut)
+const KINDS := [["板", 0.32, 6]]   # name, length over the window's width, how many
+const DEER_X := 2.1           # the deer head on the living room's front wall (blender/furnish.py deer, rooms2.DEER_X)
+const DEER_LAP := 0.03        # her boards stop this far onto the casing on its side (rooms2.boards does the same)
 const WHO := ["taiga", "makoto", "natsuki"]
 const JP := {"taiga": "大河", "makoto": "真琴", "natsuki": "夏希"}
 const GOOD := [0.28, 1.05]    # E held this long: a full blow (story.gd HAM_GOOD)
@@ -130,7 +134,9 @@ func _window(c: Vector3) -> Dictionary:
 		if d < bd2:
 			bd2 = d
 			best = {"o": o, "s": s.normalized(), "out": out.normalized(), "w": float(w[3]) - float(w[2]), "key": "%s%s_%s" % [w[0], str(w[1]), str(mid)],
-				"lo": float(w[5]) - mid, "hi": float(w[6]) - mid}
+				"lo": float(w[5]) - mid, "hi": float(w[6]) - mid,
+					# ユーザー「釘を打つ位置が剥製と被る場面があるのでそうならないように」: the side the deer is on (+1 along s, -1, 0 none)
+					"deer": (1 if float(w[3]) <= DEER_X else -1) if (w[0] == "X" and float(w[1]) == 0.0 and float(w[3]) < 4.0) else 0}
 	# the along axis in Godot runs with the plan's: the wall's ends in it (for a 'Y' wall the plan's +y is along s too)
 	return best
 
@@ -211,8 +217,8 @@ func note() -> String:
 	match phase:
 		"walk": return ""
 		"pick":
-			if pile_hi >= 0: return st.T("［%s｜Ｅ］") % st.T(KINDS[piles[pile_hi].k][0])
-			return st.T("［足もとの板を取る］") + ((st.T("　［この窓はここまで｜Ｑ］")) if not placed.is_empty() else "")
+			if pile_hi >= 0: return st.T("［板を取る｜Ｅ］")
+			return st.T("［足もとの板を取る］")
 		"place": return st.T("［マウスで動かす　ホイールで傾ける　ここに当てる｜Ｅ］")
 		"nail":
 			if nails.is_empty() and float(nail_cur.get("sunk", 0.0)) <= 0.0: return st.T("［マウスで釘の場所　Ｅ を押したまま振り上げて、離して打つ］")
@@ -238,7 +244,7 @@ func _take(i: int):
 	var n: MeshInstance3D = p.nodes.pop_back()
 	var w: float = n.get_meta("w")
 	var h := _lowest_open() + w * 0.5 - 0.02
-	bd = {"node": n, "s": 0.0, "h": h, "tilt": 0.0, "len": p.len, "w": w, "proud": 0.0, "kind": p.k, "t0": t}
+	bd = {"node": n, "s": -float(W.deer) * 0.14, "h": h, "tilt": 0.0, "len": p.len, "w": w, "proud": 0.0, "kind": p.k, "t0": t}
 	phase = "place"
 	player.look_enabled = false
 	Sound.one(self, "tripod_bump", -16.0, n.global_position)
@@ -284,6 +290,10 @@ func _place_pose():
 	bd.s = clampf(bd.s, -lim, lim)
 	bd.h = clampf(bd.h, SILL - 0.2, TOP + 0.2)
 	bd.tilt = clampf(bd.tilt, deg_to_rad(-14.0), deg_to_rad(14.0))
+	if W.deer != 0:   # its end on the deer's side no further than the casing
+		var ext: float = float(bd.len) * 0.5 * cos(float(bd.tilt)) + float(bd.w) * 0.5 * absf(sin(float(bd.tilt)))
+		var d := float(W.deer)
+		bd.s = d * minf(d * float(bd.s), W.w * 0.5 + DEER_LAP - ext)
 	bd.proud = _proud_for(bd)
 	var n: MeshInstance3D = bd.node
 	if t - float(bd.t0) < 0.47: return   # (the lift from the floor runs its tween first)
@@ -298,8 +308,6 @@ func _eye_to(p: Vector2):
 
 func input(e: InputEvent) -> bool:
 	if not on: return false
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_Q and phase == "pick" and not placed.is_empty():
-		_end_window(); return true
 	if phase == "place":
 		if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			bd.s += e.relative.x * 0.0012; bd.h -= e.relative.y * 0.0012; return true
@@ -458,6 +466,7 @@ func _board_done():
 	for nl in nails:
 		var p: Vector2 = nl.p
 		var into_wall: bool = absf(p.x) > W.w * 0.5 + 0.004 or p.y < SILL - 0.004 or p.y > TOP + 0.004
+		if W.deer != 0 and p.x * float(W.deer) > W.w * 0.5 - DEER_LAP - 0.02: into_wall = true   # (the casing on the deer's side)
 		if bool(nl.bent) or not into_wall: continue
 		if float(nl.sunk) < 0.6: shallow = maxf(shallow, 1.0 - float(nl.sunk));
 		if float(nl.sunk) < 0.35: continue
@@ -748,7 +757,7 @@ func _demo_held(dt: float) -> bool:
 	match phase:
 		"pick":
 			# look down at the middle pile (the fitting length), then take it
-			var i := 1 if not piles[1].nodes.is_empty() else (2 if not piles[2].nodes.is_empty() else 0)
+			var i := 0
 			if piles[i].nodes.is_empty(): _end_window(); return false
 			var cam: Camera3D = player.get_node("Head/Camera")
 			var to: Vector3 = (piles[i].at as Vector3) - cam.global_position
@@ -758,7 +767,7 @@ func _demo_held(dt: float) -> bool:
 			if dm_t > 2.5: dm_t = 0.0; _take(i)
 		"place":
 			if dm_t > 1.4:
-				dm_t = 0.0; bd.s = 0.0; bd.h = _lowest_open() + float(bd.w) * 0.5 - 0.015; bd.tilt = deg_to_rad(0.8) * (1.0 if placed.size() % 2 else -1.0)
+				dm_t = 0.0; bd.s = -float(W.deer) * 0.14; bd.h = _lowest_open() + float(bd.w) * 0.5 - 0.015; bd.tilt = deg_to_rad(0.8) * (1.0 if placed.size() % 2 else -1.0)
 				_place_pose(); _set_board()
 		"nail":
 			if nail_cur.is_empty(): return false
