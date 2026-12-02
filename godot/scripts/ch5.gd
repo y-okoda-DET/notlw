@@ -474,7 +474,7 @@ func _gaps():
 			if p.stream: p.play(randf() * 4.0)
 
 func _tape_mat() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.62, 0.62, 0.6); m.roughness = 0.55; m.metallic = 0.1
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.55; m.metallic = 0.1
 	return m
 
 func _tape(gq: Dictionary):

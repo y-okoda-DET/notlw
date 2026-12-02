@@ -365,7 +365,7 @@ func _seal(gq: Dictionary, quiet := false):
 	var along_x: bool = gq.n[0] == 0
 	bm.size = Vector3(0.34 if along_x else 0.004, 0.05, 0.004 if along_x else 0.34)
 	mi.mesh = bm
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.62, 0.62, 0.6); m.roughness = 0.55; m.metallic = 0.1
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.55; m.metallic = 0.1
 	mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(mi)
 	mi.global_position = gq.at + Vector3(gq.n[0] * 0.006, 0.0, gq.n[1] * 0.006)
@@ -1038,7 +1038,7 @@ func _trace_start(gq: Dictionary):
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new()
 	var along_x: bool = gq.n[0] == 0
 	bm.size = Vector3(0.34 if along_x else 0.004, 0.05, 0.004 if along_x else 0.34); mi.mesh = bm
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.8, 0.8, 0.78); m.roughness = 0.45; m.metallic = 0.1   # 試作278: lighter, it was lost on the wall
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.45; m.metallic = 0.1   # 試作278: lighter, it was lost on the wall
 	mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(mi); mi.global_position = gq.at + Vector3(gq.n[0] * 0.006, 0.0, gq.n[1] * 0.006)
 	if gq.key == "g5": bm.size = Vector3(0.003, 1.86, 0.065); mi.global_position = gp(9.977, 5.318, 0.97)
@@ -1140,7 +1140,7 @@ func _multi_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
 	var cover := []; cover.resize(MULTI_BINS); cover.fill(0.0)
 	trace["cover"] = cover; trace["u"] = 0.15; trace["strips"] = []; trace["cur"] = null; trace["was"] = false; trace["len"] = 0.0
 	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.72, 0.72, 0.7); m.roughness = 0.5; roll.material_override = m
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.5; roll.material_override = m
 	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll)
 	roll.basis = Basis(Vector3.RIGHT, PI * 0.5) if along_x else Basis(Vector3.FORWARD, PI * 0.5)
 	trace["roll"] = roll
@@ -1189,7 +1189,7 @@ func _seam_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
 	var bins := []; bins.resize(nb); bins.fill(0)
 	trace["bins"] = bins; trace["off"] = 0.0; trace["mv"] = Vector2.ZERO; trace["drift"] = 0.0; trace["last_bin"] = -1
 	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
-	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.72, 0.72, 0.7); rmat.roughness = 0.5; roll.material_override = rmat
+	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.16, 0.16, 0.17); rmat.roughness = 0.5; roll.material_override = rmat
 	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll)
 	roll.basis = Basis(Vector3.RIGHT, PI * 0.5) if along_x else Basis(Vector3.FORWARD, PI * 0.5)
 	trace["roll"] = roll
@@ -1285,9 +1285,10 @@ func _seam_piece(gq: Dictionary, bi: int, nb: int, kind: int, off: float):
 	var st := MeshInstance3D.new(); var bm := BoxMesh.new()
 	var w := 0.05 if kind != 2 else 0.036   # a wrinkled piece gathers up narrower
 	bm.size = Vector3(seg * 1.12, w, 0.002) if trace.along_x else Vector3(0.002, w, seg * 1.12); st.mesh = bm
-	# 試作311: the light cloth tape of 283 was lost on the lamp-lit boards in the print; the grey of duct tape, a little sheen
-	var m := StandardMaterial3D.new(); m.roughness = 0.38; m.metallic = 0.25
-	m.albedo_color = Color(0.5, 0.52, 0.55).darkened(randf() * 0.05 + (0.3 if kind == 2 else 0.0))
+	# 試作311: the light cloth tape of 283 was lost on the lamp-lit boards in the print (grey came out the boards' own tone).
+	# 「撮影のテープなら、ある」: the crew's black gaffer tape, as everywhere this night (ch5 peels the same). Creases catch the light
+	var m := StandardMaterial3D.new(); m.roughness = 0.62 if kind != 2 else 0.32; m.metallic = 0.0
+	m.albedo_color = Color(0.16, 0.16, 0.17).lightened(randf() * 0.04 + (0.12 if kind == 2 else 0.0))
 	st.material_override = m; st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(st)
 	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
 	var c := s0 + dir * ((float(bi) + 0.5) * seg) + Vector3.UP * off + nn * (0.0005 * float((trace.strips as Array).size() % 3))
@@ -1319,7 +1320,7 @@ func _multi_tick(dt: float, held: bool):
 	if held and trace.cur == null:   # a new strip from the roll
 		var st := MeshInstance3D.new(); var bm := BoxMesh.new()
 		bm.size = Vector3(1.0, 0.048, 0.003) if trace.along_x else Vector3(0.003, 0.048, 1.0); st.mesh = bm
-		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.74, 0.74, 0.72).darkened(randf() * 0.06); m.roughness = 0.5; m.metallic = 0.1
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17).darkened(randf() * 0.06); m.roughness = 0.5; m.metallic = 0.1
 		st.material_override = m; st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(st)
 		var n_strip: int = (trace.strips as Array).size()
 		var tilt: float = deg_to_rad([14.0, -11.0, 7.0, -16.0, 4.0][n_strip % 5] + randf_range(-3.0, 3.0))
@@ -1369,7 +1370,7 @@ func _front_try_start():
 	var s0 := Vector3(FRONT_DOOR[0] - 4.8 - 0.36, 0.035, y_door)
 	var s1 := Vector3(FRONT_DOOR[0] - 4.8 + 0.36, 0.035, y_door)
 	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
-	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.72, 0.72, 0.7); rmat.roughness = 0.5; roll.material_override = rmat
+	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.16, 0.16, 0.17); rmat.roughness = 0.5; roll.material_override = rmat
 	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); roll.basis = Basis(Vector3.RIGHT, PI * 0.5)
 	var cc := Camera3D.new(); cc.fov = 50.0; cc.near = 0.02; add_child(cc)
 	var mid := s0.lerp(s1, 0.5)
@@ -1393,7 +1394,7 @@ func _front_try_tick(dt: float):
 	(ftry.roll as Node3D).global_position = p + Vector3(0, 0.03, 0.035)
 	if held and ftry.cur == null:
 		var st := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.0, 0.05, 0.002); st.mesh = bm
-		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.86, 0.86, 0.83); m.roughness = 0.45; m.metallic = 0.05
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.45; m.metallic = 0.05
 		st.material_override = m; st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(st)
 		st.set_meta("a0", float(ftry.at))
 		ftry.cur = st
@@ -1418,7 +1419,7 @@ func _front_try_tick(dt: float):
 			# its far end lifts first, then the whole strip curls off and lies on the tiles, darker where it is wet
 			tw.tween_property(st, "global_transform", Transform3D(t0.basis.rotated(Vector3.RIGHT, 0.5).rotated(Vector3.UP, 0.12), t0.origin + Vector3(0, -0.006, 0.02)), 0.45).set_trans(Tween.TRANS_SINE)
 			tw.tween_property(st, "global_transform", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).rotated(Vector3.UP, randf_range(-0.3, 0.3)) * Basis.from_scale(Vector3(maxf(0.004, ln * 0.8), 1, 1)), t0.origin + Vector3(0, -0.03, 0.07)), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			tw.tween_callback(func(): (st.material_override as StandardMaterial3D).albedo_color = Color(0.62, 0.62, 0.6); Sound.one(self, "ch3_gapfront", -14.0, t0.origin))
+			tw.tween_callback(func(): (st.material_override as StandardMaterial3D).albedo_color = Color(0.16, 0.16, 0.17); Sound.one(self, "ch3_gapfront", -14.0, t0.origin))
 			(ftry.fallen as Array).append(st)
 			ftry.at = 0.0   # (the next try from the start again: nothing of it held)
 			ftry.wait = 1.4 if int(ftry.n) < FTRY_N else 2.0
