@@ -437,6 +437,21 @@ func _candle_tick(dt: float):
 	# 試作127（ユーザー「ろうそくの炎が傾くってのは目に見えない＆重くなる原因になるのではないかと懸念」）: no lean to the
 	# gaps any more (Makoto stands by the gap instead): the flame only shivers
 	flame.basis = Basis(Vector3.RIGHT, 0.05 * sin(t_now * 13.0))
+	# 試作311 (#22, ユーザー了承「炎がそちらへ傾く」): a draught near her (a gap still open, or a leak left whistling) bends the
+	# flame toward it, more the louder it is. Only the nearest, within 1.6 m
+	var best: AudioStreamPlayer3D = null; var bd := 1.6
+	for gq in gaps:
+		var wp: AudioStreamPlayer3D = gq.player
+		if wp == null or not wp.playing or wp.volume_db < -32.0: continue
+		var d := wp.global_position.distance_to(flame.global_position)
+		if d < bd: bd = d; best = wp
+	if best:
+		var to := flame.global_transform.basis.inverse() * (best.global_position - flame.global_position)
+		to.y = 0.0
+		if to.length() > 0.01:
+			var k := clampf((best.volume_db + 32.0) / 26.0, 0.0, 1.0) * (1.0 - bd / 1.6)
+			var lean := (0.25 + 0.35 * k) * (1.0 + 0.15 * sin(t_now * 9.0))
+			flame.basis = Basis(Vector3.UP.cross(to.normalized()).normalized(), lean) * flame.basis
 	candle_light.light_energy = 0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)
 
 # ---------------------------------------------------------------- upstairs
@@ -1049,7 +1064,7 @@ func _trace_start(gq: Dictionary):
 	cc.look_at_from_position(eye, mid, Vector3.UP)
 	cc.make_current()
 	trace["cc"] = cc
-	note_lb.text = T("［Ｅ（押したまま）　貼る］") if gq.key == "g5" or trace.has("seam") else T("［マウス　ずらす　　Ｅ（押したまま）　引き出す、離して　切る］")
+	note_lb.text = T("［Ｅ（押したまま）　貼る］") if gq.key == "g5" else T("［マウス　ロールを引く　　Ｅ（押したまま）　貼る、離して　切る］") if trace.has("seam") else T("［マウス　ずらす　　Ｅ（押したまま）　引き出す、離して　切る］")
 
 # holding E (or the left button) lays the strip at an even pace; the gap's wind thins as it goes
 func _trace_tick(dt: float):
@@ -1085,11 +1100,29 @@ func _trace_end():
 	(trace.mi as Node).queue_free()
 	if trace.has("roll") and is_instance_valid(trace.roll): (trace.roll as Node).queue_free()
 	var strips: Array = trace.get("strips", [])
+	# 試作311 (#22): what the seam was left with: wrinkled pieces, pieces off the slit, and where the leak is
+	var wr := 0; var miss := 0; var leak_at := Vector3.ZERO
+	if trace.has("bins"):
+		var bins: Array = trace.bins; var nb := bins.size()
+		var s0: Vector3 = trace.s0; var s1: Vector3 = trace.s1
+		for bi in nb:
+			if int(bins[bi]) == 2: wr += 1
+			if int(bins[bi]) == 3: miss += 1
+			if int(bins[bi]) != 1: leak_at += s0.lerp(s1, (float(bi) + 0.5) / nb)
+		if wr + miss > 0: leak_at /= float(wr + miss)
 	trace = {}
 	if not strips.is_empty():   # her own strips stay (the neat one _seal lays is hidden under them)
+		gq["leak"] = "しわ" if wr >= miss and wr > 0 else ("ずれ" if miss > 0 else "")
 		_seal_done(gq)
 		if gq.tape is Node3D: (gq.tape as Node3D).visible = false
 		wind_dim[gq.key] = 0.6
+		if String(gq.leak) != "":
+			# the leak goes on, thin and high, from where it is (and the flame leans to it: _candle_tick)
+			wind_dim.erase(gq.key)
+			var wp: AudioStreamPlayer3D = gq.player
+			wp.global_position = leak_at; wp.volume_db = lerpf(-24.0, -14.0, clampf(float(wr + miss) / 6.0, 0.0, 1.0)); wp.pitch_scale = 1.6
+			if wp.stream and not wp.playing: wp.play()
+			gq["weak"] = true
 		return
 	wind_dim[gq.key] = 0.6   # what is left of its wind fades from where the strip left it
 	_seal_done(gq)
@@ -1152,6 +1185,9 @@ func _seam_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
 	var off := nn * ((face + 0.004) if face > -50.0 else 0.012)
 	trace["seam"] = true; trace["s0"] = c + off + axis * lo; trace["s1"] = c + off + axis * hi
 	trace["seam_len"] = hi - lo; trace["at"] = 0.0; trace["strips"] = []; trace["cur"] = null
+	var nb := maxi(8, int(round((hi - lo) / SEAM_BIN)))
+	var bins := []; bins.resize(nb); bins.fill(0)
+	trace["bins"] = bins; trace["off"] = 0.0; trace["mv"] = Vector2.ZERO; trace["drift"] = 0.0; trace["last_bin"] = -1
 	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
 	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.72, 0.72, 0.7); rmat.roughness = 0.5; roll.material_override = rmat
 	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll)
@@ -1160,52 +1196,106 @@ func _seam_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
 	# the wind's sound sits at the open part's middle (where the flame leans)
 	print("STORY seam %s len=%.2f y=%.2f slit=%.2f boards=%d" % [gq.key, hi - lo, c.y, best, abs_.size()])
 
+# 試作311（#22、ユーザー 2026-12-02 11時41分「浮きの演出は入れなくていいかな。他全てオッケー」）: the tape is a hand's work now.
+# The mouse pulls the roll along the gap; Ｅ (or the left button) held presses the tape off it onto the seam, letting go cuts it.
+# Pulled too fast, the tape wrinkles and does not take there; strayed off the line (up or down, the hand drifts a little on its
+# own), it misses the slit. Either way the wind still gets through at that spot. Tape laid over it again closes it. When the
+# whole seam is covered and the hand lets go, it is done, whatever is left: a leak goes on whistling thin from where it is,
+# and Makoto's flame leans to it. No score; Makoto says one line. Nothing is lifted again later.
+const SEAM_BIN := 0.03         # metres of seam one piece of tape lays
+const SEAM_FAST := 0.55        # metres a second: faster than this, it wrinkles
+const SEAM_MISS := 0.018       # metres off the slit's middle: the tape misses it
+const SEAM_MOUSE := 0.0008     # metres the roll moves for a pixel of the mouse
 func _seam_tick(dt: float, held: bool):
 	var gq: Dictionary = trace.gq
 	var L: float = trace.seam_len
 	var s0: Vector3 = trace.s0; var s1: Vector3 = trace.s1
 	var dir := (s1 - s0).normalized()
-	if bool(trace.hold):   # the run: one stop halfway (cut, a breath, on again), as a hand does
+	var bins: Array = trace.bins
+	var nb := bins.size()
+	var cc: Camera3D = trace.cc if trace.has("cc") else null
+	var sgn := 1.0
+	if cc: sgn = 1.0 if cc.global_basis.x.dot(dir) >= 0.0 else -1.0
+	var mv: Vector2 = trace.mv; trace.mv = Vector2.ZERO
+	var at0: float = trace.at
+	if bool(trace.hold):   # the run: an even hand along the line
 		held = true
-		if float(trace.at) > 0.45 * L and not trace.has("paused"): trace["paused"] = 0.5
-		if trace.has("paused") and float(trace.paused) > 0.0: trace.paused = float(trace.paused) - dt; held = false
-	var p := s0 + dir * float(trace.at)
+		trace.at = minf(L, float(trace.at) + dt * 0.3); trace.off = move_toward(float(trace.off), 0.0, dt * 0.1)
+		if "--tapebad" in OS.get_cmdline_user_args():   # (the check only: a stretch pulled too fast, a stretch off the line)
+			var u := float(trace.at) / L
+			if u > 0.25 and u < 0.4: trace.at = minf(L, float(trace.at) + dt * 0.6)
+			trace.off = 0.03 if (u > 0.55 and u < 0.7) else 0.0
+	else:
+		trace.at = clampf(float(trace.at) + sgn * mv.x * SEAM_MOUSE, 0.0, L)
+		# the hand drifts off the line a little on its own (a slow wander), and the mouse brings it back
+		trace.drift = float(trace.drift) + dt
+		var wander := 0.004 * sin(float(trace.drift) * 1.3) + 0.003 * sin(float(trace.drift) * 2.9 + 1.0)
+		trace.off = clampf(float(trace.off) - mv.y * SEAM_MOUSE + (wander * dt * 3.0 if held else 0.0), -0.06, 0.06)
+	var off: float = trace.off
+	var speed := absf(float(trace.at) - at0) / maxf(dt, 0.001)
+	var p := s0 + dir * float(trace.at) + Vector3.UP * off
 	(trace.roll as Node3D).global_position = p + Vector3(gq.n[0] * 0.03, -0.035, gq.n[1] * 0.03)
-	if held and trace.cur == null:   # a new strip, from where the last one was cut
-		var st := MeshInstance3D.new(); var bm := BoxMesh.new()
-		bm.size = Vector3(1.0, 0.05, 0.002) if trace.along_x else Vector3(0.002, 0.05, 1.0); st.mesh = bm
-		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.86, 0.86, 0.83).darkened(randf() * 0.04); m.roughness = 0.45; m.metallic = 0.05
-		st.material_override = m; st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(st)
-		st.set_meta("a0", maxf(0.0, float(trace.at) - 0.015))   # a little over the last one's end
-		st.set_meta("tilt", deg_to_rad(randf_range(-1.2, 1.2)))
-		trace.cur = st
-		Sound.one(self, "ch3_tape", -12.0, p)
-	if trace.cur != null:
-		var st: MeshInstance3D = trace.cur
-		if held:
-			trace.at = minf(L, float(trace.at) + dt * SEAM_SPEED)
+	if held and not bool(trace.get("was", false)): Sound.one(self, "ch3_tape", -12.0, p)
+	if held:
+		# every piece of seam the roll passes over while pressed gets tape: good, wrinkled, or off the line
+		var b0 := clampi(int(at0 / L * nb), 0, nb - 1); var b1 := clampi(int(float(trace.at) / L * nb), 0, nb - 1)
+		var kind := 1
+		if speed > SEAM_FAST: kind = 2
+		elif absf(off) > SEAM_MISS: kind = 3
+		for bi in range(mini(b0, b1), maxi(b0, b1) + 1):
+			if int(bins[bi]) == 1: continue                  # tape over good tape changes nothing
+			if kind != 1 and int(bins[bi]) != 0: continue    # a bad piece over a bad one: still a leak
+			_seam_piece(gq, bi, nb, kind, off)
+			bins[bi] = kind
+		trace.last_bin = b1
+		if absf(float(trace.at) - at0) > 0.0005:
 			trace.snd = float(trace.snd) + dt
-			if float(trace.snd) > 0.12:
+			if float(trace.snd) > (0.07 if kind == 2 else 0.12):
 				trace.snd = 0.0
-				var pl := Sound.one(self, "ch3_tape", -17.0, p)
-				if pl is AudioStreamPlayer3D: (pl as AudioStreamPlayer3D).pitch_scale = randf_range(0.95, 1.15)
-		var a0: float = st.get_meta("a0"); var len := maxf(0.004, float(trace.at) - a0)
-		var axis_n := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
-		st.global_transform = Transform3D(Basis(axis_n, float(st.get_meta("tilt"))) * Basis.from_scale(Vector3(len, 1, 1) if trace.along_x else Vector3(1, 1, len)), s0 + dir * (a0 + len * 0.5))
-		if not held or float(trace.at) >= L:   # cut
-			Sound.one(self, "ch3_tape", -7.0, p)
-			(trace.strips as Array).append(st); trace.cur = null
-	var k: float = float(trace.at) / L
+				var pl := Sound.one(self, "ch3_tape", -17.0 if kind != 2 else -13.0, p)
+				if pl is AudioStreamPlayer3D: (pl as AudioStreamPlayer3D).pitch_scale = randf_range(0.95, 1.15) * (1.25 if kind == 2 else 1.0)
+	if not held and bool(trace.get("was", false)):   # cut
+		Sound.one(self, "ch3_tape", -7.0, p)
+		trace.last_bin = -1
+	trace["was"] = held
+	# the wind: from what is still open or leaking, quieter as the seam closes
+	var open_n := 0; var leak_mid := 0.0
+	for bi in nb:
+		if int(bins[bi]) != 1: open_n += 1; leak_mid += (float(bi) + 0.5) / nb * L
 	var wp: AudioStreamPlayer3D = gq.player
 	if wp:
-		wp.volume_db = lerpf(-6.0, -30.0, k)
-		wp.global_position = s0 + dir * lerpf(float(trace.at), L, 0.5)   # the wind from what is still open
-	if k >= 0.999 and trace.cur == null: _trace_end()
-	if not trace.has("shot"):   # --tapeshot=png: a still mid-game (the check only)
+		wp.volume_db = lerpf(-30.0, -6.0, float(open_n) / nb) if open_n > 0 else -40.0
+		if open_n > 0: wp.global_position = s0 + dir * (leak_mid / open_n)
+	var covered := true
+	for v in bins:
+		if int(v) == 0: covered = false; break
+	if covered and not held: _trace_end()
+	if not trace.has("shot") and not trace.is_empty():   # --tapeshot=png: a still mid-game (the check only)
 		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--tapeshot=") and k > 0.6 and trace.cur != null:
+			if a.begins_with("--tapeshot=") and float(trace.at) / L > 0.6 and held:
 				trace["shot"] = true
 				get_viewport().get_texture().get_image().save_png(a.substr(11)); print("TAPESHOT ", a.substr(11)); get_tree().create_timer(0.3).timeout.connect(get_tree().quit)
+
+# one piece of tape over one bin of the seam: flat on the line (good), crumpled (pulled too fast), or off the slit
+func _seam_piece(gq: Dictionary, bi: int, nb: int, kind: int, off: float):
+	var L: float = trace.seam_len
+	var s0: Vector3 = trace.s0; var s1: Vector3 = trace.s1
+	var dir := (s1 - s0).normalized()
+	var seg := L / nb
+	var st := MeshInstance3D.new(); var bm := BoxMesh.new()
+	var w := 0.05 if kind != 2 else 0.036   # a wrinkled piece gathers up narrower
+	bm.size = Vector3(seg * 1.12, w, 0.002) if trace.along_x else Vector3(0.002, w, seg * 1.12); st.mesh = bm
+	var m := StandardMaterial3D.new(); m.roughness = 0.45; m.metallic = 0.05
+	m.albedo_color = Color(0.86, 0.86, 0.83).darkened(randf() * 0.04 + (0.16 if kind == 2 else 0.0))
+	st.material_override = m; st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(st)
+	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
+	var c := s0 + dir * ((float(bi) + 0.5) * seg) + Vector3.UP * off + nn * (0.0005 * float((trace.strips as Array).size() % 3))
+	var bs := Basis(nn, deg_to_rad(randf_range(-1.0, 1.0)))
+	if kind == 2:   # the creases: the piece buckles off the wood, each a little differently
+		bs = Basis(nn, deg_to_rad(randf_range(-9.0, 9.0))) * Basis(dir.cross(nn).normalized(), deg_to_rad(randf_range(-25.0, 25.0)))
+		c += nn * 0.004
+	st.global_transform = Transform3D(bs, c)
+	(trace.strips as Array).append(st)
 
 func _gap_point(gq: Dictionary, u: float) -> Vector3:
 	var along := Vector3(1, 0, 0) if trace.along_x else Vector3(0, 0, 1)
@@ -1357,7 +1447,10 @@ func _seal_done(gq: Dictionary):
 	sealed_n += 1
 	talk_with = "makoto"
 	var q: Array = []
+	var leak := String(gq.get("leak", ""))
+	if leak != "": q.append_array(B("目張り.%s" % leak))   # 試作311 (#22): one line on how it went, no score
 	if gq.key == "g5": q.append_array(B("目張り.勝手口"))
+	elif leak != "" and sealed_n == 1: q.append_array(B("目張り.貼った.1.漏れ"))
 	else: q.append_array(B("目張り.貼った.%d" % mini(sealed_n, 4)))
 	if sealed_n == 3: q.append_array(B("目張り.問い"))
 	if sealed_n == 5: q.append_array(B("目張り.五つ"))
@@ -2059,7 +2152,10 @@ static var SEAL_ORDER: Array = []   # 第5章 peels the tape in the order she pu
 func _unhandled_input(e):
 	if card_t > 0.0 or stage == "end": return
 	if not trace.is_empty():
-		return   # 試作283: held keys are read in _trace_tick; the mouse does nothing in the close shot
+		# 試作311（#22 テープ貼りの作り直し）: on a seam the mouse pulls the roll along the gap (and off it, if the hand strays)
+		if trace.has("seam") and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			trace.mv = (trace.mv as Vector2) + (e as InputEventMouseMotion).relative
+		return   # 試作283: held keys are read in _trace_tick
 	if stage == "flow" and flow_key == "扉の番.二時半" and _t230_input(e): return
 	var press: bool = (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E) or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if mode == TALK:
