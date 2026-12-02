@@ -291,8 +291,11 @@ def pose_taiga(tg, t):
 def pose_natsuki(n, t, sx, Y):
     knock = max(math.exp(-((t - k) / .05) ** 2) for k in KNOCKS)
     up = snap(t, 5.6, .35) * (1 - snap(t, 12.2, .6))
-    hand = Vector((sx, Y + .01 + .05 * up - .06 * knock * up, 1.32 + .1 * up))
-    C.arm_to(n, 'l', hand, Vector((.25, .2, -.4)))
+    # 試作311（袖の膜、ユーザー「もう一度だけ粘ってみる」）: her feet are on the genkan (-.18), so 1.42 put the hand over her
+    # head and the sleeve's underside stretched from the armpit to the elbow. At her shoulder (1.30 over her feet), the
+    # elbow down: the sleeve stays a sleeve. The slit's glass runs from .85, so it is still on the glass
+    hand = Vector((sx, Y + .01 + .05 * up - .06 * knock * up, float(os.environ.get('NAT_HAND_Z', '1.10')) + .04 * up))
+    C.arm_to(n, 'l', hand, Vector((.2, .1, -1.0)))
     C.rot_world(n, 'neck_01', (1, 0, 0), -(8 + 6 * up))   # facing the door (-y) now: the same look up toward the slit
     C.grip(n, 'l', .15 + .5 * knock * up)
     eyes = C.bone_head(n, 'head') + Vector((0, -.08, .05))   # the phone's screen toward her face
