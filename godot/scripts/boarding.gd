@@ -110,6 +110,7 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	back_to = player.global_position
 	player.auto_path = []   # (the unattended run steers her by it: it would pull her back and turn her head)   # (her place before the window may be in a chair's or a table's box: she goes back here after)
 	player.global_position = Vector3(me.x, player.global_position.y, me.z)
+	W["me"] = player.global_position
 	player.yaw = atan2(W.out.x, W.out.z)   # looking at the wall (-out)
 	player.pitch = deg_to_rad(-42.0)
 	player.look_enabled = true
@@ -598,6 +599,10 @@ func _end_window():
 	_hands_off()
 	player.look_enabled = true
 	player.global_position = back_to
+	# (the partner now stands where she had pressed Ｅ, at the window's end: she would come back inside them and stick.
+	# Then she stays where she stood to work)
+	var prig: Node3D = main._rig_of(who) if who != "" else null
+	if prig and Vector2(prig.global_position.x - back_to.x, prig.global_position.z - back_to.z).length() < 0.75 and W.has("me"): player.global_position = W.me
 	print("BOARDS back to plan %.2f,%.2f" % [back_to.x + 4.8, back_to.z + 6.3])
 	if who != "": main.set_stand(who, "talk/idle", 0.3)
 	_record(gaps, cov.open)
