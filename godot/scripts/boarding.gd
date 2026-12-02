@@ -91,6 +91,21 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	# where each stands: the partner at one end, Mio before the window a little to the other side
 	var sp := _partner_side()
 	W["sp"] = sp
+	var spot := Vector3.ZERO
+	if who != "":
+		# 試作310 の感想 #17（ユーザー「人がめり込んでいる」）: beside the window's end was the kitchen counter. The first place
+		# by the window, at their end and then the other, a little further out each time, where nothing stands
+		spot = W.o + W.s * sp * (W.w * 0.5 + 0.5) + W.out * 0.5
+		var found := false
+		for o in [0.5, 0.75, 1.0]:
+			for side in [sp, -sp]:
+				for k in [0.5, 0.35, 0.7]:
+					var c: Vector3 = W.o + W.s * side * (W.w * 0.5 + k) + W.out * o
+					c.y = player.global_position.y
+					if _clear(c): spot = c; found = true; sp = side; break
+				if found: break
+			if found: break
+		W["sp"] = sp
 	var me: Vector3 = W.o + W.out * 0.95 - W.s * sp * 0.22
 	back_to = player.global_position
 	player.auto_path = []   # (the unattended run steers her by it: it would pull her back and turn her head)   # (her place before the window may be in a chair's or a table's box: she goes back here after)
@@ -102,7 +117,6 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	_light()
 	if who != "":
 		if who == "taiga": main.carry_boards("taiga", false)
-		var spot: Vector3 = W.o + W.s * sp * (W.w * 0.5 + 0.5) + W.out * 0.5
 		var mid: Vector3 = W.o + W.out * 1.5
 		var rig: Node3D = main._rig_of(who)
 		var to_win: Vector3 = (W.o + W.s * sp * W.w * 0.5) - spot
@@ -117,6 +131,18 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 		phase = "pick"
 	get_tree().create_timer(4.0).timeout.connect(func(): if on and phase == "walk": phase = "pick")   # (never wait long on someone's feet)
 	print("BOARDS hand window %s w=%.2f who=%s side=%d" % [W.key, W.w, who, sp])
+
+func _clear(c: Vector3) -> bool:   # room for a body standing here (the house's colliders)
+	var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.24; q.shape = sh
+	q.exclude = [player.get_rid()] if player is CollisionObject3D else []
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	for h in [0.45, 1.1]:
+		q.transform = Transform3D(Basis(), c + Vector3.UP * h)
+		for r in space.intersect_shape(q, 4):
+			var col = r.get("collider")
+			if col is CharacterBody3D or (col is Node and main.has_method("_rig_of") and (col as Node).name.begins_with("chr")): continue
+			return false
+	return true
 
 func _plan(g: Vector3) -> Array: return [g.x + 4.8, g.z + 6.3, 0.0]
 

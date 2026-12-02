@@ -2616,6 +2616,13 @@ func _hammer_start():
 	ham_light.spot_range = 3.0; ham_light.spot_angle = 48.0; ham_light.spot_attenuation = 1.4; ham_light.shadow_enabled = true
 	ham_set.add_child(ham_light)
 	ham_light.look_at_from_position(ham_mid + ham_out * 0.9 + ham_side * 0.3 + Vector3.UP * 0.75, ham_mid, Vector3.UP)
+	# 試作310 の感想 #19（ユーザー「暗いので、横からスマホの光とかいれましょうか」）: Taiga's phone held low from the left,
+	# raking across the boards (their grain, the nail heads and their shadows read), and brighter
+	ham_light.light_energy = 2.6
+	var side_l := SpotLight3D.new(); side_l.light_color = Color(0.88, 0.92, 1.0); side_l.light_energy = 3.2
+	side_l.spot_range = 2.5; side_l.spot_angle = 40.0; side_l.spot_attenuation = 1.1; side_l.shadow_enabled = true; side_l.light_volumetric_fog_energy = 0.0
+	ham_set.add_child(side_l)
+	side_l.look_at_from_position(ham_mid - ham_side * 0.75 + ham_out * 0.35 + Vector3.UP * 0.12, ham_mid + ham_side * 0.1, Vector3.UP)
 	_ham_show(0)
 	_ham_hand()
 	note_lb.text = T(HAM_KEY)
@@ -2943,8 +2950,9 @@ func _boards_show_rest():
 	var dn = main.get_node_or_null("Doors")
 	if dn: dn.open_key("door_kitchen"); dn.open_key("door_back")
 	var from: Array = ([4.75, 6.05, 0.0] if not taiga_aside else TAIGA_DOORWAY) if taiga_at == "door" else [8.5, 6.35, ZB]
-	var out := [[5.6, 6.4, 0.0], [6.6, 6.4, 0.0], [7.6, 5.4, 0.0], [9.5, 4.9, 0.0], [10.55, 4.9, 0.0], [10.88, 5.8, 0.0], [10.88, 8.5, -1.85],
-		[10.88, 8.95, -1.92], [10.25, 8.7, -1.88], TAIGA_OUT]
+	# 試作310 の感想 #18（ユーザー「大河、家と階段の間（本来であれば通れない場所）を通っている」）: he went down the stair and
+	# back under it, between it and the house. He stops on the stair now, crouched on a tread over the window
+	var out := [[5.6, 6.4, 0.0], [6.6, 6.4, 0.0], [7.6, 5.4, 0.0], [9.5, 4.9, 0.0], [10.55, 4.9, 0.0], [10.88, 5.8, 0.0], TAIGA_OUT]
 	var path := [from] + out
 	if taiga_at == "door" and taiga_aside: path = [TAIGA_DOORWAY, [4.75, 6.3, 0.0]] + out   # (out of the doorway first, the wall is east of it)
 	if taiga_at == "gen": path = TAIGA_PATH.slice(0, -1); path.reverse(); path += out
@@ -2964,7 +2972,7 @@ func _boards_show_rest():
 		items["taiga"] = {"pos": rg.global_position + Vector3.UP * 0.85, "r": 0.38, "kind": "talk", "name": "大河"}   # crouched: his head is about 0.9 up
 		_aim_taiga_light(true), atan2(w.x, w.z))
 
-const TAIGA_OUT := [10.45, 7.75, -1.85]   # 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
+const TAIGA_OUT := [10.7, 7.25, -0.95]   # 試作310 #18: on the stair's sixth tread, crouched at its house side, his phone over the edge onto the window. Before: 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
 var taiga_aim: SpotLight3D
 func _aim_taiga_light(on: bool):
 	# his torch points ahead along the floor; here he holds it down over the rail onto the window: a light of the same
