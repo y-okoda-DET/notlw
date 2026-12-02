@@ -92,6 +92,7 @@ func _ready():
 	_candle()
 	candle.visible = true; candle_held = true
 	_gen_fore(); _gen_loud(); gen_db = -9.0
+	blanket_gi = GeometryInstance3D.GI_MODE_DYNAMIC   # 2026-12-02（ユーザー、試作310 #35「黒い物体がかぶさっているように見える」）
 	_blanket_on()
 	start_at = "end"                         # ch5._doors: the cellar's door left ajar behind Makoto
 	call_deferred("_doors")

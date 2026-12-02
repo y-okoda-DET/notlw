@@ -823,6 +823,7 @@ func _blanket_mesh() -> ArrayMesh:
 
 var nat_ready := false
 var want_blanket := false
+var blanket_gi := GeometryInstance3D.GI_MODE_DISABLED   # ch6 (dawn): DYNAMIC, or the dawn never reached it (a black sheet, ユーザー 試作310 #35)
 func _blanket_on():
 	if blanket: return
 	if not nat_ready: want_blanket = true; return   # she is not laid down yet (a start part-way): after _natsuki
@@ -835,7 +836,7 @@ func _blanket_on():
 	dm.roughness = 1.0; dm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	dm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	blanket.material_override = dm
-	blanket.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	blanket.gi_mode = blanket_gi
 	main.add_child(blanket)
 	blanket.global_transform = bl_frame
 

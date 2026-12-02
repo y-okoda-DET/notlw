@@ -39,7 +39,7 @@ var RESTS := [
 	["rail", [0.30, 3.65, 1.20], [0.30, 0.95, 3.69]],    # handrail: newel cap at the foot up to near the top (filled in _ready)
 	["point", [0.30, 3.65, 1.19], 0.09],                 # the newel cap
 	["box", [0.97, 5.60, 0.75], [0.20, 0.55]],           # shoe cabinet top (half sizes x, y)
-	["box", [-0.60, 3.85, 0.20], [0.15, 0.08]],            # the apple box (its top at .20: export_dusk applebox; .24 left the camera 4 cm in the air)
+	["box", [-0.49, 3.85, 0.20], [0.15, 0.08]],            # the apple box (its top at .20: export_dusk applebox; .24 left the camera 4 cm in the air)
 ]
 static var PLACED := {}        # where she set the small camera (Godot): the 23:00 scene shows it there, still recording
 var items := {}     # key -> {pos (Godot), r, kind, name}
@@ -231,7 +231,7 @@ func _items():
 	add.call("fresnel", [-0.10, 2.90, 1.95], 0.22, "look", "照明")
 	add.call("note", [0.72, 0.67, 1.45], 0.13, "look", "扉の貼り紙")
 	add.call("shoes", [0.30, 5.55, -0.12], 0.35, "look", "靴")
-	add.call("fixedcam", [-0.60, 3.85, 0.30], 0.18, "take", "小さいカメラ")
+	add.call("fixedcam", [-0.49, 3.85, 0.30], 0.18, "take", "小さいカメラ")
 	add.call("radio", [RADIO_AT[0], RADIO_AT[1], RADIO_AT[2] + 0.07], 0.16, "look", "ラジオ")
 	if main.SCENE == "house": add.call("guestbook", GB_AT, 0.16, "look", "宿帳")
 	# 2026-11-28（ユーザー試作298 #9「鹿の剥製、ストーブ、映写機、スクリーン、それぞれEで…テキストは任せます」）: the living room's
@@ -633,7 +633,7 @@ func _fixed_cam():
 	# 0.35m 照らす光があった。残すのは、澪が見る後ろの1つだけ。光はその点のまわりだけ（壁に赤い染みを作らない）
 	var rl := fixed_cam.get_node("rec") as OmniLight3D; rl.omni_range = 0.1
 	main.add_child(fixed_cam)
-	fixed_cam.global_position = g([-0.60, 3.85, 0.20 + 0.072])   # the middle of the apple box (at -.72, 3.81 it hung past the edge, 試作61)
+	fixed_cam.global_position = g([-0.49, 3.85, 0.20 + 0.072])   # the middle of the apple box (at -.72, 3.81 it hung past the edge, 試作61)
 	fixed_cam.rotation.y = 0.6
 
 # 停電で目が暗くなっても（main.power_cut の tonemap_exposure 0）、録画の赤い点だけは見えている（ユーザー 2026-11-14）。
@@ -1729,7 +1729,7 @@ var fade_tw: Tween
 var talk_with := ""
 
 # ================================================================ 第2章 20:00: the radio
-const RADIO_AT := [-0.50, 3.88, 0.20]     # on the apple box, beside where the small camera was (Blender; z = the box's top)
+const RADIO_AT := [-0.39, 3.88, 0.20]     # on the apple box, beside where the small camera was (Blender; z = the box's top)
 const RADIO_YAW := 27.0                   # turned with the box, a little more toward the hall
 const AM_LO := 531.0                      # the dial (blender/radio.py DIAL): AM, linear in kHz
 const AM_HI := 1602.0

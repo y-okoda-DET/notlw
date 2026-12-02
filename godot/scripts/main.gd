@@ -1267,7 +1267,7 @@ func _process(dt):
 # same unused frame). Returns the clock, or -1 when done.
 func _minicam_dbg():
 	# where story.gd sets the little camera down at the start (on the shoe cupboard); the old one (boxes) 13 cm to its right (both on the apple box)
-	var at := b2g([-0.60, 3.85, 0.272])
+	var at := b2g([-0.49, 3.85, 0.272])
 	var ps: PackedScene = load("res://props/minicam.glb")
 	if ps:
 		var m3: Node3D = ps.instantiate(); add_child(m3); m3.global_position = at + Vector3(0, 0.025, 0); m3.rotation.y = 0.6
@@ -2306,6 +2306,15 @@ func _shadow_budget(dt: float):
 	if eye == null: return
 	var e := _room_anchor(eye.global_position)
 	var cand: Array = []
+	# 2026-12-02（ユーザー、試作310「立つ位置で光が変わる」、4時半の二階の寝室の戸口と居間、#4・#7・#37）: the dawn through the east and
+	# south windows (times.py dawn_*: spots outside, the boards' bars their shadows) took places in the budget like lamps, and
+	# from the next room they went past it and out: the bedroom's floor lit or not by which side of its door she stood. The
+	# dawn is the daylight of 4:30: every one of them keeps its light and its shadow (static, so their shadow maps are drawn
+	# once and kept); the budget is for the lamps
+	if TIME == "t0430" and not has_meta("dawn_own"):
+		set_meta("dawn_own", true)
+		for k in lights:
+			if String(k).begins_with("dawn_") and is_instance_valid(lights[k]): (lights[k] as Light3D).set_meta("own_shadow", true); (lights[k] as Light3D).shadow_enabled = true
 	for l in find_children("*", "Light3D", true, false):
 		if l is DirectionalLight3D or l.has_meta("own_shadow"): continue
 		if not l.has_meta("want_shadow"): l.set_meta("want_shadow", l.shadow_enabled)
