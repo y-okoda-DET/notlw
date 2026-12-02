@@ -439,7 +439,13 @@ def upstairs(M):
     else:
         box('bath_tub', 8.5, 6.6, 9.94, 7.94, z, z + .58, M['enamel'], col=True)
         box('bath_water', 8.58, 6.68, 9.86, 7.86, z + .5, z + .505, M['glass'])
-    box('bath_stool', 8.9, 5.6, 9.2, 5.9, z, z + .22, M['plastic'])
+    # 2026-12-02（ユーザー、試作310「ここ、まだ箱物感が気になる」、序章の浴室）: the stool was a block. A bath stool: a seat that
+    # dips in the middle, on two splayed side legs with a hand hole, a rounded edge everywhere
+    M['stool'] = mat_basic('stool', (.62, .7, .74), .4)
+    o = box('bath_stool_seat', 8.88, 5.62, 9.22, 5.88, z + .2, z + .235, M['stool']); apply_bevel(o, .015, 3)
+    for sx in (8.905, 9.175):
+        o = box('bath_stool_leg', sx - .012, 5.64, sx + .012, 5.86, z, z + .2, M['stool']); apply_bevel(o, .006, 2)
+        o.rotation_euler[1] = (.12 if sx < 9 else -.12)
     cyl('bath_shower', 9.9, 6.0, z + 1.0, z + 1.9, .012, M['steel'], 8)
     # 2026-11-28（試作298の感想12「箱にしか見えない。洗面台の色が変」）: an old vanity: a cream cabinet on a dark plinth, two doors
     # with a gap and pulls, a rounded white counter with the basin sunk in it, the tap, the mirror in a frame
@@ -460,6 +466,16 @@ def upstairs(M):
     cyl('wash_tap', 6.15, 5.3, z + .86, z + 1.02, .014, M['steel'], 10)
     o = prim('cylinder', 'wash_spout', loc=(X(6.22), Y(5.3), z + 1.01), rot=(0, math.pi / 2, 0), scale=(.011, .011, .08), mat=M['steel'], vertices=10)
     for yy in (5.18, 5.42): cyl('wash_knob', 6.13, yy, z + .86, z + .9, .02, M['steel'], 8)
+    # 2026-12-02（ユーザー、試作310「ここ、まだ箱物感が気になる」、序章の洗面）: still a box: the doors were one face with a line.
+    # Two raised door panels in frames, a back splash on the counter, a shelf under the mirror with a soap dish
+    for (y0, y1) in ((4.96, 5.28), (5.32, 5.64)):
+        o = box('wash_doorpanel', 6.62, y0 + .03, 6.632, y1 - .03, z + .16, z + .71, M['vanity']); apply_bevel(o, .004, 2)
+        for (a, b, c, d) in ((y0 + .02, y0 + .03, .15, .72), (y1 - .03, y1 - .02, .15, .72)):
+            box('wash_doorline', 6.62, a, 6.626, b, z + c, z + d, M['vanity_dk'])
+    o = box('wash_splash', 6.08, 4.88, 6.12, 5.72, z + .86, z + .98, M['enamel']); apply_bevel(o, .01, 2)
+    o = box('wash_shelf', 6.08, 4.95, 6.2, 5.65, z + .99, z + 1.005, M['enamel']); apply_bevel(o, .004, 2)
+    if 'bathbowl' not in M: M['bathbowl'] = mat_basic('bathbowl', (.82, .8, .74), .5)   # (the bath below makes it too; upstairs comes first)
+    o = box('wash_soapdish', 6.11, 5.5, 6.18, 5.6, z + 1.005, z + 1.02, M['bathbowl']); apply_bevel(o, .006, 2)
     box('wash_mirrorframe', 6.065, 4.92, 6.085, 5.68, z + 1.02, z + 1.78, M['vanity_dk'])
     box('wash_mirror', 6.07, 4.95, 6.095, 5.65, z + 1.05, z + 1.75, M['mirror'])
     # 試作127（ユーザー「扉に謎のオブジェクトが突き抜けている」）: the machine stood in the bathroom door's swing (hinge at
@@ -481,11 +497,14 @@ def upstairs(M):
     # 試作232（ユーザー「この部屋、もう少しオブジェクト置いて、探索できるようにしたい。人が住んでいる感」、2階の洗面と浴室）:
     # what five people staying the night leave in a bathroom: the bowl on the stool, bottles by the tub, a mat, a towel over
     # the partition, the laundry basket, cups and a pouch and a dryer on the basin
-    M['bathbowl'] = mat_basic('bathbowl', (.82, .8, .74), .5)
+    if 'bathbowl' not in M: M['bathbowl'] = mat_basic('bathbowl', (.82, .8, .74), .5)
     M['bottle_w'] = mat_basic('bottle_w', (.86, .86, .84), .35)
     M['bottle_p'] = mat_basic('bottle_p', (.75, .55, .6), .35)
     M['basket'] = mat_basic('basket', (.55, .45, .32), .85)
-    cyl('bath_bowl', 9.05, 5.75, z + .22, z + .3, .13, M['bathbowl'], 18)
+    # the wash bowl: wider at its rim than its foot, its rim rolled (was a drum)
+    prim('cone', 'bath_bowl', loc=(X(9.05), Y(5.75), z + .275), radius1=.095, radius2=.135, depth=.075, vertices=28, mat=M['bathbowl'])
+    prim('torus', 'bath_bowlrim', loc=(X(9.05), Y(5.75), z + .313), major_radius=.135, minor_radius=.008, major_segments=28, minor_segments=6, mat=M['bathbowl'])
+    cyl('bath_bowlin', 9.05, 5.75, z + .3, z + .302, .125, M['basin_in'] if 'basin_in' in M else M['bathbowl'], 28)
     for i, (bx, by, h, m) in enumerate(((8.45, 7.2, .21, 'bottle_w'), (8.45, 7.3, .19, 'bottle_p'), (8.46, 7.4, .17, 'bottle_w'))):
         cyl(f'bath_bottle_{i}', bx, by, z + .015, z + .015 + h, .033, M[m], 12)
         cyl(f'bath_pump_{i}', bx, by, z + .015 + h, z + .04 + h, .008, M['plastic'], 6)

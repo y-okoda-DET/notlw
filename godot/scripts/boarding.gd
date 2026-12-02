@@ -19,7 +19,11 @@ const SILL := 0.85
 const TOP := 2.10
 const PLANE := 0.107          # the boards' middle, in from the wall's line (rooms2.boards)
 const TH := 0.022             # a board's thickness
-const KINDS := [["短い板", 0.14, 2], ["ふつうの板", 0.32, 3], ["長い板", 0.58, 2]]   # name, length over the window's width, how many
+# 試作310 の感想（ユーザー「板のサイズは選ばないでOK」「板をすべて使ったら、次の窓へいくように」「途中でやめる選択肢はなくす」）:
+# one length, six to a window; the window is done when they are all up (or it is shut)
+const KINDS := [["板", 0.32, 6]]   # name, length over the window's width, how many
+const DEER_X := 2.1           # the deer head on the living room's front wall (blender/furnish.py deer, rooms2.DEER_X)
+const DEER_LAP := 0.03        # her boards stop this far onto the casing on its side (rooms2.boards does the same)
 const WHO := ["taiga", "makoto", "natsuki"]
 const JP := {"taiga": "大河", "makoto": "真琴", "natsuki": "夏希"}
 const GOOD := [0.28, 1.05]    # E held this long: a full blow (story.gd HAM_GOOD)
@@ -87,10 +91,26 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	# where each stands: the partner at one end, Mio before the window a little to the other side
 	var sp := _partner_side()
 	W["sp"] = sp
+	var spot := Vector3.ZERO
+	if who != "":
+		# 試作310 の感想 #17（ユーザー「人がめり込んでいる」）: beside the window's end was the kitchen counter. The first place
+		# by the window, at their end and then the other, a little further out each time, where nothing stands
+		spot = W.o + W.s * sp * (W.w * 0.5 + 0.5) + W.out * 0.5
+		var found := false
+		for o in [0.5, 0.75, 1.0]:
+			for side in [sp, -sp]:
+				for k in [0.5, 0.35, 0.7]:
+					var c: Vector3 = W.o + W.s * side * (W.w * 0.5 + k) + W.out * o
+					c.y = player.global_position.y
+					if _clear(c): spot = c; found = true; sp = side; break
+				if found: break
+			if found: break
+		W["sp"] = sp
 	var me: Vector3 = W.o + W.out * 0.95 - W.s * sp * 0.22
 	back_to = player.global_position
 	player.auto_path = []   # (the unattended run steers her by it: it would pull her back and turn her head)   # (her place before the window may be in a chair's or a table's box: she goes back here after)
 	player.global_position = Vector3(me.x, player.global_position.y, me.z)
+	W["me"] = player.global_position
 	player.yaw = atan2(W.out.x, W.out.z)   # looking at the wall (-out)
 	player.pitch = deg_to_rad(-42.0)
 	player.look_enabled = true
@@ -98,7 +118,6 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	_light()
 	if who != "":
 		if who == "taiga": main.carry_boards("taiga", false)
-		var spot: Vector3 = W.o + W.s * sp * (W.w * 0.5 + 0.5) + W.out * 0.5
 		var mid: Vector3 = W.o + W.out * 1.5
 		var rig: Node3D = main._rig_of(who)
 		var to_win: Vector3 = (W.o + W.s * sp * W.w * 0.5) - spot
@@ -113,6 +132,18 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 		phase = "pick"
 	get_tree().create_timer(4.0).timeout.connect(func(): if on and phase == "walk": phase = "pick")   # (never wait long on someone's feet)
 	print("BOARDS hand window %s w=%.2f who=%s side=%d" % [W.key, W.w, who, sp])
+
+func _clear(c: Vector3) -> bool:   # room for a body standing here (the house's colliders)
+	var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.24; q.shape = sh
+	q.exclude = [player.get_rid()] if player is CollisionObject3D else []
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	for h in [0.45, 1.1]:
+		q.transform = Transform3D(Basis(), c + Vector3.UP * h)
+		for r in space.intersect_shape(q, 4):
+			var col = r.get("collider")
+			if col is CharacterBody3D or (col is Node and main.has_method("_rig_of") and (col as Node).name.begins_with("chr")): continue
+			return false
+	return true
 
 func _plan(g: Vector3) -> Array: return [g.x + 4.8, g.z + 6.3, 0.0]
 
@@ -130,7 +161,9 @@ func _window(c: Vector3) -> Dictionary:
 		if d < bd2:
 			bd2 = d
 			best = {"o": o, "s": s.normalized(), "out": out.normalized(), "w": float(w[3]) - float(w[2]), "key": "%s%s_%s" % [w[0], str(w[1]), str(mid)],
-				"lo": float(w[5]) - mid, "hi": float(w[6]) - mid}
+				"lo": float(w[5]) - mid, "hi": float(w[6]) - mid,
+					# ユーザー「釘を打つ位置が剥製と被る場面があるのでそうならないように」: the side the deer is on (+1 along s, -1, 0 none)
+					"deer": (1 if float(w[3]) <= DEER_X else -1) if (w[0] == "X" and float(w[1]) == 0.0 and float(w[3]) < 4.0) else 0}
 	# the along axis in Godot runs with the plan's: the wall's ends in it (for a 'Y' wall the plan's +y is along s too)
 	return best
 
@@ -211,8 +244,8 @@ func note() -> String:
 	match phase:
 		"walk": return ""
 		"pick":
-			if pile_hi >= 0: return st.T("［%s｜Ｅ］") % st.T(KINDS[piles[pile_hi].k][0])
-			return st.T("［足もとの板を取る］") + ((st.T("　［この窓はここまで｜Ｑ］")) if not placed.is_empty() else "")
+			if pile_hi >= 0: return st.T("［板を取る｜Ｅ］")
+			return st.T("［足もとの板を取る］")
 		"place": return st.T("［マウスで動かす　ホイールで傾ける　ここに当てる｜Ｅ］")
 		"nail":
 			if nails.is_empty() and float(nail_cur.get("sunk", 0.0)) <= 0.0: return st.T("［マウスで釘の場所　Ｅ を押したまま振り上げて、離して打つ］")
@@ -238,7 +271,7 @@ func _take(i: int):
 	var n: MeshInstance3D = p.nodes.pop_back()
 	var w: float = n.get_meta("w")
 	var h := _lowest_open() + w * 0.5 - 0.02
-	bd = {"node": n, "s": 0.0, "h": h, "tilt": 0.0, "len": p.len, "w": w, "proud": 0.0, "kind": p.k, "t0": t}
+	bd = {"node": n, "s": -float(W.deer) * 0.14, "h": h, "tilt": 0.0, "len": p.len, "w": w, "proud": 0.0, "kind": p.k, "t0": t}
 	phase = "place"
 	player.look_enabled = false
 	Sound.one(self, "tripod_bump", -16.0, n.global_position)
@@ -284,6 +317,10 @@ func _place_pose():
 	bd.s = clampf(bd.s, -lim, lim)
 	bd.h = clampf(bd.h, SILL - 0.2, TOP + 0.2)
 	bd.tilt = clampf(bd.tilt, deg_to_rad(-14.0), deg_to_rad(14.0))
+	if W.deer != 0:   # its end on the deer's side no further than the casing
+		var ext: float = float(bd.len) * 0.5 * cos(float(bd.tilt)) + float(bd.w) * 0.5 * absf(sin(float(bd.tilt)))
+		var d := float(W.deer)
+		bd.s = d * minf(d * float(bd.s), W.w * 0.5 + DEER_LAP - ext)
 	bd.proud = _proud_for(bd)
 	var n: MeshInstance3D = bd.node
 	if t - float(bd.t0) < 0.47: return   # (the lift from the floor runs its tween first)
@@ -298,8 +335,6 @@ func _eye_to(p: Vector2):
 
 func input(e: InputEvent) -> bool:
 	if not on: return false
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_Q and phase == "pick" and not placed.is_empty():
-		_end_window(); return true
 	if phase == "place":
 		if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			bd.s += e.relative.x * 0.0012; bd.h -= e.relative.y * 0.0012; return true
@@ -458,6 +493,7 @@ func _board_done():
 	for nl in nails:
 		var p: Vector2 = nl.p
 		var into_wall: bool = absf(p.x) > W.w * 0.5 + 0.004 or p.y < SILL - 0.004 or p.y > TOP + 0.004
+		if W.deer != 0 and p.x * float(W.deer) > W.w * 0.5 - DEER_LAP - 0.02: into_wall = true   # (the casing on the deer's side)
 		if bool(nl.bent) or not into_wall: continue
 		if float(nl.sunk) < 0.6: shallow = maxf(shallow, 1.0 - float(nl.sunk));
 		if float(nl.sunk) < 0.35: continue
@@ -563,7 +599,18 @@ func _end_window():
 	_hands_off()
 	player.look_enabled = true
 	player.global_position = back_to
-	print("BOARDS back to plan %.2f,%.2f" % [back_to.x + 4.8, back_to.z + 6.3])
+	# (the partner now stands where she had pressed Ｅ, at the window's end: she would come back inside them and stick.
+	# Then she stays where she stood to work)
+	var prig: Node3D = main._rig_of(who) if who != "" else null
+	# Then she steps out of them, away from where they stand (at the wall itself, where she worked, she stuck too)
+	if prig:
+		var away := Vector2(back_to.x - prig.global_position.x, back_to.z - prig.global_position.z)
+		if away.length() < 0.75:
+			# into the room from them (W.out points into the room): between them and the wall she would be shut in
+			# (試作312 の通し: the table on one side, the partner on the other)
+			away = Vector2(W.out.x, W.out.z).normalized() * 0.75
+			player.global_position = Vector3(prig.global_position.x + away.x, back_to.y, prig.global_position.z + away.y)
+	print("BOARDS back to plan %.2f,%.2f" % [player.global_position.x + 4.8, player.global_position.z + 6.3])
 	if who != "": main.set_stand(who, "talk/idle", 0.3)
 	_record(gaps, cov.open)
 	print("BOARDS hand window %s done boards=%d open=%.3f gaps=%d bent=%d miss=%d loose=%d t=%.1f" % [W.key, placed.size(), cov.open, gaps.size(), bent_n, miss_n, loose_n, st.t_now])
@@ -748,7 +795,7 @@ func _demo_held(dt: float) -> bool:
 	match phase:
 		"pick":
 			# look down at the middle pile (the fitting length), then take it
-			var i := 1 if not piles[1].nodes.is_empty() else (2 if not piles[2].nodes.is_empty() else 0)
+			var i := 0
 			if piles[i].nodes.is_empty(): _end_window(); return false
 			var cam: Camera3D = player.get_node("Head/Camera")
 			var to: Vector3 = (piles[i].at as Vector3) - cam.global_position
@@ -758,7 +805,7 @@ func _demo_held(dt: float) -> bool:
 			if dm_t > 2.5: dm_t = 0.0; _take(i)
 		"place":
 			if dm_t > 1.4:
-				dm_t = 0.0; bd.s = 0.0; bd.h = _lowest_open() + float(bd.w) * 0.5 - 0.015; bd.tilt = deg_to_rad(0.8) * (1.0 if placed.size() % 2 else -1.0)
+				dm_t = 0.0; bd.s = -float(W.deer) * 0.14; bd.h = _lowest_open() + float(bd.w) * 0.5 - 0.015; bd.tilt = deg_to_rad(0.8) * (1.0 if placed.size() % 2 else -1.0)
 				_place_pose(); _set_board()
 		"nail":
 			if nail_cur.is_empty(): return false

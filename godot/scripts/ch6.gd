@@ -92,6 +92,7 @@ func _ready():
 	_candle()
 	candle.visible = true; candle_held = true
 	_gen_fore(); _gen_loud(); gen_db = -9.0
+	blanket_gi = GeometryInstance3D.GI_MODE_DYNAMIC   # 2026-12-02（ユーザー、試作310 #35「黒い物体がかぶさっているように見える」）
 	_blanket_on()
 	start_at = "end"                         # ch5._doors: the cellar's door left ajar behind Makoto
 	call_deferred("_doors")
@@ -1258,8 +1259,18 @@ func _hand_claim(h: Node3D):
 		if candle_held: c_block = h; print("CANDLEHAND taken from the candle: %s act=%s step=%d" % [h.name, act, step])
 	if h.has_meta("tw") and (h.get_meta("tw") as Tween).is_valid(): (h.get_meta("tw") as Tween).kill()
 
+# 試作310 の感想 #31（ユーザー「手が棒になっている」、4時半に夏希のポケットへ）: the hand was sent to her hips from where the eye
+# stood, 90 cm off: the forearm and the sleeve up to the shoulder drew out into one long straight pole. A reach is an arm's
+# length from the shoulder at most
+const ARM_REACH := 0.60
+func _reach_clamp(h: Node3D, pos: Vector3) -> Vector3:
+	var sh := Vector3((-1.0 if h == hand_l else 1.0) * 0.19, -0.26, 0.12)
+	var d := pos - sh
+	return sh + d.normalized() * ARM_REACH if d.length() > ARM_REACH else pos
+
 func _hand_to(h: Node3D, pos: Vector3, deg: Vector3, dur := 0.6) -> Tween:
 	_hand_claim(h)
+	pos = _reach_clamp(h, pos)
 	h.visible = true
 	var q := Quaternion(Basis.from_euler(Vector3(deg_to_rad(deg.x), deg_to_rad(deg.y), deg_to_rad(deg.z)), EULER_ORDER_YXZ))
 	var tw := create_tween().set_parallel(true)
@@ -1383,6 +1394,9 @@ func _props6():
 		tripod_h = bb.end.y
 		for mi in tripod.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers |= 2
 		_tri_rig(bb)
+		# 試作310 の感想 #30（ユーザー「三脚の形がぐちゃぐちゃになっている」）: it lay as it had stood, its three legs open, one up
+		# in the air and the lower tubes fanned across the floor. Fallen, it lies with its legs together
+		tri_close = 1.0; _tri_pose()
 		tri_blood = MeshInstance3D.new(); tri_blood.name = "nocol_blood"; var cy := CylinderMesh.new(); cy.top_radius = 0.075; cy.bottom_radius = 0.07; cy.height = 0.16; tri_blood.mesh = cy
 		var rm := StandardMaterial3D.new(); rm.albedo_color = Color(0.13, 0.008, 0.008, 0.92); rm.roughness = 0.25; rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		tri_blood.material_override = rm; tri_blood.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -1863,6 +1877,17 @@ class PhoneDraw extends Control:
 				draw_rect(Rect2(W / 2 - 52, H / 2 - 26, 104, 52), ink, false, 4.0)
 				draw_rect(Rect2(W / 2 + 54, H / 2 - 10, 9, 20), ink)
 				draw_rect(Rect2(W / 2 - 44, H / 2 - 18, 7, 36), Color(0.8, 0.25, 0.1, lit))
+			"charge":   # 試作310 の感想 #33（ユーザー「充電中みたいな画面にする」）: the battery's outline, its red sliver
+				# growing a step at a time, and a bolt over it
+				draw_rect(Rect2(W / 2 - 52, H / 2 - 26, 104, 52), ink, false, 4.0)
+				draw_rect(Rect2(W / 2 + 54, H / 2 - 10, 9, 20), ink)
+				var k: float = clampf(float(st.ch_k), 0.0, 1.0)
+				var steps := 1 + int(k * 5.0) if fmod(float(st.t_now), 1.2) < 0.9 else int(k * 5.0)
+				for i in mini(steps, 6): draw_rect(Rect2(W / 2 - 44 + i * 15, H / 2 - 18, 12, 36), Color(0.8, 0.25, 0.1, lit) if i == 0 else ink)
+				var bolt := PackedVector2Array([Vector2(W / 2 + 6, H / 2 - 44), Vector2(W / 2 - 14, H / 2 + 4), Vector2(W / 2 - 1, H / 2 + 4), Vector2(W / 2 - 8, H / 2 + 44), Vector2(W / 2 + 16, H / 2 - 6), Vector2(W / 2 + 2, H / 2 - 6)])
+				draw_colored_polygon(bolt, Color(paper.r, paper.g, paper.b, lit))
+				draw_polyline(bolt + PackedVector2Array([bolt[0]]), ink, 3.0)
+				draw_string(f, Vector2(0, H / 2 + 100), st.T("充電中"), HORIZONTAL_ALIGNMENT_CENTER, W, 26, ink)
 			"lock":
 				draw_string(f, Vector2(W - 78, 40), st.T("圏外"), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, ink)
 				draw_string(f, Vector2(0, 190), st.T("8月14日"), HORIZONTAL_ALIGNMENT_CENTER, W, 50, ink)
@@ -2022,6 +2047,7 @@ func _phone_press():
 					# 2026-11-29（ユーザー、試作300「作業三つを終えたあとに何をしたらいいのかわからない」）: each loose end gets its aim
 					_set_mission("充電用の電池を、二階の私の鞄に取りに行きました。")))
 		4: _phone_open()
+		75: _phone_unplug()
 		8:
 			step = 80; note_lb.text = ""
 			var hips := _nat_hips()
@@ -2086,7 +2112,9 @@ func _phone_plug():
 			_after(0.5, func():
 				Sound.one(self, "lock", -14.0)
 				ph_mode = "dead"; ph_lit = 1.0; ph_lit_want = 1.0
-				_after(1.6, func(): ph_lit_want = 0.25)
+				ch_k = 0.0
+				_after(1.0, func(): ph_mode = "charge"; create_tween().tween_property(self, "ch_k", 1.0, 11.0))   # (#33: the wait's 12 s)
+				_after(1.6, func(): ph_lit_want = 0.6)
 				_flow_start("スマホ.待つ", func(): step = 4; _show_prompt("スマホ.開ける")))))
 
 func _phone_open():
@@ -2115,16 +2143,21 @@ func _phone_tick(dt: float):
 			if ph_n <= 0.0:
 				step = 7; note_lb.text = ""
 				_ret_after("スマホ.あと", 9.0)
-				_after(5.0, func():
-					# the cord out: the flat battery's mark, and the paper goes back under the ink
-					cable.visible = false
-					Sound.one(self, "lock", -16.0)
-					_hand_away(hand_l, 0.7); _after(0.7, func(): pack.visible = false)
-					ph_mode = "dead"
-					_after(1.2, func(): ph_lit_want = 0.0)
-					_after(3.2, func(): ph_mode = "off"; step = 8; _show_prompt("スマホ.戻す")))
+				# 試作310 の感想 #34（ユーザー「文字を消したあと、左下のアクションで「充電器を外す」とかにして直す」）: the cord comes out
+				# by her hand, on Ｅ, not by itself after five seconds
+				_after(1.2, func(): step = 75; _show_prompt("スマホ.外す"))
+
+func _phone_unplug():   # (#34) on Ｅ: the cord out, the battery's mark, and the paper goes back under the ink
+	step = 7; note_lb.text = ""
+	cable.visible = false
+	Sound.one(self, "lock", -16.0)
+	_hand_away(hand_l, 0.7); _after(0.7, func(): pack.visible = false)
+	ph_mode = "dead"
+	_after(1.2, func(): ph_lit_want = 0.0)
+	_after(3.2, func(): ph_mode = "off"; step = 8; _show_prompt("スマホ.戻す"))
 
 # ================================================================ Ｅ 「上映用」の箱
+var ch_k := 0.0               # the charge drawn on the screen while it waits (#33)
 var box_st := 0                # 0 not yet | 1 the light is on the screen | 2 open | 3 to put back | 4 done
 var screen_sp: SpotLight3D
 
@@ -2619,6 +2652,7 @@ func _demo6_script() -> Array:
 	P.call("nat"); U.call(func(): return step == 4, 60.0); st.append(["wait", 1.5]); st.append(["press"])
 	U.call(func(): return step == 6, 40.0); st.append(["wait", 1.0])
 	st.append(["hold", func(): return step != 6])
+	U.call(func(): return step == 75, 40.0); st.append(["press"])   # (#34) the cord out
 	U.call(func(): return step == 8, 40.0); st.append(["press"])
 	U.call(func(): return step == 9); st.append(["press"])
 	U.call(func(): return done6.has("phone") and act == "")

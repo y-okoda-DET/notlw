@@ -22,7 +22,8 @@ OUT = f'{P.RULES}/assets/dusk'
 # clip: (file, loop, take the climb out)
 CLIPS = {'walk': ('Walking_1.fbx', True, False), 'up': ('Walking_Up_The_Stairs.fbx', True, True),
          'down': ('Descending_Stairs.fbx', True, True), 'turnl': ('Left_Turn.fbx', False, False),
-         'turnr': ('Right_Turn.fbx', False, False)}
+         'turnr': ('Right_Turn.fbx', False, False),
+         'turn180': ('Walking_Turn_180.fbx', False, False)}   # 2026-12-02 ユーザーの Mixamo: walking in, about-face to the right (~180 deg, 1 s)
 MAP = {'Hips': 'pelvis', 'Spine': 'spine_01', 'Spine1': 'spine_02', 'Spine2': 'spine_03',
        'LeftUpLeg': 'thigh_l', 'LeftLeg': 'calf_l', 'LeftFoot': 'foot_l', 'LeftToeBase': 'ball_l',
        'RightUpLeg': 'thigh_r', 'RightLeg': 'calf_r', 'RightFoot': 'foot_r', 'RightToeBase': 'ball_r'}
@@ -61,12 +62,30 @@ def ground_speed(clip):
                 v.append(dy * fps)   # forward is -Y: the planted foot moves +Y
     return sum(v) / max(1, len(v))
 
+def turn_yaw(clip):
+    """2026-12-02 向き替え: the turn clips' hips yaw about the vertical (radians, unwrapped, smoothed over +-4 frames, 0 at the
+    first frame). The body's turn is taken out of the clip and handed to Godot, which turns the rig by it (walk.json 'yaw'),
+    so the clip ends facing the way it began and the stand that follows does not spin it back."""
+    raw = []
+    for f in clip['frames']:
+        q = f['d']['Hips']; a = 2.0 * math.atan2(q.z, q.w)
+        if raw: a = raw[-1] + (a - raw[-1] + math.pi) % (2 * math.pi) - math.pi
+        raw.append(a)
+    n = len(raw); sm = [sum(raw[max(0, i - 4):min(n, i + 5)]) / (min(n, i + 5) - max(0, i - 4)) for i in range(n)]
+    return [a - sm[0] for a in sm]
+
 def sample(clip, t):
     """clip at time t (s), linear between frames"""
     fr = clip['frames']; x = t * clip['fps']
     i = min(int(x), len(fr) - 2); a = x - i
     A, B = fr[i], fr[i + 1]
-    return {'d': {b: A['d'][b].slerp(B['d'][b], a) for b in MAP}, 'hip': A['hip'].lerp(B['hip'], a)}
+    s = {'d': {b: A['d'][b].slerp(B['d'][b], a) for b in MAP}, 'hip': A['hip'].lerp(B['hip'], a)}
+    if 'yaw' in clip:   # the turn taken out: about the vertical through the clip's origin (between the feet)
+        y = clip['yaw'][i] * (1 - a) + clip['yaw'][i + 1] * a
+        R = Quaternion((0, 0, 1), -y)
+        s['d'] = {b: R @ q for b, q in s['d'].items()}
+        s['hip'] = R @ s['hip']
+    return s
 
 def put(rig, key, clip, t, k_size, trend):
     s = sample(clip, t)
@@ -86,6 +105,10 @@ def put(rig, key, clip, t, k_size, trend):
         pb.scale = (1, 1, 1)
     bpy.context.view_layer.update()
     T.pose(key, rig, t)
+
+def sample_yaw(clip, ys, t):
+    x = t * clip['fps']; i = min(int(x), len(ys) - 2); a = x - i
+    return ys[i] * (1 - a) + ys[i + 1] * a
 
 def bake(rig, key, name, clip, loop, k_size, trend):
     n = len(clip['frames']) - 1
@@ -108,6 +131,8 @@ def bake(rig, key, name, clip, loop, k_size, trend):
 
 if __name__ == '__main__':
     clips = {k: read_clip(f'{SRC}/{v[0]}') for k, v in CLIPS.items()}
+    for k in ('turnl', 'turnr', 'turn180'):
+        if not os.environ.get('TURNOLD'): clips[k]['yaw'] = turn_yaw(clips[k])
     info = {}
     for k, c in clips.items():
         n = len(c['frames']) - 1; T_ = n / c['fps']
@@ -132,6 +157,9 @@ if __name__ == '__main__':
             out.setdefault(key, {})[name] = {'anim': act.name, 'dur': dur, 'loop': loop,
                 'speed': info[name]['speed'] * k_size * SLOW,                       # metres per second along the path
                 'fwd': -tr.y, 'rise': tr.z}                                         # per cycle (stairs)
+            if 'yaw' in clips[name]:   # the turn, in Godot's frames (radians about +Y, the same sense as Blender's +Z)
+                c = clips[name]; nn = max(2, round(dur * E.FPS))
+                out[key][name]['yaw'] = [sample_yaw(c, c['yaw'], (len(c['frames']) - 1) / c['fps'] * i / nn) for i in range(nn + 1)]
             print('BAKED', key, name, 'dur %.2f' % dur, out[key][name])
         rig.animation_data.action = acts['walk']
         me = bpy.data.meshes.new(f'{key}_walkstub'); me.from_pydata([(0, 0, 0), (.001, 0, 0), (0, .001, 0)], [], [(0, 1, 2)])

@@ -343,6 +343,7 @@ func _natsuki():
 	FPS.head_to_floor(nsk, 0.0)
 	# 試作127（ユーザー「このめり込み、どうにかしたいな」）: nothing of her under the boards
 	nrig.global_position.y += FPS.floor_lift(nsk, 0.0)
+	FPS.clear_of_house(nsk, nrig)   # 試作310 #28
 	for mi in nat.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).extra_cull_margin = 3.0
 	nat.visible = true
 	print("CH5 natsuki head %s chest %s rig %s" % [_nat_head(), _nat_chest(), nrig.global_position])
@@ -473,7 +474,7 @@ func _gaps():
 			if p.stream: p.play(randf() * 4.0)
 
 func _tape_mat() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.62, 0.62, 0.6); m.roughness = 0.55; m.metallic = 0.1
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.55; m.metallic = 0.1
 	return m
 
 func _tape(gq: Dictionary):
@@ -823,6 +824,7 @@ func _blanket_mesh() -> ArrayMesh:
 
 var nat_ready := false
 var want_blanket := false
+var blanket_gi := GeometryInstance3D.GI_MODE_DISABLED   # ch6 (dawn): DYNAMIC, or the dawn never reached it (a black sheet, ユーザー 試作310 #35)
 func _blanket_on():
 	if blanket: return
 	if not nat_ready: want_blanket = true; return   # she is not laid down yet (a start part-way): after _natsuki
@@ -835,7 +837,7 @@ func _blanket_on():
 	dm.roughness = 1.0; dm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	dm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	blanket.material_override = dm
-	blanket.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	blanket.gi_mode = blanket_gi
 	main.add_child(blanket)
 	blanket.global_transform = bl_frame
 
@@ -912,6 +914,9 @@ func _begin(st: String):
 			_start(B("四時.会話"))
 		"back":
 			stage = "back"; talk_with = "makoto"   # (the view goes down to the door with the light: makoto_light)
+			# 試作310 の感想 #29（ユーザー「なにもしていないのにここに案内されるのは変」）: 「台所へ行きました」 stayed up through the
+			# kitchen and the cellar stair, as if there were still somewhere to go. It is done once she is at the back door
+			_set_mission("")
 			_start(B("四時.勝手口"))
 		"peel":
 			stage = "peel"; candle.visible = true; candle_held = true; main.clock_at(4, 10)

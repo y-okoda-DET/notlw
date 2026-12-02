@@ -186,6 +186,8 @@ func _turn_to_speaker(dt: float):
 			target = [sr.global_position.x + 4.8, sr.global_position.z + 6.3] if sr else FACE21
 		var y1 := _face(me, target)
 		var y0 := rig.global_rotation.y
+		# 2026-12-02 向き替え: a big turn is stepped (main.turn_person), a small one eases as before
+		if absf(wrapf(y1 - y0, -PI, PI)) > main.TURN_MIN: main.turn_person(k, y1); continue
 		var y := y0 + wrapf(y1 - y0, -PI, PI) * minf(1.0, dt * 2.5)
 		rig.global_transform = Transform3D(Basis(Vector3.UP, y), rig.global_position)
 
@@ -471,9 +473,19 @@ func _natsuki_cam():
 					proj = Vector3(pb.get_center().x + 0.32, pb.end.y, pb.get_center().z)
 				# 試作176 A10（ユーザー「カメラが浮いている。机に置こうか」）: beside the projector it hung at the projector's top
 				# height; it sits on the low table (furnish.py furn_ltable, top .40 m)
+				# 試作310 の感想 #20（ユーザー「カメラが机の上ではなく空中に浮かんでいる」）: furn_ltable* is the top and its legs, and
+				# the last found (a leg) set the bounds: it sat at a leg's corner. The widest of them is the top
+				var tb := AABB(); var tarea := 0.0
 				for mi in main.S.env_node.find_children("furn_ltable*", "MeshInstance3D", true, false):
-					if proj == Vector3.INF: continue
-					var tb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+					var b2: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+					if b2.size.x * b2.size.z > tarea: tarea = b2.size.x * b2.size.z; tb = b2
+				if tarea <= 0.0:
+					# (the house's furniture is joined into one lightmapped mesh on export: no furn_* nodes. The table's top from
+					# blender/furnish.py: plan x 1.55..2.3, y 1.25..2.45, .40 m; the projector at plan 1.84, 1.825)
+					var a0: Vector3 = gp(1.55, 1.25, 0.40); var a1: Vector3 = gp(2.3, 2.45, 0.40)
+					tb = AABB(Vector3(minf(a0.x, a1.x), 0.0, minf(a0.z, a1.z)), Vector3(absf(a1.x - a0.x), 0.40, absf(a1.z - a0.z))); tarea = 1.0
+					if proj == Vector3.INF: proj = gp(2.15, 1.65, 0.40)
+				if tarea > 0.0 and proj != Vector3.INF:
 					proj.y = tb.end.y
 					# 2026-11-28（ユーザー試作298 #19「カメラ、机の上に置こうかな」）: 0.32 m past the projector was over the table's edge.
 					# On the top, a hand's width in from its edges

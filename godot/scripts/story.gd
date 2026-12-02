@@ -39,7 +39,7 @@ var RESTS := [
 	["rail", [0.30, 3.65, 1.20], [0.30, 0.95, 3.69]],    # handrail: newel cap at the foot up to near the top (filled in _ready)
 	["point", [0.30, 3.65, 1.19], 0.09],                 # the newel cap
 	["box", [0.97, 5.60, 0.75], [0.20, 0.55]],           # shoe cabinet top (half sizes x, y)
-	["box", [-0.60, 3.85, 0.20], [0.15, 0.08]],            # the apple box (its top at .20: export_dusk applebox; .24 left the camera 4 cm in the air)
+	["box", [-0.58, 3.85, 0.20], [0.08, 0.15]],            # the apple box (stage.APPLEBOX, its long side along the wall: APPLEBOX_RZ) (its top at .20: export_dusk applebox; .24 left the camera 4 cm in the air)
 ]
 static var PLACED := {}        # where she set the small camera (Godot): the 23:00 scene shows it there, still recording
 var items := {}     # key -> {pos (Godot), r, kind, name}
@@ -231,7 +231,7 @@ func _items():
 	add.call("fresnel", [-0.10, 2.90, 1.95], 0.22, "look", "照明")
 	add.call("note", [0.72, 0.67, 1.45], 0.13, "look", "扉の貼り紙")
 	add.call("shoes", [0.30, 5.55, -0.12], 0.35, "look", "靴")
-	add.call("fixedcam", [-0.60, 3.85, 0.30], 0.18, "take", "小さいカメラ")
+	add.call("fixedcam", [-0.49, 3.85, 0.30], 0.18, "take", "小さいカメラ")
 	add.call("radio", [RADIO_AT[0], RADIO_AT[1], RADIO_AT[2] + 0.07], 0.16, "look", "ラジオ")
 	if main.SCENE == "house": add.call("guestbook", GB_AT, 0.16, "look", "宿帳")
 	# 2026-11-28（ユーザー試作298 #9「鹿の剥製、ストーブ、映写機、スクリーン、それぞれEで…テキストは任せます」）: the living room's
@@ -633,7 +633,7 @@ func _fixed_cam():
 	# 0.35m 照らす光があった。残すのは、澪が見る後ろの1つだけ。光はその点のまわりだけ（壁に赤い染みを作らない）
 	var rl := fixed_cam.get_node("rec") as OmniLight3D; rl.omni_range = 0.1
 	main.add_child(fixed_cam)
-	fixed_cam.global_position = g([-0.60, 3.85, 0.20 + 0.072])   # the middle of the apple box (at -.72, 3.81 it hung past the edge, 試作61)
+	fixed_cam.global_position = g([-0.49, 3.85, 0.20 + 0.072])   # the middle of the apple box (at -.72, 3.81 it hung past the edge, 試作61)
 	fixed_cam.rotation.y = 0.6
 
 # 停電で目が暗くなっても（main.power_cut の tonemap_exposure 0）、録画の赤い点だけは見えている（ユーザー 2026-11-14）。
@@ -1445,6 +1445,7 @@ func _do(what: String):
 		"taiga_up": _walk_taiga("door")
 		"taiga_reel": _taiga_reel()
 		"boards_take": _boards_take()
+		"boards_next": _boards_next()
 		"boards_start": _boards_start()
 		"boards_rest": _boards_show_rest()
 		"board":
@@ -1648,7 +1649,7 @@ func _demo_tick(dt):
 			var yaw_to := rad_to_deg(atan2(-d2.x, -d2.y)) if d2.length() > 0.25 else rad_to_deg(player.yaw)
 			_demo_face(dt, yaw_to, float(s[3]) if s.size() > 3 else -7.0, q.x, q.z, 3.2)
 			if d2.length() < 0.1: done = true
-			elif demo_t > demo_len / 1.05 * 1.8 + 3.0: _demo_fail("gop %.2f,%.2f (%.2f m short)" % [s[1], s[2], d2.length()]); done = true
+			elif demo_t > demo_len / 1.05 * 1.8 + 3.0: _demo_fail("gop %.2f,%.2f (%.2f m short, against %s)" % [s[1], s[2], d2.length(), _near_bodies(player.global_position)]); done = true
 		"aim":   # ["aim", key, secs] turn to a thing
 			if not items.has(s[1]): _demo_fail("aim: no " + String(s[1])); done = true
 			else: _demo_aim(dt, items[s[1]].pos); done = demo_t >= float(s[2])
@@ -1729,7 +1730,7 @@ var fade_tw: Tween
 var talk_with := ""
 
 # ================================================================ 第2章 20:00: the radio
-const RADIO_AT := [-0.50, 3.88, 0.20]     # on the apple box, beside where the small camera was (Blender; z = the box's top)
+const RADIO_AT := [-0.39, 3.88, 0.20]     # on the apple box, beside where the small camera was (Blender; z = the box's top)
 const RADIO_YAW := 27.0                   # turned with the box, a little more toward the hall
 const AM_LO := 531.0                      # the dial (blender/radio.py DIAL): AM, linear in kHz
 const AM_HI := 1602.0
@@ -2509,7 +2510,26 @@ func _board_after(open: float):
 	if wins_done == 3:
 		talk_with = "taiga"
 		k += B("板.残りはみんなが")
+	elif open >= 0.0 and not demo_on:   # (the unattended run walks to each window itself)  試作310 の感想（ユーザー「板をすべて使ったら、次の窓へいくように」）: by hand, on to the next window
+		k = k + [{"do": "boards_next"}]
 	_start(k)
+
+func _boards_next():
+	var best := ""; var bd2 := 1e9
+	for key in items.keys():
+		if not String(key).begins_with("w_") or key == "w_cellar": continue
+		var d: float = (items[key].pos as Vector3).distance_to(player.global_position)
+		if d < bd2: bd2 = d; best = key
+	if best == "": return
+	# a short dip to black: she carries the rest of the boards over (begin() sets her before the window)
+	var cl := CanvasLayer.new(); cl.layer = 50; add_child(cl)
+	var r := ColorRect.new(); r.color = Color(0, 0, 0, 0); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(r)
+	var tw := create_tween()
+	tw.tween_property(r, "color:a", 1.0, 0.35)
+	tw.tween_callback(func(): _board_use(best))
+	tw.tween_interval(0.25)
+	tw.tween_property(r, "color:a", 0.0, 0.45)
+	tw.tween_callback(cl.queue_free)
 
 # ---------------------------------------------------------------- 手の遊び①：地下の小窓の板打ち（決定事項 2026-11-23 7時33分）
 # 試作281（ユーザー「何をすればいいのか混乱した。手とかなづちの絵が実際に打っているように見えない。カメラ設置シーンみたいな感じで
@@ -2596,6 +2616,13 @@ func _hammer_start():
 	ham_light.spot_range = 3.0; ham_light.spot_angle = 48.0; ham_light.spot_attenuation = 1.4; ham_light.shadow_enabled = true
 	ham_set.add_child(ham_light)
 	ham_light.look_at_from_position(ham_mid + ham_out * 0.9 + ham_side * 0.3 + Vector3.UP * 0.75, ham_mid, Vector3.UP)
+	# 試作310 の感想 #19（ユーザー「暗いので、横からスマホの光とかいれましょうか」）: Taiga's phone held low from the left,
+	# raking across the boards (their grain, the nail heads and their shadows read), and brighter
+	ham_light.light_energy = 2.6
+	var side_l := SpotLight3D.new(); side_l.light_color = Color(0.88, 0.92, 1.0); side_l.light_energy = 3.2
+	side_l.spot_range = 2.5; side_l.spot_angle = 40.0; side_l.spot_attenuation = 1.1; side_l.shadow_enabled = true; side_l.light_volumetric_fog_energy = 0.0
+	ham_set.add_child(side_l)
+	side_l.look_at_from_position(ham_mid - ham_side * 0.75 + ham_out * 0.35 + Vector3.UP * 0.12, ham_mid + ham_side * 0.1, Vector3.UP)
 	_ham_show(0)
 	_ham_hand()
 	note_lb.text = T(HAM_KEY)
@@ -2923,8 +2950,9 @@ func _boards_show_rest():
 	var dn = main.get_node_or_null("Doors")
 	if dn: dn.open_key("door_kitchen"); dn.open_key("door_back")
 	var from: Array = ([4.75, 6.05, 0.0] if not taiga_aside else TAIGA_DOORWAY) if taiga_at == "door" else [8.5, 6.35, ZB]
-	var out := [[5.6, 6.4, 0.0], [6.6, 6.4, 0.0], [7.6, 5.4, 0.0], [9.5, 4.9, 0.0], [10.55, 4.9, 0.0], [10.88, 5.8, 0.0], [10.88, 8.5, -1.85],
-		[10.88, 8.95, -1.92], [10.25, 8.7, -1.88], TAIGA_OUT]
+	# 試作310 の感想 #18（ユーザー「大河、家と階段の間（本来であれば通れない場所）を通っている」）: he went down the stair and
+	# back under it, between it and the house. He stops on the stair now, crouched on a tread over the window
+	var out := [[5.6, 6.4, 0.0], [6.6, 6.4, 0.0], [7.6, 5.4, 0.0], [9.5, 4.9, 0.0], [10.55, 4.9, 0.0], [10.88, 5.8, 0.0], TAIGA_OUT]
 	var path := [from] + out
 	if taiga_at == "door" and taiga_aside: path = [TAIGA_DOORWAY, [4.75, 6.3, 0.0]] + out   # (out of the doorway first, the wall is east of it)
 	if taiga_at == "gen": path = TAIGA_PATH.slice(0, -1); path.reverse(); path += out
@@ -2944,7 +2972,7 @@ func _boards_show_rest():
 		items["taiga"] = {"pos": rg.global_position + Vector3.UP * 0.85, "r": 0.38, "kind": "talk", "name": "大河"}   # crouched: his head is about 0.9 up
 		_aim_taiga_light(true), atan2(w.x, w.z))
 
-const TAIGA_OUT := [10.45, 7.75, -1.85]   # 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
+const TAIGA_OUT := [10.7, 7.25, -0.95]   # 試作310 #18: on the stair's sixth tread, crouched at its house side, his phone over the edge onto the window. Before: 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
 var taiga_aim: SpotLight3D
 func _aim_taiga_light(on: bool):
 	# his torch points ahead along the floor; here he holds it down over the rail onto the window: a light of the same
@@ -3108,3 +3136,15 @@ func _car_level(cars: Array):
 	for r in rows:
 		var after: float = r[2] + lift + a * r[0] + b * r[1]
 		print("CAR wheel (%.2f, %.2f): bottom %.3f ground %.3f -> bottom %.3f (%.3f %s the ground)" % [r[0], r[1], r[2], r[3], after, absf(after - r[3]), "under" if after < r[3] else "over"])
+
+func _near_bodies(p: Vector3) -> String:
+	# what she is stuck against (the playthrough's log: a name and a place to look for)
+	var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.45
+	q.shape = sh; q.transform = Transform3D(Basis(), p + Vector3(0, 0.6, 0)); q.exclude = [player.get_rid()]
+	var out := []
+	for h in player.get_world_3d().direct_space_state.intersect_shape(q, 12):
+		var c: Object = h.collider
+		if c is Node3D:
+			var n3 := c as Node3D
+			out.append("%s/%s at %.2f,%.2f" % [n3.get_parent().name, n3.name, n3.global_position.x + 4.8, n3.global_position.z + 6.3])
+	return ", ".join(out)

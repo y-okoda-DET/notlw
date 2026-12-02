@@ -323,16 +323,76 @@ def _apply_pose_as_rest(rig, meshes):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 SLEEVE_SMOOTH = 12   # passes of weight smoothing over the sleeve under the shoulder (raised arms fold it)
-CUT_WEB = set(os.environ['CUT_WEB'].split(',')) if os.environ.get('CUT_WEB') is not None else {'taiga', 'natsuki_s'}   # (CUT_WEB=taiga to try without)
+CUT_WEB = set(os.environ['CUT_WEB'].split(',')) if os.environ.get('CUT_WEB') is not None else set()   # (CUT_WEB=taiga to try it.) 2026-12-02: the old bodies of Taiga and Natsuki (socks) had their arms grown to the sides and the cut was for that web; the new ones (Tripo 11回目, arms 45 deg off) have none, and cutting took real sleeve: holes in the back of the upper arm when the arm moved (夕方の夏希)
 # 試作304 #7（ユーザー「夏希の服の脇の部分、直す」、夕方の夏希のゾンビ歩きの見本の画）: natsuki_s's sleeve is fused to the side up
 # past the armpit line, to the back of the shoulder; the cut there starts 6 cm higher (CUT_HIGH), and the opening is left open
 # (NO_CAP): a lid joins the arm side to the body side again and stretches into the same sheet. With the arm down it is hidden generations where the sleeve came out fused to the side of the body (free-plan Natsuki; Taiga, whose arms go up to the door)
 FLAT_CAP = set(os.environ.get('FLAT_CAP', '').split(','))
-CUT_HIGH = {'natsuki_s': .06}   # the armpit line this much under the top of the arms (else .12)
+CUT_HIGH = {'natsuki_s': .06, 'natsuki': float(os.environ.get('NAT_HIGH', '.12'))}   # the armpit line this much under the top of the arms (else .12)
 NO_CAP = {'natsuki_s'}
+A_POSE = {'natsuki', 'natsuki_s', 'taiga'}   # 2026-12-02: the bodies remade with the arms 45 deg off (Tripo 11回目): their wrists are found up the arm (make_tripo)
+SPLIT_CAP = set(os.environ['SPLIT_CAP'].split(',')) if os.environ.get('SPLIT_CAP') is not None else set()   # _split_caps
 ARM_CHAIN = ('clavicle', 'upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
 
-def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False, flat_cap=False, armpit_off=.12, no_cap=False):
+def _split_caps(bm, loops, lab):
+    """2026-12-02（ユーザー「向き替えと一緒に進めて」、袖の膜）: the opening the cut leaves is ONE loop that runs down the side of
+    the body and back up the inside of the sleeve (they meet at the armpit and where the fused part ends). Filled whole, the
+    lid joins arm to body again and stretches into the same sheet (the holes seen before on night Natsuki, and NO_CAP on
+    natsuki_s). Split the loop where it passes from body to arm, and close each side on its own: a fan from the run's first
+    vertex across its chord. Each lid's vertices are the run's own, so it moves with its side; the lid faces turn outward."""
+    out = []
+    # walk each opening by its faces' corners (a vertex where the opening pinches has four open edges: the walk turns
+    # the right way there and each opening comes out as its own cycle)
+    comp_e = set(e for c in loops for e in c); done_e = set(); cycles = []
+    for e0 in comp_e:
+        if e0 in done_e or not e0.link_loops: continue
+        l = e0.link_loops[0]; cyc = []
+        for _ in range(4000):
+            if l.edge in done_e: break
+            done_e.add(l.edge); cyc.append(l.vert)
+            l2 = l.link_loop_next
+            for _ in range(64):
+                if l2.edge.is_boundary: break
+                l2 = l2.link_loop_radial_next.link_loop_next
+            l = l2
+        if len(cyc) >= 3: cycles.append(cyc)
+    for order in cycles:
+        L = [v[lab] for v in order]
+        if len(set(L)) < 2: runs = [order]
+        else:
+            k0 = next(i for i in range(len(order)) if L[i] != L[i - 1])   # rotate so a run starts at 0
+            order = order[k0:] + order[:k0]; L = L[k0:] + L[:k0]
+            runs = []; r = [order[0]]
+            for i in range(1, len(order)):
+                if L[i] == L[i - 1]: r.append(order[i])
+                else: runs.append(r); r = [order[i]]
+            runs.append(r)
+        for r in runs:
+            if len(r) < 3: continue
+            # sew the run's two halves together like a seam (r[0] with r[-1], r[1] with r[-2], ...): the closing follows
+            # the run's own curve (a fan across the chord made big flat plates where the run bends round the shoulder)
+            # the run goes out along one edge of the slit and back along the other: fold it at the vertex farthest from
+            # both its ends, and stitch the two edges together, each step taking the shorter diagonal
+            m = max(range(1, len(r) - 1), key=lambda i: min((r[i].co - r[0].co).length, (r[i].co - r[-1].co).length))
+            A = r[:m + 1]; B = r[m:][::-1]
+            i_, j_ = 0, 0; tris = []
+            while i_ < len(A) - 1 or j_ < len(B) - 1:
+                if i_ == len(A) - 1: tris.append((A[i_], B[j_ + 1], B[j_])); j_ += 1
+                elif j_ == len(B) - 1: tris.append((A[i_], A[i_ + 1], B[j_])); i_ += 1
+                elif (A[i_ + 1].co - B[j_].co).length <= (A[i_].co - B[j_ + 1].co).length: tris.append((A[i_], A[i_ + 1], B[j_])); i_ += 1
+                else: tris.append((A[i_], B[j_ + 1], B[j_])); j_ += 1
+            for t_ in tris:
+                if len(set(t_)) < 3: continue
+                try: f = bm.faces.new(t_)
+                except ValueError: continue
+                n_avg = sum((v.normal for v in f.verts), Vector())
+                f.normal_update()
+                if f.normal.dot(n_avg) < 0: f.normal_flip()
+                out.append(f)
+    print('split caps', len(out), 'faces')
+    return out
+
+def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False, flat_cap=False, armpit_off=.12, no_cap=False, split_cap=False):
     bones = set(rig.data.bones.keys())
     """Copy skin weights from the MakeHuman donor (posed to match) onto the generated mesh. Nearest-surface alone
     lets a hand hanging beside the jeans grab the thigh, so below the armpit every target vertex is first sorted
@@ -541,6 +601,8 @@ def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False, flat_cap=Fal
     # where the generator fused the sleeve to the side of the sweater, the surface between them would stretch into
     # a sheet when the arm lifts: cut those faces out
     bm = bmesh.new(); bm.from_mesh(target.data); bm.faces.ensure_lookup_table()
+    lab_ = bm.verts.layers.int.new('armlab')
+    for v in bm.verts: v[lab_] = 1 if arm[v.index] else 0
     web = [f for f in bm.faces if all(below[v.index] for v in f.verts) and len({bool(arm[v.index]) for v in f.verts}) > 1] if cut_web else []
     cutv = {v for f in web for v in f.verts}
     bmesh.ops.delete(bm, geom=web, context='FACES_ONLY')
@@ -571,9 +633,11 @@ def _transfer_weights_gated(donor, target, rig, k=4, cut_web=False, flat_cap=Fal
             loops_.append(comp)
         print('cut web: open loops', sorted(len(c_) for c_ in loops_))
         rim = [e for c_ in loops_ if len(c_) < 400 for e in c_]
-        if no_cap or (flat_cap and os.environ.get('NOCAP')): rim = []
-        caps = bmesh.ops.holes_fill(bm, edges=rim, sides=0)['faces']
-        if not rim:
+        if (no_cap and not split_cap) or (flat_cap and os.environ.get('NOCAP')): rim = []
+        if split_cap and rim:
+            caps = _split_caps(bm, [c_ for c_ in loops_ if len(c_) < 400], lab_); rim = []
+        else: caps = bmesh.ops.holes_fill(bm, edges=rim, sides=0)['faces']
+        if not rim and not split_cap:
             caps = []
         elif flat_cap:
             # 試作304 #7: a flat lid across a 100-edge opening showed as a faceted plate with dark spikes. Poke each
@@ -714,6 +778,136 @@ def fill_collar_gap(body, face, zc, neck_w, center, n=48):
     bpy.context.view_layer.objects.active = body; bpy.ops.object.join()
     print('collar gap: disc at z %.3f, collar r %.3f..%.3f' % (z, min(rc), max(rc)))
 
+def _torso_only(body, rig):
+    """2026-12-02 (ユーザー「アフターも脇の部分が変」, the A-pose bodies of Tripo 11回目): the sides of the sweater under the
+    armpit took weights from the donor's upper arm, which in the A-pose lies close by, and fanned out when the arm came
+    down. On these bodies the arm stands clear of the torso: in each 1 cm slice between the waist and the armpit, the
+    torso runs out from the middle to the first gap of 1.5 cm; what is inside it keeps no arm weight."""
+    import numpy as np
+    mw = body.matrix_world
+    P = np.array([tuple(mw @ v.co) for v in body.data.vertices])
+    z0 = (rig.matrix_world @ rig.data.bones['spine_01'].head_local).z
+    gi = {g.index: g.name for g in body.vertex_groups}
+    arm_g = {i for i, n in gi.items() if n.split('_')[0] in ARM_CHAIN}
+    spine = body.vertex_groups.get('spine_03') or body.vertex_groups.new(name='spine_03')
+    n = 0; xe = {}
+    for sx in (1, -1):
+        z1 = (rig.matrix_world @ rig.data.bones['upperarm_' + ('l' if sx > 0 else 'r')].head_local).z - .06
+        xt_last = None
+        for z in np.arange(z0, z1, .01):
+            sl = np.where((P[:, 2] >= z) & (P[:, 2] < z + .01) & (sx * P[:, 0] > 0))[0]
+            if len(sl) < 10: continue
+            xs = np.sort(sx * P[sl, 0]); gaps = np.where((np.diff(xs) > .015) & (xs[:-1] > .12))[0]
+            # gaps nearer the middle are folds in the sweater (ユーザー「肘周りが変」: by the bust they cut the edge short
+            # and the side kept the upper arm's weight); a slice where the arm touches the side takes the last edge
+            xt = xs[gaps[0]] if len(gaps) else xt_last
+            if xt is not None and xt_last is not None and xt > xt_last + .02: xt = xt_last   # the sleeve against the side
+            xt_last = xt
+            if os.environ.get('TORSO_DBG'): print('slice', sx, round(z, 2), None if xt is None else round(float(xt), 3), round(float(xs[-1]), 3))
+            if xt is None: continue
+            if z < z0 + .12: xe.setdefault(sx, []).append(float(xt))
+            if os.environ.get('NO_TORSO'): continue
+            for i in sl[sx * P[sl, 0] <= xt + .004]:
+                v = body.data.vertices[int(i)]
+                arm_w = [(g.group, g.weight) for g in v.groups if g.group in arm_g]
+                if not arm_w: continue
+                for gidx, _ in arm_w: body.vertex_groups[gidx].remove([v.index])
+                left = sum(g.weight for g in v.groups if g.group in gi)
+                if left < 1e-3: spine.add([v.index], 1.0, 'REPLACE')
+                else:
+                    for g in v.groups: g.weight /= left
+                n += 1
+    print('torso only: arm weights taken off', n, 'vertices')
+    # and the other way (ユーザー「肘周りが変」): the inner side of the elbow took the donor's chest (spine_03) weight,
+    # stayed by the waist when the arm bent and stood out as a flap. Round the forearm and the lower half of the upper
+    # arm, clear of the torso, only the arm moves the sleeve
+    n2 = 0
+    for sx, sd in ((1, 'l'), (-1, 'r')):
+        bn = rig.data.bones
+        a = np.array(tuple(rig.matrix_world @ bn['upperarm_' + sd].head_local))
+        e = np.array(tuple(rig.matrix_world @ bn['lowerarm_' + sd].head_local))
+        h = np.array(tuple(rig.matrix_world @ bn['hand_' + sd].head_local))
+        a = (a + e) / 2
+        edge = max(xe.get(sx, [.16])) + float(os.environ.get("ARM_EDGE", ".015"))
+        def seg_d(q, p0, p1):
+            t = np.clip(((q - p0) @ (p1 - p0)) / ((p1 - p0) @ (p1 - p0)), 0, 1)
+            return np.linalg.norm(q - (p0[None] + t[:, None] * (p1 - p0)[None]), axis=1)
+        d = np.minimum(seg_d(P, a, e), seg_d(P, e, h))
+        for i in ([] if os.environ.get('NO_ARMONLY') else np.where((d < .10) & (sx * P[:, 0] > edge))[0]):
+            v = body.data.vertices[int(i)]
+            off = [g.group for g in v.groups if g.group in gi and g.group not in arm_g]
+            if not off: continue
+            if sum(g.weight for g in v.groups if g.group in arm_g) < 1e-3: continue
+            for gidx in off: body.vertex_groups[gidx].remove([v.index])
+            left = sum(g.weight for g in v.groups if g.group in gi)
+            for g in v.groups: g.weight /= left
+            n2 += 1
+    print('arm only: torso weights taken off', n2, 'vertices')
+    # the elbow: the generated sleeve is loose and the donor's crease sits at one ring, so a bent arm buckled the
+    # sleeve there into a jagged fold. The upper and lower arm weights are smoothed over the rings round the elbow.
+    # The mesh is split along its UV seams: the copies of a point are smoothed as one, or the seam tears open
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(P))
+    for i, q in enumerate(P): kd.insert(q, i)
+    kd.balance()
+    nb = [set() for _ in P]
+    for e in body.data.edges:
+        a_, b_ = e.vertices; nb[a_].add(b_); nb[b_].add(a_)
+    twin = [[j for _, j, _ in kd.find_range(q, .0012)] for q in P]
+    for i in range(len(P)):
+        for j in twin[i]: nb[i] |= nb[j]
+    def w_of(g, i):
+        try: return g.weight(i)
+        except RuntimeError: return 0.0
+    def smooth(cen, rad, names, its):
+        gs = [body.vertex_groups.get(n) for n in names]
+        gs = [g for g in gs if g is not None]
+        if len(gs) < 2: return
+        near = [i for i in np.where(np.linalg.norm(P - cen, axis=1) < rad)[0].tolist()]
+        K = len(gs)
+        W = {i: [w_of(g, i) for g in gs] for i in set(near) | {j for i in near for j in nb[i]}}
+        for _ in range(its):
+            W2 = dict(W)
+            for i in near:
+                ns = [j for j in nb[i] if j in W]
+                if not ns: continue
+                avg = [sum(W[j][k] for j in ns) / len(ns) for k in range(K)]
+                W2[i] = [.5 * W[i][k] + .5 * avg[k] for k in range(K)]
+            for i in near:   # the copies of a point: one value
+                tw = [j for j in twin[i] if j in W2]
+                avg = [sum(W2[j][k] for j in tw) / len(tw) for k in range(K)]
+                for j in tw: W2[j] = avg
+            W = W2
+        idx = {g.index for g in gs}
+        for i in near:
+            old = sum(w_of(g, i) for g in gs); new = sum(W[i])
+            # the set keeps its share of the vertex; the other bones keep theirs
+            for k, g in enumerate(gs):
+                if W[i][k] > 1e-4 and old > 1e-6: g.add([i], W[i][k] * old / new, 'REPLACE')
+                elif any(x.group == g.index for x in body.data.vertices[i].groups): g.remove([i])
+    for sd in ('l', 'r'):
+        el = np.array(tuple(rig.matrix_world @ rig.data.bones['lowerarm_' + sd].head_local))
+        smooth(el, float(os.environ.get('ELBOW_R', '.13')), [f'upperarm_{sd}', f'lowerarm_{sd}'], int(os.environ.get('ELBOW_SMOOTH', '8')))
+        # the armpit (ユーザー「肘周りが変」, the arm raised forward): the underside of the sleeve went from the arm to the
+        # side in a ring or two and stretched into a sheet. Spread the change over the armpit
+        sh = np.array(tuple(rig.matrix_world @ rig.data.bones['upperarm_' + sd].head_local))
+        el2 = np.array(tuple(rig.matrix_world @ rig.data.bones['upperarm_' + sd].tail_local))
+        ap = sh + .35 * (el2 - sh); ap[2] -= .03
+        smooth(ap, float(os.environ.get('PIT_R', '.12')), [f'upperarm_{sd}', 'spine_03', f'clavicle_{sd}', 'spine_02'], int(os.environ.get('PIT_SMOOTH', '8')))
+    # every seam copy of a point gets the same weights in the end (a tear at the seam otherwise)
+    gall = list(body.vertex_groups)
+    done = set()
+    for i in range(len(P)):
+        if i in done or len(twin[i]) < 2: continue
+        tw = twin[i]; done |= set(tw)
+        acc = {}
+        for j in tw:
+            for g in body.data.vertices[j].groups: acc[g.group] = acc.get(g.group, 0.0) + g.weight / len(tw)
+        for j in tw:
+            for g in list(body.data.vertices[j].groups):
+                if g.group not in acc: gall[g.group].remove([j])
+            for gi_, w in acc.items(): gall[gi_].add([j], w, 'REPLACE')
+
 def make_tripo(key, label=None):
     """Character from Tripo meshes (prepared by tripo/prep_<key>.py), rigged with the same game_engine skeleton as
     the MakeHuman characters so every pose function works unchanged. Returns (rig, body)."""
@@ -737,8 +931,25 @@ def make_tripo(key, label=None):
         tip = min(c.z for c in hv)
         wz = tip + .15
         band = [c for c in hv if abs(c.z - wz) < .012]
+        if not band or key in A_POSE:
+            # 2026-12-02 (Tripo 11回目, the A-pose bodies: arms 45 deg off the sides): the hand hangs out along a slanted
+            # arm, so "15 cm above the lowest fingertip" is in the air. Go 15 cm back up the arm from the fingertip
+            # (the farthest point down and out) toward the shoulder
+            T = max((c for c in V if .3 * Hh < c.z < .7 * Hh), key=lambda c: sx * c.x - .3 * c.z)
+            Sh = Vector((sx * .11 * Hh, 0.0, .81 * Hh)); d = (Sh - T).normalized()
+            band = [c for c in V if abs((c - T).dot(d) - .15) < .008 and ((c - T) - d * (c - T).dot(d)).length < .06]
+            tip = T.z
         print('wrist', s, round(tip, 3), tuple(round(x, 3) for x in sum(band, Vector()) / len(band)))
         wrist = sum(band, Vector()) / len(band)
+        if key in A_POSE:
+            # (ユーザー「肘周りが変」) the MakeHuman arm is longer than the generated one: reaching the wrist it bent the
+            # elbow out, 7 cm off the mesh's arm, so every bend turned the sleeve about a point outside it and the
+            # inside of the sleeve stood out as flaps. Scale the arm to the mesh's, nearly straight as the mesh's is
+            sh = bone_head(rig, f'upperarm_{s}')
+            L = (bone_tail(rig, f'upperarm_{s}') - sh).length + (bone_tail(rig, f'lowerarm_{s}') - bone_head(rig, f'lowerarm_{s}')).length
+            k = min(1.0, (wrist - sh).length * 1.003 / L)
+            rig.pose.bones[f'upperarm_{s}'].scale = (k, k, k); bpy.context.view_layer.update()
+            print('arm fit', s, 'mesh', round((wrist - sh).length * 100, 1), 'cm rig', round(L * 100, 1), 'cm, scaled', round(k, 3))
         arm_to(rig, s, wrist, Vector((sx * .3, .3, 0)))
         fv = [c for c in V if sx * c.x > .02 and c.z < .12]
         ank = sum((c for c in fv if c.z > .07), Vector()) / max(1, len([c for c in fv if c.z > .07]))
@@ -765,11 +976,14 @@ def make_tripo(key, label=None):
             far_t = max((c - h1).dot(td) for c in cone); tt = [c for c in cone if (c - h1).dot(td) > far_t - .006]
             tip_t = sum(tt, Vector()) / len(tt); a2 = t3 - h1; b2 = tip_t - h1
             if a2.cross(b2).length > 1e-6: rot_world(rig, f'thumb_01_{s}', a2.cross(b2).normalized(), math.degrees(a2.angle(b2)))
-            k2 = b2.length / a2.length; rig.pose.bones[f'thumb_01_{s}'].scale = (k2, k2, k2); bpy.context.view_layer.update()
+            k2 = b2.length / a2.length
+            if key in A_POSE: k2 = min(k2, 1.0)   # (ユーザー「親指がめっちゃ長い」: on the A-pose hands the cone found a finger past the thumb's tip)
+            rig.pose.bones[f'thumb_01_{s}'].scale = (k2, k2, k2); bpy.context.view_layer.update()
             print('thumb fit', s, 'mesh', round(b2.length * 100, 1), 'rig', round(a2.length * 100, 1), 'turned', round(math.degrees(a2.angle(b2)), 1))
         print('hand fit', s, 'mesh', round(b.length * 100, 1), 'cm rig', round(a.length * 100, 1), 'cm, turned', round(math.degrees(a.angle(b)), 1), 'deg, err', round((bone_tail(rig, f'middle_03_{s}') - tip_m).length * 100, 2), 'cm')
     _apply_pose_as_rest(rig, [donor])
-    _transfer_weights_gated(donor, body, rig, cut_web=key in CUT_WEB, flat_cap=key in FLAT_CAP, armpit_off=CUT_HIGH.get(key, .12), no_cap=key in NO_CAP)
+    _transfer_weights_gated(donor, body, rig, cut_web=key in CUT_WEB, flat_cap=key in FLAT_CAP, armpit_off=CUT_HIGH.get(key, .12), no_cap=key in NO_CAP, split_cap=key in SPLIT_CAP)
+    if key in A_POSE: _torso_only(body, rig)
     add_forearm_twist(rig, body)
     hz = bone_head(rig, 'head').z; nz = bone_head(rig, 'neck_01').z
     # one rule for the whole neck, on the head mesh AND the body's collar: by height alone, so the two meshes move

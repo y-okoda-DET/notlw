@@ -30,7 +30,10 @@ S = {}
 # name: (x, y, z rotation deg). Kept off Taiga's 23:00 spot (St.TAIGA_N, on the genkan floor) and the umbrella stand.
 # rz turns each pair's toes toward the door (+Y): the scans lie at 140-150 deg (heel -> toe, measured per shoe), so
 # 90 - that, plus a few degrees of the way people leave shoes. The mat is up on the hall floor, past the step.
-GENKAN_SCANS = {'genkan_mat': (.2, 4.55, 0), 'genkan_shoe1': (-.28, 5.14, 90 - 139.6 + 2), 'genkan_shoe2': (-.36, 5.78, 90 - 150.6 - 3),
+# 試作310 の感想 #27（ユーザー「靴が傘立てにめりこんでいる」）: the built stand (2026-11-28) stands at x -.5, r .105; shoe1 at -.28
+# was in it. Moved 16 cm east, which put it in the way to the front door (a 'genkan*' mesh is a collider, house4.COLLIDE):
+# the playthrough stuck there. Between the stand and the other shoe instead, 30 cm further in
+GENKAN_SCANS = {'genkan_mat': (.2, 4.55, 0), 'genkan_shoe1': (-.30, 5.45, 90 - 139.6 + 2), 'genkan_shoe2': (-.36, 5.78, 90 - 150.6 - 3),
                 'genkan_shoe3': (.46, 5.84, 90 - 141.2 + 1)}
 # the rest of the scans (2026-11-01): name: (x, y, z, z rotation deg).
 # The umbrellas where the box stand was (the genkan's west corner); the slippers on the mat at the step, toes into the
@@ -178,7 +181,7 @@ def build():
     spl.bezier_points.add(len(pts) - 1)
     for bp, p in zip(spl.bezier_points, pts): bp.co = p; bp.handle_left_type = bp.handle_right_type = 'AUTO'
     co = bpy.data.objects.new('cable', cu); lib.link(co); co.data.materials.append(M['rubber'])
-    ab = prim('cube', 'applebox', loc=(*St.APPLEBOX, .1), rot=(0, 0, .3), scale=(.25, .15, .1), mat=M['agari']); lib.uv_box(ab, 1.25)
+    ab = prim('cube', 'applebox', loc=(*St.APPLEBOX, .1), rot=(0, 0, St.APPLEBOX_RZ), scale=(.25, .15, .1), mat=M['agari']); lib.uv_box(ab, 1.25)
     bx, by, bz = St.SHOECAB_TOP; bz += .12; dt = Vector((St.DOOR_C, St.YF - .1, 1.2))   # on the shoe cabinet, aimed at the door
     pnl = prim('cube', 'blue_panel', loc=(bx, by, bz), scale=(.13, .02, .1), mat=M['black'])
     d = (dt - Vector((bx, by, bz))); pnl.rotation_euler = d.to_track_quat('-Y', 'Z').to_euler()

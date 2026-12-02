@@ -17,6 +17,7 @@ var write_t := 0.0
 var auto := true
 var level := 2                      # 2 高, 1 低, 0 最低
 var notes := []
+var stalls := 0
 var started := ""
 
 func _ready():
@@ -36,6 +37,8 @@ func _keep_level():
 # 試作282 の重さの記録（場面の頭に 3〜4 秒の止まりが4回）: what a scene draws for the first time (a lamp's shadow, a material)
 # has its shaders made then, mid-play. At the scene's start, under its card, a small hidden camera at her eye looks round
 # once (eight ways, one a frame), so they are made before she can see anything
+const WARM_PROPS := ["res://props/radio.glb", "res://props/tripod_case.glb", "res://props/police_car.glb", "res://props/police_head.glb",
+	"res://props/minicam.glb", "res://props/cord_reel.glb"]
 func _warm(m: Node):
 	if not (m is Node3D or m is Node) or not m.get("player"): return
 	var pl = m.get("player")
@@ -44,6 +47,13 @@ func _warm(m: Node):
 	var vp := SubViewport.new(); vp.size = Vector2i(320, 200); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var cam := Camera3D.new(); cam.fov = 90.0; cam.attributes = pc.attributes; cam.environment = pc.environment
 	vp.add_child(cam); m.add_child(vp); cam.current = true
+	# 試作310 の感想 #39 (2〜5 秒の止まりが場面の途中に): the props a scene loads only when they are needed (the radio,
+	# the police car, the camera case…) had their materials made then. They are held in front of this camera once too
+	var held := Node3D.new(); cam.add_child(held); held.position = Vector3(0, 0, -2.0); held.scale = Vector3.ONE * 0.2
+	for path in WARM_PROPS:
+		if ResourceLoader.exists(path):
+			var ps = load(path)
+			if ps is PackedScene: held.add_child((ps as PackedScene).instantiate())
 	for i in 9:
 		get_tree().process_frame.connect(func():
 			if not is_instance_valid(cam) or not is_instance_valid(pc): return
@@ -64,6 +74,16 @@ func user_chose(high: bool):   # Q
 	auto = false; level = 2 if high else 1; _keep_level()
 	notes.append("%s  Q キーで画質を%s に（自動の切り替えは止めた）" % [_clock(), "高" if high else "低"])
 
+func _what_now() -> String:
+	if not (main and is_instance_valid(main)): return ""
+	var t = main.get("t_now"); var c = main.get("cur")
+	var say := ""
+	if c is Dictionary:
+		say = str(c.get("text", c.get("note", c.get("do", c.get("mission", "")))))
+		if c.has("who"): say = String(c.who) + "：" + say
+	if say.length() > 24: say = say.substr(0, 24) + "…"
+	return ("場面の %.1f 秒" % float(t) if t != null else "") + ("、" + say if say != "" else "")
+
 func _clock() -> String:
 	var t := Time.get_ticks_msec() / 1000.0
 	return "%d:%02d" % [int(t / 60.0), int(t) % 60]
@@ -80,6 +100,11 @@ func _process(_dt: float):
 		if ms > 33.4: cur.over33 += 1
 		if ms > 50.0: cur.over50 += 1
 		if (cur.ms as Array).size() < 60000: (cur.ms as Array).append(ms)
+		# 試作310 の感想 #39（場面の途中で 2〜5 秒止まる）: each long stop is written with what was on screen then, so the
+		# next 重さの記録 says where it was
+		if ms > 400.0 and stalls < 40:
+			stalls += 1
+			notes.append("%s  %s：%.1f 秒止まった（%s）" % [_clock(), where, ms / 1000.0, _what_now()])
 	# 試作125: at 最低 and still under 12 a second (a last resort: the baked bounce is brighter and flatter), the bounce light (VoxelGI) goes to the baked one, once a scene
 	# 試作125 の重さの記録（第1章が「最低でも平均 5739.9 ms」）: a frame of the next scene's loading is not its weight
 	if auto and level == 0 and since_scene > 4.0 and ms < 500.0 and main and is_instance_valid(main) and main.get("gi_mode") == 1 and main.get("voxel_gi"):

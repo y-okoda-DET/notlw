@@ -111,6 +111,9 @@ func _ready():
 		if a == "--minicam": ARGS["minicam"] = true    # check stills: 澪の小さなカメラ, the old boxes and the new model side by side
 		if a.begins_with("--refl="): ARGS["refl"] = a.substr(7)   # 試作125: the reflector bounce scale (check shots)
 		if a == "--stairold": ARGS["stairold"] = true   # 試作176: the stair pace as before (to compare)
+		if a == "--turnold": ARGS["turnold"] = true   # 2026-12-02: people turn on the spot as before (the spin)
+		if a == "--nolock": ARGS["nolock"] = true   # checks only: the stepped turn without the planted foot held
+		if a == "--turnprobe": ARGS["turnprobe"] = true   # checks only: the planted foot's slide over each stepped turn
 		if a.begins_with("--beam="): ARGS["beam"] = a.substr(7)   # 試作304: the phone beam's haze (0.04)
 		if a == "--stairline": ARGS["stairline"] = true   # 試作304: the stair ways straight from landing to floor, as before (to compare)
 		if a == "--leak": ARGS["leak"] = true   # 試作125: the lamps past the shadow budget light through walls as before (to compare)
@@ -1264,7 +1267,7 @@ func _process(dt):
 # same unused frame). Returns the clock, or -1 when done.
 func _minicam_dbg():
 	# where story.gd sets the little camera down at the start (on the shoe cupboard); the old one (boxes) 13 cm to its right (both on the apple box)
-	var at := b2g([-0.60, 3.85, 0.272])
+	var at := b2g([-0.49, 3.85, 0.272])
 	var ps: PackedScene = load("res://props/minicam.glb")
 	if ps:
 		var m3: Node3D = ps.instantiate(); add_child(m3); m3.global_position = at + Vector3(0, 0.025, 0); m3.rotation.y = 0.6
@@ -1311,6 +1314,9 @@ func _camcorder_lcd():
 	add_child(lab)
 	var tw_px: float = Type.cam().get_string_size("● REC  0:00:00", HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
 	if tw_px > 0.0 and scr_w > 0.01: lab.pixel_size = minf(0.000125, scr_w * 0.8 / tw_px)
+	# 試作310 の感想 #21（ユーザー「カメラ画面のREC表記がモニターからはみ出してる」）: a left-aligned Label3D starts its line at
+	# its origin (the screen's middle), so the counter ran off the right edge. Its line's middle on the screen's middle
+	lab.offset = Vector2(-tw_px * 0.5, 0.0)
 	lab.global_transform = Transform3D(Basis(rt, up, n), ctr + n * 0.0015 + up * minf(0.016, scr_h * 0.3))
 	var base: float = {"night": 2465.0, "dusk": 252.0}.get(SCENE, 0.0)
 	if SCENE == "house": base = {"dusk": 252.0, "t20": 1000.0, "t23": 2465.0, "t02": 3757.0, "t0330": 4438.0, "t0430": 4880.0}.get(TIME, 0.0)
@@ -1862,6 +1868,7 @@ func _walk_tick(dt: float):
 		var w: Dictionary = walkers[k]
 		var rig := _rig_of(k)
 		if w.i >= w.pts.size():   # there: turn to face where the stand faces, then done
+			if _turn_step(k, w, rig, dt): continue
 			var y0 := rig.global_rotation.y
 			var y1 := move_toward(y0, y0 + wrapf(float(w.yaw) - y0, -PI, PI), dt * 2.2)
 			rig.global_transform = Transform3D(Basis(Vector3.UP, y1), rig.global_position)
@@ -1915,6 +1922,93 @@ func _walk_tick(dt: float):
 			if w.yaw == null:
 				walkers.erase(k)
 				if w.done.is_valid(): w.done.call()
+
+# 2026-12-02（ユーザー「向き替えの動き」「向き替えと一緒に進めて」）: a turn of more than ~46 degrees where they stand was the
+# body spun on the spot (2.2 rad/s, the feet still). Now it is stepped: Mixamo's Left_Turn / Right_Turn (walk.json turnl/turnr,
+# export_walk.py takes the hips' turn out of the clip and hands it here as 'yaw', ~101 degrees over 1.08 s). The rig turns by
+# that curve, scaled to the angle wanted, so a planted foot stays planted; past ~130 degrees the clip plays twice. Smaller turns (under ~46 degrees)
+# keep the old spin (a shift of the weight, not a step). --turnold: the old spin everywhere
+const TURN_MIN := 0.8
+const TURN_180 := 2.45   # past ~140 degrees: the about-face
+func _turn_step(k: String, w: Dictionary, rig: Node3D, dt: float) -> bool:
+	if w.yaw == null or ARGS.has("turnold"): return false
+	if not w.has("turn"):
+		var rem := wrapf(float(w.yaw) - rig.global_rotation.y, -PI, PI)
+		var nm := "turnl" if rem > 0.0 else "turnr"
+		# 2026-12-02（ユーザーの Mixamo、Walking Turn 180）: an about-face is one turn to the right (a left one goes the long way, a little more)
+		if absf(rem) > TURN_180 and WALKJ.get(k, {}).has("turn180") and (w.ap as AnimationPlayer).has_animation("walk/turn180"):
+			nm = "turn180"
+			if rem > 0.0: rem -= TAU
+		var J: Dictionary = WALKJ.get(k, {}).get(nm, {})
+		if absf(rem) < TURN_MIN or not J.has("yaw") or not (w.ap as AnimationPlayer).has_animation("walk/" + nm): return false
+		var ys: Array = J.yaw
+		var full := absf(float(ys[-1]))
+		var reps := 1 if absf(rem) <= full * 1.3 else 2
+		w.turn = {"y0": rig.global_rotation.y, "rem": rem, "nm": nm, "ys": ys, "full": full, "reps": reps, "rep": 0, "t": 0.0,
+			"dur": float(J.get("dur", 1.08)), "scale": absf(rem) / (full * reps)}
+		(w.ap as AnimationPlayer).play("walk/" + nm, 0.25)
+		print("TURN %s %s %.0f deg x%d" % [k, nm, rad_to_deg(rem), reps])
+	var T: Dictionary = w.turn
+	T.t += dt
+	if ARGS.has("turnprobe"): _turn_probe(k, T)
+	if T.t >= T.dur:
+		T.rep += 1
+		if T.rep < T.reps:
+			T.t -= T.dur
+			var ap: AnimationPlayer = w.ap
+			ap.play("walk/" + T.nm, 0.15); ap.seek(T.t, true)
+		else:
+			rig.global_transform = Transform3D(Basis(Vector3.UP, float(w.yaw)), rig.global_position)
+			walkers.erase(k)
+			_stand_after(k, w.ap)
+			if w.done.is_valid(): w.done.call()
+			return true
+	var ys: Array = T.ys
+	var x: float = clampf(T.t / T.dur, 0.0, 1.0) * float(ys.size() - 1)
+	var i := mini(int(x), ys.size() - 2)
+	var c: float = absf(lerpf(float(ys[i]), float(ys[i + 1]), x - i))
+	var turned: float = (float(T.rep) * T.full + c) * T.scale
+	rig.global_transform = Transform3D(Basis(Vector3.UP, T.y0 + signf(T.rem) * turned), rig.global_position)
+	_foot_lock(k, T, rig)
+	return true
+
+# the planted foot (the lower one) is held where it landed: the rig shifts under it, up to 12 cm over the whole turn (the
+# clip's own pivot is not the rig's origin, and the scaled turn would slide it 10-40 cm: --turnprobe)
+func _foot_lock(k: String, T: Dictionary, rig: Node3D):
+	if ARGS.has("nolock"): return
+	var sk: Skeleton3D = S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+	var f := []
+	for b in ["foot_l", "foot_r"]: f.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin)
+	var lo: int = 0 if f[0].y < f[1].y else 1
+	if T.has("lk") and int(T.lkf) == lo:
+		var d: Vector3 = T.lk - f[lo]; d.y = 0.0
+		var drift: Vector3 = T.get("drift", Vector3.ZERO)
+		var nd := (drift + d).limit_length(0.12)
+		rig.global_position += nd - drift; T.drift = nd
+		f[lo] += nd - drift
+	T.lk = f[lo]; T.lkf = lo
+
+# checks only (--turnprobe): how far the planted foot (the lower one) slides over the turn
+func _turn_probe(k: String, T: Dictionary):
+	var sk: Skeleton3D = S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+	var f := []
+	for b in ["foot_l", "foot_r"]: f.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin)
+	var lo: int = 0 if f[0].y < f[1].y else 1
+	if T.has("pf") and int(T.pl) == lo: T.slide = float(T.get("slide", 0.0)) + Vector2(f[lo].x - T.pf.x, f[lo].z - T.pf.z).length()
+	T.pf = f[lo]; T.pl = lo
+	if T.t + get_physics_process_delta_time() >= T.dur * T.reps: print("TURNPROBE %s %.0f deg slide %.3f m" % [k, rad_to_deg(T.rem), float(T.get("slide", 0.0))])
+
+func _stand_after(k: String, ap: AnimationPlayer):
+	ap.play(stand_of(k), 0.35)
+	var sk: Skeleton3D = S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+	var bi := sk.find_bone("pelvis")
+	if not stand_of(k).begins_with("talk/"): get_tree().create_timer(0.45).timeout.connect(func(): if not walkers.has(k): sk.set_bone_pose_position(bi, sk.get_bone_rest(bi).origin))
+
+## Turn where they stand, stepping (see _turn_step). For a turn of a person standing (not mid-talk gestures).
+func turn_person(k: String, yaw: float, done := Callable()):
+	if not S.has(k + "_node"): return
+	var ap: AnimationPlayer = S[k + "_node"].find_children("*", "AnimationPlayer", true, false)[0]
+	walkers[k] = {"pts": [], "i": 0, "mode": "", "done": done, "ap": ap, "yaw": yaw}
 
 func walking(k: String) -> bool:
 	return walkers.has(k)
@@ -2154,6 +2248,15 @@ func _house_cheaper():
 		var oc := OccluderInstance3D.new(); var bo := BoxOccluder3D.new()
 		bo.size = Vector3(sz[0], sz[2], sz[1]) * 0.98   # a hair inside the wall: never hides the wall's own face
 		oc.occluder = bo; oc.position = b2g(b.c); add_child(oc); n += 1
+	# 試作310 の感想 #25（ユーザー「三脚の描画が遅れて出てきて（立つ場所によって脚一本だったりする）」）: the occlusion buffer is
+	# coarse, and a thin leg standing on the floor was taken as behind it from the stair (each leg is its own mesh). The crew's
+	# gear is small and few: never culled by the occluders
+	var gear := 0
+	for mi in S.env_node.find_children("*", "GeometryInstance3D", true, false):
+		var nm := String(mi.name)
+		for pre in ["tpd_", "vcam_", "lcd", "recled", "ledface", "fresnel", "fres_", "barndoor", "yoke", "cs", "tapebox", "cable"]:
+			if nm.begins_with(pre): (mi as GeometryInstance3D).ignore_occlusion_culling = true; gear += 1; break
+	print("house gear never occluded %d" % gear)
 	var far := 0
 	for mi in S.env_node.find_children("ext_sugi*", "MeshInstance3D", true, false):
 		if Vector2(mi.global_position.x, mi.global_position.z).length() > 28.0:
@@ -2215,6 +2318,15 @@ func _shadow_budget(dt: float):
 	if eye == null: return
 	var e := _room_anchor(eye.global_position)
 	var cand: Array = []
+	# 2026-12-02（ユーザー、試作310「立つ位置で光が変わる」、4時半の二階の寝室の戸口と居間、#4・#7・#37）: the dawn through the east and
+	# south windows (times.py dawn_*: spots outside, the boards' bars their shadows) took places in the budget like lamps, and
+	# from the next room they went past it and out: the bedroom's floor lit or not by which side of its door she stood. The
+	# dawn is the daylight of 4:30: every one of them keeps its light and its shadow (static, so their shadow maps are drawn
+	# once and kept); the budget is for the lamps
+	if TIME == "t0430" and not has_meta("dawn_own"):
+		set_meta("dawn_own", true)
+		for k in lights:
+			if String(k).begins_with("dawn_") and is_instance_valid(lights[k]): (lights[k] as Light3D).set_meta("own_shadow", true); (lights[k] as Light3D).shadow_enabled = true
 	for l in find_children("*", "Light3D", true, false):
 		if l is DirectionalLight3D or l.has_meta("own_shadow"): continue
 		if not l.has_meta("want_shadow"): l.set_meta("want_shadow", l.shadow_enabled)
