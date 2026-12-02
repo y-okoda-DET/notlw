@@ -1647,6 +1647,13 @@ func _flow_event(e: Dictionary):
 			"rule_open": rule_on = true
 			"rule_close": rule_on = false
 			"doze": _doze()
+			"fres_off":   # 試作310 #36: the fresnel's lamp blows; its stand is put away (gone from 3:30 on: main.gd _stand_gone)
+				var fl = main.lights.get("fresnel_key")
+				if fl != null and is_instance_valid(fl): fl.visible = false
+				Sound.one(self, "dial_tick", -6.0, main.b2g([main.FRESNEL_AT[0], main.FRESNEL_AT[1], 1.6]))
+				for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):
+					for pre in ["fresnel", "fres_lens", "barndoor", "yoke", "csarm", "cscol", "csleg"]:
+						if String(mi.name).begins_with(pre): mi.visible = false
 			"slam": _slam()
 			"silence":
 				_line_row("澪", "（沈黙）")
