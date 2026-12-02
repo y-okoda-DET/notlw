@@ -343,6 +343,7 @@ func _natsuki():
 	FPS.head_to_floor(nsk, 0.0)
 	# 試作127（ユーザー「このめり込み、どうにかしたいな」）: nothing of her under the boards
 	nrig.global_position.y += FPS.floor_lift(nsk, 0.0)
+	FPS.clear_of_house(nsk, nrig)   # 試作310 #28
 	for mi in nat.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).extra_cull_margin = 3.0
 	nat.visible = true
 	print("CH5 natsuki head %s chest %s rig %s" % [_nat_head(), _nat_chest(), nrig.global_position])

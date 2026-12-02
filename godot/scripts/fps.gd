@@ -1123,6 +1123,39 @@ static func head_to_floor(sk: Skeleton3D, fy: float):
 			sk.set_bone_global_pose(pair[0], Transform3D(Basis(ax_s, ang * float(pair[1]) * 1.6) * p.basis, p.origin))
 	print("HEADFLOOR turned %.2f rad" % total)
 
+# 試作310 の感想 #28（ユーザー「夏希の体が階段にめり込んでいる」）: where she came to rest her head and arms went in under the
+# stair's side. The rig slides sideways, a few centimetres at a time, until no part of her is inside the house's colliders
+static func clear_of_house(sk: Skeleton3D, rig: Node3D) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = sk.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.07; q.shape = sh
+	var bones := ["head", "neck_01", "spine_03", "spine_01", "pelvis", "hand_l", "hand_r", "lowerarm_l", "lowerarm_r", "calf_l", "calf_r", "foot_l", "foot_r"]
+	var moved := Vector3.ZERO
+	for it in 16:
+		var push := Vector3.ZERO; var n := 0
+		for nm in bones:
+			var bi := sk.find_bone(nm)
+			if bi < 0: continue
+			var p: Vector3 = sk.global_transform * sk.get_bone_global_pose(bi).origin
+			q.transform = Transform3D(Basis(), p + Vector3.UP * 0.02)
+			for r in space.intersect_shape(q, 4):
+				var col = r.get("collider")
+				if col is CharacterBody3D or (col is Node and String((col as Node).name).to_lower().contains("natsuki")): continue
+				var c: Vector3 = p
+				if col is CollisionObject3D:
+					var co := col as CollisionObject3D
+					var ow = co.shape_owner_get_owner(co.shape_find_owner(int(r.get("shape", 0))))
+					c = (ow as Node3D).global_position if ow is Node3D else co.global_position
+				var d := Vector3(p.x - c.x, 0.0, p.z - c.z)
+				push += d.normalized() if d.length() > 0.001 else Vector3(1, 0, 0)
+				n += 1
+				break
+		if n == 0: break
+		var step := Vector3(push.x, 0.0, push.z).normalized() * 0.04
+		rig.global_position += step; moved += step
+		if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
+	if moved.length() > 0.0: print("CLEAR body moved %.2f m" % moved.length())
+	return moved
+
 static func floor_lift(sk: Skeleton3D, fy: float) -> float:
 	var lift := 0.0
 	for nm in FLESH:

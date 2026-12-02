@@ -30,7 +30,9 @@ S = {}
 # name: (x, y, z rotation deg). Kept off Taiga's 23:00 spot (St.TAIGA_N, on the genkan floor) and the umbrella stand.
 # rz turns each pair's toes toward the door (+Y): the scans lie at 140-150 deg (heel -> toe, measured per shoe), so
 # 90 - that, plus a few degrees of the way people leave shoes. The mat is up on the hall floor, past the step.
-GENKAN_SCANS = {'genkan_mat': (.2, 4.55, 0), 'genkan_shoe1': (-.28, 5.14, 90 - 139.6 + 2), 'genkan_shoe2': (-.36, 5.78, 90 - 150.6 - 3),
+# 試作310 の感想 #27（ユーザー「靴が傘立てにめりこんでいる」）: the built stand (2026-11-28) stands at x -.5, r .105; shoe1 at -.28
+# was in it. Moved 16 cm east
+GENKAN_SCANS = {'genkan_mat': (.2, 4.55, 0), 'genkan_shoe1': (-.12, 5.2, 90 - 139.6 + 2), 'genkan_shoe2': (-.36, 5.78, 90 - 150.6 - 3),
                 'genkan_shoe3': (.46, 5.84, 90 - 141.2 + 1)}
 # the rest of the scans (2026-11-01): name: (x, y, z, z rotation deg).
 # The umbrellas where the box stand was (the genkan's west corner); the slippers on the mat at the step, toes into the

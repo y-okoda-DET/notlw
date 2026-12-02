@@ -494,8 +494,16 @@ func _card(text: String, next: String, t := 1.5):
 	card_t = t; card_next = next
 	_clear_page(); _set_mission("")
 
+var follow_kiryu := 0.0   # 試作310 #26: seconds left that her eyes keep on Kiryu as he walks to the tripod
 func _process(dt):
 	t_now += dt; t_stage += dt
+	if follow_kiryu > 0.0:
+		follow_kiryu -= dt
+		var kf := _rig("kiryu")
+		if kf:
+			var to: Vector3 = (kf.global_position + Vector3(0, 1.45, 0)) - player.get_node("Head/Camera").global_position
+			player.yaw = lerp_angle(player.yaw, atan2(-to.x, -to.z), minf(1.0, dt * 3.0))
+			player.pitch = lerpf(player.pitch, asin(clampf(to.normalized().y, -1.0, 1.0)), minf(1.0, dt * 3.0))
 	if card_t > 0.0:
 		card_t -= dt
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
@@ -659,6 +667,10 @@ func _do(what: String):
 			main.walk_to("kiryu", [[1.6, 0.95, 0.0], [2.7, 0.95, 0.0], [2.7, 2.8, 0.0], [3.6, 3.7, 0.0], [KR_HALL[0], KR_HALL[1], 0.0]], Callable(), _face(KR_HALL, [4.6, 5.1]))
 		"kiryu_look":   # she turns to him (he is there, or nearly: the talk before took longer than his walk)
 			talk_with = "kiryu"
+			# 試作310 の感想 #26（ユーザー「立ち位置変えて、桐生と喋っているように（後半の桐生パートと齟齬が起こらないように）」）:
+			# she turned to where he was as the cut came (by the cellar door) and he walked on down the hall to the tripod, out of
+			# her sight while he spoke. Her eyes go with him till he stands there (第8章 films her from there, facing him)
+			follow_kiryu = 6.0
 			var kr := _rig("kiryu")
 			if kr:
 				var to: Vector3 = (kr.global_position + Vector3(0, 1.45, 0)) - player.get_node("Head/Camera").global_position
