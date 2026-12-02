@@ -474,6 +474,7 @@ def upstairs(M):
             box('wash_doorline', 6.62, a, 6.626, b, z + c, z + d, M['vanity_dk'])
     o = box('wash_splash', 6.08, 4.88, 6.12, 5.72, z + .86, z + .98, M['enamel']); apply_bevel(o, .01, 2)
     o = box('wash_shelf', 6.08, 4.95, 6.2, 5.65, z + .99, z + 1.005, M['enamel']); apply_bevel(o, .004, 2)
+    if 'bathbowl' not in M: M['bathbowl'] = mat_basic('bathbowl', (.82, .8, .74), .5)   # (the bath below makes it too; upstairs comes first)
     o = box('wash_soapdish', 6.11, 5.5, 6.18, 5.6, z + 1.005, z + 1.02, M['bathbowl']); apply_bevel(o, .006, 2)
     box('wash_mirrorframe', 6.065, 4.92, 6.085, 5.68, z + 1.02, z + 1.78, M['vanity_dk'])
     box('wash_mirror', 6.07, 4.95, 6.095, 5.65, z + 1.05, z + 1.75, M['mirror'])
@@ -496,7 +497,7 @@ def upstairs(M):
     # 試作232（ユーザー「この部屋、もう少しオブジェクト置いて、探索できるようにしたい。人が住んでいる感」、2階の洗面と浴室）:
     # what five people staying the night leave in a bathroom: the bowl on the stool, bottles by the tub, a mat, a towel over
     # the partition, the laundry basket, cups and a pouch and a dryer on the basin
-    M['bathbowl'] = mat_basic('bathbowl', (.82, .8, .74), .5)
+    if 'bathbowl' not in M: M['bathbowl'] = mat_basic('bathbowl', (.82, .8, .74), .5)
     M['bottle_w'] = mat_basic('bottle_w', (.86, .86, .84), .35)
     M['bottle_p'] = mat_basic('bottle_p', (.75, .55, .6), .35)
     M['basket'] = mat_basic('basket', (.55, .45, .32), .85)
