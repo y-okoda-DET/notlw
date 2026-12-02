@@ -323,7 +323,7 @@ def _apply_pose_as_rest(rig, meshes):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 SLEEVE_SMOOTH = 12   # passes of weight smoothing over the sleeve under the shoulder (raised arms fold it)
-CUT_WEB = set(os.environ['CUT_WEB'].split(',')) if os.environ.get('CUT_WEB') is not None else {'taiga', 'natsuki_s'}   # (CUT_WEB=taiga to try without)
+CUT_WEB = set(os.environ['CUT_WEB'].split(',')) if os.environ.get('CUT_WEB') is not None else set()   # (CUT_WEB=taiga to try it.) 2026-12-02: the old bodies of Taiga and Natsuki (socks) had their arms grown to the sides and the cut was for that web; the new ones (Tripo 11回目, arms 45 deg off) have none, and cutting took real sleeve: holes in the back of the upper arm when the arm moved (夕方の夏希)
 # 試作304 #7（ユーザー「夏希の服の脇の部分、直す」、夕方の夏希のゾンビ歩きの見本の画）: natsuki_s's sleeve is fused to the side up
 # past the armpit line, to the back of the shoulder; the cut there starts 6 cm higher (CUT_HIGH), and the opening is left open
 # (NO_CAP): a lid joins the arm side to the body side again and stretches into the same sheet. With the arm down it is hidden generations where the sleeve came out fused to the side of the body (free-plan Natsuki; Taiga, whose arms go up to the door)
@@ -806,6 +806,7 @@ def _torso_only(body, rig):
             if os.environ.get('TORSO_DBG'): print('slice', sx, round(z, 2), None if xt is None else round(float(xt), 3), round(float(xs[-1]), 3))
             if xt is None: continue
             if z < z0 + .12: xe.setdefault(sx, []).append(float(xt))
+            if os.environ.get('NO_TORSO'): continue
             for i in sl[sx * P[sl, 0] <= xt + .004]:
                 v = body.data.vertices[int(i)]
                 arm_w = [(g.group, g.weight) for g in v.groups if g.group in arm_g]
@@ -832,7 +833,7 @@ def _torso_only(body, rig):
             t = np.clip(((q - p0) @ (p1 - p0)) / ((p1 - p0) @ (p1 - p0)), 0, 1)
             return np.linalg.norm(q - (p0[None] + t[:, None] * (p1 - p0)[None]), axis=1)
         d = np.minimum(seg_d(P, a, e), seg_d(P, e, h))
-        for i in np.where((d < .10) & (sx * P[:, 0] > edge))[0]:
+        for i in ([] if os.environ.get('NO_ARMONLY') else np.where((d < .10) & (sx * P[:, 0] > edge))[0]):
             v = body.data.vertices[int(i)]
             off = [g.group for g in v.groups if g.group in gi and g.group not in arm_g]
             if not off: continue
