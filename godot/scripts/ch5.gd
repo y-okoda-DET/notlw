@@ -914,6 +914,9 @@ func _begin(st: String):
 			_start(B("四時.会話"))
 		"back":
 			stage = "back"; talk_with = "makoto"   # (the view goes down to the door with the light: makoto_light)
+			# 試作310 の感想 #29（ユーザー「なにもしていないのにここに案内されるのは変」）: 「台所へ行きました」 stayed up through the
+			# kitchen and the cellar stair, as if there were still somewhere to go. It is done once she is at the back door
+			_set_mission("")
 			_start(B("四時.勝手口"))
 		"peel":
 			stage = "peel"; candle.visible = true; candle_held = true; main.clock_at(4, 10)
