@@ -2806,7 +2806,9 @@ func _ham_hand():
 	ham.set_meta("face", Vector3(0.0, hy, -0.0368))
 	grip.position = -elbow - Vector3(0.0, hy, -0.0368)
 	ham.set_meta("grip", grip)
-	for mi in ham.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers = 1 | ARM_LAYER
+	for mi in ham.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).layers = 1 | ARM_LAYER
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # no blot of her own arm over the nail
 	_ham_pose()
 
 const ARM_LAYER := 1 << 19    # the hammer and her arm: lights at arm's length leave this layer out (boarding.gd torch)
@@ -3029,7 +3031,7 @@ func _boards_show_rest():
 # 試作313 #16（ユーザー「大河が家にめり込んでいる」、310 #17 #18 に続いて3度目）: at x 10.7 crouched toward the window his
 # side went through the stair's house-side stringer (x 10.41, house4_ext back porch: the stair's middle is 10.88, its
 # treads ±.45). In the tread's middle his knees stop 30 cm short of it; the phone's light still goes to the window
-const TAIGA_OUT := [10.88, 7.25, -0.95]   # 試作310 #18: on the stair's sixth tread, crouched at its house side, his phone over the edge onto the window. Before: 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
+const TAIGA_OUT := [11.08, 7.25, -0.95]   # 試作313 #16 の後の画：10.88 ではしゃがんだ膝が家の側の桁に掛かった。20 cm 外へ。試作310 #18: on the stair's sixth tread, crouched at its house side, his phone over the edge onto the window. Before: 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
 var taiga_aim: SpotLight3D
 func _aim_taiga_light(on: bool):
 	# his torch points ahead along the floor; here he holds it down over the rail onto the window: a light of the same

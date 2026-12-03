@@ -675,7 +675,8 @@ func _light():
 	if is_instance_valid(torch): torch.queue_free()
 	torch = SpotLight3D.new(); torch.light_color = Color(0.86, 0.9, 1.0); torch.light_energy = 2.2
 	torch.spot_range = 3.5; torch.spot_angle = 50.0; torch.spot_attenuation = 1.2; torch.shadow_enabled = true; torch.light_volumetric_fog_energy = 0.0
-	torch.light_cull_mask = 0xFFFFF & ~(1 << 19)   # (story.gd ARM_LAYER) 試作313 #9: not on her arm and hammer, a metre from it (they went white)
+	# 試作313 #9: the torch lights her arm and hammer as it lights the board (left out of it, they went black at night); they
+	# cast no shadow on the board (story.gd _ham_hand), which is what made the dark blot over the nail
 	add_child(torch)
 	var tp: Vector3 = W.o + W.s * float(W.sp) * (W.w * 0.5 + 0.45) + W.out * 0.55 + Vector3.UP * 1.15
 	torch.look_at_from_position(tp, W.o + Vector3.UP * 1.45 - W.s * float(W.sp) * 0.15, Vector3.UP)
