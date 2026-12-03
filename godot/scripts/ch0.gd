@@ -191,6 +191,9 @@ func _settle():
 	var o := nrig.global_position + Vector3(h0.x - h1.x, 0.0, h0.z - h1.z); o.y = 0.16
 	nrig.global_transform = Transform3D(rb, o)
 	head_to_floor(nsk, 0.0)   # 2026-11-29（試作300「夏希の頭が浮いている」）: fps.gd
+	# 試作313 #1（ユーザー「夏希が壁にめり込んでいる」）: 試作310 #28 slid her out of the house's walls in 第5章・第6章 only
+	# (ch5.gd); at five she lay where the fall left her, half in the hall's wall. The same here
+	clear_of_house(nsk, nrig)
 	if "--c0dbg" in OS.get_cmdline_user_args():
 		if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
 		for nm in ["pelvis", "spine_03", "head", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "hand_l", "hand_r"]:
@@ -291,42 +294,19 @@ func _police():
 	# 試作127（ユーザー「扉のところ、警察官が立っていない」）: the user's Tripo officer (blue uniform, boots: tripo/prep_props.py,
 	# facing the model's -Z), 1.72 m, his cap drawn here (the body came bare-headed). On the step, facing in, the lamps behind him.
 	# (The black figure below, one of the cast's bodies, was not there in the house: taiga.glb is not in its pack)
+	# 試作313 #2（ユーザー「警察官の帽子が浮いている」、310 #8・303 に続いて3回目）: the cap drawn here from cylinders never sat on
+	# the Tripo body's head. 第6章 has had the user's own head and cap on the body cut at the chin since 2026-11-17 (ch6.gd
+	# _police): the same officer here, put together the same way
 	if ResourceLoader.exists("res://props/police_body.glb"):
 		police = Node3D.new(); main.add_child(police)
-		var pb: Node3D = (load("res://props/police_body.glb") as PackedScene).instantiate(); police.add_child(pb)
+		var with_head := ResourceLoader.exists("res://props/police_head.glb") and ResourceLoader.exists("res://props/police_body_nohead.glb")
+		var pb: Node3D = (load("res://props/police_body_nohead.glb" if with_head else "res://props/police_body.glb") as PackedScene).instantiate(); police.add_child(pb)
 		pb.scale = Vector3.ONE * 1.72
-		var navy := StandardMaterial3D.new(); navy.albedo_color = Color(0.06, 0.07, 0.12); navy.roughness = 0.6
-		var cap := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.115; cy.bottom_radius = 0.105; cy.height = 0.085; cap.mesh = cy
-		cap.material_override = navy; police.add_child(cap); cap.position = Vector3(0, 1.69, 0.005)
-		var brim := MeshInstance3D.new(); var bm2 := CylinderMesh.new(); bm2.top_radius = 0.075; bm2.bottom_radius = 0.075; bm2.height = 0.01; brim.mesh = bm2
-		brim.material_override = navy; police.add_child(brim); brim.position = Vector3(0, 1.655, -0.085); brim.scale = Vector3(1.4, 1.0, 1.0)
-		# 試作281（ユーザー「帽子が浮いて見える」）: the cap sat at a fixed 1.69 m; the model's crown is lower. Measured from the mesh:
-		# the cap's band comes down over the top of his head
-		# 2026-12-01（ユーザー、試作303「警察官の帽子がまた浮いている」）: the crown was taken from the meshes' boxes (higher than
-		# the head, and the cap's middle at the model's origin, not over his head). From the vertices: the top 20 cm of him is
-		# his head; the cap is set on its middle, its band its width, pulled down over the crown
-		var pts := PackedVector3Array()
-		for g in pb.find_children("*", "MeshInstance3D", true, false):
-			var mi := g as MeshInstance3D; var xf := pb.transform * mi.transform
-			for si in mi.mesh.get_surface_count():
-				var arr: Array = mi.mesh.surface_get_arrays(si)
-				for v in (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array): pts.append(xf * v)
-		var top := -1e9
-		for v in pts: top = maxf(top, v.y)
-		if top > 0.5:
-			var hx := 0.0; var hz := 0.0; var hn := 0; var rx := 0.0
-			for v in pts:
-				if v.y > top - 0.20: hx += v.x; hz += v.z; hn += 1
-			hx /= maxf(hn, 1); hz /= maxf(hn, 1)
-			# 2026-12-02（ユーザー、試作310「警察官の帽子が浮いている」）: the radius was taken round the face too (the nose, 12 cm
-			# down) and came to its 12 cm cap, 3 cm clear of the head all round; and the brim stood at the back (he faces +Z: the
-			# face, seen from the side). The head's half width 6 cm under the crown, the band down to there, the brim in front
-			for v in pts:
-				if v.y > top - 0.07 and v.y < top - 0.05: rx = maxf(rx, absf(v.x - hx))
-			var r := clampf(rx + 0.006, 0.08, 0.11)
-			cy.bottom_radius = r; cy.top_radius = r + 0.008
-			cap.position = Vector3(hx, top - 0.06 + 0.085 * 0.5, hz - 0.01)
-			brim.position = Vector3(hx, top - 0.058, hz - 0.01 + r + 0.035)
+		if with_head:
+			const CH6 := preload("res://scripts/ch6.gd")
+			var ph: Node3D = (load("res://props/police_head.glb") as PackedScene).instantiate(); police.add_child(ph)
+			ph.scale = Vector3.ONE * CH6.POLICE_HEAD_K
+			ph.position = Vector3(0, 0.978 * 1.72 + 0.04 - 0.667 * CH6.POLICE_HEAD_K, CH6.POLICE_HEAD_Z)
 		police.global_transform = Transform3D(Basis(Vector3.UP, PI - 0.2), gp(5.3, -0.95, 0.0))   # facing in, just past the leaf's swing (1.1 m round the hinge at x 4.45)
 		police.visible = false
 		return

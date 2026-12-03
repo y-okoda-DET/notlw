@@ -22,6 +22,7 @@ const PATH := [[42.78, 106.47, -10.715], [44.07, 104.95, -10.708], [45.37, 103.4
 const DRIVE_I := 61                  # PATH's first point on the drive
 const SLIP_AT := [67.87, 60.03]      # the shoulder that goes (outside_geo SLIP_IDX)
 const HOUSE_AT := [0.2, 4.0, 1.5]    # the front of the house (what she should see at the gap)
+const HOUSE_MID := [0.2, 3.0, 3.0]   # 試作313 #5: the middle of the whole front (the car stops with it in the middle of her view)
 const STOP_BACK := 24.0              # she stops on the forest road this far short of the drive (the house is not seen from there:
                                      # from the drive's foot it is, 試し撮り 2026-11-20)
 # 2026-11-21（ユーザー「夏希の顔が直ってない」）: her face was sheared when she turned to Mio. The head bone's weights run down into
@@ -30,7 +31,7 @@ const STOP_BACK := 24.0              # she stops on the forest road this far sho
 const NAT_NECK_SHARE := 0.5    # of what is left after the chest. 試作304（#6「夏希の頭が伸び縮みしている」）: the neck took all of it (1.0) and its skin drew long as she turned; the head takes the other half
 const NAT_CHEST_SHARE := [0.3, 0.45]   # spine_02, spine_03: shares of what is left (the neck alone at 3/4 of the turn looked thin, ユーザー 11-21 16時半)
 const REVEAL_IN := 3.0               # metres up the drive: the house in the gap of the cedars, ahead
-const END_BACK := 5.0                # it stops here, short of the porch (the cut is before)
+const END_BACK := 6.5                # it stops here, short of the porch (the cut is before). 試作313 #5: 5 → 6.5 m, the whole house in the windscreen
 
 # the car's frame: x to the right, y up from the ground, -z forward (front). Right-hand drive: Natsuki at +x, Mio at -x
 const LEN := 4.0
@@ -214,6 +215,15 @@ func _at(dd: float) -> Transform3D:
 	var a := curve.sample_baked(clampf(dd - 2.6, 0.0, curve.get_baked_length()), true)   # 試作281: 1.4 → 2.6 m, the nose follows the road, not each ripple
 	var b := curve.sample_baked(clampf(dd + 2.6, 0.0, curve.get_baked_length()), true)
 	var f := (b - a).normalized()
+	# 試作313 #5（ユーザー「停車位置、建物全体が中央に映る位置に変更」）: over the last metres the nose comes round to the middle
+	# of the front (her eyes sit 0.4 m left of the car's line, so the line is aimed that much right of it)
+	var w := clampf((dd - (d_end - CAR_STOP_SHORT - 11.0)) / 11.0, 0.0, 1.0) if d_end > 0.0 else 0.0
+	if w > 0.0:
+		var mid: Vector3 = main.b2g(HOUSE_MID)
+		var to: Vector3 = mid - p; to.y = 0.0
+		var side: Vector3 = to.normalized().cross(Vector3.UP) * 0.4
+		var aim: Vector3 = mid + side - p; aim.y = f.y * aim.length()
+		f = f.slerp(aim.normalized(), w * w * (3.0 - 2.0 * w)).normalized()
 	var basis := Basis.looking_at(f, Vector3.UP)
 	return Transform3D(basis, p)
 
@@ -1024,8 +1034,14 @@ func _car_choose():
 	if demo_car: print("SAY 選ぶ ", cur.choose[choice_idx])
 	_note_pick()
 	# what follows the answer goes into the stop's lines here, 4 s apart; the rest of her talk after it
-	var then: Array = cur.then[choice_idx]
-	var at := t_stage + 1.6
+	var then: Array = (cur.then[choice_idx] as Array).duplicate()
+	# 試作313 #32: the picked row goes too; her words are her one ordinary line (story.gd _choose)
+	var prow := (choice_lbs[choice_idx] as Control).get_parent() as Control if choice_idx < choice_lbs.size() else null
+	if prow:
+		var tw2 := create_tween(); tw2.tween_property(prow, "modulate:a", 0.0, 0.2)
+		tw2.tween_callback(func(): if is_instance_valid(prow) and prow.get_parent(): prow.get_parent().remove_child(prow); prow.queue_free())
+	if (then.is_empty() or String((then[0] as Dictionary).get("who", "")) != "澪") and _spoken_pick(String(cur.choose[choice_idx])): then.push_front({"who": "澪", "text": String(cur.choose[choice_idx]).strip_edges()})
+	var at := t_stage + 0.3
 	var add := []; var adf := []
 	for e in then:
 		if e.has("text"): add.append([at, e.who, e.text, ""]); adf.append(String(e.get("if", ""))); at += 4.0
@@ -1402,3 +1418,4 @@ func _carg(k: String, d: String) -> String:   # check stills: --k=value
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--" + k + "="): return a.substr(k.length() + 3)
 	return d
+

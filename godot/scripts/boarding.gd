@@ -249,7 +249,6 @@ func note() -> String:
 		"place": return st.T("［マウスで動かす　ホイールで傾ける　ここに当てる｜Ｅ］")
 		"nail":
 			if nails.is_empty() and float(nail_cur.get("sunk", 0.0)) <= 0.0: return st.T("［マウスで釘の場所　Ｅ を押したまま振り上げて、離して打つ］")
-			if nails.size() + (1 if float(nail_cur.get("sunk", 0.0)) > 0.0 else 0) >= 2: return st.T("［右クリック｜次の板］")
 	return ""
 
 func _pick_tick(held: bool):
@@ -346,8 +345,7 @@ func input(e: InputEvent) -> bool:
 		if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			aim += Vector2(e.relative.x, -e.relative.y) * 0.0006
 			_clamp_aim(); return true
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
-			_next_board(); return true
+		# 試作313 #13（ユーザー「右クリックで次の板、なしにする」）: the board is done when two nails hold it (_blow)
 	return phase in ["pick", "place", "nail", "walk"]
 
 # ---------------------------------------------------------------- nailing (her hammer and arm: story.gd _ham_hand, _ham_pose)
@@ -539,11 +537,26 @@ func _board_done():
 	var cov := _coverage(placed)
 	var left := 0
 	for p in piles: left += p.nodes.size()
-	if cov.open < 0.015 or left == 0: get_tree().create_timer(0.5).timeout.connect(_end_window)
+	# 試作313 #11（ユーザー「板を並べずに重ねても、次の場面に進めるようになっている。窓全体を覆わなければ次へと進めないように」）:
+	# the window is done only when it is covered (slivers of under 2 % may stay: the lightning still finds them). When her pile is
+	# gone with the window still open, the partner hands her one more
+	if cov.open < 0.02: get_tree().create_timer(0.5).timeout.connect(_end_window)
 	else:
+		if left == 0: _one_more()
 		phase = "pick"; player.look_enabled = true
 		create_tween().tween_property(player, "pitch", deg_to_rad(-42.0), 0.5).set_trans(Tween.TRANS_SINE)
 		if placed.size() == 1: _bark("次")
+
+func _one_more():
+	var p: Dictionary = piles[0]
+	var w := randf_range(0.2, 0.28)
+	var nn := _board_mesh(float(p.len), w); add_child(nn); nn.set_meta("w", w)
+	nn.global_transform = Transform3D(Basis(W.s, W.out, -Vector3.UP), (p.at as Vector3) + Vector3.UP * (TH * 0.5))
+	p.nodes.append(nn)
+	Sound.one(self, "tripod_bump", -14.0, nn.global_position)
+	said.erase("足りない")   # (each time: it is what tells her the window is not yet done)
+	_bark("足りない")
+	print("BOARDS one more (open %.3f)" % _coverage(placed).open)
 
 # the opening on a 1 cm grid: what of it her boards cover
 func _coverage(bs: Array) -> Dictionary:
@@ -662,6 +675,7 @@ func _light():
 	if is_instance_valid(torch): torch.queue_free()
 	torch = SpotLight3D.new(); torch.light_color = Color(0.86, 0.9, 1.0); torch.light_energy = 2.2
 	torch.spot_range = 3.5; torch.spot_angle = 50.0; torch.spot_attenuation = 1.2; torch.shadow_enabled = true; torch.light_volumetric_fog_energy = 0.0
+	torch.light_cull_mask = 0xFFFFF & ~(1 << 19)   # (story.gd ARM_LAYER) 試作313 #9: not on her arm and hammer, a metre from it (they went white)
 	add_child(torch)
 	var tp: Vector3 = W.o + W.s * float(W.sp) * (W.w * 0.5 + 0.45) + W.out * 0.55 + Vector3.UP * 1.15
 	torch.look_at_from_position(tp, W.o + Vector3.UP * 1.45 - W.s * float(W.sp) * 0.15, Vector3.UP)

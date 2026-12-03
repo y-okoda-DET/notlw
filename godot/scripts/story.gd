@@ -39,7 +39,7 @@ var RESTS := [
 	["rail", [0.30, 3.65, 1.20], [0.30, 0.95, 3.69]],    # handrail: newel cap at the foot up to near the top (filled in _ready)
 	["point", [0.30, 3.65, 1.19], 0.09],                 # the newel cap
 	["box", [0.97, 5.60, 0.75], [0.20, 0.55]],           # shoe cabinet top (half sizes x, y)
-	["box", [-0.58, 3.85, 0.20], [0.08, 0.15]],            # the apple box (stage.APPLEBOX, its long side along the wall: APPLEBOX_RZ) (its top at .20: export_dusk applebox; .24 left the camera 4 cm in the air)
+	["box", [-0.56, 3.95, 0.20], [0.08, 0.10]],   # 試作313 #6: the south end is the radio's            # the apple box (stage.APPLEBOX, its long side along the wall: APPLEBOX_RZ) (its top at .20: export_dusk applebox; .24 left the camera 4 cm in the air)
 ]
 static var PLACED := {}        # where she set the small camera (Godot): the 23:00 scene shows it there, still recording
 var items := {}     # key -> {pos (Godot), r, kind, name}
@@ -108,7 +108,7 @@ func _ready():
 				demo_on = true; demo_i = 0; demo_t = 0.0
 				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
 					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
-					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", 3.0], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]]))
+					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", _arg_f("--boardwait=", 3.0)], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]]))
 		if "--hamnow" in OS.get_cmdline_user_args():   # stills only: straight to the hammer at the cellar window
 			get_tree().create_timer(_arg_f("--hamat=", 40.0)).timeout.connect(func():
 				_boards_start(); player.global_position = gp(CELLAR_WIN[0] + 0.95, CELLAR_WIN[1], -1.88); _hammer_start()
@@ -231,7 +231,7 @@ func _items():
 	add.call("fresnel", [-0.10, 2.90, 1.95], 0.22, "look", "照明")
 	add.call("note", [0.72, 0.67, 1.45], 0.13, "look", "扉の貼り紙")
 	add.call("shoes", [0.30, 5.55, -0.12], 0.35, "look", "靴")
-	add.call("fixedcam", [-0.49, 3.85, 0.30], 0.18, "take", "小さいカメラ")
+	add.call("fixedcam", [-0.55, 3.92, 0.30], 0.18, "take", "小さいカメラ")
 	add.call("radio", [RADIO_AT[0], RADIO_AT[1], RADIO_AT[2] + 0.07], 0.16, "look", "ラジオ")
 	if main.SCENE == "house": add.call("guestbook", GB_AT, 0.16, "look", "宿帳")
 	# 2026-11-28（ユーザー試作298 #9「鹿の剥製、ストーブ、映写機、スクリーン、それぞれEで…テキストは任せます」）: the living room's
@@ -633,7 +633,7 @@ func _fixed_cam():
 	# 0.35m 照らす光があった。残すのは、澪が見る後ろの1つだけ。光はその点のまわりだけ（壁に赤い染みを作らない）
 	var rl := fixed_cam.get_node("rec") as OmniLight3D; rl.omni_range = 0.1
 	main.add_child(fixed_cam)
-	fixed_cam.global_position = g([-0.49, 3.85, 0.20 + 0.072])   # the middle of the apple box (at -.72, 3.81 it hung past the edge, 試作61)
+	fixed_cam.global_position = g([-0.55, 3.92, 0.20 + 0.072])   # the middle of the apple box (at -.72, 3.81 it hung past the edge, 試作61)
 	fixed_cam.rotation.y = 0.6
 
 # 停電で目が暗くなっても（main.power_cut の tonemap_exposure 0）、録画の赤い点だけは見えている（ユーザー 2026-11-14）。
@@ -1376,12 +1376,16 @@ func _choose():
 	var then: Array = cur.then[choice_idx]
 	# 試作282（ユーザー「選択肢を選んだとき、字幕に同じ文が二重に表示されるの気持ち悪い」）: when what follows is Mio saying
 	# the very words, the picked row goes too, before her line is typed (the line is the answer; the row was only its offer)
+	# 試作313 #32（ユーザー「選択した台詞と発話する台詞が二行（薄くなった文字、普通の文字）で表示されるの違和感。普通の文字だけに」）:
+	# the picked row always goes; what she said is the one ordinary line. When the answer does not begin with her own line, her
+	# words (the row's) are put in as her line first
 	var said0: Dictionary = then[0] if not then.is_empty() and then[0] is Dictionary else {}
-	if String(said0.get("who", "")) == "澪" and String(said0.get("text", "")).strip_edges() == String(cur.choose[choice_idx]).strip_edges():
-		var prow := (choice_lbs[choice_idx] as Control).get_parent() as Control
-		if prow:
-			var tw2 := prow.create_tween(); tw2.tween_interval(0.45); tw2.tween_property(prow, "modulate:a", 0.0, 0.3)
-			tw2.tween_callback(func(): if prow.get_parent(): prow.get_parent().remove_child(prow); prow.queue_free())
+	var prow := (choice_lbs[choice_idx] as Control).get_parent() as Control if choice_idx < choice_lbs.size() else null
+	if prow:
+		var tw2 := prow.create_tween(); tw2.tween_property(prow, "modulate:a", 0.0, 0.2)
+		tw2.tween_callback(func(): if prow.get_parent(): prow.get_parent().remove_child(prow); prow.queue_free())
+	then = then.duplicate()
+	if String(said0.get("who", "")) != "澪" and _spoken_pick(String(cur.choose[choice_idx])): then.push_front({"who": "澪", "text": String(cur.choose[choice_idx]).strip_edges()})
 	for i in range(then.size() - 1, -1, -1): script_q.push_front(then[i])
 	wait_after = 1.1
 	_note_pick()
@@ -1730,8 +1734,9 @@ var fade_tw: Tween
 var talk_with := ""
 
 # ================================================================ 第2章 20:00: the radio
-const RADIO_AT := [-0.39, 3.88, 0.20]     # on the apple box, beside where the small camera was (Blender; z = the box's top)
-const RADIO_YAW := 27.0                   # turned with the box, a little more toward the hall
+const RADIO_AT := [-0.56, 3.70, 0.20]     # on the apple box's south end, beside where the small camera was (Blender; z = the box's top)
+# 試作313 #6（ラジオが宙に浮いている）: it stood at x -0.39, 2 cm past the box's edge. On the box, its face to the walkway
+const RADIO_YAW := 10.0
 const AM_LO := 531.0                      # the dial (blender/radio.py DIAL): AM, linear in kHz
 const AM_HI := 1602.0
 const NEEDLE_X0 := -0.076
@@ -2185,10 +2190,29 @@ func _gen_items():
 	add.call("g_fuel", gp(x, GEN_Y + 0.17, ZB + 0.56), 0.06, "燃料のつまみ")
 	add.call("g_choke", gp(x, GEN_Y + 0.03, ZB + 0.44), 0.06, "チョーク")
 	add.call("g_sw", gp(x, GEN_Y - 0.1, ZB + 0.56), 0.06, "エンジンのスイッチ")
-	add.call("g_tape", gp(x + 0.015, GEN_Y - 0.12, ZB + 0.52), 0.05, "古いテープ")
 	add.call("g_pull", gp(GEN_P, GEN_Y - 0.42, ZB + 0.42), 0.08, "引き綱")
 	add.call("g_gauge", gp(GEN_P, GEN_Y + 0.1, ZB + 0.66), 0.07, "燃料の目盛り")
 	add.call("g_change", gp(6.18, 3.75, ZB + 1.34), 0.12, "切り替えスイッチ")
+	_gen_marks()
+
+# 試作313 #7（ユーザー「発電機のテープ、読めないので、いっそのことなしにしようか。でも、どこでインタラクトできるのかはある程度
+# 分かるようにもしたい」）: the owner's tapes go. What she can work is what is painted: the fuel tap's yellow lever, the red choke
+# and switch, the pull's orange grip (the colours a generator's controls have; the print gives them its orange)
+func _gen_marks():
+	for mi in main.S.env_node.find_children("tape_gen*", "MeshInstance3D", true, false): (mi as Node3D).visible = false
+	var x := GEN_P - 0.3
+	var mk = func(at: Vector3, size: Vector3, col: Color, along_y := false):
+		var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b
+		var mt := StandardMaterial3D.new(); mt.albedo_color = col; mt.roughness = 0.45
+		mt.emission_enabled = true; mt.emission = col; mt.emission_energy_multiplier = 0.25   # (her phone's light is all there is down here)
+		m.material_override = mt; main.add_child(m); m.global_position = at
+		if along_y: m.rotation.y = PI / 2
+		m.name = "gen_mark"
+	var out := (gp(x - 0.02, 0, 0) - gp(x, 0, 0))   # off the panel's face, toward her
+	mk.call(gp(x, GEN_Y + 0.17, ZB + 0.56) + out, Vector3(0.022, 0.016, 0.07), Color(0.95, 0.75, 0.12))
+	mk.call(gp(x, GEN_Y + 0.03, ZB + 0.44) + out, Vector3(0.024, 0.03, 0.05), Color(0.9, 0.16, 0.07))
+	mk.call(gp(x, GEN_Y - 0.1, ZB + 0.56) + out, Vector3(0.02, 0.035, 0.025), Color(0.9, 0.16, 0.07))
+	mk.call(gp(GEN_P, GEN_Y - 0.42 - 0.02, ZB + 0.42), Vector3(0.10, 0.026, 0.026), Color(0.95, 0.45, 0.1), true)
 
 func _gen_use(key: String):
 	talk_with = ""
@@ -2209,8 +2233,6 @@ func _gen_use(key: String):
 			gen.sw = not gen.sw
 			if not gen.sw and gen.run: gen.run = false; _start(B("発電機.スイッチ.切って止まる")); return
 			_start(B("発電機.スイッチ.入れる" if gen.sw else "発電機.スイッチ.切る"))
-		"g_tape":
-			_start(B("発電機.テープ"))
 		"g_gauge":
 			var k := B("発電機.目盛り")
 			if not talked.has("gauge"):
@@ -2352,7 +2374,7 @@ func _reach(k: String, to: Node3D, fallback: Vector3) -> Node:
 	sk.add_child(rc)
 	return rc
 
-func _front_open_by(k: String, then: Callable, zb := -0.18):
+func _front_open_by(k: String, then: Callable, zb := -0.18, wide := 85.0):
 	if main.door_pivot == null: then.call(0.0); return
 	var rest: float = main.door_pivot.rotation.y
 	_porch_light(rest)
@@ -2368,12 +2390,22 @@ func _front_open_by(k: String, then: Callable, zb := -0.18):
 		# 試作232（ユーザー「扉を開けて出るアニメーションが変」）: she slid back 0.6 m on still feet while the door swung to 80°.
 		# Half a step now (out of the leaf's sweep at 50°), and the door only so far as she needs to go through
 		var back: Vector3 = gp(5.4, 0.88, zb)
+		# 試作313 #18（ユーザー「家出るアニメーションが変。細かく見て、人間がドアを開けて外に出る一連として自然な流れに」）と #27
+		# （「桐生が家を出る場面、扉をすり抜けて出ていっている」）: the half step back slid on still feet, and the door stopped at 52°,
+		# its edge 0.67 m from the jamb where she went through it (a body is 0.45 wide: the leaf went through her shoulder).
+		# Now her feet step back (the walk run backwards for the half step), she lets the knob go as the door passes her, and
+		# swings it on wide open (85°, back against the hall wall's side) as she turns to go through the middle of the opening
+		var ap: AnimationPlayer = main.S[k + "_node"].find_children("*", "AnimationPlayer", true, false)[0] if main.S.has(k + "_node") else null
+		tw.tween_callback(func(): if ap and ap.has_animation("walk/walk"): ap.play("walk/walk", 0.2, -0.75))
 		tw.tween_property(rig, "global_position", Vector3(back.x, rig.global_position.y, back.z), 0.8).set_trans(Tween.TRANS_SINE)
 		tw.parallel().tween_property(main.door_pivot, "rotation:y", rest + deg_to_rad(52.0), 1.0).set_trans(Tween.TRANS_SINE)
 		tw.parallel().tween_property(rc, "w", 0.0, 0.4).set_delay(0.35)
 		tw.tween_callback(func():
+			if ap and ap.has_animation(main.stand_of(k)): ap.play(main.stand_of(k), 0.25)
 			if main.S.has(k + "_col"): (main.S[k + "_col"] as Node3D).global_position = rig.global_position
-			rc.queue_free(); then.call(rest)),
+			rc.queue_free()
+			create_tween().tween_property(main.door_pivot, "rotation:y", rest + deg_to_rad(wide), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			then.call(rest)),
 		atan2(0.0, -1.0))
 # 2026-11-28（ユーザー試作298 #20「扉が閉まっている状態で夏希が外に出ていく」、#28 桐生も）: the door did open, but at night the
 # opening was as dark as the leaf, and she went out into black that read as the shut door. The storm's grey night comes in
@@ -2448,7 +2480,8 @@ func _boards_start():
 	# gone to Taiga and taken hers from him (【板.受け取る】, ＞boards_take)
 	boards_wait = true
 	print("STORY boards windows %d cellar %d" % [wins.size(), cellar_boards.size()])
-	_helpers_to_windows()
+	# 試作313 #8（ユーザー「ラジオの場面、桐生たちがいなくなっている」）: they left for the windows as soon as she looked away, while
+	# Taiga was still down in the cellar. They stay by the radio until he has handed out the boards (_boards_take)
 	talk_with = "taiga"
 	# 試作125 (ユーザー「ここの大河、足が変だから普通に立っているように」): he stood in the 20:00 pose (a step half taken)
 	if main.S.has("taiga_node"): main.set_stand("taiga", "talk/idle", 0.0)
@@ -2475,7 +2508,12 @@ var board_hand: Node = null   # 手の遊び②（boarding.gd）: the window she
 const BOARDS_BY_HAND := true   # false: 前の板打ち（窓に Ｅ ひとつで板が付く）に戻す
 func _boards_take():
 	boards_wait = false
+	_helpers_to_windows()
 	for i in range(wins.size()):
+		# 試作313 #12（ユーザー「三回目、意図しない位置で板打ち作業が始まる。本当はリビングのマドのはずなのに、スクリーンのところに
+		# なってる」）: the living room's west window stands behind the screen (the others board it, 【板.残りはみんなが】)
+		var pc: Vector3 = wins[i].c
+		if pc.x + 4.8 < 0.4 and pc.z + 6.3 > 0.8 and pc.z + 6.3 < 2.0: continue
 		items["w_%d" % i] = {"pos": wins[i].c, "r": 0.45, "kind": "look", "name": "窓"}
 	if main.S.has("taiga_node"):
 		preload("res://scripts/sound.gd").one(self, "tripod_bump", -14.0, main._rig_of("taiga").global_position + Vector3.UP)
@@ -2700,6 +2738,17 @@ func _ham_hand():
 	# at the blow: the head's face on the nail, the handle down from it to her fist, her forearm down and back toward her
 	var hand_at := Vector3(0, -0.24, 0.035)        # in the pivot's frame below (x along the wall, y up, z out of it)
 	var fore := Vector3(0.0, -0.55, 0.83).normalized()
+	# 試作313 #9（ユーザー「板打ち…腕の表示どうにかならないかな？もっと良くしたい。他のゲームの腕を使うシーン研究して」、310 #11 に
+	# 続いて2度目）: the forearm ran straight back from the nail to her eye, foreshortened into a pale blot at the bottom of the
+	# picture, and the partner's phone, a metre off, burnt it white. Firewatch, What Remains of Edith Finch and Alien:
+	# Isolation all bring the working arm in from the lower corner on the hand's own side, the forearm across the picture so
+	# its length reads, the elbow out of frame; it is lit by the room, not by a lamp at arm's length. So: the elbow out to her
+	# right (the camera's right along the wall), the forearm across and down to it, and the arm and hammer out of the
+	# partner's torch (its cull mask): the lightning and the room still light them
+	var camn := get_viewport().get_camera_3d()
+	if camn:
+		var sgn := 1.0 if camn.global_basis.x.dot(ham_side) >= 0.0 else -1.0
+		fore = Vector3(0.62 * sgn, -0.42, 0.66).normalized()
 	var elbow := hand_at + fore * 0.27
 	ham.set_meta("elbow", elbow)
 	var grip := Node3D.new(); ham.add_child(grip)
@@ -2757,7 +2806,10 @@ func _ham_hand():
 	ham.set_meta("face", Vector3(0.0, hy, -0.0368))
 	grip.position = -elbow - Vector3(0.0, hy, -0.0368)
 	ham.set_meta("grip", grip)
+	for mi in ham.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers = 1 | ARM_LAYER
 	_ham_pose()
+
+const ARM_LAYER := 1 << 19    # the hammer and her arm: lights at arm's length leave this layer out (boarding.gd torch)
 
 func _ham_fit_fist(arm: Node3D, grip: Node3D, at: Vector3):
 	var sk: Skeleton3D = arm.find_children("*", "Skeleton3D", true, false)[0]
@@ -2948,7 +3000,9 @@ func _boards_show_rest():
 	taiga_moving = true
 	main.carry_boards("taiga", false)   # he sets them down by the stair and takes his phone out again
 	var dn = main.get_node_or_null("Doors")
-	if dn: dn.open_key("door_kitchen"); dn.open_key("door_back")
+	# 試作313 #14（ユーザー「ここの扉、この時点では閉じている状態にする」）: the kitchen door he opens as he goes through and it
+	# shuts behind him (doors.gd _npc_doors); only the back door stays open, where he waits outside
+	if dn: dn.open_key("door_back")
 	var from: Array = ([4.75, 6.05, 0.0] if not taiga_aside else TAIGA_DOORWAY) if taiga_at == "door" else [8.5, 6.35, ZB]
 	# 試作310 の感想 #18（ユーザー「大河、家と階段の間（本来であれば通れない場所）を通っている」）: he went down the stair and
 	# back under it, between it and the house. He stops on the stair now, crouched on a tread over the window
@@ -2972,7 +3026,10 @@ func _boards_show_rest():
 		items["taiga"] = {"pos": rg.global_position + Vector3.UP * 0.85, "r": 0.38, "kind": "talk", "name": "大河"}   # crouched: his head is about 0.9 up
 		_aim_taiga_light(true), atan2(w.x, w.z))
 
-const TAIGA_OUT := [10.7, 7.25, -0.95]   # 試作310 #18: on the stair's sixth tread, crouched at its house side, his phone over the edge onto the window. Before: 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
+# 試作313 #16（ユーザー「大河が家にめり込んでいる」、310 #17 #18 に続いて3度目）: at x 10.7 crouched toward the window his
+# side went through the stair's house-side stringer (x 10.41, house4_ext back porch: the stair's middle is 10.88, its
+# treads ±.45). In the tread's middle his knees stop 30 cm short of it; the phone's light still goes to the window
+const TAIGA_OUT := [10.88, 7.25, -0.95]   # 試作310 #18: on the stair's sixth tread, crouched at its house side, his phone over the edge onto the window. Before: 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
 var taiga_aim: SpotLight3D
 func _aim_taiga_light(on: bool):
 	# his torch points ahead along the floor; here he holds it down over the rail onto the window: a light of the same
@@ -3005,7 +3062,7 @@ func _demo_house():
 		["use", "g_pull"], ["until_free"], ["use", "g_pull"], ["until_free"],     # the cord first: nothing (大河: スイッチ、入ってる？)
 		["use", "g_fuel"], ["until_free"], ["use", "g_sw"], ["until_free"],
 		["use", "g_pull"], ["until_free"],                                       # it coughs once
-		["use", "g_tape"], ["until_free"], ["use", "g_choke"], ["until_free"],
+		["use", "g_pull"], ["until_free"], ["use", "g_choke"], ["until_free"],     # it coughs again (大河: チョークだ。赤いの)
 		["use", "g_pull"], ["until_free"], ["use", "g_choke"], ["until_free"],   # it runs; the choke back
 		["use", "g_gauge"], ["until_free"],
 		["gop", 8.1, 4.6], ["gop", 6.85, 3.75], ["use", "g_change"], ["until_free"], ["until", "hs", 3, 5.0],
@@ -3148,3 +3205,12 @@ func _near_bodies(p: Vector3) -> String:
 			var n3 := c as Node3D
 			out.append("%s/%s at %.2f,%.2f" % [n3.get_parent().name, n3.name, n3.global_position.x + 4.8, n3.global_position.z + 6.3])
 	return ", ".join(out)
+
+
+# 試作313 #32: an answer that is a thing she does (（黙る）, そのままにする, 閉じて、棚に戻す, a number) is not said aloud
+static func _spoken_pick(w: String) -> bool:
+	w = w.strip_edges()
+	if w == "" or w.begins_with("（") or w.is_valid_int(): return false
+	for e in ["にする", "に戻す", "棚に戻す"]:
+		if w.ends_with(e): return false
+	return true

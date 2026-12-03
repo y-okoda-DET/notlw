@@ -39,7 +39,7 @@ for f in ['ch2_20.txt', 'ch2_21.txt', 'ch2_23.txt', 'ch3.txt', 'ch4.txt', 'ch5.t
                 print(f'× 引用 {f}【{block}】桐生以外の行に引用：{x.strip()}'); bad += 1
             else:
                 quote[block] = quote.get(block, 0) + 1
-        if '『' not in x or block.startswith('発電機.テープ'): continue
+        if '『' not in x or False: continue
         sp = re.sub(r'^[\d.]+\s*', '', x.strip())
         who = re.split('[：:]', sp)[0] if re.search('[：:]', sp) else ''
         if not who.startswith('桐生'):

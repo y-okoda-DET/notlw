@@ -1267,7 +1267,7 @@ func _process(dt):
 # same unused frame). Returns the clock, or -1 when done.
 func _minicam_dbg():
 	# where story.gd sets the little camera down at the start (on the shoe cupboard); the old one (boxes) 13 cm to its right (both on the apple box)
-	var at := b2g([-0.49, 3.85, 0.272])
+	var at := b2g([-0.55, 3.92, 0.272])
 	var ps: PackedScene = load("res://props/minicam.glb")
 	if ps:
 		var m3: Node3D = ps.instantiate(); add_child(m3); m3.global_position = at + Vector3(0, 0.025, 0); m3.rotation.y = 0.6
@@ -1566,6 +1566,8 @@ func _t20_people():
 		var sk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
 		for ap in inst.find_children("*", "AnimationPlayer", true, false): ap.stop()
 		_talk_anims(k, inst)
+		if k == "makoto" and not sk.has_node("damp"):   # 試作313 #17・#21（ユーザー「真琴のモーション量1/5に」）: scripts/damp.gd
+			var dm: SkeletonModifier3D = load("res://scripts/damp.gd").new(); dm.name = "damp"; dm.set("main", self); sk.add_child(dm)
 		for ap in inst.find_children("*", "AnimationPlayer", true, false):
 			ap.stop(); sk.reset_bone_poses()
 			var lib := AnimationLibrary.new(); lib.add_animation("loop", an); lib_set(ap, "t20", lib); ap.play("t20/loop")
@@ -1593,6 +1595,14 @@ func _t20_people():
 				if String(mi2.name).ends_with("_scr"): scr = mi2
 				else: body = mi2
 			if body == null: continue
+			# 試作313 #10（ユーザー「スマホの画面に意図しない黒い影」）: the screen took the shadows of the fingers and of the boards
+			# under the window's lights (the partner's torch, the lightning). It gives light, it does not take it: unshaded
+			if scr:
+				var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				var om := scr.get_active_material(0) as StandardMaterial3D
+				sm.albedo_color = Color(0.78, 0.84, 0.92) if om == null else (om.emission if om.emission_enabled else om.albedo_color).lerp(Color(0.78, 0.84, 0.92), 0.3)
+				if om and om.albedo_texture: sm.albedo_texture = om.albedo_texture
+				scr.material_override = sm; scr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var bb: AABB = body.get_aabb(); var c: Vector3 = bb.get_center()
 			var ax := 1
 			if bb.size.x < bb.size.y and bb.size.x < bb.size.z: ax = 0
