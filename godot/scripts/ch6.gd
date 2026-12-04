@@ -2070,6 +2070,9 @@ func _phone_press():
 			_after(0.6, func():
 				_blanket_fold(1.0, 1.2)
 				_after(1.4, func():
+					# 試作313 #29（ユーザー「毛布のかけなおし、元と違ったかけ方になってる」）: back exactly as it lay (its own frame, scale 1),
+					# not whatever the tween and the folds left
+					if blanket: blanket.global_transform = bl_frame
 					_hand_away(hand_l, 0.7); _hand_away(hand_r, 0.7)
 					_go(KN, STAND_EYE6, _nat_chest() + Vector3(0, 0.4, 0), 1.3)
 					_after(1.4, func():
