@@ -68,6 +68,9 @@ func setup(m):
 			if key == "door_cellar":
 				doors[mi].open = _hall_side(mi, doors[mi])   # (rest - the plans' way still left it over the stair: 試作121)
 				if main.TIME == "dusk": doors[mi].is_open = false
+			# 試作313 #14（ユーザー「ここの扉、この時点では閉じている状態にする」、20時の廊下から）: the plans left the pantry open at
+			# 20時; no one has been in it yet. Shut (it opens to E as any door)
+			if key == "door_pantry" and main.TIME == "t20": doors[mi].is_open = false
 			piv.rotation.y = doors[mi].open if doors[mi].is_open else rest
 	# a shut door opens to the side where the swept leaf meets the least (walls, furniture): the plans give no side
 	await get_tree().physics_frame

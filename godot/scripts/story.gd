@@ -2809,6 +2809,14 @@ func _ham_hand():
 	for mi in ham.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).layers = 1 | ARM_LAYER
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # no blot of her own arm over the nail
+	# 試作313 #9 の後の画：夜は相手のスマホの光しかなく、腕とかなづちは板の手前で裏から照らされて黒い塊になった。部屋の
+	# 照り返しの代わりに、目の少し上から腕の層（ARM_LAYER）だけを照らす弱い光（影なし）。形と袖の色が読める程度
+	if camn:
+		var fill := OmniLight3D.new(); fill.name = "arm_fill"
+		fill.light_cull_mask = ARM_LAYER; fill.shadow_enabled = false
+		fill.light_color = Color(0.86, 0.88, 0.95); fill.light_energy = 0.55; fill.omni_range = 2.2; fill.omni_attenuation = 1.2
+		ham.add_child(fill); fill.top_level = true   # (stays by her eye while the hammer swings)
+		fill.global_position = camn.global_position + camn.global_basis.y * 0.25 - camn.global_basis.x * 0.2
 	_ham_pose()
 
 const ARM_LAYER := 1 << 19    # the hammer and her arm: lights at arm's length leave this layer out (boarding.gd torch)
