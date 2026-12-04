@@ -3004,7 +3004,10 @@ func _boards_show_rest():
 	var dn = main.get_node_or_null("Doors")
 	# 試作313 #14（ユーザー「ここの扉、この時点では閉じている状態にする」）: the kitchen door he opens as he goes through and it
 	# shuts behind him (doors.gd _npc_doors); only the back door stays open, where he waits outside
-	if dn: dn.open_key("door_back")
+	if dn:
+		dn.open_key("door_back")
+		# 試作313 #14 の後の画：開いていたのは地下への扉（大河が板と発電機で通った）。上がってきたら閉めて出る
+		dn.close_key("door_cellar")
 	var from: Array = ([4.75, 6.05, 0.0] if not taiga_aside else TAIGA_DOORWAY) if taiga_at == "door" else [8.5, 6.35, ZB]
 	# 試作310 の感想 #18（ユーザー「大河、家と階段の間（本来であれば通れない場所）を通っている」）: he went down the stair and
 	# back under it, between it and the house. He stops on the stair now, crouched on a tread over the window
@@ -3031,7 +3034,7 @@ func _boards_show_rest():
 # 試作313 #16（ユーザー「大河が家にめり込んでいる」、310 #17 #18 に続いて3度目）: at x 10.7 crouched toward the window his
 # side went through the stair's house-side stringer (x 10.41, house4_ext back porch: the stair's middle is 10.88, its
 # treads ±.45). In the tread's middle his knees stop 30 cm short of it; the phone's light still goes to the window
-const TAIGA_OUT := [11.08, 7.25, -0.95]   # 試作313 #16 の後の画：10.88 ではしゃがんだ膝が家の側の桁に掛かった。20 cm 外へ。試作310 #18: on the stair's sixth tread, crouched at its house side, his phone over the edge onto the window. Before: 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
+const TAIGA_OUT := [11.25, 7.25, -0.95]   # 試作313 #16 の後の画：10.88 ではしゃがんだ膝が家の側の桁に掛かった。20 cm 外へ。試作310 #18: on the stair's sixth tread, crouched at its house side, his phone over the edge onto the window. Before: 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
 var taiga_aim: SpotLight3D
 func _aim_taiga_light(on: bool):
 	# his torch points ahead along the floor; here he holds it down over the rail onto the window: a light of the same

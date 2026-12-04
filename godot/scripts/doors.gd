@@ -234,6 +234,12 @@ func open_key(key: String):
 		var s: Dictionary = doors[d]
 		if s.key == key and not s.is_open and s.locked == "": toggle(d)
 
+# 試作313 #14: someone shuts a door behind them (Taiga up from the cellar, before he goes out by the back door)
+func close_key(key: String):
+	for d in doors:
+		var s: Dictionary = doors[d]
+		if s.key == key and s.is_open: toggle(d)
+
 # 2026-11-17（第4章は勝手口から）: the story opens a door whatever it says to the player (the back door is "locked" for her
 # once the boards are up: at 3:30 someone comes in by it). secs: how long it takes to swing
 func open_force(key: String, secs := SWING):
