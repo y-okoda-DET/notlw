@@ -3019,7 +3019,12 @@ func _boards_show_rest():
 	var from: Array = ([4.75, 6.05, 0.0] if not taiga_aside else TAIGA_DOORWAY) if taiga_at == "door" else [8.5, 6.35, ZB]
 	# 試作310 の感想 #18（ユーザー「大河、家と階段の間（本来であれば通れない場所）を通っている」）: he went down the stair and
 	# back under it, between it and the house. He stops on the stair now, crouched on a tread over the window
-	var out := [[5.6, 6.4, 0.0], [6.6, 6.4, 0.0], [7.6, 5.4, 0.0], [9.5, 4.9, 0.0], [10.55, 4.9, 0.0], [10.88, 5.8, 0.0], TAIGA_OUT]
+	# 試作313 #16（2度目、ユーザー 12-04「大河がまだめりこんでいるように見える」）: crouched on a tread, his side went into the
+	# tread above him (the stair rises 17 cm every 26 cm) wherever on it he was. Down the stair to the slope and round its
+	# open east side: he crouches on the ground beside it and lights the window under it (the stair's underside is a metre
+	# over his head there)
+	var out := [[5.6, 6.4, 0.0], [6.6, 6.4, 0.0], [7.6, 5.4, 0.0], [9.5, 4.9, 0.0], [10.55, 4.9, 0.0], [10.88, 5.8, 0.0],
+		[10.88, 8.95, -1.94], [11.75, 8.95, -2.06], TAIGA_OUT]
 	var path := [from] + out
 	if taiga_at == "door" and taiga_aside: path = [TAIGA_DOORWAY, [4.75, 6.3, 0.0]] + out   # (out of the doorway first, the wall is east of it)
 	if taiga_at == "gen": path = TAIGA_PATH.slice(0, -1); path.reverse(); path += out
@@ -3042,7 +3047,7 @@ func _boards_show_rest():
 # 試作313 #16（ユーザー「大河が家にめり込んでいる」、310 #17 #18 に続いて3度目）: at x 10.7 crouched toward the window his
 # side went through the stair's house-side stringer (x 10.41, house4_ext back porch: the stair's middle is 10.88, its
 # treads ±.45). In the tread's middle his knees stop 30 cm short of it; the phone's light still goes to the window
-const TAIGA_OUT := [11.25, 7.25, -0.95]   # 試作313 #16 の後の画：10.88 ではしゃがんだ膝が家の側の桁に掛かった。20 cm 外へ。試作310 #18: on the stair's sixth tread, crouched at its house side, his phone over the edge onto the window. Before: 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
+const TAIGA_OUT := [11.75, 6.7, -2.07]   # 試作313 #16 の後の画：10.88 ではしゃがんだ膝が家の側の桁に掛かった。20 cm 外へ。試作310 #18: on the stair's sixth tread, crouched at its house side, his phone over the edge onto the window. Before: 2026-11-15（ユーザー「めりこまない」）: crouched at 10.22 his knees and head went into the foundation; down the porch stair and back along the wall: the cellar window is under the stair, lit only from beside it (from the porch the stair hid it)
 var taiga_aim: SpotLight3D
 func _aim_taiga_light(on: bool):
 	# his torch points ahead along the floor; here he holds it down over the rail onto the window: a light of the same
