@@ -1203,9 +1203,9 @@ func _seam_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
 		var bc := wab.get_center()
 		if Vector2(bc.x - c.x, bc.z - c.z).length() > 0.9 or absf(bc.y - c.y) > 0.9: continue
 		var la: AABB = m.get_aabb(); var sz := la.size
-		var ax_l := 0 if sz.x >= sz.y and sz.x >= sz.z else (1 if sz.y >= sz.z else 2)
-		var ax_t := 0 if sz.x <= sz.y and sz.x <= sz.z else (1 if sz.y <= sz.z else 2)
-		var ax_h := 3 - ax_l - ax_t
+		# (sorted, so that two equal sides never give the same axis twice: a board's box can tie, and 3 - 0 - 0 was no axis)
+		var ord := [0, 1, 2]; ord.sort_custom(func(i, j): return sz[i] > sz[j])
+		var ax_l: int = ord[0]; var ax_h: int = ord[1]
 		var lc := la.get_center()
 		var hv := Vector3.ZERO; hv[ax_h] = sz[ax_h] * 0.5
 		var lv := Vector3.ZERO; lv[ax_l] = sz[ax_l] * 0.5
