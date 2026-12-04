@@ -994,10 +994,20 @@ def make_tripo(key, label=None):
         ts = min(1, max(0, (zc + .005 - z) / .03)); ts = ts * ts * (3 - 2 * ts)   # spine below the collar top
         tn = (1 - th) * (1 - ts)
         return th, tn, (1 - th) * ts
+    # 試作313 #19（ユーザー「耳が歪んでる？」、大河 23時）: the ears' lobes and the jaw's corners sit at the head bone's height, in the
+    # neck's ramp, and stretched with the neck when the head turned. What lies outside the neck's column (further from its
+    # line than the neck's own radius) and above the collar is the head's alone
+    nk = bone_head(rig, 'neck_01'); hd = bone_head(rig, 'head')
+    def col_r(co):   # the distance from the neck's line (neck_01's head to the head's), level
+        a = Vector((nk.x, nk.y)); b = Vector((hd.x, hd.y)); t = min(1, max(0, (co.z - nk.z) / max(hd.z - nk.z, .01)))
+        return (Vector((co.x, co.y)) - a.lerp(b, t)).length
     for ob in [o for o in (hair, face) if o is not None]:
         gh = ob.vertex_groups.new(name='head'); gn = ob.vertex_groups.new(name='neck_01'); gs = ob.vertex_groups.new(name='spine_03')
         for v in ob.data.vertices:
             th, tn, tsp = neck_w(v.co.z)
+            if v.co.z > zc + .02 and th < 1:
+                k = min(1, max(0, (col_r(v.co) - .068) / .02))   # the neck is about 6 cm round: 7 to 9 cm out goes over to the head
+                if k > 0: th, tn, tsp = th + (1 - th) * k, tn * (1 - k), tsp * (1 - k)
             if th > 0: gh.add([v.index], th, 'REPLACE')
             if tn > 0: gn.add([v.index], tn, 'REPLACE')
             if tsp > 0: gs.add([v.index], tsp, 'REPLACE')

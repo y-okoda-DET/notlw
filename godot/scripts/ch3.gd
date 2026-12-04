@@ -651,6 +651,8 @@ func _do(what: String):
 			for c in lines_box.get_children(): (c as Control).modulate.a = 1.0
 			foot_was = main.foot.text if main.foot else ""
 			_foot("マウス 見る　Ｅ 言う")
+		"cellar_knock":
+			_cellar_knock()
 		"cellar_knob":
 			_cellar_jolt()
 		"kiryu_grab":
@@ -790,6 +792,13 @@ func _pulse_on():
 	var trig: Node3D = main._rig_of("taiga")
 	var mid: Vector3 = trig.global_position.lerp(mk.global_position, 0.45) + Vector3.UP * 1.05
 	var hold = _reach("taiga", null, mid); hold.side = best.substr(5, 1)
+	# 試作313 #20（ユーザー「大河の腕があらぬ方向に曲がってる」）: the elbow's pole was reach.gd's world one (down and toward world -z):
+	# for him, facing her, -z lay to his front or side and the elbow bent out and up. His own: down, behind him and out to that side
+	var fwd: Vector3 = mk.global_position - trig.global_position; fwd.y = 0.0; fwd = fwd.normalized()
+	var sh_i := tsk.find_bone("upperarm_" + String(hold.side))
+	var out: Vector3 = (tsk.global_transform * tsk.get_bone_global_pose(sh_i).origin - trig.global_position) if sh_i >= 0 else Vector3.ZERO
+	out.y = 0.0; out = (out - fwd * out.dot(fwd)).normalized()
+	hold.pole = (Vector3.DOWN - fwd * 0.55 + out * 0.45).normalized()
 	create_tween().tween_property(hold, "w", 1.0, 0.5).set_trans(Tween.TRANS_SINE)
 	var ba := BoneAttachment3D.new(); ba.bone_name = best; tsk.add_child(ba)
 	var under := Node3D.new(); ba.add_child(under); under.position = Vector3(0, -0.02, 0)
@@ -801,6 +810,12 @@ func _pulse_on():
 	for pr in [["l", under, back * 0.13 - Vector3.UP * 0.05], ["r", fingers, back * 0.11 + Vector3.UP * 0.035]]:
 		var rc = _reach("makoto", pr[1], mk.global_position + Vector3.UP)
 		rc.side = pr[0]; rc.offset = pr[2]
+		# 試作313 #20: her elbows, too, down and out to their own sides (not reach.gd's world -z)
+		var msk: Skeleton3D = (main.S.makoto_node as Node).find_children("*", "Skeleton3D", true, false)[0]
+		var mi_ := msk.find_bone("upperarm_" + String(pr[0]))
+		var mo: Vector3 = (msk.global_transform * msk.get_bone_global_pose(mi_).origin - mk.global_position) if mi_ >= 0 else Vector3.ZERO
+		mo.y = 0.0; mo = (mo + back * mo.dot(back) * -1.0).normalized()
+		rc.pole = (Vector3.DOWN + back * 0.3 + mo * 0.5).normalized()
 		pulse_rc.append(rc)
 		create_tween().tween_property(rc, "w", 1.0, 0.6).set_trans(Tween.TRANS_SINE)
 
@@ -1047,6 +1062,7 @@ func _trace_start(gq: Dictionary):
 	if gq.key != "g5":
 		if "--tapeold" in OS.get_cmdline_user_args(): _multi_start(gq, mi, along_x)
 		else: _seam_start(gq, mi, along_x)
+	elif not "--tapeold" in OS.get_cmdline_user_args(): _seam_start_door(gq, mi)
 	player.look_enabled = false; player.move_enabled = false
 	Sound.one(self, "ch3_tape", -10.0, gq.at)
 	# the close shot: a set camera a little off the gap's face, slightly from above and from the side the strip starts on
@@ -1055,7 +1071,7 @@ func _trace_start(gq: Dictionary):
 	n3 = n3.normalized()
 	var mid: Vector3 = mi.global_position if not trace.has("seam") else (trace.s0 as Vector3).lerp(trace.s1 as Vector3, 0.5)
 	var side := n3.cross(Vector3.UP).normalized()
-	var dist := 1.25 if gq.key == "g5" else (0.62 if not trace.has("seam") else maxf(0.62, float(trace.seam_len) * 0.95))
+	var dist := (2.0 if trace.has("seam") else 1.25) if gq.key == "g5" else (0.62 if not trace.has("seam") else maxf(0.62, float(trace.seam_len) * 0.95))
 	var cc := Camera3D.new(); cc.fov = 50.0; cc.near = 0.02
 	add_child(cc)
 	var eye: Vector3 = mid + n3 * dist + Vector3.UP * (0.0 if gq.key == "g5" else 0.16) - side * dist * 0.25
@@ -1064,7 +1080,7 @@ func _trace_start(gq: Dictionary):
 	cc.look_at_from_position(eye, mid, Vector3.UP)
 	cc.make_current()
 	trace["cc"] = cc
-	note_lb.text = T("［Ｅ（押したまま）　貼る］") if gq.key == "g5" else T("［マウス　ロールを引く　　Ｅ（押したまま）　貼る、離して　切る］") if trace.has("seam") else T("［マウス　ずらす　　Ｅ（押したまま）　引き出す、離して　切る］")
+	note_lb.text = T("［Ｅ（押したまま）　貼る］") if gq.key == "g5" and not trace.has("seam") else T("［マウス　ロールを引く　　Ｅ（押したまま）　貼る、離して　切る］") if trace.has("seam") else T("［マウス　ずらす　　Ｅ（押したまま）　引き出す、離して　切る］")
 
 # holding E (or the left button) lays the strip at an even pace; the gap's wind thins as it goes
 func _trace_tick(dt: float):
@@ -1174,16 +1190,60 @@ func _seam_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
 		else: lo = minf(lo, minf(a0, a1)); hi = maxf(hi, maxf(a0, a1))
 	if not found or hi - lo < 0.3: lo = -0.3; hi = 0.3
 	lo += 0.02; hi -= 0.02
-	# the slit itself: between two boards one above the other, the one nearest the wind's place (what the eye sees as the gap)
-	abs_.sort_custom(func(p, q): return (p as AABB).get_center().y < (q as AABB).get_center().y)
+	# 試作313 #22（ユーザー「テープがぶつ切りになっているのには違和感がある。実際に隙間がある場所に張りたい」）: the slit came
+	# from the boards' boxes in the world, and a board nailed a little crooked has a box taller than itself: the boxes
+	# overlapped, no slit was found, and the tape ran across the middle of a board at the wind's height. Now each board's
+	# own top and bottom edge (its mesh frame), the slit the pair of edges nearest the wind's place, and the seam runs
+	# from where the two boards begin to overlap to where they stop, at the slit's own slant
+	var edges := []   # [top_y_at(a), bottom_y_at(a), a0, a1] per board, as lines in the seam's axis
+	for b in main.S.env_node.find_children("board_*", "MeshInstance3D", true, false):
+		var m := b as MeshInstance3D
+		if String(m.name).begins_with("board_cellar") or not m.is_visible_in_tree(): continue
+		var wab: AABB = m.global_transform * m.get_aabb()
+		var bc := wab.get_center()
+		if Vector2(bc.x - c.x, bc.z - c.z).length() > 0.9 or absf(bc.y - c.y) > 0.9: continue
+		var la: AABB = m.get_aabb(); var sz := la.size
+		# (sorted, so that two equal sides never give the same axis twice: a board's box can tie, and 3 - 0 - 0 was no axis)
+		var ord := [0, 1, 2]; ord.sort_custom(func(i, j): return sz[i] > sz[j])
+		var ax_l: int = ord[0]; var ax_h: int = ord[1]
+		var lc := la.get_center()
+		var hv := Vector3.ZERO; hv[ax_h] = sz[ax_h] * 0.5
+		var lv := Vector3.ZERO; lv[ax_l] = sz[ax_l] * 0.5
+		var T := m.global_transform
+		var ends := []
+		for sg in [1.0, -1.0]:   # the top edge's two ends, then the bottom's
+			var e0: Vector3 = T * (lc + hv * sg - lv); var e1: Vector3 = T * (lc + hv * sg + lv)
+			ends.append([e0, e1] if (e1 - e0).dot(axis) >= 0.0 else [e1, e0])
+		var hi_e: Array = ends[0] if (ends[0][0] as Vector3).y + (ends[0][1] as Vector3).y > (ends[1][0] as Vector3).y + (ends[1][1] as Vector3).y else ends[1]
+		var lo_e: Array = ends[1] if hi_e == ends[0] else ends[0]
+		edges.append({"top": hi_e, "bot": lo_e, "a0": ((hi_e[0] as Vector3) - c).dot(axis), "a1": ((hi_e[1] as Vector3) - c).dot(axis), "cy": bc.y})
+	edges.sort_custom(func(p, q): return float(p.cy) < float(q.cy))
+	var y_at := func(e: Array, a: float) -> float:
+		var p0: Vector3 = e[0]; var p1: Vector3 = e[1]
+		var a0: float = (p0 - c).dot(axis); var a1: float = (p1 - c).dot(axis)
+		return lerpf(p0.y, p1.y, clampf((a - a0) / maxf(a1 - a0, 0.001), 0.0, 1.0))
 	var best := 99.0; var cy0 := c.y
-	for i in abs_.size() - 1:
-		var y0: float = (abs_[i] as AABB).end.y; var y1: float = (abs_[i + 1] as AABB).position.y
-		if y1 - y0 < 0.003 or y1 - y0 > 0.12: continue
-		var ym := (y0 + y1) * 0.5
-		if absf(ym - cy0) < best and absf(ym - cy0) < 0.5: best = absf(ym - cy0); c.y = ym
+	var slit := []   # [a_lo, a_hi, y at a_lo, y at a_hi]
+	for i in edges.size() - 1:
+		var lw: Dictionary = edges[i]; var up: Dictionary = edges[i + 1]
+		var a_lo := maxf(minf(float(lw.a0), float(lw.a1)), minf(float(up.a0), float(up.a1))) + 0.02
+		var a_hi := minf(maxf(float(lw.a0), float(lw.a1)), maxf(float(up.a0), float(up.a1))) - 0.02
+		if a_hi - a_lo < 0.25: continue
+		var am := (a_lo + a_hi) * 0.5
+		var gap: float = y_at.call(up.bot, am) - y_at.call(lw.top, am)
+		if gap < 0.002 or gap > 0.12: continue
+		var ym: float = (y_at.call(up.bot, am) + y_at.call(lw.top, am)) * 0.5
+		if absf(ym - cy0) < best and absf(ym - cy0) < 0.5:
+			best = absf(ym - cy0)
+			slit = [a_lo, a_hi, (y_at.call(up.bot, a_lo) + y_at.call(lw.top, a_lo)) * 0.5, (y_at.call(up.bot, a_hi) + y_at.call(lw.top, a_hi)) * 0.5]
+	if not slit.is_empty():
+		lo = slit[0]; hi = slit[1]; c.y = (float(slit[2]) + float(slit[3])) * 0.5
 	var off := nn * ((face + 0.004) if face > -50.0 else 0.012)
 	trace["seam"] = true; trace["s0"] = c + off + axis * lo; trace["s1"] = c + off + axis * hi
+	if not slit.is_empty():   # (the slit's slant)
+		trace.s0 = Vector3((trace.s0 as Vector3).x, float(slit[2]), (trace.s0 as Vector3).z)
+		trace.s1 = Vector3((trace.s1 as Vector3).x, float(slit[3]), (trace.s1 as Vector3).z)
+	gq.player.global_position = (trace.s0 as Vector3).lerp(trace.s1 as Vector3, 0.5)
 	trace["seam_len"] = hi - lo; trace["at"] = 0.0; trace["strips"] = []; trace["cur"] = null
 	var nb := maxi(8, int(round((hi - lo) / SEAM_BIN)))
 	var bins := []; bins.resize(nb); bins.fill(0)
@@ -1194,7 +1254,25 @@ func _seam_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
 	roll.basis = Basis(Vector3.RIGHT, PI * 0.5) if along_x else Basis(Vector3.FORWARD, PI * 0.5)
 	trace["roll"] = roll
 	# the wind's sound sits at the open part's middle (where the flame leans)
-	print("STORY seam %s len=%.2f y=%.2f slit=%.2f boards=%d" % [gq.key, hi - lo, c.y, best, abs_.size()])
+	print("STORY seam %s len=%.2f y=%.2f slit=%.2f boards=%d" % [gq.key, hi - lo, c.y, best, edges.size()])
+
+# 試作313 #24（ユーザー「扉だけテープ張りの操作感が変わってない」）: the back door's edge was still 283's hold-Ｅ bar. The same
+# hand as the windows now: the seam on the latch side, from the sill up to the head (plan y 5.335, the leaf's inside face 9.975),
+# the mouse up and down runs the roll, held Ｅ presses, too fast creases, off the line misses
+func _seam_start_door(gq: Dictionary, mi: MeshInstance3D):
+	mi.visible = false
+	var s0 := gp(9.972, 5.335, 0.06); var s1 := gp(9.972, 5.335, 1.88)
+	trace["seam"] = true; trace["s0"] = s0; trace["s1"] = s1
+	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
+	trace["sd"] = nn.cross((s1 - s0).normalized()).normalized()
+	trace["seam_len"] = s0.distance_to(s1); trace["at"] = 0.0; trace["strips"] = []; trace["cur"] = null
+	var nb := maxi(8, int(round(float(trace.seam_len) / SEAM_BIN)))
+	var bins := []; bins.resize(nb); bins.fill(0)
+	trace["bins"] = bins; trace["off"] = 0.0; trace["mv"] = Vector2.ZERO; trace["drift"] = 0.0; trace["last_bin"] = -1
+	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
+	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.16, 0.16, 0.17); rmat.roughness = 0.5; roll.material_override = rmat
+	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); roll.basis = Basis(Vector3.RIGHT, PI * 0.5)
+	trace["roll"] = roll
 
 # 試作311（#22、ユーザー 2026-12-02 11時41分「浮きの演出は入れなくていいかな。他全てオッケー」）: the tape is a hand's work now.
 # The mouse pulls the roll along the gap; Ｅ (or the left button) held presses the tape off it onto the seam, letting go cuts it.
@@ -1214,8 +1292,12 @@ func _seam_tick(dt: float, held: bool):
 	var bins: Array = trace.bins
 	var nb := bins.size()
 	var cc: Camera3D = trace.cc if trace.has("cc") else null
-	var sgn := 1.0
-	if cc: sgn = 1.0 if cc.global_basis.x.dot(dir) >= 0.0 else -1.0
+	var sd: Vector3 = trace.get("sd", Vector3.UP)   # off the line: up for a window's slit, sideways for the door's seam
+	# the mouse moves the roll the way the seam runs on the screen (left-right for a window, up-down for the door: 試作313 #24)
+	var ax := Vector2(1.0, 0.0); var sx := Vector2(0.0, 1.0)
+	if cc:
+		ax = Vector2(cc.global_basis.x.dot(dir), cc.global_basis.y.dot(dir)).normalized()
+		sx = Vector2(cc.global_basis.x.dot(sd), cc.global_basis.y.dot(sd)).normalized()
 	var mv: Vector2 = trace.mv; trace.mv = Vector2.ZERO
 	var at0: float = trace.at
 	if bool(trace.hold):   # the run: an even hand along the line
@@ -1226,16 +1308,27 @@ func _seam_tick(dt: float, held: bool):
 			if u > 0.25 and u < 0.4: trace.at = minf(L, float(trace.at) + dt * 0.6)
 			trace.off = 0.03 if (u > 0.55 and u < 0.7) else 0.0
 	else:
-		trace.at = clampf(float(trace.at) + sgn * mv.x * SEAM_MOUSE, 0.0, L)
+		trace.at = clampf(float(trace.at) + (mv.x * ax.x - mv.y * ax.y) * SEAM_MOUSE, 0.0, L)
 		# the hand drifts off the line a little on its own (a slow wander), and the mouse brings it back
 		trace.drift = float(trace.drift) + dt
 		var wander := 0.004 * sin(float(trace.drift) * 1.3) + 0.003 * sin(float(trace.drift) * 2.9 + 1.0)
-		trace.off = clampf(float(trace.off) - mv.y * SEAM_MOUSE + (wander * dt * 3.0 if held else 0.0), -0.06, 0.06)
+		trace.off = clampf(float(trace.off) + (mv.x * sx.x - mv.y * sx.y) * SEAM_MOUSE + (wander * dt * 3.0 if held else 0.0), -0.06, 0.06)
 	var off: float = trace.off
 	var speed := absf(float(trace.at) - at0) / maxf(dt, 0.001)
-	var p := s0 + dir * float(trace.at) + Vector3.UP * off
+	var p := s0 + dir * float(trace.at) + sd * off
 	(trace.roll as Node3D).global_position = p + Vector3(gq.n[0] * 0.03, -0.035, gq.n[1] * 0.03)
-	if held and not bool(trace.get("was", false)): Sound.one(self, "ch3_tape", -12.0, p)
+	if held and not bool(trace.get("was", false)):
+		Sound.one(self, "ch3_tape", -12.0, p)
+		# 試作313 #22: one press, one strip off the roll (it was a box for every 3 cm of seam, each set a little apart)
+		var rmi := MeshInstance3D.new(); rmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		var rm := StandardMaterial3D.new(); rm.vertex_color_use_as_albedo = true; rm.roughness = 0.6; rm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		rmi.material_override = rm; add_child(rmi)
+		trace["run"] = {"mi": rmi, "pts": [[at0, off, 1]], "layer": (trace.strips as Array).size() % 3}
+		(trace.strips as Array).append(rmi)
+	if held and trace.get("run") != null:
+		var pts: Array = trace.run.pts
+		var kind_now := 2 if speed > SEAM_FAST else (3 if absf(off) > SEAM_MISS else 1)
+		if absf(float(trace.at) - float(pts[-1][0])) > 0.004: pts.append([float(trace.at), off, kind_now]); _seam_ribbon(gq)
 	if held:
 		# every piece of seam the roll passes over while pressed gets tape: good, wrinkled, or off the line
 		var b0 := clampi(int(at0 / L * nb), 0, nb - 1); var b1 := clampi(int(float(trace.at) / L * nb), 0, nb - 1)
@@ -1245,7 +1338,6 @@ func _seam_tick(dt: float, held: bool):
 		for bi in range(mini(b0, b1), maxi(b0, b1) + 1):
 			if int(bins[bi]) == 1: continue                  # tape over good tape changes nothing
 			if kind != 1 and int(bins[bi]) != 0: continue    # a bad piece over a bad one: still a leak
-			_seam_piece(gq, bi, nb, kind, off)
 			bins[bi] = kind
 		trace.last_bin = b1
 		if absf(float(trace.at) - at0) > 0.0005:
@@ -1256,7 +1348,7 @@ func _seam_tick(dt: float, held: bool):
 				if pl is AudioStreamPlayer3D: (pl as AudioStreamPlayer3D).pitch_scale = randf_range(0.95, 1.15) * (1.25 if kind == 2 else 1.0)
 	if not held and bool(trace.get("was", false)):   # cut
 		Sound.one(self, "ch3_tape", -7.0, p)
-		trace.last_bin = -1
+		trace.last_bin = -1; trace["run"] = null
 	trace["was"] = held
 	# the wind: from what is still open or leaking, quieter as the seam closes
 	var open_n := 0; var leak_mid := 0.0
@@ -1275,6 +1367,34 @@ func _seam_tick(dt: float, held: bool):
 			if a.begins_with("--tapeshot=") and float(trace.at) / L > 0.6 and held:
 				trace["shot"] = true
 				get_viewport().get_texture().get_image().save_png(a.substr(11)); print("TAPESHOT ", a.substr(11)); get_tree().create_timer(0.3).timeout.connect(get_tree().quit)
+
+# the strip of this press, as the roll went: flat on the slit, off it where the hand strayed, and where it was pulled too fast
+# narrower and creased off the wood (a lighter crease catches the light). One ribbon, end to end
+func _seam_ribbon(gq: Dictionary):
+	var run: Dictionary = trace.run
+	var pts: Array = run.pts
+	if pts.size() < 2: return
+	var s0: Vector3 = trace.s0; var s1: Vector3 = trace.s1
+	var dir := (s1 - s0).normalized()
+	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
+	var upv := nn.cross(dir).normalized()
+	if upv.y < 0.0: upv = -upv
+	var lift := nn * (0.0006 + 0.0004 * float(run.layer))
+	var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev := []
+	for i in pts.size():
+		var q: Array = pts[i]
+		var k := int(q[2])
+		var w := 0.048 if k != 2 else 0.036
+		var crease := nn * (0.005 * absf(sin(float(q[0]) * 160.0)) if k == 2 else 0.0)
+		var c := s0 + dir * float(q[0]) + (trace.get("sd", Vector3.UP) as Vector3) * float(q[1]) + lift + crease
+		var col := Color(0.16, 0.16, 0.17) if k != 2 else Color(0.27, 0.27, 0.28)
+		var cur := [c - upv * w * 0.5, c + upv * w * 0.5, col]
+		if not prev.is_empty():
+			for v in [[prev[0], prev[2]], [cur[0], cur[2]], [cur[1], cur[2]], [prev[0], prev[2]], [cur[1], cur[2]], [prev[1], prev[2]]]:
+				stl.set_color(v[1]); stl.set_normal(nn); stl.add_vertex(v[0])
+		prev = cur
+	(run.mi as MeshInstance3D).mesh = stl.commit()
 
 # one piece of tape over one bin of the seam: flat on the line (good), crumpled (pulled too fast), or off the slit
 func _seam_piece(gq: Dictionary, bi: int, nb: int, kind: int, off: float):
@@ -1485,6 +1605,11 @@ func _up_tick(_dt: float):
 	if car_glow: car_glow.light_energy = 0.9 + 0.1 * sin(t_now * 0.7)
 	_wash_mirror_tick()
 	if mode != FREE: return
+	# 試作313 #25（ユーザー「階段から登ったタイミングで桐生から声をかけられて、この会話をする」、310 #24 に続いて2度目）: the
+	# talk waited for her to look at him. He calls her as she comes up off the top step, and the talk is that one
+	if not T1_TALK.has("kiryu") and _rig("kiryu") != null and _rig("kiryu").visible and player.global_position.y > F2 - 0.4:
+		var mp := _plan_of(player)
+		if Vector2(float(mp[0]) - 5.5, float(mp[1]) - 5.7).length() < 0.9: _talk_one("kiryu", true); return
 	var k := _item_looked()
 	look_at_k = k
 	var who := _one_looked()
@@ -1596,7 +1721,7 @@ func _one_looked() -> String:
 	if not T1_TALK.has("taiga") and player.global_position.y < 0.5 and _looking_at(gp(CELLAR_DOOR[0], CELLAR_DOOR[1], 1.0), 1.9, 25.0): return "taiga"
 	return ""
 
-func _talk_one(w: String):
+func _talk_one(w: String, called := false):
 	T1_TALK[w] = true
 	note_lb.text = ""; one_k = ""
 	talk_with = w if w != "taiga" else ""
@@ -1604,7 +1729,7 @@ func _talk_one(w: String):
 		var r := _rig(w); var me := _plan_of(r); var mio := _plan_of(player)
 		r.global_transform = Transform3D(Basis(Vector3.UP, _face(me, mio)), r.global_position)
 	print("STORY ch3 one %s t=%.1f" % [w, t_now])
-	_start(B({"makoto": "一時.真琴", "kiryu": "一時.桐生", "taiga": "一時.大河"}[w]))
+	_start((B("一時.桐生.呼ぶ") if called else []) + B({"makoto": "一時.真琴", "kiryu": "一時.桐生", "taiga": "一時.大河"}[w]))
 
 func _press_up():
 	if one_k != "": _talk_one(one_k); return
@@ -1618,7 +1743,7 @@ func _press_up():
 		_say_tes(B("二階.取った")[0].text)
 		_set_mission("毛布を持って、玄関に戻りました。")
 		get_tree().create_timer(1.4).timeout.connect(func():   # (#24) his voice from the bath, where he is taping
-			if mode == FREE and stage == "back": talk_with = "kiryu"; _start(B("二階.桐生の声")))
+			if mode == FREE and stage == "back" and not T1_TALK.has("kiryu"): talk_with = "kiryu"; _start(B("二階.桐生の声")))
 		return
 	if k != "":
 		var e: Array = B(up_items[k].block)
@@ -1966,6 +2091,49 @@ func _kiryu_grab():
 	if barred.has("pivot"):   # the door goes back as her hand is pulled from it
 		var piv: Node3D = barred.pivot
 		create_tween().tween_property(piv, "rotation:y", float(barred.rest), 0.3)
+	_grab_arms_make()
+	if grab_arms.size() == 3:
+		var hm: Node3D = grab_arms[0]; var hk: Node3D = grab_arms[1]
+		# 試作313 #26（ユーザー「ここ腕を出す速度、ちょっと遅くしたい」）: her hand came in all at once and his 0.14 s after. Hers
+		# comes up from under the frame to the door over 0.45 s, his takes her wrist 0.3 s after it is there
+		var at_m: Vector3 = hm.get_meta("at") if hm.has_meta("at") else hm.position
+		hm.set_meta("at", at_m)
+		hm.position = at_m + Vector3(-0.02, -0.22, 0.12); hm.visible = true; (grab_arms[2] as Node3D).visible = true
+		hk.position = hk.get_meta("from"); hk.visible = false
+		var tw := create_tween()
+		tw.tween_property(hm, "position", at_m, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(0.3)
+		tw.tween_callback(func(): hk.visible = true)
+		tw.tween_property(hk, "position", hk.get_meta("at") as Vector3, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(2.4)
+		tw.tween_property(hm, "position", at_m + Vector3(0.05, -0.12, 0.1), 0.6).set_trans(Tween.TRANS_SINE)
+		tw.parallel().tween_property(hk, "position", (hk.get_meta("at") as Vector3) + Vector3(0.05, -0.12, 0.1), 0.6).set_trans(Tween.TRANS_SINE)
+		tw.tween_callback(func():
+			for a in grab_arms: (a as Node3D).visible = false)
+	talk_with = "kiryu"; stage = "t2"
+	print("STORY ch3 kiryu_grab t=%.1f" % t_now)
+
+# 試作313 #26（ユーザー「ノックする腕も出したほうがいいか」）: calling to him, she knocks on the barred door: her hand comes up into
+# the frame and knocks twice, and goes
+func _cellar_knock():
+	_grab_arms_make()
+	if grab_arms.size() != 3: return
+	var hm: Node3D = grab_arms[0]
+	var at_m: Vector3 = hm.get_meta("at") if hm.has_meta("at") else hm.position
+	hm.set_meta("at", at_m)
+	var k0 := at_m + Vector3(0.0, 0.06, 0.05)   # the knuckles a little off the door
+	hm.position = k0 + Vector3(-0.02, -0.24, 0.12); hm.visible = true; (grab_arms[2] as Node3D).visible = true
+	var tw := create_tween()
+	tw.tween_property(hm, "position", k0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	for i in 2:
+		tw.tween_property(hm, "position", k0 + Vector3(0, 0, -0.05), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func(): Sound.one(self, "knock1", -9.0, _cellar_at()))
+		tw.tween_property(hm, "position", k0, 0.16).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(0.5)
+	tw.tween_property(hm, "position", k0 + Vector3(-0.02, -0.24, 0.12), 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func(): hm.visible = false; (grab_arms[2] as Node3D).visible = false)
+
+func _grab_arms_make():
 	if grab_arms.is_empty():
 		var dm := Vector3(0.30, -0.50, 0.81).normalized()
 		var hm := _fp_arm("mio", "r", dm, Vector3(0, 0.35, 1), 0.15)
@@ -1978,19 +2146,6 @@ func _kiryu_grab():
 			var fl := OmniLight3D.new(); fl.light_color = Color(1.0, 0.85, 0.7); fl.light_energy = 0.18; fl.omni_range = 0.7
 			fl.shadow_enabled = false; fl.position = Vector3(0.0, 0.1, -0.15); hm.get_parent().add_child(fl)
 			grab_arms = [hm, hk, fl]
-	if grab_arms.size() == 3:
-		var hm: Node3D = grab_arms[0]; var hk: Node3D = grab_arms[1]
-		hm.visible = true; hk.visible = true; (grab_arms[2] as Node3D).visible = true
-		hk.position = hk.get_meta("from")
-		var tw := create_tween()
-		tw.tween_property(hk, "position", hk.get_meta("at") as Vector3, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_interval(2.4)
-		tw.tween_property(hm, "position", hm.position + Vector3(0.05, -0.12, 0.1), 0.5).set_trans(Tween.TRANS_SINE)
-		tw.parallel().tween_property(hk, "position", (hk.get_meta("at") as Vector3) + Vector3(0.05, -0.12, 0.1), 0.5).set_trans(Tween.TRANS_SINE)
-		tw.tween_callback(func():
-			for a in grab_arms: (a as Node3D).visible = false)
-	talk_with = "kiryu"; stage = "t2"
-	print("STORY ch3 kiryu_grab t=%.1f" % t_now)
 
 # ---------------------------------------------------------------- 二時半 (2026-11-20 12時、14時8分、14時14分): through the door
 # Kiryu's voice is clear; only Natsuki's comes broken, from a little off the door. She can ask (each once, in any order),
@@ -2374,7 +2529,8 @@ func _demo_tick(dt):
 			var k5 := 1.0 - exp(-dt * 6.0)
 			player.yaw = lerp_angle(player.yaw, atan2(-to5.x, -to5.z), k5)
 			player.pitch = lerpf(player.pitch, asin(clampf(to5.normalized().y, -1.0, 1.0)), k5)
-			if dwait > 1.0 and one_k == s[1] and mode == FREE: _talk_one(s[1]); done = true
+			if T1_TALK.has(s[1]): done = mode == FREE   # 試作313 #25: Kiryu called her at the top of the stair (the talk is had, or going on)
+			elif dwait > 1.0 and one_k == s[1] and mode == FREE: _talk_one(s[1]); done = true
 			elif dwait > 6.0: _dfail("one %s: cannot talk from %s (%.1f m)" % [s[1], _plan_of(player), to5.length()]); done = true
 		"item":
 			var it: Dictionary = up_items[s[1]]

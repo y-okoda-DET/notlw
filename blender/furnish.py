@@ -288,11 +288,24 @@ def chair(M, x, y, side):
 def kitchen(M):
     # north run under the window: cabinets, stainless top, the sink in the middle of the window
     nx0, nx1, ny0, ny1 = 6.07, 8.53, 7.33, 7.93
-    counter(M, nx0, ny0, nx1, ny1, 'n')
-    # 試作232（ユーザー「シンクがちらついてる」）: its top lay at the counter's own height (.862): the two faces fought. A
-    # stainless rim 5 mm proud of the counter, and the bowl inside it in shadow
-    box('furn_sink', 7.1, 7.43, 7.75, 7.82, .76, .867, M['steel'])
-    box('furn_sinkbowl', 7.15, 7.48, 7.7, 7.77, .80, .8685, M['plastic'])
+    # 試作313 #23（ユーザー「ここもまだ箱っぽいね」、310 #5 に続いて2度目）: the sink was a slab with a darker slab on it, flush
+    # with the top: from her eye it read as a dark card on a box. A real bowl now: the top is cut round it, a stainless rim
+    # 5 mm proud, four walls 18 cm down, the floor falling to the drain, the cabinet under it stopping short
+    counter(M, nx0, ny0, nx1, ny1, 'n', hole=(7.12, 7.45, 7.73, 7.80))
+    rz = .867
+    for (a0, b0, a1, b1) in ((7.1, 7.43, 7.75, 7.45), (7.1, 7.80, 7.75, 7.82), (7.1, 7.45, 7.12, 7.80), (7.73, 7.45, 7.75, 7.80)):
+        o = box('furn_sink', a0, b0, a1, b1, .84, rz, M['steel'])
+    for (a0, b0, a1, b1) in ((7.12, 7.45, 7.73, 7.457), (7.12, 7.793, 7.73, 7.80), (7.12, 7.45, 7.127, 7.80), (7.723, 7.45, 7.73, 7.80)):
+        box('furn_sinkwall', a0, b0, a1, b1, .685, .862, M['steel'])
+    import bmesh
+    o = prim('cube', 'furn_sinkbowl', loc=(X(7.425), Y(7.625), .68), mat=M['steel'])
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    for v in bm.verts:   # the floor: 61 x 35 cm, 1 cm thick, 1.5 cm lower at the drain
+        v.co.x *= .3; v.co.y *= .17; v.co.z *= .005
+        if v.co.z > 0 and abs(v.co.x) < .2 and abs(v.co.y) < .1: v.co.z -= .015
+    bm.to_mesh(o.data); bm.free()
+    cyl('furn_sinkdrain', 7.425, 7.625, .67, .672, .04, M['plastic'], 16)
+    cyl('furn_sinkdrainrim', 7.425, 7.625, .672, .675, .045, M['steel'], 16)
     cyl('furn_tap', 7.42, 7.86, .862, 1.12, .012, M['steel'], 8)
     o = prim('cylinder', 'furn_tap', loc=(X(7.42), Y(7.79), 1.12), rot=(math.pi / 2, 0, 0), scale=(.012, .012, .07), mat=M['steel'], vertices=8)
     # south run along the study wall, a tabletop gas stove on it, cupboards over
@@ -331,11 +344,30 @@ def kitchen(M):
     # 試作297（赤字 #17「箱にしか見えない。もう少し実在感のあるなにかに」）: the paper bag was a closed block. An open kraft bag,
     # its walls 1 cm, the mouth rolled down once, the shopping standing up out of it: leeks, a loaf, a milk carton
     bx0, by0, bx1, by1, bz0, bz1 = 6.3, 7.5, 6.62, 7.72, .862, 1.17
-    box('furn_bag', bx0, by0, bx1, by0 + .01, bz0, bz1, M['paperbag']); box('furn_bag', bx0, by1 - .01, bx1, by1, bz0, bz1 - .012, M['paperbag'])
-    box('furn_bag', bx0, by0, bx0 + .01, by1, bz0, bz1 - .006, M['paperbag']); box('furn_bag', bx1 - .01, by0, bx1, by1, bz0, bz1, M['paperbag'])
-    box('furn_bag', bx0, by0, bx1, by1, bz0, bz0 + .01, M['paperbag'])
-    for (ax0, ay0, ax1, ay1) in ((bx0, by0, bx1, by0 + .012), (bx0, by1 - .012, bx1, by1), (bx0, by0 + .018, bx0 + .012, by1 - .018), (bx1 - .012, by0 + .018, bx1, by1 - .018)):
-        box('furn_bagroll', ax0 - .006, ay0 - (.006 if ay1 - ay0 < .02 else 0), ax1 + .006, ay1 + (.006 if ay1 - ay0 < .02 else 0), bz1 - .03, bz1 + .004, M['paperbag'])   # the rolled mouth
+    # 試作313 #23: the bag was four flat walls, square at every corner: a box. Paper that has been carried: the walls bow,
+    # creases run down them, the corners are soft, the mouth rolled down unevenly and leaning a little
+    import bmesh, random
+    rnd = random.Random(313)
+    o = prim('cylinder', 'furn_bag', loc=(X((bx0 + bx1) / 2), Y((by0 + by1) / 2), bz0), vertices=24, mat=M['paperbag'])
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z > .9], context='FACES_ONLY')   # open at the top
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > .5], cuts=5)
+    hx, hy, h = (bx1 - bx0) / 2, (by1 - by0) / 2, bz1 - bz0
+    for v in bm.verts:
+        a = math.atan2(v.co.y, v.co.x); u = (v.co.z + 1) / 2          # 0 at the floor, 1 at the mouth
+        c, s_ = math.cos(a), math.sin(a)
+        k = 1.0 / max(abs(c) ** 6 + abs(s_) ** 6, 1e-6) ** (1 / 6)     # a rounded rectangle
+        bow = 1.0 + .06 * math.sin(u * math.pi) + .025 * rnd.uniform(-1, 1) * u
+        v.co.x = c * k * hx * bow; v.co.y = s_ * k * hy * bow
+        v.co.z = u * (h - .03 * (1 + math.sin(a * 2 + 1.0)) * u)          # the mouth uneven
+        v.co.x += .02 * u * u                                             # it leans
+    bm.to_mesh(o.data); bm.free()
+    sol = o.modifiers.new('t', 'SOLIDIFY'); sol.thickness = .006
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='t')
+    o2 = prim('torus', 'furn_bagroll', loc=(X((bx0 + bx1) / 2 + .02), Y((by0 + by1) / 2), bz1 - .035), major_radius=1.0, minor_radius=.08,
+              major_segments=24, minor_segments=6, mat=M['paperbag'])
+    o2.scale = (hx * 1.03, hy * 1.03, 1.0); o2.data.transform(__import__('mathutils').Matrix.Diagonal((1, 1, .14, 1)))   # the rolled mouth, flattened
+    o2.rotation_euler = (.05, -.04, 0)
     for i, (x, y, h) in enumerate(((6.38, 7.66, .40), (6.42, 7.62, .44), (6.36, 7.59, .37))):   # leeks: white stalk, green tops
         cyl('furn_leek', x, y, bz0 + .01, bz0 + h, .014, M['leek'], 10)
         o = cyl('furn_leektop', x, y, bz0 + h, bz0 + h + .16, .016, M['leekg'], 10); o.rotation_euler = (.12 * (i - 1), .1, 0)
@@ -463,15 +495,27 @@ def pantry(M):
     for n, v in tp_master.items():
         if v: bpy.data.objects.remove(v[0])
 
-def counter(M, x0, y0, x1, y1, wall):
-    box('furn_cab', x0, y0 + (.05 if wall == 'n' else 0), x1, y1 - (.05 if wall == 's' else 0), .1, .82, M['cabinet'])
+def counter(M, x0, y0, x1, y1, wall, hole=None):
+    cy0, cy1 = y0 + (.05 if wall == 'n' else 0), y1 - (.05 if wall == 's' else 0)
+    if hole is None:
+        box('furn_cab', x0, cy0, x1, cy1, .1, .82, M['cabinet'])
+    else:   # 試作313 #23: under the sink the cabinet stops below the bowl
+        hx0, hy0, hx1, hy1 = hole
+        box('furn_cab', x0, cy0, hx0, cy1, .1, .82, M['cabinet']); box('furn_cab', hx1, cy0, x1, cy1, .1, .82, M['cabinet'])
+        box('furn_cab', hx0, cy0, hx1, cy1, .1, .64, M['cabinet'])
+        box('furn_cab', hx0, cy0, hx1, hy0, .64, .82, M['cabinet']); box('furn_cab', hx0, hy1, hx1, cy1, .64, .82, M['cabinet'])
     box('furn_kick', x0, y0 + (.1 if wall == 'n' else 0), x1, y1 - (.1 if wall == 's' else 0), 0, .1, M['plastic'])
     # 試作277（ユーザー「箱物感が強い。」、20時の台所）: the runs were a box, a slab and a few slits. The top overhangs the
     # doors by 2 cm with a rolled front edge; a backsplash along the wall; a drawer under the top; each door a raised frame
     # and a pull. All 1 cm or more (smaller than a lightmap texel and it would mottle)
     oy = -1 if wall == 'n' else 1                       # the side the doors face
     ty0, ty1 = (y0 - .02, y1) if wall == 'n' else (y0, y1 + .02)
-    box('furn_top', x0, ty0, x1, ty1, .82, .862, M['steel'])
+    if hole is None:
+        box('furn_top', x0, ty0, x1, ty1, .82, .862, M['steel'])
+    else:
+        hx0, hy0, hx1, hy1 = hole
+        box('furn_top', x0, ty0, hx0, ty1, .82, .862, M['steel']); box('furn_top', hx1, ty0, x1, ty1, .82, .862, M['steel'])
+        box('furn_top', hx0, ty0, hx1, hy0, .82, .862, M['steel']); box('furn_top', hx0, hy1, hx1, ty1, .82, .862, M['steel'])
     fe = ty0 if wall == 'n' else ty1                     # the top's front edge
     box('furn_topedge', x0, min(fe, fe + oy * .012), x1, max(fe, fe + oy * .012), .805, .866, M['steel'])
     by0, by1 = (y1 - .015, y1) if wall == 'n' else (y0, y0 + .015)

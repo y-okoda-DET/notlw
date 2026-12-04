@@ -1438,7 +1438,10 @@ func _targets6():
 	_add_target("bag_m", gp(2.55, 3.85, F2 + 0.25), 1.9, 26.0, func(): return phone_st == 2 and not has_pack, func(): return _prompt("鞄.バッテリー"), _pack_take)
 	_add_target("box", gp(2.15, 2.23, 0.43), 2.4, 30.0, func(): return box_st in [1, 3] and not carrying,
 		func(): return _prompt("箱.開ける"), _box_press)
-	_add_target("sink", gp(TAP[0], TAP[1], TAP[2] - 0.1), 1.9, 28.0, func(): return done6.has("box") and not done6.has("sleeve"),
+	# 試作313 #31（ユーザー「6章の片付けって、三脚・定点のカメラ・夏希・袖を洗うで合ってる？…袖を洗うインタラクトが表示されず、
+	# 次へと進めない」）: the sink waited for the box, which is not a tidying (nothing in it changes) and which the user did not
+	# take for one. The sink is there once the three are done, box or no box; the box stays, to be found
+	_add_target("sink", gp(TAP[0], TAP[1], TAP[2] - 0.1), 1.9, 28.0, func(): return done6.has("tripod") and done6.has("cam") and done6.has("phone") and not done6.has("sleeve"),
 		func(): return "［%s］" % T("流し"), _sleeve_press)
 	_add_target("sit", gp(SIT6[0], SIT6[1], 0.25), 2.0, 40.0, func(): return done6.has("sleeve"), func(): return _prompt("座る"), _sit)
 	_add_target("uptape", gp(1.5, 0.075, F2 + 0.92), 1.9, 20.0, func(): return looked.has("window") and not done6.has("uptape"),
@@ -2067,6 +2070,9 @@ func _phone_press():
 			_after(0.6, func():
 				_blanket_fold(1.0, 1.2)
 				_after(1.4, func():
+					# 試作313 #29（ユーザー「毛布のかけなおし、元と違ったかけ方になってる」）: back exactly as it lay (its own frame, scale 1),
+					# not whatever the tween and the folds left
+					if blanket: blanket.global_transform = bl_frame
 					_hand_away(hand_l, 0.7); _hand_away(hand_r, 0.7)
 					_go(KN, STAND_EYE6, _nat_chest() + Vector3(0, 0.4, 0), 1.3)
 					_after(1.4, func():
@@ -2180,10 +2186,19 @@ func _case6():
 	hand_l.add_child(case6); case6.transform = _held("case"); case6.visible = false
 	for mi in main.S.env_node.find_children("tapebox*", "MeshInstance3D", true, false): box_env.append(mi)
 
+# 試作313 #28（ユーザー「6章のはじめ、これまでの修正（澪が片付けをする動機）が反映されていない」）: the aim was read from the
+# block's last line, which was the aim until 310 #38 put the motive first and the tape's line last: from then on the aim was
+# "12.5 澪＊：テープが、終わったんです…" cut at no ◇, and the motive was replaced by it. The aim is the block's ◇ line
+func _motive6() -> String:
+	for l in D.lines("六.テープ"):
+		var tl := String(l)
+		if tl.find("◇") >= 0: return tl.substr(tl.find("◇") + 1).strip_edges()
+	return ""
+
 # 2026-11-29（ユーザー「作業三つを終えたあとに何をしたらいいのかわからない」）: between the hands' works the aim says what is
 # still undone in the house (the box has its own: 【箱.合図】)
 func _aim6() -> String:
-	var tl := String(D.lines("六.テープ")[-1]); var look := tl.substr(tl.find("◇") + 1).strip_edges()
+	var look := _motive6()
 	var left := []
 	if not done6.has("tripod"): left.append("廊下の三脚")
 	if not done6.has("cam"): left.append("階段のカメラ")
@@ -2244,7 +2259,9 @@ func _box_step():
 			_candle_up()
 			done6["box"] = true; box_st = 4; act = ""
 			_run_block("箱.戻す")
-			_after(2.5, func(): _start(B("袖.目当て")))))
+			_after(2.5, func():
+				if done6.has("sleeve"): _set_mission("夏希のそばに、座っていました。")
+				elif act != "sleeve": _start(B("袖.目当て")))))
 
 # ================================================================ Ｄ 袖
 var wash := 0.0
@@ -2584,7 +2601,7 @@ func _end6():
 
 # ================================================================ check stills, a part's playthrough (--ch6at=)
 func _jump6(s: String):
-	stage = "free"; _lamp6(false); var tl := String(D.lines("六.テープ")[-1]); _set_mission(tl.substr(tl.find("◇") + 1).strip_edges())
+	stage = "free"; _lamp6(false); _set_mission(_motive6())
 	var order6 := ["free", "cam", "phone", "plug", "box", "sleeve", "sit", "end"]
 	var n := order6.find(s)
 	if n < 0: print("SCRIPT ERROR ch6: --ch6at=", s); return
@@ -2600,7 +2617,7 @@ func _jump6(s: String):
 		phone_st = 8; done6["phone"] = true; _dawn(); ph_n = 0.0
 	if n >= 5:
 		done6["box"] = true; box_st = 4; _dawn(); at = [7.4, 6.6]
-		_set_mission("台所で、手を洗いました。")
+		_set_mission("台所で、袖を洗いました。")
 	if n >= 6:
 		done6["sleeve"] = true; wash = 1.0; sleeve_l.set_shader_parameter("wash", 1.0); at = [4.3, 3.9]
 		_set_mission("夏希のそばに、座っていました。"); _dawn()

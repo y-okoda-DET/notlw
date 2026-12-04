@@ -29,6 +29,10 @@ func _ready():
 	if cf.load(LEVEL_FILE) == OK:
 		var lv := int(cf.get_value("perf", "level", 2))
 		if lv < 2: level = lv; notes.append("0:00  前回の画質（%s）から始めた" % ["最低", "低", "高"][level])
+	elif RenderingServer.get_rendering_device() and RenderingServer.get_rendering_device().get_device_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+		# 試作313 #35（序章の始めが高画質で 10fps、そこから低・最低へ二度下がり、そのたびに止まった）: with no level kept from
+		# before, a GPU built into the CPU starts where it would end up, at 最低 (Q still gives 高)
+		level = 0; notes.append("0:00  CPU 内蔵の GPU なので、最低の画質から始めた")
 
 const LEVEL_FILE := "user://perf_level.cfg"
 func _keep_level():
@@ -38,7 +42,8 @@ func _keep_level():
 # has its shaders made then, mid-play. At the scene's start, under its card, a small hidden camera at her eye looks round
 # once (eight ways, one a frame), so they are made before she can see anything
 const WARM_PROPS := ["res://props/radio.glb", "res://props/tripod_case.glb", "res://props/police_car.glb", "res://props/police_head.glb",
-	"res://props/minicam.glb", "res://props/cord_reel.glb"]
+	"res://props/minicam.glb", "res://props/cord_reel.glb", "res://props/mio_arm_l.glb", "res://props/mio_arm_r.glb",
+	"res://props/police_body_nohead.glb", "res://props/kiryu_arm_l.glb", "res://props/kiryu_arm_r.glb"]
 func _warm(m: Node):
 	if not (m is Node3D or m is Node) or not m.get("player"): return
 	var pl = m.get("player")
@@ -76,7 +81,9 @@ func user_chose(high: bool):   # Q
 
 func _what_now() -> String:
 	if not (main and is_instance_valid(main)): return ""
-	var t = main.get("t_now"); var c = main.get("cur")
+	# 試作313 #35: the stops were written with "()" (main has no clock of its own): the scene's own script has it
+	var src: Object = main.get("story") if main.get("story") != null and is_instance_valid(main.get("story")) else main
+	var t = src.get("t_now"); var c = src.get("cur")
 	var say := ""
 	if c is Dictionary:
 		say = str(c.get("text", c.get("note", c.get("do", c.get("mission", "")))))

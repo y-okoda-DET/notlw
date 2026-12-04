@@ -517,10 +517,12 @@ def upstairs(M):
     o = prim('cone', 'wash_basket', loc=(X(7.82), Y(7.39), z + .15), radius1=.13, radius2=.165, depth=.3, vertices=20, mat=M['basket'])
     prim('torus', 'wash_basketrim', loc=(X(7.82), Y(7.39), z + .3), major_radius=.165, minor_radius=.012, major_segments=20, minor_segments=6, mat=M['basket'])
     soft('wash_basket_clothes', 7.68, 7.25, 7.96, 7.53, z + .26, z + .38, M['coat'], r=.05, puff=.04)
-    cyl('wash_cup', 6.3, 5.0, z + .86, z + .96, .035, M['bottle_w'], 12)
-    for i in range(3): cyl(f'wash_brush_{i}', 6.29 + i * .012, 5.0 + (i - 1) * .01, z + .9, z + 1.07, .004, M['plastic'] if i % 2 else M['canred'], 6)
-    o = box('wash_pouch', 6.2, 5.38, 6.4, 5.6, z + .86, z + .95, M['bagnavy']); apply_bevel(o, .03)
-    o = cyl('wash_dryer', 6.45, 5.25, z + .87, z + .93, .035, M['plastic'], 12)
+    # 試作313 #30（ユーザー「配置がバグっている」、4時半の二階の洗面台）: the pouch stood half over the bowl (x 6.23..6.57,
+    # y 5.13..5.47) and the dryer in it, both in the air over the hollow. On the counter's two free ends now, either side of the bowl
+    cyl('wash_cup', 6.25, 5.0, z + .86, z + .96, .035, M['bottle_w'], 12)
+    for i in range(3): cyl(f'wash_brush_{i}', 6.24 + i * .012, 5.0 + (i - 1) * .01, z + .9, z + 1.07, .004, M['plastic'] if i % 2 else M['canred'], 6)
+    o = box('wash_pouch', 6.22, 5.5, 6.42, 5.68, z + .86, z + .95, M['bagnavy']); apply_bevel(o, .03)
+    o = cyl('wash_dryer', 6.52, 5.0, z + .86, z + .92, .035, M['plastic'], 12)
     # 試作232（同じ感想。筋のスレッドと合わせて 2026-11-20「持ち主ごとの台本の跡」）: what each one brought for the shoot, by
     # their things; each can be looked at (ch3.gd UP_ITEMS)
     M['notebook'] = mat_basic('notebook', (.2, .22, .26), .7)

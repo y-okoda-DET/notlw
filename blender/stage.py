@@ -17,10 +17,12 @@ KIRYU_N = (-.32, 4.37)                        # 23:00: reading his phone
 NATSUKI_D = (.36, 4.19)
 MAKOTO_D = (.95, 3.86)                        # holding the reflector on Natsuki, just in front of the stair's foot
 FRESNEL = (-.1, 2.9)                          # in the walkway by the living-room door, aimed at the mark; toward the stair so the door (now open at dusk) can be walked through
-APPLEBOX = (-.58, 3.85)                       # by the walkway's mouth, out of the way of the views of Makoto
+APPLEBOX = (-.56, 3.85)                       # by the walkway's mouth, out of the way of the views of Makoto
 # 試作312 の通し（玄関へ行けない）: turned .3 rad the box stood 28 cm out from its middle, and moved off the wall (#1) it narrowed
 # the way past the stair's foot to the front door. Its long side along the wall now: 17 cm out
-APPLEBOX_RZ = 1.67
+# 試作313 #6（箱が壁にめり込む）: at 1.67 rad its corner stood 1.4 cm into the hall's west wall (inner face -.74). Square to
+# the wall and 2 cm east: 3 cm clear, and the same 15 cm out into the way
+APPLEBOX_RZ = 1.5708
 TAIGA_D = (DOOR_C + .06, YF + .17)            # in the doorway with an apple box
 TAIGA_N = (DOOR_C + .06, YF - 1.03)           # leaning into the shut door
 SHOECAB_TOP = (H4.X(5.77), H4.Y(.7), ZG + .91)

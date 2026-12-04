@@ -68,6 +68,9 @@ func setup(m):
 			if key == "door_cellar":
 				doors[mi].open = _hall_side(mi, doors[mi])   # (rest - the plans' way still left it over the stair: 試作121)
 				if main.TIME == "dusk": doors[mi].is_open = false
+			# 試作313 #14（ユーザー「ここの扉、この時点では閉じている状態にする」、20時の廊下から）: the plans left the pantry open at
+			# 20時; no one has been in it yet. Shut (it opens to E as any door)
+			if key == "door_pantry" and main.TIME == "t20": doors[mi].is_open = false
 			piv.rotation.y = doors[mi].open if doors[mi].is_open else rest
 	# a shut door opens to the side where the swept leaf meets the least (walls, furniture): the plans give no side
 	await get_tree().physics_frame
@@ -233,6 +236,12 @@ func open_key(key: String):
 	for d in doors:
 		var s: Dictionary = doors[d]
 		if s.key == key and not s.is_open and s.locked == "": toggle(d)
+
+# 試作313 #14: someone shuts a door behind them (Taiga up from the cellar, before he goes out by the back door)
+func close_key(key: String):
+	for d in doors:
+		var s: Dictionary = doors[d]
+		if s.key == key and s.is_open: toggle(d)
 
 # 2026-11-17（第4章は勝手口から）: the story opens a door whatever it says to the player (the back door is "locked" for her
 # once the boards are up: at 3:30 someone comes in by it). secs: how long it takes to swing

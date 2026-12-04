@@ -28,7 +28,7 @@ const MIO21 := [3.0, 3.72]
 const AT22 := {"kiryu": [4.40, 3.20], "makoto": [3.55, 3.55], "taiga": [4.70, 4.00], "natsuki": [4.80, 1.75]}
 const MIO22 := [4.55, 2.75]
 const NAT_DOOR := [4.95, 0.55, 0.0]                 # inside the front door, where she stops and turns to Mio
-const NAT_OUT := [[5.15, 0.55, 0.0], [5.05, -0.6, 0.0], [6.2, -1.1, 0.0], [6.7, -1.15, 0.0]]   # 試作176 A11（ユーザー「扉開けて出ていくアニメーションが変」）: from where the door left her, straight out through the open side as Kiryu goes in 第3章 (ch3 _kiryu_out); she cut across from 5.47, 1.22 to the hinge side   # 試作125 (ユーザー「扉が閉まる前に夏希が消える」): out and to the right along the porch, behind the wall, before she is put away
+const NAT_OUT := [[5.15, 0.55, 0.0], [5.05, -0.45, 0.0], [6.2, -1.1, 0.0], [6.7, -1.15, 0.0]]   # 試作176 A11（ユーザー「扉開けて出ていくアニメーションが変」）: from where the door left her, straight out through the open side as Kiryu goes in 第3章 (ch3 _kiryu_out); she cut across from 5.47, 1.22 to the hinge side   # 試作125 (ユーザー「扉が閉まる前に夏希が消える」): out and to the right along the porch, behind the wall, before she is put away
 
 var part := 21
 var card: Control
@@ -401,14 +401,15 @@ func _do(what: String):
 					var rig: Node3D = main._rig_of("natsuki")
 					var rc := _reach("natsuki", _front_knob(rig.global_position + Vector3.UP), gp(5.3, 0.3, 1.0))
 					var tw := create_tween()
-					tw.tween_property(rc, "w", 1.0, 0.4).set_trans(Tween.TRANS_SINE)
-					tw.tween_property(main.door_pivot, "rotation:y", rest, 0.9).set_trans(Tween.TRANS_SINE)
+					# 試作313 #18: she reaches back in as the door comes to her (her hand meets the knob on its way, not 1.5 m off)
+					tw.tween_property(main.door_pivot, "rotation:y", rest, 1.2).set_trans(Tween.TRANS_SINE)
+					tw.parallel().tween_property(rc, "w", 1.0, 0.6).set_delay(0.45).set_trans(Tween.TRANS_SINE)
 					tw.tween_callback(func():
 						Sound.one(self, "door_close", -8.0, gp(5.0, 0.0, 1.0))
 						rc.queue_free()
 						rig.visible = false   # behind the shut door: put away
 						if main.S.has("natsuki_col"): (main.S.natsuki_col as Node3D).global_position = Vector3(0, -50, 0)
-						_start(held)), _face([5.05, -0.6], [5.0, 0.2])), 0.0)
+						_start(held)), _face([5.05, -0.45], [5.0, 0.2])), 0.0, 68.0)
 		"lock_ask":
 			script_q.clear(); mode = FREE; stage = "lock"; lock_t = 0.0
 			main.set_meta("front_lock", _lock_now)
