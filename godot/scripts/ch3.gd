@@ -2529,7 +2529,7 @@ func _demo_tick(dt):
 			var k5 := 1.0 - exp(-dt * 6.0)
 			player.yaw = lerp_angle(player.yaw, atan2(-to5.x, -to5.z), k5)
 			player.pitch = lerpf(player.pitch, asin(clampf(to5.normalized().y, -1.0, 1.0)), k5)
-			if T1_TALK.has(s[1]) and mode == FREE: done = true   # 試作313 #25: Kiryu called her at the top of the stair (the talk is had)
+			if T1_TALK.has(s[1]): done = mode == FREE   # 試作313 #25: Kiryu called her at the top of the stair (the talk is had, or going on)
 			elif dwait > 1.0 and one_k == s[1] and mode == FREE: _talk_one(s[1]); done = true
 			elif dwait > 6.0: _dfail("one %s: cannot talk from %s (%.1f m)" % [s[1], _plan_of(player), to5.length()]); done = true
 		"item":
