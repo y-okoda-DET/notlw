@@ -1374,6 +1374,12 @@ func _props6():
 		var ra: Array = LOOKS[3][2]
 		rd.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(200.0)), gp(ra[0], ra[1], ra[2] - 0.07))
 	for mi in main.S.env_node.find_children("bed1b_blanket*", "MeshInstance3D", true, false): (mi as Node3D).visible = false   # it is over Natsuki
+	# 2026-12-05（決定事項、点検の提案2）: Makoto's phone, still on bed3's nightstand where it shone at 3:00 (ch3.gd MK_PHONE3),
+	# its battery gone: a dark glass. 【見る.真琴のベッド】 says what page it was open at
+	var ph := MeshInstance3D.new(); var pbm := BoxMesh.new(); pbm.size = Vector3(0.075, 0.008, 0.155); ph.mesh = pbm; ph.name = "ch6_mk_phone"
+	var pmat := StandardMaterial3D.new(); pmat.albedo_color = Color(0.04, 0.04, 0.05); pmat.roughness = 0.3; ph.material_override = pmat
+	ph.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	main.add_child(ph); ph.global_position = gp(9.58, 1.58, F2 + 0.63); ph.rotation.y = 0.4
 	# the tripod's bag, flat and open, where the crew's things are
 	if ResourceLoader.exists("res://props/tripod_case.glb"):
 		# the user's own case (Tripo, 2026-11-17): 0.98 long, lying along the wall; flat until the tripod is in it

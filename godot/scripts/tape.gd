@@ -130,6 +130,7 @@ var play_room_t := 0.0
 var post := false
 var ff_on := false
 var demo_ff := false
+var ff_hold_to := -1.0                # 3:00: the fast run waits here till she is back (提案1)
 var jumped := false
 var pre_q := []                       # [n, kind, ...] in night seconds, as _event takes them
 var pre_pos := []                     # [n, "sit"|"near"|"ear"|"gone"]
@@ -751,6 +752,11 @@ func _clock(dt: float) -> bool:
 	# 2026-11-20: the tape from 0:20 (the second cassette's head). Before 3:29:54 and after the night's 61 s the hall is
 	# still (the 第4章 night does not run): the 2:30 part from the record, Makoto's voice at 4:00. Ｆ held runs it fast.
 	var ff := Input.is_key_pressed(KEY_F) or demo_ff
+	# 2026-12-05（決定事項、点検の提案1）: at 3:00 the fast run stops by itself and the two minutes she is gone (up to Makoto)
+	# run at the tape's own speed, the empty 土間 and the far door. Running fast they went by in 0.3 s
+	if ff and not post and night_n < N300 - 2.0 and night_n + dt * FF_RATE >= N300 - 2.0:
+		night_n = N300 - 2.0; ff_hold_to = N300 + 126.0; print("STORY ch11 ff stops at 3:00")
+	if night_n < ff_hold_to: ff = false
 	ff_on = ff and not (night_n >= N330 - 1.0 and not post)
 	var rate := FF_RATE if ff_on else 1.0
 	if night_n < N330 or post:
