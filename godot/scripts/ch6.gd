@@ -1031,7 +1031,14 @@ void fragment() {
 	// tone edge to edge, a flat slab. Cloth round an arm darkens where it turns away (its sides), and the light is on its top
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	c *= 1.0 - 0.55 * smoothstep(0.25, 0.95, fr);
-	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = 0.15;
+	// 2026-12-06（ユーザー「腕が全部棒に見える」）: in the candle's light the sleeve was one smooth pale tube. Wool, darker than the
+	// hand and darker still toward the elbow, out of the light; folds round it, more of them where the arm bends
+	float sl = smoothstep(cuff + 0.02, cuff + 0.08, hp.z);
+	float along = smoothstep(0.06, 0.32, hp.z);
+	float aa = atan(hp.x, hp.y);
+	float fold = 0.5 + 0.5 * sin(hp.z * (70.0 + 50.0 * along) + aa * 2.0 + vn(vec2(hp.z * 16.0, aa * 1.3)) * 4.0);
+	c *= mix(1.0, (0.58 - 0.26 * along) * (0.72 + 0.42 * fold), sl);
+	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = mix(0.15, 0.04, sl);
 }
 """
 var sleeve_l: ShaderMaterial
