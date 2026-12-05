@@ -671,6 +671,7 @@ func _process(dt):
 	# (試作277) the sleeve's continuation only while the hand is out at arm's length: near the eye its tube would pass the camera
 	for hh in [hand_l, hand_r]:
 		if hh and is_instance_valid(hh):
+			_elbow(hh as Node3D, dt)
 			var so := (hh as Node3D).get_node_or_null("sleeve_on")
 			if so: _upper_sleeve(hh as Node3D, so as Node3D)
 	if body_sh:
@@ -1118,11 +1119,60 @@ func _mk_arm(left: bool) -> Node3D:
 	_curl(h, 0.25)
 	return h
 
+# 2026-12-06（ユーザー「腕が全部棒に見える」）: the forearm's model went straight back from the hand along the hand's own line, and
+# the sleeve on from its end to her shoulder: wherever the hand went, one straight pole. Now the arm bends: the forearm turns
+# at the wrist (the hand itself stays exactly where it was put, the hand's bone turned back by as much) toward an elbow that
+# is an upper arm's length from her shoulder, down and out, as an arm hangs. The sleeve then runs from there to the shoulder,
+# mostly below the picture
+const FOREARM := 0.30
+const UPPERARM := 0.29
+const WRIST_MAX := 55.0
+func _elbow(h: Node3D, dt: float):
+	if not h.visible or not h.has_meta("sk") or "--oldreach" in OS.get_cmdline_user_args(): return
+	var inst := h.get_child(0) as Node3D
+	var sk: Skeleton3D = h.get_meta("sk")
+	var hb: int = h.get_meta("hb", -2)
+	if hb == -2:
+		hb = sk.find_bone("hand_l" if h == hand_l else "hand_r"); h.set_meta("hb", hb)
+		h.set_meta("hrest", sk.get_bone_pose_rotation(hb) if hb >= 0 else Quaternion())
+	if hb < 0: return
+	var side := -1.0 if h == hand_l else 1.0
+	var sh := Vector3(side * 0.19, -0.26, 0.12)
+	var w := h.position
+	var d_old := (h.basis * Vector3(0, 0, 1)).normalized()     # the forearm as the model has it
+	var D := sh - w; var dist := D.length(); var dn := D / maxf(dist, 1e-4)
+	var f := dn
+	if dist < FOREARM + UPPERARM - 0.005:
+		var c := clampf((FOREARM * FOREARM + dist * dist - UPPERARM * UPPERARM) / (2.0 * FOREARM * maxf(dist, 1e-4)), -1.0, 1.0)
+		var pref := Vector3(side * 0.45, -1.0, 0.2).normalized()   # the elbow hangs down and a little out
+		var p := pref - dn * pref.dot(dn)
+		if p.length() < 1e-3: p = Vector3(side, 0, 0) - dn * dn.x * side
+		p = p.normalized()
+		f = (dn * c + p * sqrt(1.0 - c * c)).normalized()
+	# the wrist bends so far and no more
+	var ang := d_old.angle_to(f)
+	var lim := deg_to_rad(WRIST_MAX)
+	if ang > lim: f = d_old.slerp(f, lim / ang).normalized()
+	var want := Quaternion(d_old, f) if d_old.cross(f).length() > 1e-5 else Quaternion()
+	var loc := h.basis.inverse() * Basis(want) * h.basis     # the same turn, in the hand's frame
+	var q0: Quaternion = h.get_meta("bend", Quaternion())
+	var q := q0.slerp(loc.get_rotation_quaternion(), clampf(dt * 10.0, 0.0, 1.0))
+	h.set_meta("bend", q)
+	inst.transform = Transform3D(Basis(q), Vector3.ZERO)       # about the wrist (the hand's origin)
+	# the hand's bone turned back by as much: the hand (and what it holds, on h) stays as it was
+	var s_in := Transform3D(); var nd: Node3D = sk
+	while nd != inst: s_in = nd.transform * s_in; nd = nd.get_parent()
+	var par := sk.get_bone_parent(hb)
+	var pg: Transform3D = sk.get_bone_global_pose(par) if par >= 0 else Transform3D()
+	var rest_g: Basis = pg.basis * Basis(h.get_meta("hrest") as Quaternion)
+	var back := s_in.basis.inverse() * Basis(q).inverse() * s_in.basis
+	sk.set_bone_pose_rotation(hb, (pg.basis.inverse() * back * rest_g).get_rotation_quaternion())
+
 # the upper arm's sleeve: from the forearm's open end (in the hand's frame) to her shoulder (in the eye's: a little out,
 # down and back), in the rig's space; hidden when it would pass the lens
 func _upper_sleeve(hh: Node3D, so: Node3D):
 	var sg := -1.0 if hh == hand_l else 1.0
-	var c: Vector3 = hh.transform * Vector3(0.022, -0.032, 0.30)
+	var c: Vector3 = hh.transform * ((hh.get_child(0) as Node3D).transform * Vector3(0.022, -0.032, 0.30))   # (2026-12-06: the forearm turned at the wrist, _elbow)
 	var sh := Vector3(sg * 0.19, -0.26, 0.12)
 	var d := c - sh; var ln := d.length()
 	var t := clampf(-sh.dot(d) / maxf(ln * ln, 1e-6), 0.0, 1.0)
