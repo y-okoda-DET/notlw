@@ -774,7 +774,7 @@ func _meishi():
 # chemical works on the coast, the next prefecture), out of the interviewer's bag, at the end of the table on her side.
 # No one touches it or speaks of it. When they have gone (【三.結び】 ＞clipping), the player may look at it: a cut down onto
 # it and one line of Mio's at the top left. props/clipping.png: made here (/tmp script, PIL + Noto Serif CJK, OFL)
-const CLIP_AT := [0.50, 0.33, 0.3606]
+const CLIP_AT := [0.36, 0.33, 0.3606]   # (clear of the cup at the table's end)
 var clip: MeshInstance3D
 func _clipping():
 	clip = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.135, 0.18); clip.mesh = q
@@ -801,7 +801,7 @@ func _clip_look():
 	print("IV clipping looked")
 	var c := Camera3D.new(); add_child(c); c.fov = 38.0
 	var at: Vector3 = clip.global_position
-	c.global_transform = Transform3D(Basis(), at + Vector3(0.0, 0.34, 0.06)).looking_at(at, Vector3(0, 0, -1).rotated(Vector3.UP, deg_to_rad(-11.0)))
+	c.global_transform = Transform3D(Basis(), at + Vector3(0.0, 0.34, 0.06)).looking_at(at, Vector3(0, 0, 1).rotated(Vector3.UP, deg_to_rad(-11.0)))   # its headline upright in the picture
 	if cam: cam.current = false
 	c.make_current(); frames = []
 	Snd.one(self, "c7_pencil", -30.0)   # (paper: the faintest touch)
