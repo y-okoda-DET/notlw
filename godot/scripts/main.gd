@@ -2456,7 +2456,7 @@ func _night_ground():
 	var done := {}; var n := 0
 	for mi in S.env_node.find_children("ext_*", "MeshInstance3D", true, false):
 		var nm := String(mi.name)
-		if not (nm.contains("ground") or nm.contains("litter") or nm.contains("gravel")): continue
+		if not (nm.contains("ground") or nm.contains("litter") or nm.contains("gravel") or nm.contains("drive")): continue   # (レビュー8) ext_drive: the gravel drive under Kiryu's light printed as paper
 		var m3 := mi as MeshInstance3D
 		for i in m3.get_surface_override_material_count():
 			var m: Material = m3.get_active_material(i)
