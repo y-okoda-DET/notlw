@@ -451,6 +451,10 @@ func _looks6():
 func _look_dbg(k: String):
 	for it in LOOKS:
 		if it[0] == k: _look_press(it[0], it[4])
+	await get_tree().create_timer(8.0).timeout
+	for mi in _cam().find_children("*", "MeshInstance3D", true, false):   # what rides her eye, and whether it is drawn
+		var bb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		print("C6RIG %s <- %s size(%.2f, %.2f, %.2f) vis=%s" % [mi.name, mi.get_parent().name, bb.size.x, bb.size.z, bb.size.y, (mi as Node3D).is_visible_in_tree()])
 
 func _look_press(k: String, block: String):
 	var b := block
@@ -1039,7 +1043,7 @@ func _hands():
 	rig6.add_child(hand_l); rig6.add_child(hand_r)
 	hand_l.visible = false; hand_r.visible = false
 	fill6 = OmniLight3D.new(); fill6.light_color = Color(1.0, 0.82, 0.62); fill6.light_energy = 0.0; fill6.omni_range = 0.8; fill6.omni_attenuation = 1.6
-	fill6.shadow_enabled = false; fill6.light_specular = 0.1; fill6.position = Vector3(0.0, 0.06, 0.04); fill6.light_cull_mask = 0xFFFFF & ~4; rig6.add_child(fill6)
+	fill6.shadow_enabled = false; fill6.light_specular = 0.1; fill6.position = Vector3(0.0, 0.06, 0.04); fill6.light_cull_mask = 0xFFFFF & ~4 & ~(1 << 18); rig6.add_child(fill6)
 	# the tripod is black metal on a dark floor: a light of its own (layer 2), or it is not seen in her hands at all
 	tri_fill = OmniLight3D.new(); tri_fill.light_color = Color(1.0, 0.84, 0.66); tri_fill.light_energy = 0.0; tri_fill.omni_range = 2.6; tri_fill.omni_attenuation = 0.8
 	tri_fill.shadow_enabled = false; tri_fill.light_cull_mask = 2; tri_fill.position = Vector3(0.0, 0.12, -0.05); rig6.add_child(tri_fill)
@@ -1103,11 +1107,13 @@ func _mk_arm(left: bool) -> Node3D:
 	# sleeve's end up to her shoulder (_sleeve_tick: the upper arm), wider there, with the cloth's folds in it
 	var em := CylinderMesh.new(); em.top_radius = 0.058; em.bottom_radius = 0.074; em.height = 1.0; em.radial_segments = 24; em.rings = 6
 	em.cap_top = false; em.cap_bottom = false; ext.mesh = em
-	var xm := StandardMaterial3D.new(); xm.albedo_color = CLOTH.darkened(0.08); xm.roughness = 0.95; xm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var xm := StandardMaterial3D.new(); xm.albedo_color = CLOTH.darkened(0.72); xm.roughness = 1.0; xm.metallic_specular = 0.0;   # 2026-12-06: near the candle and the eye it burnt pale, a log at the bottom right; as dark as the forearm's sleeve
+	xm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var nz := FastNoiseLite.new(); nz.frequency = 0.035; nz.fractal_octaves = 3
 	var nt := NoiseTexture2D.new(); nt.noise = nz; nt.as_normal_map = true; nt.bump_strength = 6.0; nt.width = 256; nt.height = 256; nt.seamless = true
 	xm.normal_enabled = true; xm.normal_texture = nt; xm.normal_scale = 0.9; xm.uv1_scale = Vector3(2.0, 1.0, 1.0)
-	ext.material_override = xm; ext.layers = 2; ext.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; ext.extra_cull_margin = 0.6
+	ext.material_override = xm   # 2026-12-06（ユーザー「これなに？」、肩までの袖が目の明かり fill6 で白く焼けて丸太に見えた）: its own layer, fill6 does not light it
+	ext.layers = 1 << 18; ext.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; ext.extra_cull_margin = 0.6
 	h.add_child(ext); ext.position = Vector3(0.022, -0.032, 0.30 + 0.27); ext.rotation = Vector3(PI / 2.0, 0, 0)
 	_curl(h, 0.25)
 	return h
@@ -1122,6 +1128,7 @@ func _upper_sleeve(hh: Node3D, so: Node3D):
 	var t := clampf(-sh.dot(d) / maxf(ln * ln, 1e-6), 0.0, 1.0)
 	var near := (sh + d * t).length()
 	so.visible = hh.visible and ln > 0.08 and near > 0.11 and hh.position.length() > 0.25
+	if "--c6nosleeve" in OS.get_cmdline_user_args(): so.visible = false   # check only
 	if not so.visible: return
 	var y := (c - sh).normalized()   # the cylinder's +Y (its narrow end) toward the cuff
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized(); var z := x.cross(y)
