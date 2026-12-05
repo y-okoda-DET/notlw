@@ -766,13 +766,18 @@ func _lookers():
 			if not "--nohold" in OS.get_cmdline_user_args(): lm.hold(held, "spine_03")   # --nohold: the before, for stills
 		looks[k] = lm
 
+# 試作315 #19（ユーザー「6章の始まり、左上のテキスト、前からの修正が未だに反映されていない」）: ch6 runs its own
+# _process and never called _update_looks, so its mission line (the motive ◇ among them) was never shown. ch8 is not Mio's view (281)
+func _mission_vis():
+	if mission_box: mission_box.visible = mission != "" and tes_box.get_child_count() == 0 and mission_top
+
 func _update_looks():
 	# 試作127（ユーザー「5箇所貼ったら…「最後に、玄関を見ました。」を左上に表示させる。※左上表示されないこともしばしば」）:
 	# the chapters (ch3, ch5, 22時) run their own _process and never set this: the line showed only where a page left it on.
 	# Every chapter calls _update_looks each frame
 	# 試作281（ユーザー「陽太パート。左上の文字は澪の独白にしたいから、陽太のやるべきことは別の方法で示したい」）: the top left is
 	# Mio's alone. In 去年の夏 what Yota is up to is on his storyboard (Tab) and in his own mouth, not there (mission_top)
-	if mission_box: mission_box.visible = mission != "" and tes_box.get_child_count() == 0 and mission_top
+	_mission_vis()
 	var eye: Vector3 = look_eye if look_eye != Vector3.ZERO else (player.get_node("Head/Camera") as Camera3D).global_position
 	for k in looks:
 		var lm: Look = looks[k]

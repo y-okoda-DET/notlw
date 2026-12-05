@@ -182,7 +182,7 @@ func _ready():
 	if ch2_house: _t20_people()
 	if play == "ch1" and not ARGS.has("nochars"): _ch1_set()
 	if play == "door" and not ARGS.has("nochars"): _door_set()
-	if SCENE == "house" and play in ["ch0", "h21", "ch3", "door"]: _tripod_clear.call_deferred()
+	if SCENE == "house" and play in ["ch0", "h21", "ch3", "door", "ch8"]: _tripod_clear.call_deferred()   # ch8: 試作315 #25「三脚が壁にめり込んでいる」(it was not cleared in 第8章)
 	if play in ["h21", "ch3", "ch5", "ch7", "ch7n", "ch1car"] and not ARGS.has("nochars"): _t20_people()   # ステップ E: 21時・22時, the people of 20:00 (ch2_21.gd places them); ステップ F: 第3章も（ch3.gd の _ready で呼ぶと、扉や当たりより後になって廊下で詰まった）。ch1car: 行きの車の夏希と真琴（car.gd が座らせる）
 	if play == "h21":   # every board is up by then
 		for mi in S.env_node.find_children("board_*", "MeshInstance3D", true, false): mi.visible = true

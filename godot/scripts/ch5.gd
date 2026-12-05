@@ -1802,7 +1802,7 @@ func _end_card():
 	stage = "fin"
 	_clear_page(); note_lb.text = ""
 	if card: card.queue_free()
-	card = main.make_card(self, [[String(D.lines("五.カード")[2]), 64, 0]], Type.card(), false)
+	card = main.make_card(self, [[String(D.lines("五.カード")[2]), 64, 0]], Type.card())   # 試作315 #15: centred, as 第三章
 	card.visible = true
 	get_tree().create_timer(5.0 if demo5 else 8.0).timeout.connect(func():
 		if demo5: print("DEMO ch5 t=%.1f fails=%d" % [t_now, DEMO_FAILS]); DEMO_HOUSE = true

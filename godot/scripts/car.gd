@@ -808,11 +808,11 @@ func _process(dt: float):
 	if card_t > 0.0:
 		card_t -= dt
 		card.visible = true; player.look_enabled = false
-		if card_t <= 0.0: card.visible = false; player.look_enabled = true; stage = "drive"; t_stage = 0.0
+		if card_t <= 0.0: card.visible = false; player.look_enabled = true; stage = "drive"; t_stage = 0.0; _radio()
 		_drive(0.0)
 		return
 	card.visible = false
-	if stage == "card": stage = "drive"; t_stage = 0.0
+	if stage == "card": stage = "drive"; t_stage = 0.0; _radio()
 	t_now += dt; t_stage += dt
 	main.story_talking = true
 	if demo_car: _demo_car(dt)
@@ -1051,10 +1051,18 @@ func _car_choose():
 	for k in range(add.size() - 1, -1, -1): STOP_LINES.insert(si, add[k]); SIF.insert(si, adf[k])
 	cur = {}
 
+# 試作315 #3（ユーザー「冒頭、ラジオから流れている音、曲の途中から流すようにして、映像開始からちゃんと流れておいてほしい」）:
+# it began at the note at 2 s, from the piece's first bar. Now it is on as the picture comes, from the middle of the piece
+const RADIO_FROM := 47.0
 func _radio():
 	if car_radio_on: return
 	car_radio_on = true
-	_one("car_radio", -12.0)
+	if "--nosound" in OS.get_cmdline_user_args(): return
+	var s := Sound.stream("car_radio")
+	if s == null: return
+	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -30.0; add_child(p); p.play(RADIO_FROM)
+	create_tween().tween_property(p, "volume_db", -12.0, 0.6)
+	print("SOUND one car_radio from %.1f" % RADIO_FROM)
 
 func _blinker(n: int):
 	for i in n * 2:
@@ -1141,7 +1149,7 @@ func _unhandled_input(e):
 
 # ---------------------------------------------------------------- check stills and the unattended run
 func _jump(t: float):
-	card_t = 0.0; card.visible = false; stage = "drive"
+	card_t = 0.0; card.visible = false; stage = "drive"; _radio()
 	var step := 1.0 / 24.0
 	while t_now < t and stage == "drive":
 		t_now += step; t_stage += step; _drive(step)

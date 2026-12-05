@@ -10,7 +10,9 @@
 extends "res://scripts/ch5.gd"
 
 func _sixth() -> bool: return true
-const SIT6 := [4.42, 3.42]            # ch0.gd SIT_AT: where the game's first picture finds her
+# ch0.gd SIT_AT: where the game's first picture finds her. 試作315 #23（ユーザー「ここ座る位置が冒頭と合ってない。冒頭に合わせる」）:
+# it was 4.42, 3.42 from before ch0 moved her (2026-11-17) and was not moved with it. Now the same, and she faces as there
+const SIT6 := [4.22, 2.15]   # = ch0.gd SIT_AT (keep the two the same; ch0 preloads this script, so not read from there)
 const SIT_EYE6 := 0.86
 const STAND_EYE6 := 1.52
 const KNEEL_EYE := 0.95
@@ -646,6 +648,7 @@ func _body_shadow():
 
 func _process(dt):
 	t_now += dt; t_stage += dt
+	_mission_vis()
 	if t_now < 1.0:   # check stills: --hide=a,b hides the nodes of those names (to find what throws a shadow)
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--hide="):
@@ -695,7 +698,9 @@ func _process(dt):
 	_board6_tick()
 	main.talk_now = ""
 	main.story_talking = (mode == TALK)
-	player.move_enabled = mode == FREE and act == "" and stage in ["free", "call", "peek", "peek2", "tape0"]
+	# 試作315 #23（ユーザー「立ち上がったあと、wsadで動けない。バグっぽい」）: _end_tick6 let her walk once she had stood, and this
+	# line, after it, took it back (end5 was not among its stages)
+	if stage != "end5": player.move_enabled = mode == FREE and act == "" and stage in ["free", "call", "peek", "peek2", "tape0"]
 	if stage in ["call", "call_talk", "peek", "peek2", "down"]: _start6_tick(dt)
 	if page_clear_t >= 0.0:
 		page_clear_t -= dt
@@ -2397,7 +2402,10 @@ const LAMP_E := 2.6
 
 func _sit():
 	act = "sit"; note_lb.text = ""
-	_go(SIT6, SIT_EYE6, gp(FRONT6[0] - 0.1, FRONT6[1], 0.25), 2.0)
+	# (as the first picture: up the hall at Natsuki on the floor, the door behind her; ch0.gd _ready)
+	var nat := _target("nat")
+	var look: Vector3 = (nat.pos as Vector3) if not nat.is_empty() else gp(SIT6[0] - 0.1, SIT6[1] + 1.6, 0.2)
+	_go(SIT6, SIT_EYE6, look, 2.0)
 	_candle_down(gp(SIT6[0] + 0.36, SIT6[1] - 0.12, 0.0))
 	_car(); _front_door6()
 	_after(2.6, func(): _run_block("座る"))
@@ -2454,7 +2462,10 @@ func _car():
 			var brim := MeshInstance3D.new(); var bm2 := CylinderMesh.new(); bm2.top_radius = 0.075; bm2.bottom_radius = 0.075; bm2.height = 0.01; brim.mesh = bm2
 			brim.material_override = navy; police.add_child(brim); brim.position = Vector3(0, 1.655, -0.085); brim.scale = Vector3(1.4, 1.0, 1.0)
 			if top > 1.0: cap.position.y = top - 0.02; brim.position.y = top - 0.055
-		police.global_transform = Transform3D(Basis(Vector3.UP, PI - 0.2), gp(5.3, -0.95, 0.0))
+		# 試作315 #2（ユーザー「まだ警察官の帽子が浮いている」、310 #8・313 #2 に続いて4回目）: the Tripo officer faces the model's
+		# +Z (toes, nose), not -Z: turned by PI he stood with his back to the hall, and from inside one saw the back of his head with
+		# the cap's tall crown over it, a lid off the skull. Turned by -0.2 he faces in
+		police.global_transform = Transform3D(Basis(Vector3.UP, -0.2), gp(5.3, -0.95, 0.0))
 		police.visible = false
 
 func _car_tick(dt: float):
@@ -2579,7 +2590,7 @@ func _end6():
 	_clear_page(); note_lb.text = ""; _set_mission(""); _ret_clear()
 	var L: Array = D.lines("六.終わり")
 	if card: card.queue_free()
-	card = main.make_card(self, [[String(L[0]), 64, 0]], Type.card(), false)
+	card = main.make_card(self, [[String(L[0]), 64, 0]], Type.card())   # 試作315 #15: centred, as 第三章
 	card.visible = true
 	var vs: Vector2 = get_viewport().get_visible_rect().size
 	var y := vs.y * 0.5 + 90 * u; var t := 3.5

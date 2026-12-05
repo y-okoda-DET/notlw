@@ -307,7 +307,10 @@ func _police():
 			var ph: Node3D = (load("res://props/police_head.glb") as PackedScene).instantiate(); police.add_child(ph)
 			ph.scale = Vector3.ONE * CH6.POLICE_HEAD_K
 			ph.position = Vector3(0, 0.978 * 1.72 + 0.04 - 0.667 * CH6.POLICE_HEAD_K, CH6.POLICE_HEAD_Z)
-		police.global_transform = Transform3D(Basis(Vector3.UP, PI - 0.2), gp(5.3, -0.95, 0.0))   # facing in, just past the leaf's swing (1.1 m round the hinge at x 4.45)
+		# 試作315 #2（ユーザー「まだ警察官の帽子が浮いている」、310 #8・313 #2 に続いて4回目）: the Tripo officer faces the model's
+		# +Z (toes, nose), not -Z: turned by PI he stood with his back to the hall, and from inside one saw the back of his head with
+		# the cap's tall crown over it, a lid off the skull. Turned by -0.2 he faces in
+		police.global_transform = Transform3D(Basis(Vector3.UP, -0.2), gp(5.3, -0.95, 0.0))   # facing in, just past the leaf's swing (1.1 m round the hinge at x 4.45)
 		police.visible = false
 		return
 	var path: String = main.BASE + "taiga.glb"

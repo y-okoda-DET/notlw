@@ -35,6 +35,7 @@ const FRONT_GAP := [5.0, 0.08, -0.1]   # under the front door: it stays
 const FRONT_DOOR := [5.0, 0.03, 1.0]
 const SIT_AT := [5.0, 1.62]            # the step up from the genkan, the door before her
 const SIT_EYE := 0.84
+const KNEEL_EYE := 1.0   # 試作315 #14: on her knees at the door (near, ear)
 const STAND_EYE := 1.52
 # upstairs: what she can look at, and the block it gives (the node in env.glb gives the place; the plan point if not found)
 const UP_ITEMS := [
@@ -510,8 +511,21 @@ func _card(text: String, next: String, t := 1.5):
 	_clear_page(); _set_mission("")
 
 var follow_kiryu := 0.0   # 試作310 #26: seconds left that her eyes keep on Kiryu as he walks to the tripod
+# 2026-12-05（ユーザー、試作315 #9「玄関、暗くて見えない」）: the fresnel's spill down the hall, as far as the front door. Only
+# while it burns (fres_off at 三時) and only in the hall's front part, so the rooms keep their dark
+var hall_fill: OmniLight3D; var fres_gone := false
+func _hall_fill_tick(dt: float):
+	if hall_fill == null:
+		hall_fill = OmniLight3D.new(); hall_fill.light_color = Color(1.0, 0.9, 0.78); hall_fill.light_energy = 0.0
+		hall_fill.omni_range = 2.6; hall_fill.omni_attenuation = 1.3; hall_fill.shadow_enabled = false; hall_fill.light_specular = 0.05
+		add_child(hall_fill); hall_fill.global_position = gp(4.95, 1.75, 2.0)
+	var p: Vector3 = player.global_position
+	var near: bool = not fres_gone and p.y < 1.0 and p.z + 6.3 < 3.0 and absf(p.x + 4.8 - 5.0) < 1.4
+	hall_fill.light_energy = move_toward(hall_fill.light_energy, 0.32 if near else 0.0, dt * 0.6)
+
 func _process(dt):
 	t_now += dt; t_stage += dt
+	_hall_fill_tick(dt)
 	if follow_kiryu > 0.0:
 		follow_kiryu -= dt
 		var kf := _rig("kiryu")
@@ -534,13 +548,14 @@ func _process(dt):
 	_tes_tick(dt)
 	main.talk_now = cur.get("who_key", "") if mode == TALK and cur.has("who") and typed < float(String(cur.get("text", "")).length()) else ""
 	main.story_talking = (mode == TALK)
-	var free_walk := stage in ["tape", "seal", "up", "back", "t2walk", "lock"]
+	var free_walk := stage in ["tape", "seal", "up", "back", "t2walk", "lock", "up3", "back3"]
 	player.move_enabled = mode == FREE and free_walk
 	match stage:
 		"tape": _tape_tick()
 		"swap": _swap_tick(dt)
 		"seal": _seal_tick(dt)
 		"up", "back": _up_tick(dt)
+		"up3", "back3": _up3_tick(dt)
 		"flow": _flow_tick(dt)
 		"lock": _lock_tick()
 		"t2walk": _t2walk_tick()
@@ -634,6 +649,12 @@ func _do(what: String):
 		"to0030":
 			script_q.clear(); mode = FREE
 			get_tree().create_timer(2.0).timeout.connect(func(): _place_for("seal"); _card(D.lines("零時半.カード")[0], "seal"))
+		"mk_phone": _mk_phone3()
+		"slam3": _slam()
+		"back3":
+			script_q.clear(); mode = FREE
+			stage = "back3"; t_stage = 0.0
+			_set_mission("玄関の前に、戻りました。")
 		"upstairs":
 			script_q.clear(); mode = FREE
 			get_tree().create_timer(0.6).timeout.connect(func(): _begin("up"))
@@ -1886,14 +1907,17 @@ func _flow_event(e: Dictionary):
 			"rule_open": rule_on = true
 			"rule_close": rule_on = false
 			"doze": _doze()
-			"fres_off":   # 試作310 #36: the fresnel's lamp blows; its stand is put away (gone from 3:30 on: main.gd _stand_gone)
+			"fres_off":   # (fres_gone: the hall fill goes with it)  試作310 #36: the fresnel's lamp blows; its stand is put away (gone from 3:30 on: main.gd _stand_gone)
 				var fl = main.lights.get("fresnel_key")
 				if fl != null and is_instance_valid(fl): fl.visible = false
+				fres_gone = true
 				Sound.one(self, "dial_tick", -6.0, main.b2g([main.FRESNEL_AT[0], main.FRESNEL_AT[1], 1.6]))
 				for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):
 					for pre in ["fresnel", "fres_lens", "barndoor", "yoke", "csarm", "cscol", "csleg"]:
 						if String(mi.name).begins_with(pre): mi.visible = false
 			"slam": _slam()
+			"cough3": Sound.one(self, "ch3_cough", -8.0, gp(8.6, 1.3, F2 + 0.8)); _hear("cough")
+			"up3": _up3_start()
 			"silence":
 				_line_row("澪", "（沈黙）")
 			_: print("CH3 unknown do ", e.do)
@@ -2190,10 +2214,20 @@ func _door_to(p: String):
 	var to: Vector3 = gp(at[0], at[1], 0.0); to.y = player.global_position.y
 	var head: Node3D = player.get_node("Head")
 	var yaw_door := atan2(0.0, 1.0)   # (facing the door: plan -y)
-	var cam_to := gp(5.0, 0.0, 0.8) - (to + Vector3(0, SIT_EYE, 0))
+	var cam_to := gp(5.0, 0.0, 0.8) - (to + Vector3(0, SIT_EYE if p == "sit" else KNEEL_EYE, 0))
 	yaw_door = atan2(-cam_to.x, -cam_to.z)
 	pos_tw = create_tween().set_parallel(true)
-	pos_tw.tween_property(player, "global_position", to, 0.9 if was == "sit" or p == "sit" else 0.5).set_trans(Tween.TRANS_SINE)
+	var dur := 0.9 if was == "sit" or p == "sit" else 0.5
+	# 試作315 #14（ユーザー「動くと、座っている視点のママ移動する。不自然」）: she slid to the door at the sitting eye. Now she
+	# comes up onto her knees to go (the head up and a little forward, a shuffle of two), and down again where she stops: on
+	# the step she sits (SIT_EYE), at the door she kneels (KNEEL_EYE)
+	var e0: float = player.eye_height
+	var e1: float = SIT_EYE if p == "sit" else KNEEL_EYE
+	pos_tw.tween_method(func(k: float):
+		var up := sin(k * PI)
+		_stand(lerpf(e0, e1, smoothstep(0.2, 0.9, k)) + 0.16 * up + 0.025 * sin(k * TAU * 2.0) * up)
+		head.position.z = -0.06 * up, 0.0, 1.0, dur + 0.15).set_trans(Tween.TRANS_SINE)
+	pos_tw.tween_property(player, "global_position", to, dur).set_trans(Tween.TRANS_SINE).set_delay(0.1)
 	pos_tw.tween_property(head, "rotation:z", 0.22 if p == "ear" else 0.0, 0.5).set_trans(Tween.TRANS_SINE)
 	pos_tw.tween_property(player, "yaw", yaw_door + (deg_to_rad(62.0) if p == "ear" else 0.0), 0.6).set_trans(Tween.TRANS_SINE)
 	pos_tw.tween_property(player, "pitch", 0.0 if p == "ear" else asin(clampf(cam_to.normalized().y, -1.0, 1.0)), 0.6).set_trans(Tween.TRANS_SINE)
@@ -2269,6 +2303,47 @@ func _t230_demo():
 		_: _door_to(a)
 
 # ---------------------------------------------------------------- 三時 (2026-11-20 13時35分 ③): she dozes; the back door slams
+# ---------------------------------------------------------------- 三時 (2026-12-05 2階の案): once up to Makoto's room
+const MK_BED3 := [8.9, 0.72]          # rooms2.py bed3 (Makoto's room, the east end upstairs)
+const MK_PHONE3 := [9.58, 1.58, 0.63] # on bed3's nightstand (rooms2.py bed3_table, 9.62, 1.62), z above F2
+var mk_glow: OmniLight3D
+var up3_said := false
+func _up3_start():
+	stage = "up3"; t_stage = 0.0
+	_stand_up(); _blanket_view(true, false)
+	_set_mission("真琴ちゃんの部屋を、見に行きました。")
+	_mk_phone3()
+
+# her phone by the bed, face up, lit (a message come in): the one light in the room
+func _mk_phone3():
+	if mk_glow: return
+	var ph := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.075, 0.008, 0.155); ph.mesh = bm
+	var body := StandardMaterial3D.new(); body.albedo_color = Color(0.04, 0.04, 0.05); body.roughness = 0.3; ph.material_override = body
+	main.add_child(ph); ph.global_position = gp(MK_PHONE3[0], MK_PHONE3[1], F2 + MK_PHONE3[2]); ph.rotation.y = 0.4
+	var scr := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.066, 0.14); scr.mesh = q
+	var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.albedo_color = Color(0.78, 0.86, 1.0)
+	scr.material_override = sm; ph.add_child(scr); scr.position = Vector3(0, 0.0045, 0); scr.rotation.x = -PI / 2.0
+	mk_glow = OmniLight3D.new(); mk_glow.light_color = Color(0.7, 0.8, 1.0); mk_glow.light_energy = 0.5; mk_glow.omni_range = 1.6
+	mk_glow.shadow_enabled = false; mk_glow.light_specular = 0.1
+	main.add_child(mk_glow); mk_glow.global_position = gp(MK_PHONE3[0], MK_PHONE3[1], F2 + MK_PHONE3[2] + 0.12)
+
+func _up3_tick(_dt: float):
+	if mk_glow: mk_glow.light_energy = 0.45 + 0.05 * sin(t_now * 1.3)
+	if mode != FREE: return
+	var mp := _plan_of(player)
+	if stage == "up3":
+		# at her room's door or in it (upstairs, the east end): she sees her, and the phone
+		var in_room: bool = player.global_position.y > F2 - 0.4 and float(mp[0]) > 6.0 and float(mp[1]) < 3.4
+		if in_room and not up3_said:
+			up3_said = true; _set_mission("")
+			_start(B("三時.真琴"))
+	elif stage == "back3":
+		note_lb.text = ""
+		if player.global_position.y < 0.5 and Vector2(float(mp[0]) - SIT_AT[0], float(mp[1]) - SIT_AT[1]).length() < 0.8:
+			_set_mission("")
+			_sit()
+			_flow_start("扉の番.三時.眠気", "end")
+
 func _doze():
 	_shade()
 	var tw := create_tween()   # the lids: heavy, up again, heavier
@@ -2296,7 +2371,7 @@ func _end():
 	_clear_page(); note_lb.text = ""
 	if car_glow: car_glow.visible = false
 	if card: card.queue_free()
-	card = main.make_card(self, [[D.lines("三.終わり")[0], 64, 0]], Type.card(), false)
+	card = main.make_card(self, [[D.lines("三.終わり")[0], 64, 0]], Type.card())   # 2026-12-05（ユーザー、試作315 #15「センターに表示させたい」）: the question, centred
 	card.visible = true
 	get_tree().create_timer(5.0 if demo3 else 8.0).timeout.connect(func():
 		if demo3: print("DEMO ch3 t=%.1f fails=%d seal=%s" % [t_now, DEMO_FAILS, ",".join(seal_order)]); DEMO_HOUSE = true
@@ -2432,7 +2507,13 @@ func _demo_script():
 	steps.append(["walk", [[4.8, 4.2], [4.3, 3.7], [4.3, 2.9], [4.6, 2.5], [4.8, 1.9], [5.0, 1.3]]])
 	steps.append(["aim", gp(FRONT_DOOR[0], FRONT_DOOR[1], FRONT_DOOR[2])]); steps.append(["press"])
 	steps.append(["wait_stage", "flow"]); steps.append(["hear", "knock"])
-	steps.append(["wait_card", "t3"]); steps.append(["hear", "back"])
+	steps.append(["wait_card", "t3"])
+	# 三時 (2026-12-05 2階の案): up to Makoto's room; the slam below; back down to the step
+	steps.append(["wait_stage", "up3"]); steps.append(["sleep", 1.8])
+	steps.append(["walk", [[5.0, 1.9], [5.5, 2.4], [5.5, 5.75], [5.5, 6.0], [5.2, 6.0], [4.8, 5.6], [4.8, 2.6], [5.6, 1.8], [6.1, 1.8], [6.6, 2.2]]])
+	steps.append(["wait_stage", "back3"]); steps.append(["wait_free"])
+	steps.append(["walk", [[6.1, 1.8], [5.6, 1.8], [4.8, 2.6], [4.8, 5.6], [5.2, 6.0], [5.5, 6.0], [5.5, 5.6], [5.5, 2.4], [5.0, 1.9], [5.0, 1.62]]])
+	steps.append(["wait_stage", "flow"])
 	return steps
 
 func _demo_tick(dt):

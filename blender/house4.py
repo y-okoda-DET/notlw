@@ -182,7 +182,18 @@ def stairs_up(M, z_bottom, z_top):
         r = prim('cube', f'riser{i}', loc=((X(x0) + X(x1)) / 2, Y(y - run / 2) - .01, z - rise / 2 - .015), scale=((x1 - x0) / 2, .01, rise / 2 - .015), mat=M['trim'])
     L = math.hypot(y1 - y0, z_top - z_bottom); ang = math.atan2(z_top - z_bottom, y1 - y0)
     for xs in (x0, x1):
-        prim('cube', 'stringer', loc=(X(xs), (Y(y0) + Y(y1)) / 2, (z_bottom + z_top) / 2 - .12), rot=(-ang, 0, 0), scale=(.02, L / 2 + .1, .14), mat=M['trim'])
+        sg = prim('cube', 'stringer', loc=(X(xs), (Y(y0) + Y(y1)) / 2, (z_bottom + z_top) / 2 - .12), rot=(-ang, 0, 0), scale=(.02, L / 2 + .1, .14), mat=M['trim'])
+        # 試作315 #12（ユーザー「謎の黒い面が壁に見える」、23時に地下への階段から）: its foot ran 30 cm under the hall floor, a dark
+        # wedge in the cellar stair's shaft. Cut at the floor (and at the landing's floor at the top)
+        import bmesh
+        from mathutils import Matrix
+        sg.data.transform(sg.matrix_basis); sg.matrix_basis = Matrix.Identity(4)
+        bm = bmesh.new(); bm.from_mesh(sg.data)
+        for zc, nz in ((z_bottom, 1.0), (z_top, -1.0)):
+            r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, zc), plane_no=(0, 0, nz), clear_inner=True)
+            cut = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+            if cut: bmesh.ops.contextual_create(bm, geom=cut)
+        bm.to_mesh(sg.data); bm.free()
     # open side (west, toward the hall) gets balusters and a rail; the east side runs along the hall's east wall
     def z_rail(y):   # the handrail's centre line (it runs .92 above the stringer line, half a run back)
         # 2026-11-15 (ユーザー「白く飛び出している棒」): the rail's middle is half a run toward the top (plan y 4.215: Y() turns

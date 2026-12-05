@@ -135,11 +135,14 @@ def umbrella_stand(ux, uy, z0, n=4):
         top = Vector((ux + math.cos(a) * .085 + R.uniform(-.01, .01), uy + math.sin(a) * .085, z0 + .86 + R.uniform(-.05, .03)))
         d = (top - base); L = d.length; d.normalize()
         # the furled canopy: a fluted spindle, widest a third of the way down from the top
+        # 試作315 #1（ユーザー「傘が変。柄の部分の上下が逆になっているような」）: the formula put the widest part below the middle
+        # (t .43 from the ferrule) and the canopy thinned to nothing under the handle: it read upside down. Now it swells from the
+        # ferrule to its widest at t .7 and closes quickly onto the shaft under the handle
         me = bpy.data.meshes.new('umb'); bm = bmesh.new()
         rings = []
         for k in range(9):
             t = k / 8.0
-            r = .006 + .026 * math.sin(math.pi * min(1.0, t * 1.15)) ** .8 if t < .97 else .006
+            r = (.005 + .028 * (t / .7) ** 1.1) if t <= .7 else (.006 + .027 * (1.0 - ((t - .7) / .3) ** 1.6))
             ring = []
             for j in range(16):
                 ang = j / 16 * math.tau
