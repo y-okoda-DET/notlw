@@ -2536,17 +2536,18 @@ func _demo_script():
 	steps.append(["wait_card", "t3"])
 	# 三時 (2026-12-05 2階の案): up to Makoto's room; the slam below; back down to the step
 	steps.append(["wait_stage", "up3"]); steps.append(["sleep", 1.8])
-	steps.append(["walk", [[5.0, 1.9], [5.5, 2.4], [5.5, 5.75], [5.5, 6.0], [5.2, 6.0], [4.8, 5.6], [4.8, 2.6], [5.4, 1.62]]])
+	steps.append(["walk", [[5.0, 1.9], [5.5, 2.4], [5.5, 5.75], [5.5, 6.0]]])   # the stair is slower than the path's clock: the top first
+	steps.append(["walk", [[5.2, 6.0], [4.8, 5.6], [4.8, 2.6], [5.4, 1.62]]])
 	steps.append(["open", "door2_bed3"]); steps.append(["sleep", 1.2]); steps.append(["walk", [[6.1, 1.62], [6.7, 1.7]]])
 	steps.append(["wait_stage", "back3"]); steps.append(["wait_free"])
-	steps.append(["walk", [[6.1, 1.62], [5.4, 1.62], [4.8, 2.6], [4.8, 5.6], [5.2, 6.0], [5.5, 6.0], [5.5, 5.6], [5.5, 2.4], [5.0, 1.9], [5.0, 1.62]]])
+	steps.append(["walk", [[6.1, 1.62], [5.4, 1.62], [4.8, 2.6], [4.8, 5.6], [5.2, 6.0], [5.5, 6.0]]]); steps.append(["walk", [[5.5, 5.6], [5.5, 2.4], [5.0, 1.9], [5.0, 1.62]]])
 	steps.append(["wait_stage", "flow"])
 	return steps
 
 func _demo_tick(dt):
 	if demo_steps.is_empty():
 		demo_steps = _demo_script(); ds = 0
-		var mark: Array = {"seal": ["wait_stage", "seal"], "up": ["wait_stage", "up"], "watch": ["wait_stage", "flow"], "t2": ["wait_stage", "t2walk"]}.get(start_at, [])
+		var mark: Array = {"seal": ["wait_stage", "seal"], "up": ["wait_stage", "up"], "watch": ["wait_stage", "flow"], "t2": ["wait_stage", "t2walk"], "t3": ["wait_stage", "up3"]}.get(start_at, [])
 		if not mark.is_empty():
 			while ds < demo_steps.size() and not (demo_steps[ds][0] == mark[0] and demo_steps[ds][1] == mark[1]): ds += 1
 	if ds >= demo_steps.size() or card_t > 0.0: return
@@ -2616,6 +2617,7 @@ func _demo_tick(dt):
 			if dwait > 40.0: _dfail("gap %s: cannot seal (Mio %s, candle %s)" % [s[1], _plan_of(player), _plan_of(candle) if candle else []]); _seal(gq); sealed_n += 1; done = true   # (40: 25 was cut fine — the talk after g3 runs long, and her boards by hand make its seam a little longer)
 		"open":
 			if dn: dn.open_key(s[1])
+			print("DEMO open %s at plan(%.2f, %.2f) y=%.2f" % [s[1], player.global_position.x + 4.8, player.global_position.z + 6.3, player.global_position.y])
 			done = true
 		"sleep":
 			done = dwait >= float(s[1])
