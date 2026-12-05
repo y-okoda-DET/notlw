@@ -240,6 +240,18 @@ func _event(e: Array):
 			st.size = Vector2(st.w, font.get_height(int(SAY_SIZE * u))); st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lb.add_child(st)
 			cur = {}
+		"offer":
+			# 2026-12-05（決定事項、レビュー②）: 「入れて」 comes as a choice of hers, one line in the choosing hand, for nine
+			# seconds. Not chosen, it goes and leaves nothing: the silence goes on counting under where it was
+			_close_silence()
+			var ro = _line_row("", T("入れて"), SAY_SIZE, "choose")
+			(ro[0] as Control).modulate.a = 1.0
+			(ro[1] as Label).add_theme_color_override("font_color", paper)
+			offer = {"row": ro[0], "t0": t_now}
+		"offer_end":
+			if offer.has("row") and is_instance_valid(offer.row):
+				var tw := create_tween(); tw.tween_property(offer.row, "modulate:a", 0.0, 0.6); tw.tween_callback((offer.row as Node).queue_free)
+			offer = {}
 		"leave":
 			# she goes: the knocking stops, the door settles, her light leaves the glass
 			main.S.erase("knocks")
@@ -262,6 +274,32 @@ func _event(e: Array):
 
 var S_look := ["", ""]
 
+var offer := {}               # (レビュー②) 「入れて」 on offer: {row, t0}
+var let_in_said := false
+# she says it: written in the transcript as hers, and a beat later the transcriber's line through it (as she remembers it,
+# it was never said). Taiga's hand stays on the door; the silence counts again from here
+func _say_let_in():
+	if not offer.has("row"): return
+	if is_instance_valid(offer.row): (offer.row as Node).queue_free()
+	offer = {}; let_in_said = true
+	set_flag("said_let_in", true)
+	print("STORY door let_in t=%.1f" % t_now)
+	_close_silence()
+	var rs = _line_row("澪", T("入れて"), SAY_SIZE, "say")
+	var lb: Label = rs[1]
+	lb.text = T("入れて")
+	cur = {}
+	get_tree().create_timer(1.6).timeout.connect(func():
+		if not is_instance_valid(lb): return
+		var st := Strike.new(); st.u = u; st.anim = 0.7
+		st.w = font.get_string_size(lb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(SAY_SIZE * u)).x
+		st.size = Vector2(st.w, font.get_height(int(SAY_SIZE * u))); st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lb.add_child(st)
+		get_tree().create_timer(1.0).timeout.connect(func():
+			if ended >= 0.0 or silence.has("lb"): return
+			var r = _line_row("澪", "（沈黙）")
+			silence = {"lb": r[1], "t0": t_now}))
+
 func _close_silence():
 	if silence.has("lb"):
 		var secs := t_now - float(silence.t0)
@@ -281,6 +319,7 @@ func _update_looks():
 func _unhandled_input(e):
 	if main.card.visible or ended >= 0.0: return
 	var press: bool = (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E) or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	if press and offer.has("row"): _say_let_in(); return   # (レビュー②) while it is on offer, Ｅ／click says it
 	if press and _lock_open() and _lock_looked() and unlock_q.is_empty(): _unlock(); return
 	if press and note_lb.text != "" and unlock_q.is_empty(): _look_door(); return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_W, KEY_UP]:
@@ -300,6 +339,7 @@ func _jump(t: float):
 # the unattended playthrough: she turns to the door three times and looks (E), as a player who tries the door would
 const DEMO_LOOKS := [20.0, 60.0, 80.0]
 func _demo_door(dt: float):
+	if "--letin" in OS.get_cmdline_user_args() and offer.has("row") and t_now > 59.5: _say_let_in()   # (the check of the other way: she says it)
 	if "--doortry" in OS.get_cmdline_user_args() and not unlock_done and t_now > 36.0:   # (the check of the other way: she goes to the lock)
 		var cam0: Camera3D = player.get_node("Head/Camera")
 		var to0 := _lock_at() - cam0.global_position

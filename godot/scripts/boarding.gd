@@ -24,7 +24,7 @@ const TH := 0.022             # a board's thickness
 const KINDS := [["板", 0.32, 6]]   # name, length over the window's width, how many
 const DEER_X := 2.1           # the deer head on the living room's front wall (blender/furnish.py deer, rooms2.DEER_X)
 const DEER_LAP := 0.03        # her boards stop this far onto the casing on its side (rooms2.boards does the same)
-const WHO := ["taiga", "makoto", "natsuki"]
+const WHO := ["taiga", "natsuki"]   # 2026-12-05（レビュー③、ユーザー「一階の窓を2つ」）: two windows, Taiga then Natsuki
 const JP := {"taiga": "大河", "makoto": "真琴", "natsuki": "夏希"}
 const GOOD := [0.28, 1.05]    # E held this long: a full blow (story.gd HAM_GOOD)
 const HEAD_R := 0.013         # the hammer's face: further off the nail's head than this and it misses
@@ -86,7 +86,7 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	steel = StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.72, 0.74); steel.metallic = 0.6; steel.roughness = 0.3
 	on = true; phase = "walk"; placed = []; bd = {}; nails = []; nail_cur = {}; said = {}; scars = []
 	bent_n = 0; miss_n = 0; loose_n = 0; t = 0.0; need_release = true; arrived = false
-	who = WHO[clampi(n_done, 0, 2)]
+	who = WHO[clampi(n_done, 0, WHO.size() - 1)]
 	if not main.S.has(who + "_node"): who = ""
 	# where each stands: the partner at one end, Mio before the window a little to the other side
 	var sp := _partner_side()

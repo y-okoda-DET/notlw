@@ -77,6 +77,7 @@ func _ready():
 	demo = "--demo" in args or "--demoslow" in args; only = "--ivonly" in args
 	demo_k = 40.0 if "--demo" in args else 1.0
 	demo_lie = "--ivlie" in args
+	demo_hesitate = "--ivhesitate" in args
 	for a in args:
 		if a.begins_with("--handk="): HAND_K = float(a.substr(8))
 	u = get_viewport().get_visible_rect().size.y / 1080.0
@@ -85,7 +86,7 @@ func _ready():
 	_read_script()
 	cuts = JSON.parse_string(FileAccess.get_file_as_string(A + "cuts.json"))
 	cams = JSON.parse_string(FileAccess.get_file_as_string(A + "cameras.json"))
-	_environment(); _room(); _people(); _tv(); _meishi(); _lights(); _camera(); _print_layer(); _page()
+	_environment(); _room(); _people(); _tv(); _meishi(); _clipping(); _lights(); _camera(); _print_layer(); _page()
 	Type.Soft.k = 2.2   # the day room is paper white where the night was ink: the pool under the type is made heavier here only
 	_sounds()
 	_run.call_deferred()
@@ -769,6 +770,58 @@ func _meishi():
 		meishi.add_child(l); l.position = Vector3(r[0], 0.0003, -r[1])
 	meishi.visible = which >= 2
 	meishi.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(4.0)), b2g(MEISHI_DOWN))
+# 2026-12-05（決定事項、レビュー5）: the one real thing from that night in the room: a newspaper clipping of the accident (the
+# chemical works on the coast, the next prefecture), out of the interviewer's bag, at the end of the table on her side.
+# No one touches it or speaks of it. When they have gone (【三.結び】 ＞clipping), the player may look at it: a cut down onto
+# it and one line of Mio's at the top left. props/clipping.png: made here (/tmp script, PIL + Noto Serif CJK, OFL)
+const CLIP_AT := [0.50, 0.33, 0.3606]
+var clip: MeshInstance3D
+func _clipping():
+	clip = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.135, 0.18); clip.mesh = q
+	var mat := StandardMaterial3D.new(); mat.albedo_texture = load("res://props/clipping.png"); mat.roughness = 0.95
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; mat.alpha_scissor_threshold = 0.5; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	clip.material_override = mat; add_child(clip)
+	# flat on the table, its top toward the interviewer (+y in Blender), turned a little off square
+	clip.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(-11.0)) * Basis(Vector3.RIGHT, -PI / 2), b2g(CLIP_AT))
+	clip.rotate_object_local(Vector3.FORWARD, PI)
+
+func _clip_look():
+	# ［切り抜き｜Ｅ］ for a while; Ｅ: down onto it, her line at the top left. Not pressed: it stays where it was, and the room goes on
+	if clip == null: return
+	note_lb.text = T("［切り抜き｜Ｅ］")
+	skip = false
+	var t := 0.0; var go := false
+	while t < 7.0:
+		await get_tree().process_frame
+		t += get_process_delta_time() * (1.0 if not demo else 4.0)
+		if skip or (demo and "--ivclip" in OS.get_cmdline_user_args() and t > 1.0): go = true; break
+	skip = false
+	note_lb.text = ""
+	if not go: return
+	print("IV clipping looked")
+	var c := Camera3D.new(); add_child(c); c.fov = 38.0
+	var at: Vector3 = clip.global_position
+	c.global_transform = Transform3D(Basis(), at + Vector3(0.0, 0.34, 0.06)).looking_at(at, Vector3(0, 0, -1).rotated(Vector3.UP, deg_to_rad(-11.0)))
+	if cam: cam.current = false
+	c.make_current(); frames = []
+	Snd.one(self, "c7_pencil", -30.0)   # (paper: the faintest touch)
+	var tl := _top_left(T("隣の県では、あの夜、たくさんの人が避難していました。私は、そのころ、扉の前にいました。"))
+	await _hold(6.5 if not demo else 2.0)
+	tl.queue_free()
+	c.queue_free()
+	if cam: cam.make_current()
+
+# Mio's line at the top left, under a short rule (story.gd's testimony row)
+func _top_left(text: String) -> Control:
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", int(14 * u))
+	var rule := ColorRect.new(); rule.color = Color(PAPER.r, PAPER.g, PAPER.b, 0.85)
+	rule.custom_minimum_size = Vector2(26 * u, 2 * u); rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(rule)
+	var lb := _label(26.0); lb.text = wrap_ja(text, 26); lb.add_theme_constant_override("line_spacing", int(6 * u))
+	row.add_child(lb)
+	page.add_child(row); row.position = Vector2(60 * u, 54 * u)
+	return row
+
 const MEISHI_FROM := [-0.08, 0.36, 0.3605]   # from under her fingers on the tape (the stroke form)
 const MEISHI_DOWN := [-0.12, 0.25, 0.3605]   # pushed toward Mio, in front of the tape
 
@@ -1021,7 +1074,13 @@ var picking := false
 var pick_go := false
 var pick_idx := 0
 var pick_rows: Array = []         # [{card, lb}]
+var said_whole_once := false      # (レビュー④) the note on holding the key goes once a line has been said whole
+var demo_hesitate := false        # --ivhesitate: the unattended run lets go half way through the first answer (check stills)
+var hesitated := false
 var choose_cam := false           # ＞choose_in：the next question is watched from over her shoulder, coming in
+
+func _speak_held() -> bool:
+	return Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_ENTER) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 func _move_pick(d: int):
 	pick_idx = posmod(pick_idx + d, pick_rows.size())
@@ -1052,58 +1111,91 @@ func _choose_frames() -> Array:
 func _pick(e: Dictionary):
 	var cards: Array = (e.cards as Array).filter(func(c): return String(c.cond) == "" or flag(String(c.cond)))
 	if cards.is_empty(): return
-	_clear(lines_box); last_who = ""
-	pick_rows = []
-	for c in cards:
-		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", int(12 * u))
-		var dash := _label(PICK_SIZE); dash.text = "—"
-		var lb := _label(PICK_SIZE); lb.text = wrap_ja(T(String(c.text)), 34); lb.add_theme_constant_override("line_spacing", int(4 * u))
-		row.add_child(dash); row.add_child(lb)
-		lines_box.add_child(row)
-		pick_rows.append({"card": c, "lb": lb})
-	pick_idx = 0
-	_show_pick()
-	note_lb.text = ""   # 2026-11-29（ユーザー、試作300「左下のW／Sはいらないかな。これまでも選択肢を選んできているから」）
-	# the room goes on: the camera comes in, the interviewer waits, Mio looks down at her hands
-	if choose_cam:
-		frames = _choose_frames(); frame_dt = 1.0 / FPS; frame_t = 0.0; _set_cam(frames[0])
-	choose_cam = false
-	if ppl.has("mio"): ppl.mio.look_to = Vector2(0, 7.0); ppl.mio.tense = 0.6
-	if ppl.has("kikite"): ppl.kikite.look_to = Vector2(-2.0, 2.0)
-	picking = true; pick_go = false
-	var wait_t := 0.0
-	while not pick_go:
-		await get_tree().process_frame
-		wait_t += get_process_delta_time() * demo_k
-		if demo and wait_t > 3.0: pick_idx = _demo_choice(); _show_pick(); pick_go = true
-	picking = false
-	note_lb.text = ""
-	var card: Dictionary = pick_rows[pick_idx].card
-	for i in pick_rows.size():
-		if i != pick_idx: _strike(pick_rows[i].lb)
-	await _hold(0.9)
-	_clear(lines_box)
-	var lie := not bool(card.truth)
+	# 2026-12-05（決定事項、レビュー④「言いかけてやめる」）: once chosen, she says it only while the key is held, a letter at a
+	# time. Let go part way and it stops there: what she had said stays in the transcript with the transcriber's line
+	# through it, and the answers come back. The first time, a bracketed note says how (it goes once a line is said whole)
+	var struck_said := ""
+	var card: Dictionary
+	var lie := false
+	var lb2: Label
+	var n := 0
+	while true:
+		_clear(lines_box); last_who = ""
+		if struck_said != "":
+			var sr := _say_row("澪", struck_said); _strike(sr, 0.01); (sr.get_parent() as Control).modulate.a = 0.5
+		pick_rows = []
+		for c in cards:
+			var row := HBoxContainer.new(); row.add_theme_constant_override("separation", int(12 * u))
+			var dash := _label(PICK_SIZE); dash.text = "—"
+			var lb := _label(PICK_SIZE); lb.text = wrap_ja(T(String(c.text)), 34); lb.add_theme_constant_override("line_spacing", int(4 * u))
+			row.add_child(dash); row.add_child(lb)
+			lines_box.add_child(row)
+			pick_rows.append({"card": c, "lb": lb})
+		pick_idx = 0
+		_show_pick()
+		note_lb.text = ""   # 2026-11-29（ユーザー、試作300「左下のW／Sはいらないかな。これまでも選択肢を選んできているから」）
+		# the room goes on: the camera comes in, the interviewer waits, Mio looks down at her hands
+		if choose_cam or struck_said != "":
+			frames = _choose_frames(); frame_dt = 1.0 / FPS; frame_t = 0.0; _set_cam(frames[0])
+		choose_cam = false
+		if ppl.has("mio"): ppl.mio.look_to = Vector2(0, 7.0); ppl.mio.tense = 0.6
+		if ppl.has("kikite"): ppl.kikite.look_to = Vector2(-2.0, 2.0)
+		picking = true; pick_go = false
+		var wait_t := 0.0
+		while not pick_go:
+			await get_tree().process_frame
+			wait_t += get_process_delta_time() * demo_k
+			if demo and wait_t > 3.0: pick_idx = _demo_choice(); _show_pick(); pick_go = true
+		picking = false
+		note_lb.text = ""
+		card = pick_rows[pick_idx].card
+		for i in pick_rows.size():
+			if i != pick_idx: _strike(pick_rows[i].lb)
+		await _hold(0.9)
+		_clear(lines_box)
+		lie = not bool(card.truth)
+		# she says it: her mouth's cut, the line at the foot of the frame. A lie: her hands close in her lap as she says it
+		_cut("澪_口元")
+		if ppl.has("mio"):
+			ppl.mio.look_to = Vector2(0, 3.0)
+			if lie: ppl.mio.fist_to = 1.0; ppl.mio.tense = 1.0
+			else: ppl.mio.tense = 0.2
+		if ppl.has("kikite"): ppl.kikite.look_to = Vector2.ZERO
+		lb2 = _say_row("澪", String(card.text))
+		n = lb2.text.length()
+		lb2.visible_characters = 0
+		if not said_whole_once: note_lb.text = T("［言う｜Ｅ を押しているあいだ］")
+		var t := 0.0
+		var started := false
+		var let_go := false
+		var fresh := true        # the key that chose is still down: it does not count until it has been let go once
+		while t * 20.0 < n:
+			await get_tree().process_frame
+			var down := demo or _speak_held()
+			if fresh:
+				if not down or demo: fresh = false
+				continue
+			if down:
+				started = true
+				t += get_process_delta_time() * demo_k
+				lb2.visible_characters = mini(n, int(t * 20.0))
+				if demo and demo_hesitate and not hesitated and lb2.visible_characters > n * 0.5: let_go = true; hesitated = true; break
+			elif started:
+				let_go = true; break
+		if let_go and lb2.visible_characters < n:
+			# she stops: the half line, crossed out, stays; the answers come back
+			var part := String(lb2.text).substr(0, maxi(1, lb2.visible_characters)).replace("\n", "")
+			print("IV hesitate 澪：%s" % part)
+			lb2.text = wrap_ja(part, 30); lb2.visible_characters = -1
+			_strike(lb2, 0.6)
+			if ppl.has("mio"): ppl.mio.fist_to = 0.0; ppl.mio.tense = 0.8
+			await _hold(1.6)
+			struck_said = part
+			continue
+		break
+	said_whole_once = true; note_lb.text = ""
 	print("SAY 澪：%s" % String(card.text))
 	print("IV answer %s %s" % ["嘘=" + String(card.lie) if lie else "本当", String(card.text).substr(0, 12)])
-	# she says it: her mouth's cut, the line at the foot of the frame. A lie: her hands close in her lap as she says it
-	_cut("澪_口元")
-	if ppl.has("mio"):
-		ppl.mio.look_to = Vector2(0, 3.0)
-		if lie: ppl.mio.fist_to = 1.0; ppl.mio.tense = 1.0
-		else: ppl.mio.tense = 0.2
-	if ppl.has("kikite"): ppl.kikite.look_to = Vector2.ZERO
-	var lb2 := _say_row("澪", String(card.text))
-	# the pen's sound comes in half a beat before its picture
-	var n := lb2.text.length()
-	lb2.visible_characters = 0
-	var t := 0.0; var pen_in := false
-	skip = false
-	while t * 20.0 < n:
-		await get_tree().process_frame
-		t += get_process_delta_time() * demo_k
-		if skip: skip = false; break
-		lb2.visible_characters = mini(n, int(t * 20.0))
 	lb2.visible_characters = -1
 	if lie: _cut("澪_拳")   # 2026-11-22（全体レビュー 2）: the fist was never in a picture; it closes here, seen
 	await _hold(0.6 + n * 0.03 + (1.2 if lie else 0.0))
@@ -1233,6 +1325,7 @@ func _one(e: Dictionary):
 			"sound":
 				if a != "決定": Snd.one(self, a, -6.0)
 			"choose_in": choose_cam = true
+			"clipping": await _clip_look()
 			"fist":
 				if ppl.has("mio"):
 					ppl.mio.fist_to = 1.0; ppl.mio.tense = 1.0
