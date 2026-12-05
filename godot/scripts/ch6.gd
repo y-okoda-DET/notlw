@@ -110,6 +110,7 @@ func _ready():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ch6at="): start6 = a.substr(8)   # check stills and a part's playthrough (see _jump6)
 		if a == "--c6names": call_deferred("_names_dbg")
+		if a.begins_with("--ch6look="): _after(4.0, _look_dbg.bind(a.substr(10)))   # check stills only: a look's lines (e.g. bed_m)
 		if a == "--c6grip" or a == "--c6fit": grip6 = a.substr(4)   # check only: scripts/grip_lab.gd
 		if a.begins_with("--c6bench="): _after(3.0, _bench.bind(a.substr(10)))   # check only: try grips of the things she holds, one by one (scripts/grip_lab.gd)
 		if a.begins_with("--c6probe="): probe6 = a.substr(10)   # check only: look at the hands from the side (does a finger pass through what it holds)
@@ -446,6 +447,10 @@ func _looks6():
 		var reach := 2.4 if k in ["screen", "window", "back"] else 1.9
 		if k == "cellar": reach = 1.3   # 試作277（ユーザー「ここから地下の扉が選択できるのなしに」、4時半の廊下の奥から）
 		_add_target(k, pos, reach, 24.0, func(): return true, func(): return "［%s］" % T(nm), _look_press.bind(k, block))
+
+func _look_dbg(k: String):
+	for it in LOOKS:
+		if it[0] == k: _look_press(it[0], it[4])
 
 func _look_press(k: String, block: String):
 	var b := block
