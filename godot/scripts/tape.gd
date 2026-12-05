@@ -119,6 +119,7 @@ const SCR_LAYER := 4           # the glass itself: the mirror does not see it
 const N0 := 1200                      # 0:20:00, the head of the second cassette
 const N230 := 7798.0                  # 2:29:58 (【テープ.二時半】 0 s)
 const N330 := 11394.0                 # 3:29:54 (【テープ.流れ】 0 s = 第4章 4 s)
+const N300 := 9600.0                  # 3:00:00 (【テープ.三時】: 第3章 三時, she goes up once)
 const N400 := 13200.0                 # 4:00:00 (【テープ.四時】)
 const N_END := 14400.0                # 4:20:00: the tape runs out
 const FF_RATE := 400.0   # 試作281（ユーザー「もっと早く早送りにする（めちゃくちゃ時間がかかるので）」）: 120 → 400, the night's three hours in half a minute
@@ -147,6 +148,7 @@ func _pre_build():
 	pre_pos.append([0.0, "gone"]); pre_pos.append([2400.0, "sit"]); pre_pos.append([6000.0, "gone"]); pre_pos.append([6420.0, "sit"])
 	for pp in (rec.get("pos", []) as Array): pre_pos.append([N230 + float(pp[0]), String(pp[1])])
 	pre_pos.append([N230 + 70.0, "sit"])
+	pre_pos.append([N300 + 6.0, "gone"]); pre_pos.append([N300 + 124.0, "sit"])   # 3時: up to Makoto and back (第3章 三時)
 	pre_pos.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for e in B("テープ.二時半"):
 		if not e.has("t"): continue
@@ -165,6 +167,9 @@ func _pre_build():
 			var n2 := N230 + float(a[0]) + 2.6 * k; k += 1
 			if e.has("note"): pre_q.append([n2, "note", e.note])
 			elif e.has("text"): pre_q.append([n2, "say", e.get("who", ""), e.text])
+	# 3時（2026-12-05、2階の案）: she goes up once to see Makoto; the frame keeps only the genkan. The back door's slam, far
+	for e in B("テープ.三時"):
+		if e.has("t") and e.has("note"): pre_q.append([N300 + float(e.t), "note", e.note])
 	var k4 := 0
 	for e in B("テープ.四時"):
 		var n4 := N400 + 3.0 * k4; k4 += 1
@@ -952,6 +957,32 @@ func _tape_swing(dt: float):
 		weapon.visible = dk < 0.999
 	var axis := Vector3.UP.cross(dir).normalized()
 	weapon.global_transform = Transform3D(Basis(axis, ang) * Basis(Vector3.UP, atan2(dir.x, dir.z)), hands) * Transform3D(Basis(), Vector3(0, -0.42, 0))
+	_tape_mio_edge(tgt)
+
+# 2026-12-05（ユーザー、試作315 #31「澪の姿も写っているのがカメラの構図的には自然。ただ…振り下ろしている姿を見せると…安っぽく
+# 見えるかな？」）: her back and her shoulder come into the bottom edge of the frame, under the camera, from when she takes the
+# tripod up until it comes down; not all of her, not her face. The tape runs on (to 4:20, 第6章)
+var mio_edge_on := false
+func _tape_mio_edge(tgt: Vector3):
+	if mio_h == null or "--d11noedge" in OS.get_cmdline_user_args(): return
+	var want: bool = clock >= TAPE_TAKE and not (head_hits >= 2 and drop_t > 3.5)
+	var rig: Node3D = main._rig_of("mio")
+	if want and not mio_edge_on:
+		mio_edge_on = true; mio_pose = "edge"
+		rig.visible = true
+		if mio_h.blanket: mio_h.blanket.visible = false
+		main.set_stand("mio", "talk/idle", 0.2)
+	elif not want and mio_edge_on:
+		mio_edge_on = false; rig.visible = false; mio_pose = "gone"
+	if not mio_edge_on: return
+	var at := [float(_arg("d11mx", "4.52")), float(_arg("d11my", "2.95"))]
+	var p := gp(at[0], at[1], 0.0)
+	var to := tgt - p; to.y = 0.0
+	var yaw := atan2(to.x, to.z)
+	# the swing goes through her: she leans into it a little as the tripod comes down
+	var lean := 0.0
+	if tswing >= 0.0: lean = 0.18 * sin(clampf(tswing / 0.9, 0.0, 1.0) * PI)
+	rig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean), p)
 
 func _blow(head: bool):
 	if not head or head_hits >= 2:   # to the body she rocks; once she is down, the tripod comes down on the boards beside her

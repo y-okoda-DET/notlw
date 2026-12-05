@@ -695,13 +695,10 @@ func _tv():
 	var at := b2g(TV_AT)
 	tv_root = Node3D.new(); add_child(tv_root)
 	deck_root = Node3D.new(); add_child(deck_root)
-	var deck_top := at.y
-	if ResourceLoader.exists("res://props/vcr.glb"):
-		var v: Node3D = (load("res://props/vcr.glb") as PackedScene).instantiate(); deck_root.add_child(v)
-		v.scale = Vector3(0.44, 0.68, 0.44); v.rotation.y = deg_to_rad(90.0)
-		var bb := _aabb(v)
-		v.global_position += Vector3(at.x + 0.06 - bb.get_center().x, at.y - bb.position.y, at.z - bb.get_center().z)
-		deck_top = _aabb(v).end.y
+	# 試作315 #24（ユーザー「テレビとデッキが宙に浮いている」、証言 一）: the set stood on the deck's height even while the deck
+	# was not in the room yet (it comes with her: 証言 二), and the cabinet's top was a number. The set now stands on what is
+	# under it (the highest top of the room's meshes there), and the deck, when it comes, on the set, as decks were kept
+	at.y = _top_under(at, at.y)
 	var w := 0.46
 	if ResourceLoader.exists("res://props/crt_tv.glb"):
 		var t: Node3D = (load("res://props/crt_tv.glb") as PackedScene).instantiate(); tv_root.add_child(t)
@@ -709,8 +706,13 @@ func _tv():
 		var bb := _aabb(t); var k := w / bb.size.z
 		t.scale = Vector3(k, k, k)
 		bb = _aabb(t)
-		t.global_position += Vector3(at.x - 0.02 - bb.get_center().x, (deck_top if deck_root.get_child_count() > 0 else at.y) - bb.position.y, at.z - bb.get_center().z)
+		t.global_position += Vector3(at.x - 0.02 - bb.get_center().x, at.y - bb.position.y, at.z - bb.get_center().z)
 		bb = _aabb(t)
+		if ResourceLoader.exists("res://props/vcr.glb"):
+			var v: Node3D = (load("res://props/vcr.glb") as PackedScene).instantiate(); deck_root.add_child(v)
+			v.scale = Vector3(0.44, 0.68, 0.44); v.rotation.y = deg_to_rad(90.0)
+			var vb := _aabb(v)
+			v.global_position += Vector3(bb.get_center().x - vb.get_center().x, bb.end.y + 0.002 - vb.position.y, bb.get_center().z - vb.get_center().z)
 		# the glass: a little in front of the set's face, most of its width
 		screen = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(bb.size.z * 0.66, bb.size.y * 0.57); screen.mesh = q
 		var sh := Shader.new(); sh.code = SCREEN_SH; screen_mat = ShaderMaterial.new(); screen_mat.shader = sh; screen.material_override = screen_mat
@@ -732,6 +734,19 @@ func _tv():
 		screen_lb.global_transform = screen.global_transform * Transform3D(Basis(), Vector3(-q.size.x * 0.30, q.size.y * 0.36, 0.002))
 	# the deck comes with her: it is in the room once she has played the tape (証言 一), and stays (二、三、第11章)
 	deck_root.visible = which >= 2
+
+# the top of whatever stands under a point (the room's meshes whose box holds it), at most half a metre over the guess
+func _top_under(p: Vector3, guess: float) -> float:
+	var best := -1.0
+	for g in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+		var m := g as MeshInstance3D
+		if not m.is_visible_in_tree() or (tv_root and tv_root.is_ancestor_of(m)) or (deck_root and deck_root.is_ancestor_of(m)): continue
+		var b: AABB = m.global_transform * m.get_aabb()
+		if b.size.y > 1.2 or b.end.y > guess + 0.5 or b.end.y < 0.05: continue
+		if p.x < b.position.x or p.x > b.end.x or p.z < b.position.z or p.z > b.end.z: continue
+		best = maxf(best, b.end.y)
+	print("IV tv stands at %.3f (guess %.3f)" % [best if best > 0.0 else guess, guess])
+	return best if best > 0.0 else guess
 
 func _aabb(n: Node3D) -> AABB:
 	var bb := AABB(); var first := true

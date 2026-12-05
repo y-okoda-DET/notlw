@@ -2326,9 +2326,29 @@ func _mk_phone3():
 	mk_glow = OmniLight3D.new(); mk_glow.light_color = Color(0.7, 0.8, 1.0); mk_glow.light_energy = 0.5; mk_glow.omni_range = 1.6
 	mk_glow.shadow_enabled = false; mk_glow.light_specular = 0.1
 	main.add_child(mk_glow); mk_glow.global_position = gp(MK_PHONE3[0], MK_PHONE3[1], F2 + MK_PHONE3[2] + 0.12)
+	_mk_sleeper3()
 
+# 真琴ちゃんは、毛布をかぶって、眠っていました: her shape under the blanket, head and all (she went up at 1:30 and was put away
+# out of sight; no lying clip). Four soft lumps in the bed's own blanket cloth, on her side facing the wall, breathing slowly
+const MK_LUMPS := [[8.0, 0.68, 0.62, 0.46, 0.09, 0.19], [8.58, 0.66, 0.68, 0.33, 0.15, 0.27], [9.08, 0.7, 0.7, 0.27, 0.16, 0.25], [9.47, 0.74, 0.78, 0.15, 0.11, 0.14]]
+var mk_sleep: Node3D
+func _mk_sleeper3():
+	if mk_sleep: return
+	var mat: Material = null
+	var bl = main.S.env_node.find_child("bed3_blanket*", true, false)
+	if bl is MeshInstance3D and (bl as MeshInstance3D).mesh: mat = (bl as MeshInstance3D).get_active_material(0)
+	if mat == null:
+		var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.36, 0.3, 0.26); sm.roughness = 0.95; mat = sm
+	mk_sleep = Node3D.new(); main.add_child(mk_sleep); mk_sleep.global_position = gp(8.7, 0.7, F2 + 0.6)
+	for L in MK_LUMPS:
+		var mi := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 1.0; sp.height = 2.0; sp.radial_segments = 24; sp.rings = 12
+		mi.mesh = sp; mi.material_override = mat; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mk_sleep.add_child(mi); mi.global_position = gp(L[0], L[1], F2 + L[2]); mi.scale = Vector3(L[3], L[4], L[5])
+
+var back3_said := false
 func _up3_tick(_dt: float):
 	if mk_glow: mk_glow.light_energy = 0.45 + 0.05 * sin(t_now * 1.3)
+	if mk_sleep: mk_sleep.scale = Vector3(1.0, 1.0 + 0.018 * sin(t_now * 1.7), 1.0)   # her breath, slow
 	if mode != FREE: return
 	var mp := _plan_of(player)
 	if stage == "up3":
@@ -2339,6 +2359,12 @@ func _up3_tick(_dt: float):
 			_start(B("三時.真琴"))
 	elif stage == "back3":
 		note_lb.text = ""
+		# she did not go to see (三時.真琴, and her answer in 証言 三): the kitchen side is not hers to walk now. A soft wall at the
+		# hall's east side (plan x 6.0 is its wall; the kitchen door at y 6.0-6.85), and her words once
+		if player.global_position.y < 0.5 and float(mp[0]) > 5.9 and float(mp[1]) > 5.0:
+			player.global_position.x = 5.9 - 4.8; player.velocity = Vector3.ZERO
+			if not back3_said:
+				back3_said = true; _say_tes("裏のほうへは、足が向きませんでした。")
 		if player.global_position.y < 0.5 and Vector2(float(mp[0]) - SIT_AT[0], float(mp[1]) - SIT_AT[1]).length() < 0.8:
 			_set_mission("")
 			_sit()
@@ -2510,9 +2536,10 @@ func _demo_script():
 	steps.append(["wait_card", "t3"])
 	# 三時 (2026-12-05 2階の案): up to Makoto's room; the slam below; back down to the step
 	steps.append(["wait_stage", "up3"]); steps.append(["sleep", 1.8])
-	steps.append(["walk", [[5.0, 1.9], [5.5, 2.4], [5.5, 5.75], [5.5, 6.0], [5.2, 6.0], [4.8, 5.6], [4.8, 2.6], [5.6, 1.8], [6.1, 1.8], [6.6, 2.2]]])
+	steps.append(["walk", [[5.0, 1.9], [5.5, 2.4], [5.5, 5.75], [5.5, 6.0], [5.2, 6.0], [4.8, 5.6], [4.8, 2.6], [5.4, 1.62]]])
+	steps.append(["open", "door2_bed3"]); steps.append(["sleep", 1.2]); steps.append(["walk", [[6.1, 1.62], [6.7, 1.7]]])
 	steps.append(["wait_stage", "back3"]); steps.append(["wait_free"])
-	steps.append(["walk", [[6.1, 1.8], [5.6, 1.8], [4.8, 2.6], [4.8, 5.6], [5.2, 6.0], [5.5, 6.0], [5.5, 5.6], [5.5, 2.4], [5.0, 1.9], [5.0, 1.62]]])
+	steps.append(["walk", [[6.1, 1.62], [5.4, 1.62], [4.8, 2.6], [4.8, 5.6], [5.2, 6.0], [5.5, 6.0], [5.5, 5.6], [5.5, 2.4], [5.0, 1.9], [5.0, 1.62]]])
 	steps.append(["wait_stage", "flow"])
 	return steps
 
