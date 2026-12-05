@@ -2496,9 +2496,9 @@ func _puddles():
 	var rng := RandomNumberGenerator.new(); rng.seed = 8113
 	var sh := Shader.new(); sh.code = PUDDLE_SH
 	var put := 0
-	for i in 260:
-		if put >= 70: break
-		var a := rng.randf() * TAU; var r := lerpf(5.5, 45.0, sqrt(rng.randf()))
+	for i in 400:
+		if put >= 90: break
+		var a := rng.randf() * TAU; var r := lerpf(3.0, 34.0, pow(rng.randf(), 1.6))   # most of them near the house, where the lamps and the camera are
 		var at := Vector3(cos(a) * r, 40.0, sin(a) * r - 2.0)
 		var q := PhysicsRayQueryParameters3D.create(at, at - Vector3(0, 80, 0))
 		var hit := space.intersect_ray(q)
@@ -2506,7 +2506,7 @@ func _puddles():
 		var col := hit.collider as Node
 		if col == null or not (String(col.name).contains("ground") or String(col.get_parent().name).contains("ground") or String(col.get_parent().name).contains("gravel")): continue
 		var mi := MeshInstance3D.new(); var pm := PlaneMesh.new()
-		var w := rng.randf_range(0.5, 1.9); pm.size = Vector2(w, w * rng.randf_range(0.45, 0.85)); mi.mesh = pm
+		var w := rng.randf_range(0.6, 2.4); pm.size = Vector2(w, w * rng.randf_range(0.45, 0.85)); mi.mesh = pm
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("seed", float(i) * 1.7); mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		add_child(mi); mi.global_position = (hit.position as Vector3) + Vector3(0, 0.012, 0); mi.rotation.y = rng.randf() * TAU
