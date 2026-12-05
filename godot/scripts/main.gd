@@ -2487,7 +2487,7 @@ void fragment() {
 	if (r > 0.82) discard;
 	ALBEDO = vec3(0.02, 0.025, 0.03);
 	ROUGHNESS = 0.04; METALLIC = 0.0; SPECULAR = 1.0;
-	EMISSION = vec3(0.30, 0.33, 0.38) * (0.55 + 0.45 * smoothstep(0.82, 0.35, r));   // the sky's light held in the water
+	EMISSION = vec3(0.075, 0.085, 0.105) * (0.6 + 0.4 * smoothstep(0.82, 0.4, r));   // the sky's light held in the water: a little lighter than the mud, not paper (a lamp's glint on it is)
 }
 """
 func _puddles():
@@ -2506,7 +2506,7 @@ func _puddles():
 		var col := hit.collider as Node
 		if col == null or not (String(col.name).contains("ground") or String(col.get_parent().name).contains("ground") or String(col.get_parent().name).contains("gravel")): continue
 		var mi := MeshInstance3D.new(); var pm := PlaneMesh.new()
-		var w := rng.randf_range(0.6, 2.4); pm.size = Vector2(w, w * rng.randf_range(0.45, 0.85)); mi.mesh = pm
+		var w := rng.randf_range(0.45, 1.5); pm.size = Vector2(w, w * rng.randf_range(0.45, 0.85)); mi.mesh = pm
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("seed", float(i) * 1.7); mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		add_child(mi); mi.global_position = (hit.position as Vector3) + Vector3(0, 0.012, 0); mi.rotation.y = rng.randf() * TAU
