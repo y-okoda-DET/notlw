@@ -1176,7 +1176,7 @@ func _elbow(h: Node3D, dt: float):
 	var f := dn
 	if dist < FOREARM + UPPERARM - 0.005:
 		var c := clampf((FOREARM * FOREARM + dist * dist - UPPERARM * UPPERARM) / (2.0 * FOREARM * maxf(dist, 1e-4)), -1.0, 1.0)
-		var pref := Vector3(side * 0.45, -1.0, 0.2).normalized()   # the elbow hangs down and a little out
+		var pref := Vector3(side * float(_c6a("c6elx", "0.45")), -1.0, float(_c6a("c6elz", "0.2"))).normalized()   # the elbow hangs down and a little out
 		var p := pref - dn * pref.dot(dn)
 		if p.length() < 1e-3: p = Vector3(side, 0, 0) - dn * dn.x * side
 		p = p.normalized()
@@ -1366,7 +1366,7 @@ func _hand_claim(h: Node3D):
 # length from the shoulder at most
 const ARM_REACH := 0.60
 func _reach_clamp(h: Node3D, pos: Vector3) -> Vector3:
-	var sh := Vector3((-1.0 if h == hand_l else 1.0) * 0.19, -0.26, 0.12)
+	var sh := _shoulder(-1.0 if h == hand_l else 1.0)
 	var d := pos - sh
 	return sh + d.normalized() * ARM_REACH if d.length() > ARM_REACH else pos
 
@@ -1793,7 +1793,7 @@ func _cam_out():
 	candle_off = Vector3(-0.10, -0.14, -0.30)     # held up to it
 	_after(1.0, func():
 		_grip(hand_r, "cam_out", 0.7)
-		_hand_onto(hand_r, _in_rig(_cam_top()) + Vector3(0.0185, -0.055, 0.0825), Vector3(55, 10, 0), 0.7)
+		_hand_onto(hand_r, _in_rig(_cam_top()) + Vector3(0.0185, -0.055, 0.0825), _cam_grip(), 0.7)
 		_fit_dev(hand_r, "cam_out", [fixed_cam], 0.72, null, true, true, 0.3, true)
 		_after(0.7, func():
 			Sound.one(self, "tape_clunk", -8.0, fixed_cam.global_position)
@@ -1825,7 +1825,7 @@ func _cam_in():
 		# up into the candle's light, tilted to it: 「定点」, in her own hand
 		_hold_to(hand_r, "cas", Vector3(-0.01, -0.105, -0.215), Vector3(66, -12, 180), Vector3(0, -0.034, -0.075), 0.9)
 		_after(2.6, func():
-			_hand_to(hand_r, _in_rig(_cam_top()) + Vector3(0.02, -0.06, 0.10), Vector3(55, 10, 0), 0.9)
+			_hand_to(hand_r, _in_rig(_cam_top()) + Vector3(0.02, -0.06, 0.10), _cam_grip(), 0.9)
 			_fit_dev(hand_r, "cam_in", [fixed_cam], 0.88, null, false, false)
 			_after(0.9, func():
 				var gt := cas1.global_transform
@@ -2904,3 +2904,8 @@ func _c6a(k: String, d: String) -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--" + k + "="): return a.substr(k.length() + 3)
 	return d
+
+# the hand on the stair camera's top (degrees, YXZ). 2026-12-06（ユーザー「一番左の下の段のように自然な感じに」）: at 55,10,0 the sleeve came over the back of the hand, end-on; turned in, the wrist and the forearm show
+func _cam_grip() -> Vector3:
+	var p := _c6a("c6grip", "55,40,-35").split(",")
+	return Vector3(float(p[0]), float(p[1]), float(p[2]))
