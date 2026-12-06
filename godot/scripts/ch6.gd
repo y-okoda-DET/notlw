@@ -996,6 +996,7 @@ float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 pa = p - a; vec2 ba = b - a; f
 uniform mat4 from_hand;
 uniform float armk = 0.7;    // 2026-11-29 18時（ユーザー「前腕の太さも直す」）: the sleeve round the forearm, thinner toward the elbow
 uniform vec2 arm_c = vec2(0.0, 0.0);
+uniform float ENDK = 0.72;
 void vertex() {
 	hp = (to_hand * vec4(VERTEX, 1.0)).xyz;
 	float k = mix(1.0, armk, smoothstep(cuff, cuff + 0.07, hp.z));
@@ -1006,6 +1007,9 @@ void vertex() {
 	// (same day, ユーザー「肘のところでボコっとカクカク大きくなっていて不自然」: a gentle widening the whole length, no ridges, a small point)
 	float up = smoothstep(0.04, 0.34, hp.z);
 	k *= 1.0 + 0.17 * up;
+	// (same day, ユーザー「当該箇所がもっと太く四角くなってる」: the model's open end, 33 cm up, a wide flat ring where the upper sleeve met it;
+	// it narrows over its last 9 cm to the upper sleeve's width, so the two run into each other)
+	k *= mix(1.0, ENDK, smoothstep(0.23, 0.33, hp.z));
 	vec2 rel = hp.xy - arm_c;
 	vec2 back = vec2(0.0, 1.0);                    // the back of the hand's side (+Y; the palm faces -Y)
 	float pt = smoothstep(0.18, 0.34, hp.z) * pow(max(dot(normalize(rel + 1e-5), back), 0.0), 2.0);
@@ -1123,7 +1127,7 @@ func _mk_arm(left: bool) -> Node3D:
 	# 2026-12-01（ユーザー、試作303「携帯を取るとき、戻すときに腕が円柱として表示される」、箱の場面も）: a straight 55 cm tube
 	# along the forearm's line, plain grey: a pipe out of the picture whichever way the hand went. It now runs from the
 	# sleeve's end up to her shoulder (_sleeve_tick: the upper arm), wider there, with the cloth's folds in it
-	var em := CylinderMesh.new(); em.top_radius = float(_c6a("c6sltop", "0.060")); em.bottom_radius = float(_c6a("c6slbot", "0.062"));   # 2026-12-06（ユーザー、ひじの先の大きな板）: as thin as the forearm at the elbow
+	var em := CylinderMesh.new(); em.top_radius = float(_c6a("c6sltop", "0.046")); em.bottom_radius = float(_c6a("c6slbot", "0.052"));   # 2026-12-06（ユーザー、ひじの先の大きな板）: as thin as the forearm at the elbow
 	em.height = 1.0; em.radial_segments = 24; em.rings = 6
 	em.cap_top = false; em.cap_bottom = false; ext.mesh = em
 	var xm := StandardMaterial3D.new(); xm.albedo_color = CLOTH.darkened(0.72); xm.roughness = 1.0; xm.metallic_specular = 0.0;   # 2026-12-06: near the candle and the eye it burnt pale, a log at the bottom right; as dark as the forearm's sleeve
