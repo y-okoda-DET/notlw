@@ -75,7 +75,18 @@ func setup(m):
 			# 20時; no one has been in it yet. Shut (it opens to E as any door)
 			if key == "door_pantry" and main.TIME == "t20": doors[mi].is_open = false
 			piv.rotation.y = doors[mi].open if doors[mi].is_open else rest
-	for nm in main.S.env_node.find_children("cellar_note*", "GeometryInstance3D", true, false): (nm as GeometryInstance3D).ignore_occlusion_culling = true   # 試作315 #11
+	for nm in main.S.env_node.find_children("cellar_note*", "GeometryInstance3D", true, false):
+		(nm as GeometryInstance3D).ignore_occlusion_culling = true   # 試作315 #11
+		# 2026-12-06（#11 の撮り直し）: it still went at 0時: lit by her own candle only, it went as dark as the leaf when her hands took
+		# the tape and the candle was put by. White paper keeps a little of the hall's dark: a faint glow of its own print
+		var mi3 := nm as MeshInstance3D
+		if mi3 and mi3.mesh:
+			for si in mi3.mesh.get_surface_count():
+				var sm := (mi3.get_active_material(si) as StandardMaterial3D)
+				if sm == null: continue
+				sm = sm.duplicate(); sm.emission_enabled = true; sm.emission_texture = sm.albedo_texture
+				sm.emission = Color(1, 1, 1); sm.emission_energy_multiplier = 0.012
+				mi3.set_surface_override_material(si, sm)
 	# a shut door opens to the side where the swept leaf meets the least (walls, furniture): the plans give no side
 	await get_tree().physics_frame
 	for mi in doors:
