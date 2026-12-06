@@ -1003,12 +1003,13 @@ void vertex() {
 	// widening up the forearm to the elbow, where the wool bunches (rings) and stands out at the back (its point)
 	float lip = exp(-pow((hp.z - (cuff + 0.014)) / 0.010, 2.0));
 	k *= 1.0 + 0.16 * lip;
-	float up = smoothstep(0.12, 0.31, hp.z);
-	k *= 1.0 + 0.34 * up + 0.05 * up * sin(hp.z * 160.0);
+	// (same day, ユーザー「肘のところでボコっとカクカク大きくなっていて不自然」: a gentle widening the whole length, no ridges, a small point)
+	float up = smoothstep(0.04, 0.34, hp.z);
+	k *= 1.0 + 0.17 * up;
 	vec2 rel = hp.xy - arm_c;
 	vec2 back = vec2(0.0, 1.0);                    // the back of the hand's side (+Y; the palm faces -Y)
-	float pt = smoothstep(0.22, 0.31, hp.z) * max(dot(normalize(rel + 1e-5), back), 0.0);
-	vec3 q = vec3(arm_c + rel * k + back * pt * 0.018, hp.z);
+	float pt = smoothstep(0.18, 0.34, hp.z) * pow(max(dot(normalize(rel + 1e-5), back), 0.0), 2.0);
+	vec3 q = vec3(arm_c + rel * k + back * pt * 0.006, hp.z);
 	VERTEX = (from_hand * vec4(q, 1.0)).xyz;
 }
 void fragment() {
