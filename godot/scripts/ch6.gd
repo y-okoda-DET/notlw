@@ -1123,7 +1123,8 @@ func _mk_arm(left: bool) -> Node3D:
 	# 2026-12-01（ユーザー、試作303「携帯を取るとき、戻すときに腕が円柱として表示される」、箱の場面も）: a straight 55 cm tube
 	# along the forearm's line, plain grey: a pipe out of the picture whichever way the hand went. It now runs from the
 	# sleeve's end up to her shoulder (_sleeve_tick: the upper arm), wider there, with the cloth's folds in it
-	var em := CylinderMesh.new(); em.top_radius = 0.058; em.bottom_radius = 0.074; em.height = 1.0; em.radial_segments = 24; em.rings = 6
+	var em := CylinderMesh.new(); em.top_radius = 0.046; em.bottom_radius = 0.052;   # 2026-12-06（ユーザー、ひじの先の大きな板）: as thin as the forearm at the elbow
+	em.height = 1.0; em.radial_segments = 24; em.rings = 6
 	em.cap_top = false; em.cap_bottom = false; ext.mesh = em
 	var xm := StandardMaterial3D.new(); xm.albedo_color = CLOTH.darkened(0.72); xm.roughness = 1.0; xm.metallic_specular = 0.0;   # 2026-12-06: near the candle and the eye it burnt pale, a log at the bottom right; as dark as the forearm's sleeve
 	xm.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1194,7 +1195,7 @@ func _upper_sleeve(hh: Node3D, so: Node3D):
 	var d := c - sh; var ln := d.length()
 	var t := clampf(-sh.dot(d) / maxf(ln * ln, 1e-6), 0.0, 1.0)
 	var near := (sh + d * t).length()
-	so.visible = hh.visible and ln > 0.08 and near > 0.11 and hh.position.length() > 0.25
+	so.visible = hh.visible and ln > 0.08 and near > 0.17 and hh.position.length() > 0.25   # 2026-12-06: passing close by the eye it filled a corner of the picture as a flat slab
 	if "--c6nosleeve" in OS.get_cmdline_user_args(): so.visible = false   # check only
 	if not so.visible: return
 	var y := (c - sh).normalized()   # the cylinder's +Y (its narrow end) toward the cuff
