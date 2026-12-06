@@ -1788,7 +1788,9 @@ func _cam_out():
 	act = "cam"; step = 0; note_lb.text = ""
 	if ret_rows.is_empty(): _ret_open("カメラ.見る")
 	ret_hold = -1.0
-	_step_near(fixed_cam.global_position)
+	# 2026-12-06（ユーザーが選んだ「目を少し寄せてから取る」）: a step nearer than for the battery, so the hand takes it close to
+	# her and the forearm is seen from its side, not end-on down a long reach
+	_step_near(fixed_cam.global_position, float(_c6a("c6camreach", "0.45")))   # (tried 0.28 and 0.38: the arm filled the picture; the old distance kept)
 	_turn_to(fixed_cam.global_position + Vector3(0, -0.12, 0), 0.9)
 	candle_off = Vector3(-0.10, -0.14, -0.30)     # held up to it
 	_after(1.0, func():
