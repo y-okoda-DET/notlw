@@ -1145,9 +1145,19 @@ func _mk_arm(left: bool) -> Node3D:
 const FOREARM := 0.30
 const UPPERARM := 0.29
 const WRIST_MAX := 55.0
+# her shoulder, in the eye's space
+func _shoulder(side: float) -> Vector3:
+	var v := Vector3(0.22, -0.48, 0.0)   # 2026-12-06（ユーザー「まだ残ってる」）: at -0.26 a hand reaching up and out sent the forearm back across the picture as a slab; set lower, it falls away down out of the frame
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--c6sh="):   # check only
+			var p := a.substr(7).split(",")
+			v = Vector3(float(p[0]), float(p[1]), float(p[2]))
+	return Vector3(side * v.x, v.y, v.z)
+
 func _elbow(h: Node3D, dt: float):
 	if not h.visible or not h.has_meta("sk") or "--oldreach" in OS.get_cmdline_user_args(): return
 	var inst := h.get_child(0) as Node3D
+	if "--c6noarm" in OS.get_cmdline_user_args() or ("--c6noarm_r" in OS.get_cmdline_user_args() and h != hand_l): inst.visible = false   # check only
 	var sk: Skeleton3D = h.get_meta("sk")
 	var hb: int = h.get_meta("hb", -2)
 	if hb == -2:
@@ -1155,7 +1165,7 @@ func _elbow(h: Node3D, dt: float):
 		h.set_meta("hrest", sk.get_bone_pose_rotation(hb) if hb >= 0 else Quaternion())
 	if hb < 0: return
 	var side := -1.0 if h == hand_l else 1.0
-	var sh := Vector3(side * 0.19, -0.26, 0.12)
+	var sh := _shoulder(side)
 	var w := h.position
 	var d_old := (h.basis * Vector3(0, 0, 1)).normalized()     # the forearm as the model has it
 	var D := sh - w; var dist := D.length(); var dn := D / maxf(dist, 1e-4)
@@ -1169,7 +1179,10 @@ func _elbow(h: Node3D, dt: float):
 		f = (dn * c + p * sqrt(1.0 - c * c)).normalized()
 	# the wrist bends so far and no more
 	var ang := d_old.angle_to(f)
+	if "--c6dbg" in OS.get_cmdline_user_args() and Engine.get_process_frames() % 30 == 0: print("C6ARM ", h.name, " w=", w, " dist=", dist, " ang=", rad_to_deg(ang))
 	var lim := deg_to_rad(WRIST_MAX)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--c6wrist="): lim = deg_to_rad(float(a.substr(10)))   # check only
 	if ang > lim: f = d_old.slerp(f, lim / ang).normalized()
 	var want := Quaternion(d_old, f) if d_old.cross(f).length() > 1e-5 else Quaternion()
 	var loc := h.basis.inverse() * Basis(want) * h.basis     # the same turn, in the hand's frame
@@ -1191,7 +1204,7 @@ func _elbow(h: Node3D, dt: float):
 func _upper_sleeve(hh: Node3D, so: Node3D):
 	var sg := -1.0 if hh == hand_l else 1.0
 	var c: Vector3 = hh.transform * ((hh.get_child(0) as Node3D).transform * Vector3(0.022, -0.032, 0.30))   # (2026-12-06: the forearm turned at the wrist, _elbow)
-	var sh := Vector3(sg * 0.19, -0.26, 0.12)
+	var sh := _shoulder(sg)
 	var d := c - sh; var ln := d.length()
 	var t := clampf(-sh.dot(d) / maxf(ln * ln, 1e-6), 0.0, 1.0)
 	var near := (sh + d * t).length()
