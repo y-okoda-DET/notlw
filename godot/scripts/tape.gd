@@ -100,7 +100,8 @@ var cred_at := CREDITS_AT
 var counter: Label3D
 var rw_light: SpotLight3D
 var rw_spill: MeshInstance3D   # the light as it falls on the key's face (the key's own box sits inside the deck's model face)
-const RW_KEY := Vector3(0.062, 0.178, 0.112)
+const RW_KEY := Vector3(0.090, 0.178, 0.112)
+const REC_X := 0.158   # 録画
 # 2026-11-19（ユーザー案「デッキから上にゆっくりパン→テレビに映り込む澪→ディゾルブでテレビ側からのカメラで澪を捉える→数秒写して
 # 一気に黒味」）: --d11refl=e. The light of b; her eyes rise slowly to the dead glass, she is in it; the picture from the set's
 # side dissolves in over it; a few seconds; black at once
@@ -298,6 +299,28 @@ func _ready():
 		if a.begins_with("--d11endat="): card11_t = 0.0; set_meta("endat", float(a.substr(11))); call_deferred("_end_tape"); set_meta("endstill", true)   # stills: this many seconds after the tape
 
 # ================================================================ the room
+# a key's printed mark, flat on its face (the cam type has no ▶ ◀ ⏏): play ▶, rew ◀◀, ff ▶▶, rec ● (red), eject ⏏
+func _key_mark(kind: String, c: Vector3):
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := 0.0035; var w := 0.0055
+	var tri := func(x0: float, dir: float):
+		st.add_vertex(Vector3(x0, h, 0)); st.add_vertex(Vector3(x0, -h, 0)); st.add_vertex(Vector3(x0 + dir * w, 0, 0))
+	match kind:
+		"play": tri.call(-w * 0.45, 1.0)
+		"ff": tri.call(-w, 1.0); tri.call(0.0, 1.0)
+		"rew": tri.call(w, -1.0); tri.call(0.0, -1.0)
+		"rec":
+			for i in 16:
+				var a0 := TAU * i / 16.0; var a1 := TAU * (i + 1) / 16.0; var r := 0.0034
+				st.add_vertex(Vector3.ZERO); st.add_vertex(Vector3(cos(a1), sin(a1), 0) * r); st.add_vertex(Vector3(cos(a0), sin(a0), 0) * r)
+		"eject":
+			st.add_vertex(Vector3(-w * 0.8, 0.0, 0)); st.add_vertex(Vector3(w * 0.8, 0.0, 0)); st.add_vertex(Vector3(0, h * 1.1, 0))
+			for v in [Vector3(-w * 0.8, -0.0012, 0), Vector3(w * 0.8, -0.0012, 0), Vector3(w * 0.8, -0.0030, 0), Vector3(-w * 0.8, -0.0012, 0), Vector3(w * 0.8, -0.0030, 0), Vector3(-w * 0.8, -0.0030, 0)]: st.add_vertex(v)
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(0.62, 0.10, 0.07) if kind == "rec" else Color(0.80, 0.80, 0.76)
+	mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(mi); mi.global_position = c
+
 func _box(at: Vector3, size: Vector3, col: Color, rough := 0.8) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size; mi.mesh = bm
 	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = rough
@@ -377,9 +400,14 @@ func _room():
 			_box(Vector3(e[0], 0.212, 0.102), Vector3(e[1], 0.046, 0.004), Color(0.13, 0.13, 0.14), 0.55)
 	# its keys: 録画 and 取り出し at the right, each a key with its name printed over it
 	# 2026-12-06: and 巻き戻し, 再生 before them (the last cut: the counter back near 3:29, the finger over 再生 and 録画)
-	for k in [[RW_KEY.x, "巻戻し", Color(0.30, 0.30, 0.31)], [0.100, "再生", Color(0.30, 0.30, 0.31)], [0.138, "録画", Color(0.55, 0.12, 0.08)], [0.182, "取出し", Color(0.30, 0.30, 0.31)]]:
-		_box(Vector3(k[0], 0.178, 0.112), Vector3(0.033, 0.016, 0.006), k[2], 0.5)
-		var lb := Label3D.new(); lb.text = k[1]; lb.font = Type.cam(); lb.font_size = 32; lb.pixel_size = 0.00030
+	# 2026-12-06 16時（ユーザー「デッキの表示を変更。再生、巻き戻し、早送り、録画、取り出し。記号もそれに合わせて配置」）: five keys,
+	# each with its mark on its face and its name over it; the deck model's own row of marks over them painted out
+	_box(Vector3(0.124, 0.211, 0.1095), Vector3(0.172, 0.011, 0.003), Color(0.10, 0.10, 0.11), 0.5)
+	var keys := [[0.056, "再生", "play"], [RW_KEY.x, "巻戻し", "rew"], [0.124, "早送り", "ff"], [REC_X, "録画", "rec"], [0.192, "取出し", "eject"]]
+	for k in keys:
+		_box(Vector3(k[0], 0.178, 0.112), Vector3(0.030, 0.016, 0.006), Color(0.30, 0.30, 0.31), 0.5)
+		_key_mark(k[2], ROOM + Vector3(k[0], 0.178, 0.1153))
+		var lb := Label3D.new(); lb.text = k[1]; lb.font = Type.cam(); lb.font_size = 32; lb.pixel_size = 0.00028
 		lb.modulate = Color(0.82, 0.82, 0.78); lb.outline_size = 0; lb.shaded = false
 		main.add_child(lb); lb.global_position = ROOM + Vector3(k[0], 0.198, 0.1115)
 	# the tracking knob, at the left
@@ -1167,8 +1195,8 @@ func _b_face():
 func _rewind_tick(dt: float):
 	# from the set going off (her eyes still on the deck, the key lit) until eight seconds after she is in the glass
 	var open := off_t > 0.3 and end_t2 < RW_OPEN + RW_WAIT and rw_t < 0.0
-	if rw_light: rw_light.light_energy = move_toward(rw_light.light_energy, float(_arg("d11rwe", "0.5")) if open else 0.0, dt * 1.5)
-	if rw_spill: (rw_spill.material_override as ShaderMaterial).set_shader_parameter("a", rw_light.light_energy / 2.2 * float(_arg("d11rwspill", "0.20")))
+	if rw_light: rw_light.light_energy = move_toward(rw_light.light_energy, float(_arg("d11rwe", "0.32")) if open else 0.0, dt * 1.5)
+	if rw_spill: (rw_spill.material_override as ShaderMaterial).set_shader_parameter("a", rw_light.light_energy / 2.2 * float(_arg("d11rwspill", "0.08")))
 	var press := Input.is_key_pressed(KEY_R) or (demo11 and end_t2 > RW_OPEN + float(_arg("d11rwat", "3.0")) and not "--d11norw" in OS.get_cmdline_user_args())
 	if open and press:
 		rw_t = end_t2; cred_at = rw_t + 11.0
@@ -1248,7 +1276,7 @@ func _b_finger():
 			var gb: Basis = (to_h * sk.get_bone_global_rest(bi)).basis.orthonormalized()
 			var ax: Vector3 = gb.y.cross(Vector3.DOWN).normalized()
 			var a: float
-			var relaxed := "--d11face=" in " ".join(OS.get_cmdline_user_args())
+			var relaxed := face11 != "" or "--d11face=" in " ".join(OS.get_cmdline_user_args())   # 2026-12-06 16時: the last cut, the fingers loose, not a fist
 			if f == "index": a = [0.0, 0.05, 0.05][j]
 			elif relaxed and f != "thumb": a = {"middle": [0.55, 0.65, 0.40], "ring": [0.70, 0.75, 0.45], "pinky": [0.85, 0.85, 0.50]}[f][j]   # 試作262: the fingers each seen, not a fist
 			elif f == "thumb":
@@ -1279,10 +1307,10 @@ func _b_finger_at(k: float):
 	if finger == null: return
 	finger.visible = k > 0.001
 	var r2 := face11 != ""   # 試作262: the hand over the gap from above, so neither word under it is hidden
-	var bas := Basis(Vector3.UP, float(_arg("d11fyaw", "0.0" if r2 else "0.35"))) * Basis(Vector3.RIGHT, float(_arg("d11fpitch", "-1.15" if r2 else "-0.10"))) * Basis(Vector3.BACK, float(_arg("d11froll", "0.0" if r2 else "0.5")))
+	var bas := Basis(Vector3.UP, float(_arg("d11fyaw", "0.35"))) * Basis(Vector3.RIGHT, float(_arg("d11fpitch", "-0.6" if r2 else "-0.10"))) * Basis(Vector3.BACK, float(_arg("d11froll", "0.3" if r2 else "0.5")))   # 2026-12-06 16時: from her right and a little below, the forefinger going to 録画 (from straight above it was a fist hung over the keys)
 	var over := ROOM + Vector3(float(_arg("d11fx", "0.115")), 0.178 + float(_arg("d11fh", "0.014")), 0.118)
 	if c11: over = ROOM + Vector3(float(_arg("d11fx", "0.118")), float(_arg("d11cfy", "0.165")), float(_arg("d11cfz", "0.150")))
-	if face11 != "": over = ROOM + Vector3(float(_arg("d11fx", "0.119")), 0.178 + float(_arg("d11fh", "0.004")), float(_arg("d11fz", "0.126")))   # between 再生 and 録画, just over the keys (2026-12-06: at 0.028 it hung above the deck)
+	if face11 != "": over = ROOM + Vector3(float(_arg("d11fx", str(REC_X))), 0.178 + float(_arg("d11fh", "-0.003")), float(_arg("d11fz", "0.124")))   # 2026-12-06 16時（ユーザー「録画ボタンを押そうとする手、自然にして」）: just over 録画
 	var away := over + Vector3(0.32, -0.06, 0.16)
 	var tip := away.lerp(over, k)
 	finger.global_transform = Transform3D(bas, tip - bas * fin_tip)
