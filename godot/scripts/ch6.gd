@@ -999,7 +999,16 @@ uniform vec2 arm_c = vec2(0.0, 0.0);
 void vertex() {
 	hp = (to_hand * vec4(VERTEX, 1.0)).xyz;
 	float k = mix(1.0, armk, smoothstep(cuff, cuff + 0.07, hp.z));
-	vec3 q = vec3(arm_c + (hp.xy - arm_c) * k, hp.z);
+	// 2026-12-06（ユーザー「袖口と肘の形足してみて」）: the cuff a rolled lip, standing a little off the wrist; the sleeve then
+	// widening up the forearm to the elbow, where the wool bunches (rings) and stands out at the back (its point)
+	float lip = exp(-pow((hp.z - (cuff + 0.014)) / 0.010, 2.0));
+	k *= 1.0 + 0.16 * lip;
+	float up = smoothstep(0.12, 0.31, hp.z);
+	k *= 1.0 + 0.34 * up + 0.05 * up * sin(hp.z * 160.0);
+	vec2 rel = hp.xy - arm_c;
+	vec2 back = vec2(0.0, 1.0);                    // the back of the hand's side (+Y; the palm faces -Y)
+	float pt = smoothstep(0.22, 0.31, hp.z) * max(dot(normalize(rel + 1e-5), back), 0.0);
+	vec3 q = vec3(arm_c + rel * k + back * pt * 0.018, hp.z);
 	VERTEX = (from_hand * vec4(q, 1.0)).xyz;
 }
 void fragment() {
