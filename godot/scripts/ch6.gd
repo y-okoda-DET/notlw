@@ -1123,7 +1123,7 @@ func _mk_arm(left: bool) -> Node3D:
 	# 2026-12-01（ユーザー、試作303「携帯を取るとき、戻すときに腕が円柱として表示される」、箱の場面も）: a straight 55 cm tube
 	# along the forearm's line, plain grey: a pipe out of the picture whichever way the hand went. It now runs from the
 	# sleeve's end up to her shoulder (_sleeve_tick: the upper arm), wider there, with the cloth's folds in it
-	var em := CylinderMesh.new(); em.top_radius = 0.046; em.bottom_radius = 0.052;   # 2026-12-06（ユーザー、ひじの先の大きな板）: as thin as the forearm at the elbow
+	var em := CylinderMesh.new(); em.top_radius = float(_c6a("c6sltop", "0.060")); em.bottom_radius = float(_c6a("c6slbot", "0.062"));   # 2026-12-06（ユーザー、ひじの先の大きな板）: as thin as the forearm at the elbow
 	em.height = 1.0; em.radial_segments = 24; em.rings = 6
 	em.cap_top = false; em.cap_bottom = false; ext.mesh = em
 	var xm := StandardMaterial3D.new(); xm.albedo_color = CLOTH.darkened(0.72); xm.roughness = 1.0; xm.metallic_specular = 0.0;   # 2026-12-06: near the candle and the eye it burnt pale, a log at the bottom right; as dark as the forearm's sleeve
@@ -1203,7 +1203,7 @@ func _elbow(h: Node3D, dt: float):
 # down and back), in the rig's space; hidden when it would pass the lens
 func _upper_sleeve(hh: Node3D, so: Node3D):
 	var sg := -1.0 if hh == hand_l else 1.0
-	var c: Vector3 = hh.transform * ((hh.get_child(0) as Node3D).transform * Vector3(0.022, -0.032, 0.30))   # (2026-12-06: the forearm turned at the wrist, _elbow)
+	var c: Vector3 = hh.transform * ((hh.get_child(0) as Node3D).transform * Vector3(0.022, -0.032, float(_c6a("c6slz", "0.26"))))   # (2026-12-06: the forearm turned at the wrist, _elbow)
 	var sh := _shoulder(sg)
 	var d := c - sh; var ln := d.length()
 	var t := clampf(-sh.dot(d) / maxf(ln * ln, 1e-6), 0.0, 1.0)
@@ -2894,3 +2894,9 @@ func _board6_tick():
 	if not (done6.has("cam") and done6.has("batt")): left.append(T("定点のカメラ"))
 	if not done6.has("phone"): left.append(T("夏希"))
 	board_note.text = ("— " + "、".join(left)) if not left.is_empty() else ""
+
+# a check argument (--name=value), or the default
+func _c6a(k: String, d: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + k + "="): return a.substr(k.length() + 3)
+	return d
