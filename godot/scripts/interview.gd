@@ -646,7 +646,7 @@ var deck_root: Node3D
 var screen: MeshInstance3D
 var screen_mat: ShaderMaterial
 var screen_lb: Label3D
-const TV_AT := [-1.50, -0.95, 0.42]      # Blender: on the low cabinet of the tokowaki (west wall, south of the post), facing east
+const TV_AT := [-1.96, -0.95, 0.42]      # Blender: on the low cabinet of the tokowaki (west wall, south of the post), facing east. 2026-12-07（#24 まだ浮いている）: at x -1.50 it stood 30 cm out in the room, in front of the cabinet (the cabinet is in the recess, x -2.14..-1.82)
 const SCREEN_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float on = 0.0;      // 0 dark glass, 1 the deck's blue, 2 the tape (the hall at two o'clock, through the finder)
@@ -837,10 +837,11 @@ const SHOTS := {
 	"澪_拳": [[-0.80, -0.52, 0.42], [0.0, -0.60, 0.28], 46.0, 0.0, ["people"], [-0.74, -0.53, 0.41], 3.0],
 	"ペン": [[-0.30, 0.02, 0.85], [0.18, 0.46, 0.36], 40.0, 0.0, ["mio"], [-0.27, 0.06, 0.82], 4.0],
 	"名刺": [[-0.16, -0.30, 0.78], [-0.10, 0.36, 0.33], 50.0, 0.0, ["mio"], [-0.15, -0.24, 0.75], 4.0],
-	"テレビ_引き": [[-0.40, -0.40, 0.76], [-1.48, -0.95, 0.70], 32.0, 0.0, [], [-0.62, -0.30, 0.73], 4.0],
-	"テレビ_正面": [[-0.45, -0.95, 0.72], [-1.48, -0.95, 0.72], 30.0, 0.0, ["mio", "people"], [-0.45, -0.95, 0.72], 1.0],
-	"テレビ_上": [[-1.0, -0.95, 2.2], [-1.48, -0.95, 0.6], 30.0, 0.0, ["mio", "people"], [-1.0, -0.95, 2.2], 1.0],
-	"テレビ_寄る": [[-0.55, -0.40, 0.74], [-1.48, -0.95, 0.70], 36.0, 0.0, [], [-1.08, -0.93, 0.70], 5.0],
+	# 2026-12-07（#24）: the set moved back onto the cabinet in the recess (TV_AT x -1.96): the four look 46 cm further in
+	"テレビ_引き": [[-0.40, -0.40, 0.76], [-1.94, -0.95, 0.70], 32.0, 0.0, [], [-0.62, -0.30, 0.73], 4.0],
+	"テレビ_正面": [[-0.45, -0.95, 0.72], [-1.94, -0.95, 0.72], 30.0, 0.0, ["mio", "people"], [-0.45, -0.95, 0.72], 1.0],
+	"テレビ_上": [[-1.46, -0.95, 2.2], [-1.94, -0.95, 0.6], 30.0, 0.0, ["mio", "people"], [-1.46, -0.95, 2.2], 1.0],
+	"テレビ_寄る": [[-0.55, -0.40, 0.74], [-1.94, -0.95, 0.70], 36.0, 0.0, [], [-1.40, -0.93, 0.70], 5.0],
 	"澪_手_沈黙": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 44.0, 0.0, ["people"], [-0.78, -0.53, 0.43], 6.0],
 }
 # 受けの画：the interviewer after an answer, cut lower each time (証言 一 胸、二 顎、三 口元)
