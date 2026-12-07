@@ -1007,7 +1007,7 @@ void vertex() {
 	// (same day, ユーザー「肘のところでボコっとカクカク大きくなっていて不自然」: a gentle widening the whole length, no ridges, a small point)
 	float up = smoothstep(0.04, 0.34, hp.z);
 	k *= 1.0 + 0.17 * up;
-	// (same day, ユーザー「当該箇所がもっと太く四角くなってる」: the model's open end, 33 cm up, a wide flat ring where the upper sleeve met it;
+	// (same day, ユーザー「腕、そこがもっと太く四角くなってる」: the model's open end, 33 cm up, a wide flat ring where the upper sleeve met it;
 	// it narrows over its last 9 cm to the upper sleeve's width, so the two run into each other)
 	k *= mix(1.0, ENDK, smoothstep(0.23, 0.33, hp.z));
 	vec2 rel = hp.xy - arm_c;
