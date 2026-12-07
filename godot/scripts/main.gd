@@ -182,7 +182,7 @@ func _ready():
 	if ch2_house: _t20_people()
 	if play == "ch1" and not ARGS.has("nochars"): _ch1_set()
 	if play == "door" and not ARGS.has("nochars"): _door_set()
-	if SCENE == "house" and play in ["ch0", "h21", "ch3", "door"]: _tripod_clear.call_deferred()
+	if SCENE == "house" and play in ["ch0", "h21", "ch3", "door", "ch8"]: _tripod_clear.call_deferred()   # ch8: 試作315 #25「三脚が壁にめり込んでいる」(it was not cleared in 第8章)
 	if play in ["h21", "ch3", "ch5", "ch7", "ch7n", "ch1car"] and not ARGS.has("nochars"): _t20_people()   # ステップ E: 21時・22時, the people of 20:00 (ch2_21.gd places them); ステップ F: 第3章も（ch3.gd の _ready で呼ぶと、扉や当たりより後になって廊下で詰まった）。ch1car: 行きの車の夏希と真琴（car.gd が座らせる）
 	if play == "h21":   # every board is up by then
 		for mi in S.env_node.find_children("board_*", "MeshInstance3D", true, false): mi.visible = true
@@ -2456,19 +2456,62 @@ func _night_ground():
 	var done := {}; var n := 0
 	for mi in S.env_node.find_children("ext_*", "MeshInstance3D", true, false):
 		var nm := String(mi.name)
-		if not (nm.contains("ground") or nm.contains("litter") or nm.contains("gravel")): continue
+		if not (nm.contains("ground") or nm.contains("litter") or nm.contains("gravel") or nm.contains("drive")): continue   # (レビュー8) ext_drive: the gravel drive under Kiryu's light printed as paper
 		var m3 := mi as MeshInstance3D
 		for i in m3.get_surface_override_material_count():
 			var m: Material = m3.get_active_material(i)
 			if m is StandardMaterial3D:
 				if not done.has(m):
 					var d := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
-					d.albedo_color = d.albedo_color * Color(0.5, 0.47, 0.42); d.roughness = 0.97; d.metallic_specular = 0.15
+					# 2026-12-05（決定事項、レビュー8「夜の外の土を、夏の土に」）: not a darker grey but wet summer earth: dark, and warm
+					# (the warm plate takes it where a lamp reaches: fine orange dots in the blue), dull. White is left to the puddles
+					d.albedo_color = d.albedo_color * Color(0.56, 0.4, 0.27); d.roughness = 0.9; d.metallic_specular = 0.12
 					done[m] = d
 				m3.set_surface_override_material(i, done[m]); n += 1
 			elif m is ShaderMaterial and not done.has(m):
 				print("night ground: ", nm, " is a ShaderMaterial (", (m as ShaderMaterial).shader.resource_path, ")"); done[m] = m
 	print("night ground: %d surfaces darker" % n)
+	_puddles()
+
+# (レビュー8) puddles in the mud: only they print white, the sky and the lamps in them. Flat soft-edged discs laid on the
+# ground where it is level (a ray down onto it), within 45 m of the house, seeded (the same every time)
+const PUDDLE_SH := """shader_type spatial;
+render_mode cull_disabled, depth_draw_opaque;
+uniform float seed = 0.0;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + seed) * 43758.5453); }
+float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void fragment() {
+	vec2 q = UV * 2.0 - 1.0;
+	float r = length(q) + 0.35 * (n(UV * 4.0) - 0.5) + 0.15 * (n(UV * 11.0) - 0.5);
+	if (r > 0.82) discard;
+	ALBEDO = vec3(0.02, 0.025, 0.03);
+	ROUGHNESS = 0.04; METALLIC = 0.0; SPECULAR = 1.0;
+	EMISSION = vec3(0.075, 0.085, 0.105) * (0.6 + 0.4 * smoothstep(0.82, 0.4, r));   // the sky's light held in the water: a little lighter than the mud, not paper (a lamp's glint on it is)
+}
+"""
+func _puddles():
+	for _i in 3: await get_tree().physics_frame
+	var space := get_world_3d().direct_space_state
+	var rng := RandomNumberGenerator.new(); rng.seed = 8113
+	var sh := Shader.new(); sh.code = PUDDLE_SH
+	var put := 0
+	for i in 400:
+		if put >= 90: break
+		var a := rng.randf() * TAU; var r := lerpf(3.0, 34.0, pow(rng.randf(), 1.6))   # most of them near the house, where the lamps and the camera are
+		var at := Vector3(cos(a) * r, 40.0, sin(a) * r - 2.0)
+		var q := PhysicsRayQueryParameters3D.create(at, at - Vector3(0, 80, 0))
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or (hit.normal as Vector3).y < 0.97: continue
+		var col := hit.collider as Node
+		if col == null or not (String(col.name).contains("ground") or String(col.get_parent().name).contains("ground") or String(col.get_parent().name).contains("gravel")): continue
+		var mi := MeshInstance3D.new(); var pm := PlaneMesh.new()
+		var w := rng.randf_range(0.45, 1.5); pm.size = Vector2(w, w * rng.randf_range(0.45, 0.85)); mi.mesh = pm
+		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("seed", float(i) * 1.7); mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		add_child(mi); mi.global_position = (hit.position as Vector3) + Vector3(0, 0.012, 0); mi.rotation.y = rng.randf() * TAU
+		put += 1
+	print("night ground: %d puddles" % put)
 
 func _quality(high: bool):
 	quality_high = high

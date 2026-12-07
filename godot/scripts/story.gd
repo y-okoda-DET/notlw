@@ -108,7 +108,10 @@ func _ready():
 				demo_on = true; demo_i = 0; demo_t = 0.0
 				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
 					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
-					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", _arg_f("--boardwait=", 3.0)], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]]))
+					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", _arg_f("--boardwait=", 3.0)], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]])
+				if BOARD_WINS == 2:   # (レビュー3) two windows: not the kitchen's east one
+					for j in range(demo.size()):
+						if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 10.0): demo = demo.slice(0, j - 2) + demo.slice(j + 2); break)
 		if "--hamnow" in OS.get_cmdline_user_args():   # stills only: straight to the hammer at the cellar window
 			get_tree().create_timer(_arg_f("--hamat=", 40.0)).timeout.connect(func():
 				_boards_start(); player.global_position = gp(CELLAR_WIN[0] + 0.95, CELLAR_WIN[1], -1.88); _hammer_start()
@@ -766,13 +769,18 @@ func _lookers():
 			if not "--nohold" in OS.get_cmdline_user_args(): lm.hold(held, "spine_03")   # --nohold: the before, for stills
 		looks[k] = lm
 
+# 試作315 #19（ユーザー「6章の始まり、左上のテキスト、前からの修正が未だに反映されていない」）: ch6 runs its own
+# _process and never called _update_looks, so its mission line (the motive ◇ among them) was never shown. ch8 is not Mio's view (281)
+func _mission_vis():
+	if mission_box: mission_box.visible = mission != "" and tes_box.get_child_count() == 0 and mission_top
+
 func _update_looks():
 	# 試作127（ユーザー「5箇所貼ったら…「最後に、玄関を見ました。」を左上に表示させる。※左上表示されないこともしばしば」）:
 	# the chapters (ch3, ch5, 22時) run their own _process and never set this: the line showed only where a page left it on.
 	# Every chapter calls _update_looks each frame
 	# 試作281（ユーザー「陽太パート。左上の文字は澪の独白にしたいから、陽太のやるべきことは別の方法で示したい」）: the top left is
 	# Mio's alone. In 去年の夏 what Yota is up to is on his storyboard (Tab) and in his own mouth, not there (mission_top)
-	if mission_box: mission_box.visible = mission != "" and tes_box.get_child_count() == 0 and mission_top
+	_mission_vis()
 	var eye: Vector3 = look_eye if look_eye != Vector3.ZERO else (player.get_node("Head/Camera") as Camera3D).global_position
 	for k in looks:
 		var lm: Look = looks[k]
@@ -1475,6 +1483,8 @@ func _do(what: String):
 			# a beat after the power, with the camera
 			get_tree().create_timer(1.2).timeout.connect(func(): if fixed_cam: _set_rec(false))
 		"shutter_slam":   # 2026-11-20 14時8分（ジャンプスケア①）: the next window's storm shutter, not fastened, slams in the wind
+			if ham_slammed_said: return   # (レビュー③) it slammed in the hammering already: the transcript only notes it
+			if ham_slammed: ham_slammed_said = true
 			var at := gp(CELLAR_WIN[0] + 0.05, CELLAR_WIN[1] - 0.6, CELLAR_WIN[2] + 2.3)
 			var SND = preload("res://scripts/sound.gd")
 			SND.one(self, "shutter_slam", 4.0, at); SND.one(self, "ch3_rattle", -4.0, at)   # 2026-11-21: a real slam (WrongRoom), the loose shutter shaking under it, quieter
@@ -2313,7 +2323,7 @@ func _house_conv(key: String, n: int) -> Array:
 			if hs == 5: return B("20時.真琴.板")
 			return B("20時.真琴.一回目" if n == 0 else "20時.真琴.二回目から")
 		"taiga":
-			if hs == 5 and wins_done < 3: return B("20時.大河.板.一階")
+			if hs == 5 and wins_done < BOARD_WINS: return B("20時.大河.板.一階")
 			if hs == 5 and taiga_at == "out": return B("20時.大河.板.照らす")
 			if hs == 5: return B("20時.大河.板.地下へ")
 			if hs == 1: return B("20時.大河.地下へ")
@@ -2448,6 +2458,9 @@ func _helpers_tick():
 # by the back door, round the north-east corner. When it is done: the cut to 23:00 (ch2_cut).
 var wins := []                 # [{"boards": [MeshInstance3D], "c": Vector3}], one per window
 var wins_done := 0
+# 2026-12-05（決定事項、レビュー③「澪が手で打つ一階の窓は2つ」）: two windows, then 【板.残りはみんなが】; the cellar's four get the care
+var BOARD_WINS: int:
+	get: return 2 if (BOARDS_BY_HAND and not "--boards=key" in OS.get_cmdline_user_args()) else 3
 var cellar_boards := []
 var cellar_done := false
 const CELLAR_WIN := [10.0, 6.45, -1.4]     # plan: the cellar's window in the east wall (rooms2.boards)
@@ -2545,7 +2558,7 @@ func _board_after(open: float):
 	wins_done += 1
 	var k := B(["板.一つ目", "板.二つ目", "板.三つ目"][min(wins_done - 1, 2)])
 	if wins_done == 2 and open >= 0.0 and open < 0.02: k = B("板.二つ目.隙間なし")   # (by hand: the line about the gap only when she left one)
-	if wins_done == 3:
+	if wins_done == BOARD_WINS:
 		talk_with = "taiga"
 		k += B("板.残りはみんなが")
 	elif open >= 0.0 and not demo_on:   # (the unattended run walks to each window itself)  試作310 の感想（ユーザー「板をすべて使ったら、次の窓へいくように」）: by hand, on to the next window
@@ -2591,6 +2604,8 @@ var ham_st := "ready"           # ready | raise | swing | back
 var ham_hold := 0.0
 var ham_ang := 0.0
 var ham_any := false
+var ham_slammed := false       # (レビュー③) the shutter slammed on the fourth board's last blow
+var ham_slammed_said := false
 var ham_mid := Vector3.ZERO
 var ham_out := Vector3.ZERO
 var ham_side := Vector3.ZERO
@@ -2953,8 +2968,24 @@ func _ham_blow():
 		_ham_new_nail(nl)
 		return
 	var add := 0.17 if held < HAM_GOOD[0] else 0.5
+	# 2026-12-05（決定事項、レビュー③「地下の四枚、特に四枚目の小さな音を際立たせる」）: the last nail of the fourth board will
+	# not go in: a good blow sinks it a little (four of them to where it stops), a tap hardly at all. On the third good one
+	# a small sound under the board (the hose), quiet, no word; on the fourth the next window's shutter slams and covers it
+	var sunk0 := float(nl.sunk)
+	if last: add = 0.06 if held < HAM_GOOD[0] else 0.18
 	nl.sunk = minf(1.0, float(nl.sunk) + add)
 	if last: nl.sunk = minf(float(nl.sunk), 0.72)   # the last one does not go home
+	if last and sunk0 < 0.5 and float(nl.sunk) >= 0.5:
+		get_tree().create_timer(0.18).timeout.connect(func(): S.one(self, "c7_slip", -17.0, ham_hose_at if is_instance_valid(ham_hose) else nl.at))
+	if last and float(nl.sunk) >= 0.72 and not ham_slammed:
+		ham_slammed = true
+		get_tree().create_timer(0.12).timeout.connect(func():
+			_do("shutter_slam")
+			if is_instance_valid(ham_cam):   # she starts: the picture jumps with her
+				var c0 := ham_cam.global_position
+				var tws := create_tween()
+				for k in [Vector3(0.012, 0.018, 0.0), Vector3(-0.009, -0.006, 0.004), Vector3(0.004, 0.003, 0.0)]: tws.tween_property(ham_cam, "global_position", c0 + k, 0.05)
+				tws.tween_property(ham_cam, "global_position", c0, 0.25))
 	S.one(self, "ch3_thud" if (last and float(nl.sunk) >= 0.72) else "hit", -6.0 if add > 0.3 else -14.0, nl.at)
 	(nl.n as Node3D).global_position = nl.at + ham_out * (0.04 * (1.0 - float(nl.sunk)))
 	var n := ham_b[ham_board] as Node3D
@@ -3103,6 +3134,9 @@ func _demo_house():
 		["use", "w_cellar"], ["until_free"], ["wait", 4.0],
 		["quit"],
 	]
+	if BOARD_WINS == 2:   # (レビュー③) the third window (the kitchen's east one) is the others'
+		for j in range(demo.size()):
+			if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 10.0): demo = demo.slice(0, j - 2) + demo.slice(j + 2); break
 	# --demogo=x,y;x,y;... : only walk these plan points and say where she got to (to try a way through the house)
 	for a2 in OS.get_cmdline_user_args():
 		if a2.begins_with("--demogo="):

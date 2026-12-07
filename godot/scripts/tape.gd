@@ -86,6 +86,22 @@ var face_now := ""
 var deck_light: SpotLight3D
 var finger: Node3D
 var off_snd := false
+# 2026-12-06 9時40分〜9時47分（決定事項、「最後のシーンを壁打ちする」）: after the tape, while she is faint in the dead glass, the
+# player may press 巻き戻し (Ｒ, shown from the start with Ｆ; it works only once the tape has ended). Pressed: her eyes go down to the
+# deck, the counter runs back and stops near 3:29, her finger stops over 再生 and 録画, black. Not pressed within eight seconds:
+# the face from the set's side (D2) and its freeze, as before. Only the 巻き戻し key has the room's light on it meanwhile
+const RW_RISE := 11.5          # end_t2: her eyes stay down on the deck after the set goes off (8.0), the 巻き戻し key alone lit; then up
+const RW_OPEN := 13.5          # end_t2: her eyes are back up on the glass, she is in it (the eight seconds count from here)
+const RW_WAIT := 8.0
+var rw_t := -1.0               # end_t2 when 巻き戻し was pressed
+var rw_stop_snd := false
+var face_off := RW_OPEN + RW_WAIT - 16.5   # the face's old times, after the wait
+var cred_at := CREDITS_AT
+var counter: Label3D
+var rw_light: SpotLight3D
+var rw_spill: MeshInstance3D   # the light as it falls on the key's face (the key's own box sits inside the deck's model face)
+const RW_KEY := Vector3(0.090, 0.178, 0.112)
+const REC_X := 0.158   # 録画
 # 2026-11-19（ユーザー案「デッキから上にゆっくりパン→テレビに映り込む澪→ディゾルブでテレビ側からのカメラで澪を捉える→数秒写して
 # 一気に黒味」）: --d11refl=e. The light of b; her eyes rise slowly to the dead glass, she is in it; the picture from the set's
 # side dissolves in over it; a few seconds; black at once
@@ -119,6 +135,7 @@ const SCR_LAYER := 4           # the glass itself: the mirror does not see it
 const N0 := 1200                      # 0:20:00, the head of the second cassette
 const N230 := 7798.0                  # 2:29:58 (【テープ.二時半】 0 s)
 const N330 := 11394.0                 # 3:29:54 (【テープ.流れ】 0 s = 第4章 4 s)
+const N300 := 9600.0                  # 3:00:00 (【テープ.三時】: 第3章 三時, she goes up once)
 const N400 := 13200.0                 # 4:00:00 (【テープ.四時】)
 const N_END := 14400.0                # 4:20:00: the tape runs out
 const FF_RATE := 400.0   # 試作281（ユーザー「もっと早く早送りにする（めちゃくちゃ時間がかかるので）」）: 120 → 400, the night's three hours in half a minute
@@ -129,6 +146,7 @@ var play_room_t := 0.0
 var post := false
 var ff_on := false
 var demo_ff := false
+var ff_hold_to := -1.0                # 3:00: the fast run waits here till she is back (提案1)
 var jumped := false
 var pre_q := []                       # [n, kind, ...] in night seconds, as _event takes them
 var pre_pos := []                     # [n, "sit"|"near"|"ear"|"gone"]
@@ -147,6 +165,7 @@ func _pre_build():
 	pre_pos.append([0.0, "gone"]); pre_pos.append([2400.0, "sit"]); pre_pos.append([6000.0, "gone"]); pre_pos.append([6420.0, "sit"])
 	for pp in (rec.get("pos", []) as Array): pre_pos.append([N230 + float(pp[0]), String(pp[1])])
 	pre_pos.append([N230 + 70.0, "sit"])
+	pre_pos.append([N300 + 6.0, "gone"]); pre_pos.append([N300 + 124.0, "sit"])   # 3時: up to Makoto and back (第3章 三時)
 	pre_pos.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for e in B("テープ.二時半"):
 		if not e.has("t"): continue
@@ -165,6 +184,9 @@ func _pre_build():
 			var n2 := N230 + float(a[0]) + 2.6 * k; k += 1
 			if e.has("note"): pre_q.append([n2, "note", e.note])
 			elif e.has("text"): pre_q.append([n2, "say", e.get("who", ""), e.text])
+	# 3時（2026-12-05、2階の案）: she goes up once to see Makoto; the frame keeps only the genkan. The back door's slam, far
+	for e in B("テープ.三時"):
+		if e.has("t") and e.has("note"): pre_q.append([N300 + float(e.t), "note", e.note])
 	var k4 := 0
 	for e in B("テープ.四時"):
 		var n4 := N400 + 3.0 * k4; k4 += 1
@@ -277,6 +299,28 @@ func _ready():
 		if a.begins_with("--d11endat="): card11_t = 0.0; set_meta("endat", float(a.substr(11))); call_deferred("_end_tape"); set_meta("endstill", true)   # stills: this many seconds after the tape
 
 # ================================================================ the room
+# a key's printed mark, flat on its face (the cam type has no ▶ ◀ ⏏): play ▶, rew ◀◀, ff ▶▶, rec ● (red), eject ⏏
+func _key_mark(kind: String, c: Vector3):
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := 0.0035; var w := 0.0055
+	var tri := func(x0: float, dir: float):
+		st.add_vertex(Vector3(x0, h, 0)); st.add_vertex(Vector3(x0, -h, 0)); st.add_vertex(Vector3(x0 + dir * w, 0, 0))
+	match kind:
+		"play": tri.call(-w * 0.45, 1.0)
+		"ff": tri.call(-w, 1.0); tri.call(0.0, 1.0)
+		"rew": tri.call(w, -1.0); tri.call(0.0, -1.0)
+		"rec":
+			for i in 16:
+				var a0 := TAU * i / 16.0; var a1 := TAU * (i + 1) / 16.0; var r := 0.0034
+				st.add_vertex(Vector3.ZERO); st.add_vertex(Vector3(cos(a1), sin(a1), 0) * r); st.add_vertex(Vector3(cos(a0), sin(a0), 0) * r)
+		"eject":
+			st.add_vertex(Vector3(-w * 0.8, 0.0, 0)); st.add_vertex(Vector3(w * 0.8, 0.0, 0)); st.add_vertex(Vector3(0, h * 1.1, 0))
+			for v in [Vector3(-w * 0.8, -0.0012, 0), Vector3(w * 0.8, -0.0012, 0), Vector3(w * 0.8, -0.0030, 0), Vector3(-w * 0.8, -0.0012, 0), Vector3(w * 0.8, -0.0030, 0), Vector3(-w * 0.8, -0.0030, 0)]: st.add_vertex(v)
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(0.62, 0.10, 0.07) if kind == "rec" else Color(0.80, 0.80, 0.76)
+	mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(mi); mi.global_position = c
+
 func _box(at: Vector3, size: Vector3, col: Color, rough := 0.8) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size; mi.mesh = bm
 	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = rough
@@ -355,9 +399,15 @@ func _room():
 		for e in [[-0.1785, 0.031], [-0.0375, 0.031]]:
 			_box(Vector3(e[0], 0.212, 0.102), Vector3(e[1], 0.046, 0.004), Color(0.13, 0.13, 0.14), 0.55)
 	# its keys: 録画 and 取り出し at the right, each a key with its name printed over it
-	for k in [[0.085, "録画", Color(0.55, 0.12, 0.08)], [0.150, "取り出し", Color(0.30, 0.30, 0.31)]]:
-		_box(Vector3(k[0], 0.178, 0.112), Vector3(0.042, 0.016, 0.006), k[2], 0.5)
-		var lb := Label3D.new(); lb.text = k[1]; lb.font = Type.cam(); lb.font_size = 32; lb.pixel_size = 0.00042
+	# 2026-12-06: and 巻き戻し, 再生 before them (the last cut: the counter back near 3:29, the finger over 再生 and 録画)
+	# 2026-12-06 16時（ユーザー「デッキの表示を変更。再生、巻き戻し、早送り、録画、取り出し。記号もそれに合わせて配置」）: five keys,
+	# each with its mark on its face and its name over it; the deck model's own row of marks over them painted out
+	_box(Vector3(0.124, 0.211, 0.1095), Vector3(0.172, 0.011, 0.003), Color(0.10, 0.10, 0.11), 0.5)
+	var keys := [[0.056, "再生", "play"], [RW_KEY.x, "巻戻し", "rew"], [0.124, "早送り", "ff"], [REC_X, "録画", "rec"], [0.192, "取出し", "eject"]]
+	for k in keys:
+		_box(Vector3(k[0], 0.178, 0.112), Vector3(0.030, 0.016, 0.006), Color(0.30, 0.30, 0.31), 0.5)
+		_key_mark(k[2], ROOM + Vector3(k[0], 0.178, 0.1153))
+		var lb := Label3D.new(); lb.text = k[1]; lb.font = Type.cam(); lb.font_size = 32; lb.pixel_size = 0.00028
 		lb.modulate = Color(0.82, 0.82, 0.78); lb.outline_size = 0; lb.shaded = false
 		main.add_child(lb); lb.global_position = ROOM + Vector3(k[0], 0.198, 0.1115)
 	# the tracking knob, at the left
@@ -746,6 +796,11 @@ func _clock(dt: float) -> bool:
 	# 2026-11-20: the tape from 0:20 (the second cassette's head). Before 3:29:54 and after the night's 61 s the hall is
 	# still (the 第4章 night does not run): the 2:30 part from the record, Makoto's voice at 4:00. Ｆ held runs it fast.
 	var ff := Input.is_key_pressed(KEY_F) or demo_ff
+	# 2026-12-05（決定事項、点検の提案1）: at 3:00 the fast run stops by itself and the two minutes she is gone (up to Makoto)
+	# run at the tape's own speed, the empty 土間 and the far door. Running fast they went by in 0.3 s
+	if ff and not post and night_n < N300 - 2.0 and night_n + dt * FF_RATE >= N300 - 2.0:
+		night_n = N300 - 2.0; ff_hold_to = N300 + 126.0; print("STORY ch11 ff stops at 3:00")
+	if night_n < ff_hold_to: ff = false
 	ff_on = ff and not (night_n >= N330 - 1.0 and not post)
 	var rate := FF_RATE if ff_on else 1.0
 	if night_n < N330 or post:
@@ -799,6 +854,7 @@ func _room_tick(dt: float):
 			osd_trk.text = ("トラッキング " + "-".repeat(int(trk * 16.0)) + "|" + "-".repeat(16 - int(trk * 16.0))) if on_knob else ""
 			var ns := N0 + int(night_n)
 			stamp.text = "AM %d:%02d:%02d" % [ns / 3600, (ns / 60) % 60, ns % 60]
+			if counter: counter.text = _clock_txt(night_n)
 			osd.text = "早送り" if ff_on else "再生"
 			osd.visible = ff_on or room_t - play_room_t < 4.0 or (tape_t >= 0.0 and tape_t < 4.0 and not post)
 			_tape_swing(dt)
@@ -806,16 +862,18 @@ func _room_tick(dt: float):
 		ENDED:
 			end_t2 += dt
 			note_lb.text = ""
+			_rewind_tick(dt)
 			if b11: _b_tick()
 			# her eyes go down to the deck's two keys; the set goes off; her eyes come back up to the glass (試作220)
-			if end_t2 > 2.0 and end_t2 < 9.5:
+			if end_t2 > 2.0 and end_t2 < (RW_RISE if refl == "e" else 9.5):
 				var k := 1.0 - exp(-dt * 1.6)
 				player.yaw = lerp_angle(player.yaw, deg_to_rad(-8.5), k); player.pitch = lerp(player.pitch, deg_to_rad(-36.5), k)
 				cam.fov = lerp(cam.fov, 17.0, k * 0.7)
 			if end_t2 > 8.0 and off_t < 0.0: off_t = 0.0; print("STORY ch11 set off")
-			if end_t2 > 9.5:
+			if end_t2 > (RW_RISE if refl == "e" else 9.5) and rw_t < 0.0:
 				var k := 1.0 - exp(-dt * (0.55 if refl == "e" else 1.1))   # e: slowly
-				player.yaw = lerp_angle(player.yaw, 0.0, k); player.pitch = lerp(player.pitch, deg_to_rad(-7.0), k)
+				# 2026-12-06: a little lower than before, so the deck's keys (the lit 巻き戻し) are at the foot of the picture under the glass
+				player.yaw = lerp_angle(player.yaw, 0.0, k); player.pitch = lerp(player.pitch, deg_to_rad(float(_arg("d11rwpitch", "-7.0"))), k)
 				cam.fov = lerp(cam.fov, 34.0, k)
 			if pan and end_t2 > 9.5:
 				if not pan_cam.current: pan_cam.current = true; print("STORY ch11 pan cam")
@@ -825,11 +883,11 @@ func _room_tick(dt: float):
 				if a.begins_with("--d11shot=") and not has_meta("shot_done"):
 					var q := a.substr(10).split(":")
 					if end_t2 >= float(q[0]): set_meta("shot_done", true); _save_shot(q[1])
-			if refl == "e":
+			if refl == "e" and rw_t < 0.0:
 				# 2026-11-19 21時（ユーザー「映りこませる画面、いまより+1秒、ディゾルブも+1秒、テレビ側から澪を捉えたショットは+2秒。
 				# そこからエンドロール。仮の文字を1分流して。音（音楽の冗談）を入れて」）
-				var frz := float(_arg("d11freeze", "23.0" if face11 in ["d2", "b2"] else "999"))
-				if end_t2 <= frz and (end_t2 > 16.0 or ((c11 or face11 != "") and off_t >= 0.0)): face_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+				var frz := float(_arg("d11freeze", "23.0" if face11 in ["d2", "b2"] else "999")) + face_off
+				if end_t2 <= frz and (end_t2 > 16.0 + face_off or ((c11 or face11 != "") and off_t >= 0.0)): face_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 				if mface_light and face_tr: mface_light.light_energy = float(mface_light.get_meta("e")) * (1.0 - clampf(face_tr.modulate.a * 3.0, 0.0, 1.0))
 				# 試作264（ユーザー 2026-11-21 6時「もっとしっかり見せたい、大人は判ってくれない、みたいな」）: her eyes on the lens, then the
 				# picture stops dead, held into the black (the camera does not move)
@@ -837,13 +895,14 @@ func _room_tick(dt: float):
 					face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 					if main.riso: main.riso.set_shader_parameter("print_fps", 0.0)   # the print's grain stops too: a dead still
 					print("B11 freeze t=%.2f" % end_t2)
-				face_tr.modulate.a = smoothstep(16.5, 19.5, end_t2)
-				if end_t2 > CREDITS_AT and black2.color.a < 1.0:
-					black2.color.a = 1.0; print("STORY ch11 black (e)"); _credits()
-				if credits: credits.position.y = lerp(credits_y0, -credits.size.y, clampf((end_t2 - CREDITS_AT) / CREDITS_LEN, 0.0, 1.0))
+				face_tr.modulate.a = smoothstep(16.5 + face_off, 19.5 + face_off, end_t2)
+				cred_at = CREDITS_AT + face_off
+			if refl == "e" and end_t2 > cred_at and black2.color.a < 1.0:
+				black2.color.a = 1.0; print("STORY ch11 black (e) rewound=%s" % (rw_t >= 0.0)); _credits()
+			if credits: credits.position.y = lerp(credits_y0, -credits.size.y, clampf((end_t2 - cred_at) / CREDITS_LEN, 0.0, 1.0))
 			if refl == "d" and end_t2 > 10.0 and not look_cam.current:
 				look_cam.current = true; print("STORY ch11 her face")
-			if end_t2 > (CREDITS_AT + CREDITS_LEN if refl == "e" else 22.0) and (refl == "e" or not has_meta("endstill")):
+			if end_t2 > (cred_at + CREDITS_LEN if refl == "e" else 22.0) and (refl == "e" or not has_meta("endstill")):
 				st = BLACK; black2.color.a = 1.0
 				print("STORY ch11 black room_t=%.1f heard %d/%d" % [room_t, heard_clear, heard_all])
 		BLACK:
@@ -952,6 +1011,32 @@ func _tape_swing(dt: float):
 		weapon.visible = dk < 0.999
 	var axis := Vector3.UP.cross(dir).normalized()
 	weapon.global_transform = Transform3D(Basis(axis, ang) * Basis(Vector3.UP, atan2(dir.x, dir.z)), hands) * Transform3D(Basis(), Vector3(0, -0.42, 0))
+	_tape_mio_edge(tgt)
+
+# 2026-12-05（ユーザー、試作315 #31「澪の姿も写っているのがカメラの構図的には自然。ただ…振り下ろしている姿を見せると…安っぽく
+# 見えるかな？」）: her back and her shoulder come into the bottom edge of the frame, under the camera, from when she takes the
+# tripod up until it comes down; not all of her, not her face. The tape runs on (to 4:20, 第6章)
+var mio_edge_on := false
+func _tape_mio_edge(tgt: Vector3):
+	if mio_h == null or "--d11noedge" in OS.get_cmdline_user_args(): return
+	var want: bool = clock >= TAPE_TAKE and not (head_hits >= 2 and drop_t > 3.5)
+	var rig: Node3D = main._rig_of("mio")
+	if want and not mio_edge_on:
+		mio_edge_on = true; mio_pose = "edge"
+		rig.visible = true
+		if mio_h.blanket: mio_h.blanket.visible = false
+		main.set_stand("mio", "talk/idle", 0.2)
+	elif not want and mio_edge_on:
+		mio_edge_on = false; rig.visible = false; mio_pose = "gone"
+	if not mio_edge_on: return
+	var at := [float(_arg("d11mx", "4.52")), float(_arg("d11my", "2.95"))]
+	var p := gp(at[0], at[1], 0.0)
+	var to := tgt - p; to.y = 0.0
+	var yaw := atan2(to.x, to.z)
+	# the swing goes through her: she leans into it a little as the tripod comes down
+	var lean := 0.0
+	if tswing >= 0.0: lean = 0.18 * sin(clampf(tswing / 0.9, 0.0, 1.0) * PI)
+	rig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean), p)
 
 func _blow(head: bool):
 	if not head or head_hits >= 2:   # to the body she rocks; once she is down, the tripod comes down on the boards beside her
@@ -1107,6 +1192,28 @@ func _b_face():
 	_b_set_face("e0")
 	print("B11 face states on ", face_mat.resource_name, " rough ", face_mat.roughness, " nrm ", face_mat.normal_enabled)
 
+func _rewind_tick(dt: float):
+	# from the set going off (her eyes still on the deck, the key lit) until eight seconds after she is in the glass
+	var open := off_t > 0.3 and end_t2 < RW_OPEN + RW_WAIT and rw_t < 0.0
+	if rw_light: rw_light.light_energy = move_toward(rw_light.light_energy, float(_arg("d11rwe", "0.32")) if open else 0.0, dt * 1.5)
+	if rw_spill: (rw_spill.material_override as ShaderMaterial).set_shader_parameter("a", rw_light.light_energy / 2.2 * float(_arg("d11rwspill", "0.08")))
+	var press := Input.is_key_pressed(KEY_R) or (demo11 and end_t2 > RW_OPEN + float(_arg("d11rwat", "3.0")) and not "--d11norw" in OS.get_cmdline_user_args())
+	if open and press:
+		rw_t = end_t2; cred_at = rw_t + 11.0
+		if face_tr: face_tr.modulate.a = 0.0
+		Sound.one(self, "tape_clunk", -6.0); Sound.one(self, "tape_hiss", -12.0)
+		print("STORY ch11 rewind t=%.2f" % end_t2)
+	if rw_t < 0.0: return
+	var rt := end_t2 - rw_t
+	# her eyes down to the deck, the counter running back, a stop; the finger comes over 再生 and 録画 and stays
+	var k := 1.0 - exp(-dt * 1.8)
+	player.yaw = lerp_angle(player.yaw, deg_to_rad(-8.5), k); player.pitch = lerp(player.pitch, deg_to_rad(-36.5), k)
+	var c3: Camera3D = player.get_node("Head/Camera"); c3.fov = lerp(c3.fov, 17.0, k * 0.7)
+	var back := N330 + 1.0
+	var rk := smoothstep(0.4, 5.0, rt)
+	if counter: counter.text = _clock_txt(lerpf(N_END, back, rk))
+	if rt > 5.0 and not rw_stop_snd: rw_stop_snd = true; Sound.one(self, "tape_clunk", -8.0); print("STORY ch11 rewound to %s" % _clock_txt(back))
+
 func _b_set_face(k: String):
 	if face_sm == null or k == face_now or not face_tex.has(k): return
 	face_now = k; face_sm.set_shader_parameter("tex", face_tex[k]); face_sm.set_shader_parameter("glow_tex", face_tex[k + "g"])
@@ -1130,6 +1237,27 @@ func _b_deck_light():
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	q.material_override = m; q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(q)
 	q.global_position = ROOM + Vector3(float(_arg("d11dispx", "0.005")), float(_arg("d11dispy", "0.200")), 0.1135)
+	# 2026-12-06: the counter in it (the tape's own clock: 4:20:00 when it has run out; back near 3:29 when rewound)
+	counter = Label3D.new(); counter.font = Type.cam(); counter.font_size = 32; counter.pixel_size = 0.00034; counter.shaded = false
+	counter.modulate = Color(0.80, 1.0, 0.94); counter.render_priority = 20; counter.no_depth_test = true; counter.font_size = 40
+	counter.outline_size = 8; counter.outline_modulate = Color(0.0, 0.05, 0.04)   # bright figures with a dark edge: read over the panel's glow
+	counter.text = _clock_txt(N_END)
+	main.add_child(counter); counter.global_position = q.global_position + Vector3(0, 0, 0.0008)
+	# the room's light on the 巻き戻し key alone, while she is in the glass (the door's gap behind her: a thin warm shaft)
+	rw_light = SpotLight3D.new(); rw_light.light_color = Color(1.0, 0.86, 0.70); rw_light.light_energy = 0.0
+	rw_light.spot_range = 1.2; rw_light.spot_angle = float(_arg("d11rwang", "2.6")); rw_light.spot_angle_attenuation = 0.4
+	rw_light.shadow_enabled = true; rw_light.light_specular = 0.2; main.add_child(rw_light)   # (its shaft stops at the key: what is under the deck stays dark)
+	var kp := ROOM + RW_KEY + Vector3(0, 0.004, 0.003)
+	rw_spill = MeshInstance3D.new(); var sq := QuadMesh.new(); sq.size = Vector2(0.040, 0.034); rw_spill.mesh = sq
+	var spm := ShaderMaterial.new(); var sps := Shader.new()
+	sps.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never;\nuniform float a = 0.0;\nvoid fragment() { vec2 d = (UV - 0.5) * vec2(1.0, 1.2); float r = 1.0 - smoothstep(0.18, 0.5, length(d)); ALBEDO = vec3(1.0, 0.82, 0.62) * r * a; }"
+	spm.shader = sps; rw_spill.material_override = spm; rw_spill.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(rw_spill)
+	rw_spill.global_position = ROOM + Vector3(RW_KEY.x, 0.188, 0.1150)
+	rw_light.global_transform = Transform3D(Basis(), kp + Vector3(float(_arg("d11rwlx", "0.06")), float(_arg("d11rwly", "0.14")), float(_arg("d11rwlz", "0.50")))).looking_at(kp, Vector3.UP)   # low, from behind her (the deck's lip shadowed a light from above)
+
+func _clock_txt(n: float) -> String:
+	var ns := N0 + int(n)
+	return "%d:%02d:%02d" % [ns / 3600, (ns / 60) % 60, ns % 60]
 
 # her right hand (the arm of 第6章, props/mio_arm_r.glb): the forefinger out, the others in; it comes over the two keys and stops
 var fin_tip := Vector3.ZERO
@@ -1148,7 +1276,7 @@ func _b_finger():
 			var gb: Basis = (to_h * sk.get_bone_global_rest(bi)).basis.orthonormalized()
 			var ax: Vector3 = gb.y.cross(Vector3.DOWN).normalized()
 			var a: float
-			var relaxed := "--d11face=" in " ".join(OS.get_cmdline_user_args())
+			var relaxed := face11 != "" or "--d11face=" in " ".join(OS.get_cmdline_user_args())   # 2026-12-06 16時: the last cut, the fingers loose, not a fist
 			if f == "index": a = [0.0, 0.05, 0.05][j]
 			elif relaxed and f != "thumb": a = {"middle": [0.55, 0.65, 0.40], "ring": [0.70, 0.75, 0.45], "pinky": [0.85, 0.85, 0.50]}[f][j]   # 試作262: the fingers each seen, not a fist
 			elif f == "thumb":
@@ -1179,10 +1307,10 @@ func _b_finger_at(k: float):
 	if finger == null: return
 	finger.visible = k > 0.001
 	var r2 := face11 != ""   # 試作262: the hand over the gap from above, so neither word under it is hidden
-	var bas := Basis(Vector3.UP, float(_arg("d11fyaw", "0.0" if r2 else "0.35"))) * Basis(Vector3.RIGHT, float(_arg("d11fpitch", "-1.15" if r2 else "-0.10"))) * Basis(Vector3.BACK, float(_arg("d11froll", "0.0" if r2 else "0.5")))
+	var bas := Basis(Vector3.UP, float(_arg("d11fyaw", "0.35"))) * Basis(Vector3.RIGHT, float(_arg("d11fpitch", "-0.6" if r2 else "-0.10"))) * Basis(Vector3.BACK, float(_arg("d11froll", "0.3" if r2 else "0.5")))   # 2026-12-06 16時: from her right and a little below, the forefinger going to 録画 (from straight above it was a fist hung over the keys)
 	var over := ROOM + Vector3(float(_arg("d11fx", "0.115")), 0.178 + float(_arg("d11fh", "0.014")), 0.118)
 	if c11: over = ROOM + Vector3(float(_arg("d11fx", "0.118")), float(_arg("d11cfy", "0.165")), float(_arg("d11cfz", "0.150")))
-	if face11 != "": over = ROOM + Vector3(float(_arg("d11fx", "0.110")), 0.178 + float(_arg("d11fh", "0.028")), float(_arg("d11fz", "0.120")))   # between 録画 and 取り出し, just above
+	if face11 != "": over = ROOM + Vector3(float(_arg("d11fx", str(REC_X))), 0.178 + float(_arg("d11fh", "-0.003")), float(_arg("d11fz", "0.124")))   # 2026-12-06 16時（ユーザー「録画ボタンを押そうとする手、自然にして」）: just over 録画
 	var away := over + Vector3(0.32, -0.06, 0.16)
 	var tip := away.lerp(over, k)
 	finger.global_transform = Transform3D(bas, tip - bas * fin_tip)
@@ -1190,13 +1318,17 @@ func _b_finger_at(k: float):
 func _b_tick():
 	main.foot.visible = false
 	# the finger comes in while her eyes go down, stops over the keys; it stays there as the set goes off, and goes as her eyes rise
-	var fk := smoothstep(3.2, 5.6, end_t2) * (1.0 - smoothstep(10.2, 12.2, end_t2))
+	# 2026-12-06: the finger only at the very end, after 巻き戻し (over 再生 and 録画); before the set goes off her eyes go down alone
+	var fk := 0.0
+	if rw_t >= 0.0: fk = smoothstep(5.6, 7.6, end_t2 - rw_t)
+	elif "--d11oldfinger" in OS.get_cmdline_user_args(): fk = smoothstep(3.2, 5.6, end_t2) * (1.0 - smoothstep(10.2, 12.2, end_t2))
 	_b_finger_at(fk)
 	if hand_light: hand_light.light_energy = glow.light_energy * float(_arg("d11handk", "0.15" if face11 != "" else "0.05"))
+	if hand_light and rw_t >= 0.0: hand_light.light_energy = float(_arg("d11rwhand", "0.12"))   # 2026-12-06: the set is off; the hand still seen
 	if off_t >= 0.0 and not off_snd: off_snd = true; Sound.one(self, "tv_off", float(_arg("d11offdb", "-4"))); print("B11 tv off sound")
 	# the face: down; one blink before her eyes rise; the eyes (only) to the lens about four seconds into the face, the mouth closing
 	# with them; after that no blink until the black
-	var bl := float(_arg("d11blink", "19.2")); var up := float(_arg("d11up", "20.5"))
+	var bl := float(_arg("d11blink", "19.2")) + face_off; var up := float(_arg("d11up", "20.5")) + face_off
 	var k := "e0"
 	var tb := end_t2 - bl
 	if tb >= 0.0 and tb < 0.34: k = "b1" if (tb < 0.09 or tb >= 0.25) else "b2"

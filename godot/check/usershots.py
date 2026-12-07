@@ -5,7 +5,7 @@
 OV=1 で、pck の上にいまのリポジトリのスクリプトを重ねる（書き出す前の確認。godot/check/overlay.sh）。
 pck の横に RULES_house.pck があれば読む。出力：<出力フォルダ>/<名前>.png（刷りあり、1920x1080 の半分）"""
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..', 'blender')); import paths as P
-import sys, re, os, subprocess, glob
+import sys, re, os, subprocess, glob, shutil
 
 pck, out = sys.argv[1], sys.argv[2]; names = [os.path.basename(n).replace('.png', '') for n in sys.argv[3:]]
 os.makedirs(out, exist_ok=True)
@@ -35,5 +35,5 @@ for (sc, tm), shots in groups.items():
     if 'SHOTS ' not in so: print('撮れなかった', sc, tm, so[-800:], r.stderr.decode(errors='replace')[-800:])
     for i, (n, _) in enumerate(shots):
         f = f'{o}{i * 12 + 10:08d}.png'
-        if os.path.exists(f): os.replace(f, f'{out}/{n}.png'); print('OK', f'{out}/{n}.png')
+        if os.path.exists(f): shutil.move(f, f'{out}/{n}.png'); print('OK', f'{out}/{n}.png')
         else: print('なし', n)

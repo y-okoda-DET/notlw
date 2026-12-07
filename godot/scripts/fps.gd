@@ -477,6 +477,7 @@ func _process(dt):
 	_rise(dt)
 	_look_at_things()
 	_grab_mio(dt)
+	_aim_pull(dt)
 	_swing(dt)
 	_hud_tick(dt)
 	_after(dt)
@@ -772,12 +773,34 @@ func _aim() -> Dictionary:
 		if tp > 0.0 and (o + d * tp - c).length() < 0.19: out.body = true
 	return out
 
+# 2026-12-05（決定事項、レビュー7「照準に重さ」）: near her head the aim leans onto it a little, as if the hands knew the way
+# (within 4.5°, in reach, while she holds the tripod and is not swinging; the closer, the stronger, never a snap)
+const PULL_DEG := 4.5
+func _aim_pull(dt: float):
+	if not holding or swing_t >= 0.0 or after_t >= 0.0 or nstate in ["out", "down"] or not player.look_enabled: return
+	var cam: Camera3D = player.get_node("Head/Camera")
+	var to := _nhead() - cam.global_position
+	if to.length() > REACH + 0.8: return
+	var ang := (-cam.global_basis.z).angle_to(to)
+	if ang > deg_to_rad(PULL_DEG) or ang < 0.004: return
+	var k := minf(1.0, dt * 3.2 * (1.0 - ang / deg_to_rad(PULL_DEG)))
+	player.yaw = lerp_angle(player.yaw, atan2(-to.x, -to.z), k)
+	player.pitch = lerpf(player.pitch, asin(clampf(to.normalized().y, -1.0, 1.0)), k)
+
+# (レビュー7) the tripod is heavier than it looks: half a beat to heave it up before it comes down. The pose's first 0.14 is
+# that heave, slow (0.24 s, easing in); the blow from there is as before. The whoosh goes with the coming down
+const HEAVE := 0.24
+func _swing_k(t: float) -> float:
+	if t < HEAVE: return 0.14 * pow(t / HEAVE, 2.0)
+	return 0.14 + (t - HEAVE) / 0.78 * 0.86
+
 func _swing(dt: float):
 	if has_meta("swingk") and holding: _held(float(get_meta("swingk"))); return
 	if swing_t < 0.0: return
-	if swing_t == 0.0: Sound.one(self, "swing", -6.0)   # 試作127: the tripod through the air (metal-pipe-swing)
+	var t0 := swing_t
 	swing_t += dt
-	var k := swing_t / 0.9
+	if t0 < HEAVE and swing_t >= HEAVE: Sound.one(self, "swing", -6.0)   # 試作127: the tripod through the air (metal-pipe-swing)
+	var k := _swing_k(swing_t)
 	_held(clampf(k, 0.0, 1.0))
 	if not swing_hit and k >= 0.44:
 		swing_hit = true

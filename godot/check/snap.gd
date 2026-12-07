@@ -70,6 +70,12 @@ func _process(dt: float):
 		if hold == 10:
 			get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, w[0]])
 			print("SNAP %s t=%.1f st=%.1f" % [w[0], t, st])
+			var mm0 := _main()
+			if prev and is_instance_valid(prev): print("SNAPCAM %s plan(%.2f, %.2f) y=%.2f" % [w[0], prev.global_position.x + 4.8, prev.global_position.z + 6.3, prev.global_position.y])
+			if mm0:   # where each person stands (plan x, y, height), to find one in a wall
+				for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
+					var r0: Node3D = mm0._rig_of(who) if mm0.S.has(who + "_node") and is_instance_valid(mm0.S[who + "_node"]) else null
+					if r0 and is_instance_valid(r0) and r0.is_visible_in_tree(): print("SNAPWHO %s %s plan(%.2f, %.2f) y=%.2f yaw=%.0f" % [w[0], who, r0.global_position.x + 4.8, r0.global_position.z + 6.3, r0.global_position.y, rad_to_deg(r0.global_rotation.y)])
 			if cam:
 				cam.queue_free(); cam = null
 				if prev and is_instance_valid(prev): prev.transform = prev_t; prev.fov = prev_fov

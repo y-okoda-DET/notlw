@@ -259,11 +259,41 @@ def bag(M, x, y, w, d, h, mat, name='bag', rot=0.0, z=0.0, tag=None):
     # 試作231（ユーザー「この辺のカバン類、箱にしか見えない」）: a soft bag, not a bevelled box: the cube subdivided round, its top
     # pinched in to the handles and its sides sagging (a bag full of clothes, set down)
     me = o.data
-    for v in me.vertices:
-        if v.co.z > 0: v.co.y *= .55; v.co.x *= .9
-        else: v.co.x *= 1.04; v.co.y *= 1.06
-    sd = o.modifiers.new('sd', 'SUBSURF'); sd.levels = 2; sd.render_levels = 2
-    lib.tube(f'{name}_handle', [(X(x) - w * .25, Y(y), z + h), (X(x), Y(y), z + h + .08), (X(x) + w * .25, Y(y), z + h)], [.01] * 3, M['plastic'], seg=6, sub=3)
+    # 2026-12-05（ユーザー、試作315 #20「カバンがあまりにも箱物っぽすぎる」）: still a box. Now a barrel: the cube cut finer, its
+    # cross-section pulled round (y, z), the bottom pressed flat where it sits, the ends drawn in, the top sagging between
+    # the handles, and a few lumps of what is inside; a zip along the top
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=4, use_grid_fill=True)
+    rng = random.Random(sum(ord(ch) for ch in name))
+    lumps = [(rng.uniform(-.7, .7), rng.uniform(-.6, .6), rng.uniform(.0, .9), rng.uniform(.06, .12)) for _ in range(5)]
+    for v in bm.verts:
+        px, py, pz = v.co.x, v.co.y, v.co.z
+        r = math.hypot(py, pz)
+        if r > 1e-6:
+            f = max(abs(py), abs(pz)) / r; py *= f; pz *= f
+        if pz < -.72: pz = -.72 + (pz + .72) * .15
+        k = 1.0 - .16 * px ** 4
+        py *= k; pz = pz * k if pz > 0 else pz
+        if pz > 0: pz -= .1 * (1 - px * px) * pz
+        for lx, ly, lz, la in lumps:
+            d2 = (px - lx) ** 2 + (py - ly) ** 2 + (pz - lz) ** 2
+            g = la * math.exp(-d2 / .18)
+            n = Vector((0, py, pz)).normalized() if r > 1e-6 else Vector((0, 0, 1))
+            py += n.y * g; pz += n.z * g
+        v.co.x, v.co.y, v.co.z = px, py, pz
+    bm.to_mesh(me); bm.free()
+    o.location.z = z + h * .381   # the pressed bottom (-.762 of the half height) on the floor
+    sd = o.modifiers.new('sd', 'SUBSURF'); sd.levels = 1; sd.render_levels = 1
+    for poly in me.polygons: poly.use_smooth = True
+    c, s_ = math.cos(rot), math.sin(rot)
+    def at(dx, dy, dz): return (X(x) + dx * c - dy * s_, Y(y) + dx * s_ + dy * c, z + dz)
+    lib.tube(f'{name}_zip', [at(-w * .4, 0, h * .835), at(0, 0, h * .838), at(w * .4, 0, h * .835)], [.005] * 3, M['plastic'], seg=5, sub=3)
+    for side in (-1, 1):   # two soft handles, low over the top, one fallen a little to each side
+        lean = .05 * side
+        lib.tube(f'{name}_handle', [at(side * w * .15, -d * .3, h * .74), at(side * w * .15, -d * .14 + lean, h * .9 + .015),
+                                     at(side * w * .15, lean, h * .92 + .02), at(side * w * .15, d * .14 + lean, h * .9 + .015),
+                                     at(side * w * .15, d * .3, h * .74)], [.008] * 5, M['plastic'], seg=6, sub=3)
     collide(x - w / 2, y - d / 2, x + w / 2, y + d / 2, z, z + h)
     if tag: tape(M, tag, (X(x) + .1 * math.cos(rot), Y(y) + .1 * math.sin(rot), z + h), (0, 0, 1), .12, up=(-math.sin(rot), math.cos(rot), 0), name=f'{name}_tape')
     return o

@@ -1135,7 +1135,7 @@ func _slap():
 
 # at Mio in the doorway: the hands up, a lurch in
 func _lunge():
-	_one("c7_scream", -4.0, gp(HALL_MIO[0], HALL_MIO[1], 1.4))
+	# 試作315 #29（ユーザー「ここ、叫び声トル」）: no scream (c7_scream); the lurch and Mio's own start carry it
 	# out from beside the door into the doorway, onto her
 	var dst := gp(DOOR[0] + 0.22, -0.5, 0.0); dst.y = player.global_position.y
 	var to := gp(DOOR[0] - 0.05, 0.5, 1.4) - Vector3(dst.x, dst.y + EYE, dst.z)

@@ -16,7 +16,7 @@ const TOP_AT := [5.0, 6.45]                    # the upstairs landing (ch3.gd KI
 const STAIR := [[5.5, 5.7, F2], [5.5, 2.55, 0.0], [4.75, 2.2, 0.0]]
 const TRIPOD := [4.35, 1.6]                    # the big camera's tripod at the stair's foot (main.gd _tripod_clear)
 const TAKE_AT := [4.75, 2.2]                   # where he stands with it (ch3.gd)
-const MIO_WAIT := [4.95, 5.05]                 # at the cellar door, her back to the hall
+const MIO_WAIT := [4.66, 5.05]                 # at the cellar door, her back to the hall. 試作315 #26（「澪が壁にめり込んでいる」）: x 4.95 put her shoulder into the stair's side (its stringer at x 5.1); the hall's middle now
 const MIO_SIT := [4.9, 1.62]                  # 2026-11-19（ユーザー「一番気になるのはこの人」）：立たせず、第3章で扉の番をしていた上がり框に座らせる（ch3.gd SIT_AT）。扉を向いた背中を、桐生が後ろの上から撮る
 const SIT_DROP := 0.36                        # 座った澪の腰の骨は体から 0.44 の高さ（--ch8probe）。框に腰が来るように体を下げ、床から下は毛布が隠す
 const CELLAR_DOOR := [5.5, 5.62]
@@ -1127,7 +1127,7 @@ func _gap_k() -> float:
 # on her wrist. Then the hall (a cut: 第3章 to_hall), and the camera off its tripod as before.
 const CEL_MIO := [5.5, 3.05]
 const CEL_Z := -1.95                 # the cellar stair's ramp there (rooms2.climb_boxes: y 5.6 at 0 down to y 2.45 at -2.45)
-const MIO_WAIT2 := [4.95, 5.05]
+const MIO_WAIT2 := [4.66, 5.05]   # (as MIO_WAIT, 試作315 #26)
 var cel8 := ""                       # "" | heard | grabbing | done
 var grab8: Node3D
 func _cel_parts() -> Array:
@@ -1572,11 +1572,14 @@ func _process(dt):
 			var speaking: bool = mode == TALK and String(cur.get("who", "")) == "夏希"
 			if speaking and not nat_was_speaking: nat_line_i += 1
 			nat_was_speaking = speaking
-			var want: String = (["talk/talk_a", "talk/argue", "talk/talk_b"][nat_line_i % 3]) if speaking else ("talk/think" if nat_line_i % 2 == 0 else "talk/idle")
-			if nap.has_animation(want) and nap.current_animation != want: nap.play(want, 0.5)
+			# 2026-12-05（ユーザー、試作315 #28「夏希が動きすぎ、体がぐにゃぐにゃ」）: the big "argue" is gone, the listening is the
+			# plain stand, the clips cross slower, and the back and neck stay nearer upright (calm 0.55 -> 0.8)
+			var want: String = (["talk/talk_a", "talk/talk_b"][nat_line_i % 2]) if speaking else "talk/idle"
+			if nap.has_animation(want) and nap.current_animation != want: nap.play(want, 0.9)
+			nap.speed_scale = 0.75
 			if nat_calm == null:   # 試作297（赤字 #23）: the sway kept, at about half
 				var sk8: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
-				nat_calm = load("res://scripts/calm.gd").new(); nat_calm.k = 0.55; sk8.add_child(nat_calm)
+				nat_calm = load("res://scripts/calm.gd").new(); nat_calm.k = 0.8; sk8.add_child(nat_calm)
 			nat_calm.active = true
 			# her face: the camera's lamp, as far as it reaches her (it lit the ground and left her a shape against the car)
 			if nat_face == null:
@@ -1587,7 +1590,10 @@ func _process(dt):
 			var hd: Vector3 = main._rig_of("natsuki").global_position + Vector3(0, 1.45, 0)
 			nat_face.global_position = hd + (_cam().global_position - hd).normalized() * 0.6
 			nat_face.light_energy = move_toward(nat_face.light_energy, 0.9 * cam_light.light_energy / 0.55, dt)
-	if stage != "car" and nat_calm: nat_calm.active = false
+	if stage != "car" and nat_calm and nat_calm.active:
+		nat_calm.active = false
+		var nap0: Array = (main.S.natsuki_node as Node).find_children("*", "AnimationPlayer", true, false)
+		if nap0.size() > 0: (nap0[0] as AnimationPlayer).speed_scale = 1.0
 	if stage != "car" and nat_face and nat_face.light_energy > 0.0:
 		nat_face.light_energy = move_toward(nat_face.light_energy, 0.0, dt)
 	if stage == "door": _dflow_tick(dt)
@@ -1632,7 +1638,10 @@ func _light_tick(dt: float):
 	if car_dome: car_dome.light_energy = move_toward(car_dome.light_energy, 3.0 if stage == "car" else 0.0, dt * 4.0)
 	if door_gap: door_gap.light_energy = move_toward(door_gap.light_energy, (2.2 * _gap_k()) if stage in ["out", "to_knock", "door"] else 0.0, dt * 2.0)
 	bolt8.light_energy = bolt_e
-	_night8(dt, out or stage in ["fall", "sky", "lapse"])
+	# 2026-12-05（ユーザー、試作315 #27「玄関では外が明るく見えるのに、進むと外が暗くなる」）: from the hall the open door showed
+	# the house's window night (dusk-bright trees). The night now starts in the hall's front part, before the threshold
+	var hall_front: bool = _plan()[1] < 2.6 and player.global_position.y < 1.0 and stage != "top"
+	_night8(dt, out or (hall_front and fin_on) or stage in ["fall", "sky", "lapse"])
 	rain_on = move_toward(rain_on, 1.0 if (out or stage in ["sky"]) else (rain_on if stage == "lapse" else 0.0), dt * 2.0)
 	rain8.visible = rain_on > 0.01
 	if rain8.visible:

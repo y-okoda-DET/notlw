@@ -10,7 +10,9 @@
 extends "res://scripts/ch5.gd"
 
 func _sixth() -> bool: return true
-const SIT6 := [4.42, 3.42]            # ch0.gd SIT_AT: where the game's first picture finds her
+# ch0.gd SIT_AT: where the game's first picture finds her. 試作315 #23（ユーザー「ここ座る位置が冒頭と合ってない。冒頭に合わせる」）:
+# it was 4.42, 3.42 from before ch0 moved her (2026-11-17) and was not moved with it. Now the same, and she faces as there
+const SIT6 := [4.22, 2.15]   # = ch0.gd SIT_AT (keep the two the same; ch0 preloads this script, so not read from there)
 const SIT_EYE6 := 0.86
 const STAND_EYE6 := 1.52
 const KNEEL_EYE := 0.95
@@ -108,6 +110,7 @@ func _ready():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ch6at="): start6 = a.substr(8)   # check stills and a part's playthrough (see _jump6)
 		if a == "--c6names": call_deferred("_names_dbg")
+		if a.begins_with("--ch6look="): _after(4.0, _look_dbg.bind(a.substr(10)))   # check stills only: a look's lines (e.g. bed_m)
 		if a == "--c6grip" or a == "--c6fit": grip6 = a.substr(4)   # check only: scripts/grip_lab.gd
 		if a.begins_with("--c6bench="): _after(3.0, _bench.bind(a.substr(10)))   # check only: try grips of the things she holds, one by one (scripts/grip_lab.gd)
 		if a.begins_with("--c6probe="): probe6 = a.substr(10)   # check only: look at the hands from the side (does a finger pass through what it holds)
@@ -445,6 +448,14 @@ func _looks6():
 		if k == "cellar": reach = 1.3   # 試作277（ユーザー「ここから地下の扉が選択できるのなしに」、4時半の廊下の奥から）
 		_add_target(k, pos, reach, 24.0, func(): return true, func(): return "［%s］" % T(nm), _look_press.bind(k, block))
 
+func _look_dbg(k: String):
+	for it in LOOKS:
+		if it[0] == k: _look_press(it[0], it[4])
+	await get_tree().create_timer(8.0).timeout
+	for mi in _cam().find_children("*", "MeshInstance3D", true, false):   # what rides her eye, and whether it is drawn
+		var bb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		print("C6RIG %s <- %s size(%.2f, %.2f, %.2f) vis=%s" % [mi.name, mi.get_parent().name, bb.size.x, bb.size.z, bb.size.y, (mi as Node3D).is_visible_in_tree()])
+
 func _look_press(k: String, block: String):
 	var b := block
 	if k == "bag_n" and phone_st >= 2 and not has_pack: b = "見る.夏希の鞄.差す所"
@@ -646,6 +657,7 @@ func _body_shadow():
 
 func _process(dt):
 	t_now += dt; t_stage += dt
+	_mission_vis()
 	if t_now < 1.0:   # check stills: --hide=a,b hides the nodes of those names (to find what throws a shadow)
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--hide="):
@@ -659,6 +671,7 @@ func _process(dt):
 	# (試作277) the sleeve's continuation only while the hand is out at arm's length: near the eye its tube would pass the camera
 	for hh in [hand_l, hand_r]:
 		if hh and is_instance_valid(hh):
+			_elbow(hh as Node3D, dt)
 			var so := (hh as Node3D).get_node_or_null("sleeve_on")
 			if so: _upper_sleeve(hh as Node3D, so as Node3D)
 	if body_sh:
@@ -695,7 +708,9 @@ func _process(dt):
 	_board6_tick()
 	main.talk_now = ""
 	main.story_talking = (mode == TALK)
-	player.move_enabled = mode == FREE and act == "" and stage in ["free", "call", "peek", "peek2", "tape0"]
+	# 試作315 #23（ユーザー「立ち上がったあと、wsadで動けない。バグっぽい」）: _end_tick6 let her walk once she had stood, and this
+	# line, after it, took it back (end5 was not among its stages)
+	if stage != "end5": player.move_enabled = mode == FREE and act == "" and stage in ["free", "call", "peek", "peek2", "tape0"]
 	if stage in ["call", "call_talk", "peek", "peek2", "down"]: _start6_tick(dt)
 	if page_clear_t >= 0.0:
 		page_clear_t -= dt
@@ -981,10 +996,24 @@ float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 pa = p - a; vec2 ba = b - a; f
 uniform mat4 from_hand;
 uniform float armk = 0.7;    // 2026-11-29 18時（ユーザー「前腕の太さも直す」）: the sleeve round the forearm, thinner toward the elbow
 uniform vec2 arm_c = vec2(0.0, 0.0);
+uniform float ENDK = 0.72;
 void vertex() {
 	hp = (to_hand * vec4(VERTEX, 1.0)).xyz;
 	float k = mix(1.0, armk, smoothstep(cuff, cuff + 0.07, hp.z));
-	vec3 q = vec3(arm_c + (hp.xy - arm_c) * k, hp.z);
+	// 2026-12-06（ユーザー「袖口と肘の形足してみて」）: the cuff a rolled lip, standing a little off the wrist; the sleeve then
+	// widening up the forearm to the elbow, where the wool bunches (rings) and stands out at the back (its point)
+	float lip = exp(-pow((hp.z - (cuff + 0.014)) / 0.010, 2.0));
+	k *= 1.0 + 0.16 * lip;
+	// (same day, ユーザー「肘のところでボコっとカクカク大きくなっていて不自然」: a gentle widening the whole length, no ridges, a small point)
+	float up = smoothstep(0.04, 0.34, hp.z);
+	k *= 1.0 + 0.17 * up;
+	// (same day, ユーザー「腕、そこがもっと太く四角くなってる」: the model's open end, 33 cm up, a wide flat ring where the upper sleeve met it;
+	// it narrows over its last 9 cm to the upper sleeve's width, so the two run into each other)
+	k *= mix(1.0, ENDK, smoothstep(0.23, 0.33, hp.z));
+	vec2 rel = hp.xy - arm_c;
+	vec2 back = vec2(0.0, 1.0);                    // the back of the hand's side (+Y; the palm faces -Y)
+	float pt = smoothstep(0.18, 0.34, hp.z) * pow(max(dot(normalize(rel + 1e-5), back), 0.0), 2.0);
+	vec3 q = vec3(arm_c + rel * k + back * pt * 0.006, hp.z);
 	VERTEX = (from_hand * vec4(q, 1.0)).xyz;
 }
 void fragment() {
@@ -1016,7 +1045,14 @@ void fragment() {
 	// tone edge to edge, a flat slab. Cloth round an arm darkens where it turns away (its sides), and the light is on its top
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	c *= 1.0 - 0.55 * smoothstep(0.25, 0.95, fr);
-	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = 0.15;
+	// 2026-12-06（ユーザー「腕が全部棒に見える」）: in the candle's light the sleeve was one smooth pale tube. Wool, darker than the
+	// hand and darker still toward the elbow, out of the light; folds round it, more of them where the arm bends
+	float sl = smoothstep(cuff + 0.02, cuff + 0.08, hp.z);
+	float along = smoothstep(0.06, 0.32, hp.z);
+	float aa = atan(hp.x, hp.y);
+	float fold = 0.5 + 0.5 * sin(hp.z * (70.0 + 50.0 * along) + aa * 2.0 + vn(vec2(hp.z * 16.0, aa * 1.3)) * 4.0);
+	c *= mix(1.0, (0.58 - 0.26 * along) * (0.72 + 0.42 * fold), sl);
+	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = mix(0.15, 0.04, sl);
 }
 """
 var sleeve_l: ShaderMaterial
@@ -1029,7 +1065,7 @@ func _hands():
 	rig6.add_child(hand_l); rig6.add_child(hand_r)
 	hand_l.visible = false; hand_r.visible = false
 	fill6 = OmniLight3D.new(); fill6.light_color = Color(1.0, 0.82, 0.62); fill6.light_energy = 0.0; fill6.omni_range = 0.8; fill6.omni_attenuation = 1.6
-	fill6.shadow_enabled = false; fill6.light_specular = 0.1; fill6.position = Vector3(0.0, 0.06, 0.04); fill6.light_cull_mask = 0xFFFFF & ~4; rig6.add_child(fill6)
+	fill6.shadow_enabled = false; fill6.light_specular = 0.1; fill6.position = Vector3(0.0, 0.06, 0.04); fill6.light_cull_mask = 0xFFFFF & ~4 & ~(1 << 18); rig6.add_child(fill6)
 	# the tripod is black metal on a dark floor: a light of its own (layer 2), or it is not seen in her hands at all
 	tri_fill = OmniLight3D.new(); tri_fill.light_color = Color(1.0, 0.84, 0.66); tri_fill.light_energy = 0.0; tri_fill.omni_range = 2.6; tri_fill.omni_attenuation = 0.8
 	tri_fill.shadow_enabled = false; tri_fill.light_cull_mask = 2; tri_fill.position = Vector3(0.0, 0.12, -0.05); rig6.add_child(tri_fill)
@@ -1091,27 +1127,93 @@ func _mk_arm(left: bool) -> Node3D:
 	# 2026-12-01（ユーザー、試作303「携帯を取るとき、戻すときに腕が円柱として表示される」、箱の場面も）: a straight 55 cm tube
 	# along the forearm's line, plain grey: a pipe out of the picture whichever way the hand went. It now runs from the
 	# sleeve's end up to her shoulder (_sleeve_tick: the upper arm), wider there, with the cloth's folds in it
-	var em := CylinderMesh.new(); em.top_radius = 0.058; em.bottom_radius = 0.074; em.height = 1.0; em.radial_segments = 24; em.rings = 6
+	var em := CylinderMesh.new(); em.top_radius = float(_c6a("c6sltop", "0.046")); em.bottom_radius = float(_c6a("c6slbot", "0.052"));   # 2026-12-06（ユーザー、ひじの先の大きな板）: as thin as the forearm at the elbow
+	em.height = 1.0; em.radial_segments = 24; em.rings = 6
 	em.cap_top = false; em.cap_bottom = false; ext.mesh = em
-	var xm := StandardMaterial3D.new(); xm.albedo_color = CLOTH.darkened(0.08); xm.roughness = 0.95; xm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var xm := StandardMaterial3D.new(); xm.albedo_color = CLOTH.darkened(0.72); xm.roughness = 1.0; xm.metallic_specular = 0.0;   # 2026-12-06: near the candle and the eye it burnt pale, a log at the bottom right; as dark as the forearm's sleeve
+	xm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var nz := FastNoiseLite.new(); nz.frequency = 0.035; nz.fractal_octaves = 3
 	var nt := NoiseTexture2D.new(); nt.noise = nz; nt.as_normal_map = true; nt.bump_strength = 6.0; nt.width = 256; nt.height = 256; nt.seamless = true
 	xm.normal_enabled = true; xm.normal_texture = nt; xm.normal_scale = 0.9; xm.uv1_scale = Vector3(2.0, 1.0, 1.0)
-	ext.material_override = xm; ext.layers = 2; ext.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; ext.extra_cull_margin = 0.6
+	ext.material_override = xm   # 2026-12-06（ユーザー「これなに？」、肩までの袖が目の明かり fill6 で白く焼けて丸太に見えた）: its own layer, fill6 does not light it
+	ext.layers = 1 << 18; ext.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; ext.extra_cull_margin = 0.6
 	h.add_child(ext); ext.position = Vector3(0.022, -0.032, 0.30 + 0.27); ext.rotation = Vector3(PI / 2.0, 0, 0)
 	_curl(h, 0.25)
 	return h
+
+# 2026-12-06（ユーザー「腕が全部棒に見える」）: the forearm's model went straight back from the hand along the hand's own line, and
+# the sleeve on from its end to her shoulder: wherever the hand went, one straight pole. Now the arm bends: the forearm turns
+# at the wrist (the hand itself stays exactly where it was put, the hand's bone turned back by as much) toward an elbow that
+# is an upper arm's length from her shoulder, down and out, as an arm hangs. The sleeve then runs from there to the shoulder,
+# mostly below the picture
+const FOREARM := 0.30
+const UPPERARM := 0.29
+const WRIST_MAX := 55.0
+# her shoulder, in the eye's space
+func _shoulder(side: float) -> Vector3:
+	var v := Vector3(0.22, -0.48, 0.0)   # 2026-12-06（ユーザー「まだ残ってる」）: at -0.26 a hand reaching up and out sent the forearm back across the picture as a slab; set lower, it falls away down out of the frame
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--c6sh="):   # check only
+			var p := a.substr(7).split(",")
+			v = Vector3(float(p[0]), float(p[1]), float(p[2]))
+	return Vector3(side * v.x, v.y, v.z)
+
+func _elbow(h: Node3D, dt: float):
+	if not h.visible or not h.has_meta("sk") or "--oldreach" in OS.get_cmdline_user_args(): return
+	var inst := h.get_child(0) as Node3D
+	if "--c6noarm" in OS.get_cmdline_user_args() or ("--c6noarm_r" in OS.get_cmdline_user_args() and h != hand_l): inst.visible = false   # check only
+	var sk: Skeleton3D = h.get_meta("sk")
+	var hb: int = h.get_meta("hb", -2)
+	if hb == -2:
+		hb = sk.find_bone("hand_l" if h == hand_l else "hand_r"); h.set_meta("hb", hb)
+		h.set_meta("hrest", sk.get_bone_pose_rotation(hb) if hb >= 0 else Quaternion())
+	if hb < 0: return
+	var side := -1.0 if h == hand_l else 1.0
+	var sh := _shoulder(side)
+	var w := h.position
+	var d_old := (h.basis * Vector3(0, 0, 1)).normalized()     # the forearm as the model has it
+	var D := sh - w; var dist := D.length(); var dn := D / maxf(dist, 1e-4)
+	var f := dn
+	if dist < FOREARM + UPPERARM - 0.005:
+		var c := clampf((FOREARM * FOREARM + dist * dist - UPPERARM * UPPERARM) / (2.0 * FOREARM * maxf(dist, 1e-4)), -1.0, 1.0)
+		var pref := Vector3(side * float(_c6a("c6elx", "0.45")), -1.0, float(_c6a("c6elz", "0.2"))).normalized()   # the elbow hangs down and a little out
+		var p := pref - dn * pref.dot(dn)
+		if p.length() < 1e-3: p = Vector3(side, 0, 0) - dn * dn.x * side
+		p = p.normalized()
+		f = (dn * c + p * sqrt(1.0 - c * c)).normalized()
+	# the wrist bends so far and no more
+	var ang := d_old.angle_to(f)
+	if "--c6dbg" in OS.get_cmdline_user_args() and Engine.get_process_frames() % 30 == 0: print("C6ARM ", h.name, " w=", w, " dist=", dist, " ang=", rad_to_deg(ang))
+	var lim := deg_to_rad(WRIST_MAX)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--c6wrist="): lim = deg_to_rad(float(a.substr(10)))   # check only
+	if ang > lim: f = d_old.slerp(f, lim / ang).normalized()
+	var want := Quaternion(d_old, f) if d_old.cross(f).length() > 1e-5 else Quaternion()
+	var loc := h.basis.inverse() * Basis(want) * h.basis     # the same turn, in the hand's frame
+	var q0: Quaternion = h.get_meta("bend", Quaternion())
+	var q := q0.slerp(loc.get_rotation_quaternion(), clampf(dt * 10.0, 0.0, 1.0))
+	h.set_meta("bend", q)
+	inst.transform = Transform3D(Basis(q), Vector3.ZERO)       # about the wrist (the hand's origin)
+	# the hand's bone turned back by as much: the hand (and what it holds, on h) stays as it was
+	var s_in := Transform3D(); var nd: Node3D = sk
+	while nd != inst: s_in = nd.transform * s_in; nd = nd.get_parent()
+	var par := sk.get_bone_parent(hb)
+	var pg: Transform3D = sk.get_bone_global_pose(par) if par >= 0 else Transform3D()
+	var rest_g: Basis = pg.basis * Basis(h.get_meta("hrest") as Quaternion)
+	var back := s_in.basis.inverse() * Basis(q).inverse() * s_in.basis
+	sk.set_bone_pose_rotation(hb, (pg.basis.inverse() * back * rest_g).get_rotation_quaternion())
 
 # the upper arm's sleeve: from the forearm's open end (in the hand's frame) to her shoulder (in the eye's: a little out,
 # down and back), in the rig's space; hidden when it would pass the lens
 func _upper_sleeve(hh: Node3D, so: Node3D):
 	var sg := -1.0 if hh == hand_l else 1.0
-	var c: Vector3 = hh.transform * Vector3(0.022, -0.032, 0.30)
-	var sh := Vector3(sg * 0.19, -0.26, 0.12)
+	var c: Vector3 = hh.transform * ((hh.get_child(0) as Node3D).transform * Vector3(0.022, -0.032, float(_c6a("c6slz", "0.26"))))   # (2026-12-06: the forearm turned at the wrist, _elbow)
+	var sh := _shoulder(sg)
 	var d := c - sh; var ln := d.length()
 	var t := clampf(-sh.dot(d) / maxf(ln * ln, 1e-6), 0.0, 1.0)
 	var near := (sh + d * t).length()
-	so.visible = hh.visible and ln > 0.08 and near > 0.11 and hh.position.length() > 0.25
+	so.visible = hh.visible and ln > 0.08 and near > 0.17 and hh.position.length() > 0.25   # 2026-12-06: passing close by the eye it filled a corner of the picture as a flat slab
+	if "--c6nosleeve" in OS.get_cmdline_user_args(): so.visible = false   # check only
 	if not so.visible: return
 	var y := (c - sh).normalized()   # the cylinder's +Y (its narrow end) toward the cuff
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized(); var z := x.cross(y)
@@ -1264,7 +1366,7 @@ func _hand_claim(h: Node3D):
 # length from the shoulder at most
 const ARM_REACH := 0.60
 func _reach_clamp(h: Node3D, pos: Vector3) -> Vector3:
-	var sh := Vector3((-1.0 if h == hand_l else 1.0) * 0.19, -0.26, 0.12)
+	var sh := _shoulder(-1.0 if h == hand_l else 1.0)
 	var d := pos - sh
 	return sh + d.normalized() * ARM_REACH if d.length() > ARM_REACH else pos
 
@@ -1369,6 +1471,12 @@ func _props6():
 		var ra: Array = LOOKS[3][2]
 		rd.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(200.0)), gp(ra[0], ra[1], ra[2] - 0.07))
 	for mi in main.S.env_node.find_children("bed1b_blanket*", "MeshInstance3D", true, false): (mi as Node3D).visible = false   # it is over Natsuki
+	# 2026-12-05（決定事項、点検の提案2）: Makoto's phone, still on bed3's nightstand where it shone at 3:00 (ch3.gd MK_PHONE3),
+	# its battery gone: a dark glass. 【見る.真琴のベッド】 says what page it was open at
+	var ph := MeshInstance3D.new(); var pbm := BoxMesh.new(); pbm.size = Vector3(0.075, 0.008, 0.155); ph.mesh = pbm; ph.name = "ch6_mk_phone"
+	var pmat := StandardMaterial3D.new(); pmat.albedo_color = Color(0.04, 0.04, 0.05); pmat.roughness = 0.3; ph.material_override = pmat
+	ph.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	main.add_child(ph); ph.global_position = gp(9.58, 1.58, F2 + 0.63); ph.rotation.y = 0.4
 	# the tripod's bag, flat and open, where the crew's things are
 	if ResourceLoader.exists("res://props/tripod_case.glb"):
 		# the user's own case (Tripo, 2026-11-17): 0.98 long, lying along the wall; flat until the tripod is in it
@@ -1680,12 +1788,14 @@ func _cam_out():
 	act = "cam"; step = 0; note_lb.text = ""
 	if ret_rows.is_empty(): _ret_open("カメラ.見る")
 	ret_hold = -1.0
-	_step_near(fixed_cam.global_position)
+	# 2026-12-06（ユーザーが選んだ「目を少し寄せてから取る」）: a step nearer than for the battery, so the hand takes it close to
+	# her and the forearm is seen from its side, not end-on down a long reach
+	_step_near(fixed_cam.global_position, float(_c6a("c6camreach", "0.45")))   # (tried 0.28 and 0.38: the arm filled the picture; the old distance kept)
 	_turn_to(fixed_cam.global_position + Vector3(0, -0.12, 0), 0.9)
 	candle_off = Vector3(-0.10, -0.14, -0.30)     # held up to it
 	_after(1.0, func():
 		_grip(hand_r, "cam_out", 0.7)
-		_hand_onto(hand_r, _in_rig(_cam_top()) + Vector3(0.0185, -0.055, 0.0825), Vector3(55, 10, 0), 0.7)
+		_hand_onto(hand_r, _in_rig(_cam_top()) + Vector3(0.0185, -0.055, 0.0825), _cam_grip(), 0.7)
 		_fit_dev(hand_r, "cam_out", [fixed_cam], 0.72, null, true, true, 0.3, true)
 		_after(0.7, func():
 			Sound.one(self, "tape_clunk", -8.0, fixed_cam.global_position)
@@ -1717,7 +1827,7 @@ func _cam_in():
 		# up into the candle's light, tilted to it: 「定点」, in her own hand
 		_hold_to(hand_r, "cas", Vector3(-0.01, -0.105, -0.215), Vector3(66, -12, 180), Vector3(0, -0.034, -0.075), 0.9)
 		_after(2.6, func():
-			_hand_to(hand_r, _in_rig(_cam_top()) + Vector3(0.02, -0.06, 0.10), Vector3(55, 10, 0), 0.9)
+			_hand_to(hand_r, _in_rig(_cam_top()) + Vector3(0.02, -0.06, 0.10), _cam_grip(), 0.9)
 			_fit_dev(hand_r, "cam_in", [fixed_cam], 0.88, null, false, false)
 			_after(0.9, func():
 				var gt := cas1.global_transform
@@ -2397,7 +2507,10 @@ const LAMP_E := 2.6
 
 func _sit():
 	act = "sit"; note_lb.text = ""
-	_go(SIT6, SIT_EYE6, gp(FRONT6[0] - 0.1, FRONT6[1], 0.25), 2.0)
+	# (as the first picture: up the hall at Natsuki on the floor, the door behind her; ch0.gd _ready)
+	var nat := _target("nat")
+	var look: Vector3 = (nat.pos as Vector3) if not nat.is_empty() else gp(SIT6[0] - 0.1, SIT6[1] + 1.6, 0.2)
+	_go(SIT6, SIT_EYE6, look, 2.0)
 	_candle_down(gp(SIT6[0] + 0.36, SIT6[1] - 0.12, 0.0))
 	_car(); _front_door6()
 	_after(2.6, func(): _run_block("座る"))
@@ -2454,7 +2567,10 @@ func _car():
 			var brim := MeshInstance3D.new(); var bm2 := CylinderMesh.new(); bm2.top_radius = 0.075; bm2.bottom_radius = 0.075; bm2.height = 0.01; brim.mesh = bm2
 			brim.material_override = navy; police.add_child(brim); brim.position = Vector3(0, 1.655, -0.085); brim.scale = Vector3(1.4, 1.0, 1.0)
 			if top > 1.0: cap.position.y = top - 0.02; brim.position.y = top - 0.055
-		police.global_transform = Transform3D(Basis(Vector3.UP, PI - 0.2), gp(5.3, -0.95, 0.0))
+		# 試作315 #2（ユーザー「まだ警察官の帽子が浮いている」、310 #8・313 #2 に続いて4回目）: the Tripo officer faces the model's
+		# +Z (toes, nose), not -Z: turned by PI he stood with his back to the hall, and from inside one saw the back of his head with
+		# the cap's tall crown over it, a lid off the skull. Turned by -0.2 he faces in
+		police.global_transform = Transform3D(Basis(Vector3.UP, -0.2), gp(5.3, -0.95, 0.0))
 		police.visible = false
 
 func _car_tick(dt: float):
@@ -2579,7 +2695,7 @@ func _end6():
 	_clear_page(); note_lb.text = ""; _set_mission(""); _ret_clear()
 	var L: Array = D.lines("六.終わり")
 	if card: card.queue_free()
-	card = main.make_card(self, [[String(L[0]), 64, 0]], Type.card(), false)
+	card = main.make_card(self, [[String(L[0]), 64, 0]], Type.card())   # 試作315 #15: centred, as 第三章
 	card.visible = true
 	var vs: Vector2 = get_viewport().get_visible_rect().size
 	var y := vs.y * 0.5 + 90 * u; var t := 3.5
@@ -2784,3 +2900,14 @@ func _board6_tick():
 	if not (done6.has("cam") and done6.has("batt")): left.append(T("定点のカメラ"))
 	if not done6.has("phone"): left.append(T("夏希"))
 	board_note.text = ("— " + "、".join(left)) if not left.is_empty() else ""
+
+# a check argument (--name=value), or the default
+func _c6a(k: String, d: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + k + "="): return a.substr(k.length() + 3)
+	return d
+
+# the hand on the stair camera's top (degrees, YXZ). 2026-12-06（ユーザー「一番左の下の段のように自然な感じに」）: at 55,10,0 the sleeve came over the back of the hand, end-on; turned in, the wrist and the forearm show
+func _cam_grip() -> Vector3:
+	var p := _c6a("c6grip", "55,40,-35").split(",")
+	return Vector3(float(p[0]), float(p[1]), float(p[2]))

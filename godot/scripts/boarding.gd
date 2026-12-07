@@ -24,7 +24,7 @@ const TH := 0.022             # a board's thickness
 const KINDS := [["板", 0.32, 6]]   # name, length over the window's width, how many
 const DEER_X := 2.1           # the deer head on the living room's front wall (blender/furnish.py deer, rooms2.DEER_X)
 const DEER_LAP := 0.03        # her boards stop this far onto the casing on its side (rooms2.boards does the same)
-const WHO := ["taiga", "makoto", "natsuki"]
+const WHO := ["taiga", "natsuki"]   # 2026-12-05（レビュー③、ユーザー「一階の窓を2つ」）: two windows, Taiga then Natsuki
 const JP := {"taiga": "大河", "makoto": "真琴", "natsuki": "夏希"}
 const GOOD := [0.28, 1.05]    # E held this long: a full blow (story.gd HAM_GOOD)
 const HEAD_R := 0.013         # the hammer's face: further off the nail's head than this and it misses
@@ -86,7 +86,7 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	steel = StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.72, 0.74); steel.metallic = 0.6; steel.roughness = 0.3
 	on = true; phase = "walk"; placed = []; bd = {}; nails = []; nail_cur = {}; said = {}; scars = []
 	bent_n = 0; miss_n = 0; loose_n = 0; t = 0.0; need_release = true; arrived = false
-	who = WHO[clampi(n_done, 0, 2)]
+	who = WHO[clampi(n_done, 0, WHO.size() - 1)]
 	if not main.S.has(who + "_node"): who = ""
 	# where each stands: the partner at one end, Mio before the window a little to the other side
 	var sp := _partner_side()
@@ -540,23 +540,47 @@ func _board_done():
 	# 試作313 #11（ユーザー「板を並べずに重ねても、次の場面に進めるようになっている。窓全体を覆わなければ次へと進めないように」）:
 	# the window is done only when it is covered (slivers of under 2 % may stay: the lightning still finds them). When her pile is
 	# gone with the window still open, the partner hands her one more
-	if cov.open < 0.02: get_tree().create_timer(0.5).timeout.connect(_end_window)
+	# 試作315 #6（ユーザー「もう一枚って言われるのは木1枚分以上のスペースがあいているとき。2枚以上空いているときは台詞の内容も
+	#変える」）: what is left open is counted in boards (_boards_open). Under one board's room the window is done, its slivers
+	# kept (the partner's 隙間 line); one board's room or more and her pile gone, the partner hands her that many
+	var need := _boards_open(cov)
+	if need == 0 or cov.open < 0.02: get_tree().create_timer(0.5).timeout.connect(_end_window)
 	else:
-		if left == 0: _one_more()
+		if left == 0: _one_more(need)
 		phase = "pick"; player.look_enabled = true
 		create_tween().tween_property(player, "pitch", deg_to_rad(-42.0), 0.5).set_trans(Tween.TRANS_SINE)
 		if placed.size() == 1: _bark("次")
 
-func _one_more():
+func _one_more(n := 1):
 	var p: Dictionary = piles[0]
-	var w := randf_range(0.2, 0.28)
-	var nn := _board_mesh(float(p.len), w); add_child(nn); nn.set_meta("w", w)
-	nn.global_transform = Transform3D(Basis(W.s, W.out, -Vector3.UP), (p.at as Vector3) + Vector3.UP * (TH * 0.5))
-	p.nodes.append(nn)
-	Sound.one(self, "tripod_bump", -14.0, nn.global_position)
-	said.erase("足りない")   # (each time: it is what tells her the window is not yet done)
-	_bark("足りない")
+	n = clampi(n, 1, 3)
+	for i in n:
+		var w := randf_range(0.2, 0.28)
+		var nn := _board_mesh(float(p.len), w); add_child(nn); nn.set_meta("w", w)
+		nn.global_transform = Transform3D(Basis(W.s, W.out, -Vector3.UP), (p.at as Vector3) + Vector3.UP * (TH * 0.5 + i * TH * 1.05))
+		p.nodes.append(nn)
+	Sound.one(self, "tripod_bump", -14.0, (p.at as Vector3))
+	var ev := "足りない" if n == 1 else "足りない2"
+	said.erase(ev)   # (each time: it is what tells her the window is not yet done)
+	_bark(ev)
 	print("BOARDS one more (open %.3f)" % _coverage(placed).open)
+
+# 試作315 #6: how many boards' room is still open. A band of rows each at least half open is room for a board where it is
+# 20 cm (the narrowest board) high or more; an open patch that no band shows (her boards slanted across) counts by its area
+const BOARD_ROOM := 0.20
+func _boards_open(cov: Dictionary) -> int:
+	var n := 0; var run := 0
+	for r in cov.rows + 1:
+		var half := false
+		if r < cov.rows:
+			var o := 0
+			for c in cov.cols: if cov.cells[r * cov.cols + c] == 0: o += 1
+			half = o * 2 >= int(cov.cols)
+		if half: run += 1
+		else:
+			n += int(floor(run * float(cov.step) / BOARD_ROOM)); run = 0
+	var by_area := int(floor(float(cov.open) * (TOP - SILL) / BOARD_ROOM))
+	return maxi(n, by_area)
 
 # the opening on a 1 cm grid: what of it her boards cover
 func _coverage(bs: Array) -> Dictionary:

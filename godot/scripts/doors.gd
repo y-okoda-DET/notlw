@@ -57,6 +57,9 @@ func setup(m):
 		# the room. The leaf was there (its collision, ［扉｜Ｅ］; a red override did not show either): it stands in the wall's
 		# thickness, and the wall's occluder (baked when that wall was a fusuma's, whole) hid it. A leaf is never culled by occluders
 		mi.ignore_occlusion_culling = true
+		# 試作315 #11（ユーザー「扉の張り紙が消えることがある」、23時の地下の扉）: the notice on the cellar door (cellar_note, under the
+		# leaf's pivot) stood in the same wall thickness and the wall's occluder hid it from some places. All the leaf's parts too
+		for part in piv.find_children("*", "GeometryInstance3D", true, false): (part as GeometryInstance3D).ignore_occlusion_culling = true
 		if piv == main.door_pivot: rest = float(main.S.get("door_rot", 0.0)) - deg_to_rad(float(ST.get("front", 0)))
 		doors[mi] = {"pivot": piv, "rest": rest, "open": cur, "is_open": absf(cur - rest) > 0.3, "locked": locked, "key": key, "box": bx, "body": sb}
 		# 試作97 (ユーザー「半開きみたいになっているのが変に感じた」): a door left ajar in the plans stood half open all night,
@@ -72,6 +75,18 @@ func setup(m):
 			# 20時; no one has been in it yet. Shut (it opens to E as any door)
 			if key == "door_pantry" and main.TIME == "t20": doors[mi].is_open = false
 			piv.rotation.y = doors[mi].open if doors[mi].is_open else rest
+	for nm in main.S.env_node.find_children("cellar_note*", "GeometryInstance3D", true, false):
+		(nm as GeometryInstance3D).ignore_occlusion_culling = true   # 試作315 #11
+		# 2026-12-06（#11 の撮り直し）: it still went at 0時: lit by her own candle only, it went as dark as the leaf when her hands took
+		# the tape and the candle was put by. White paper keeps a little of the hall's dark: a faint glow of its own print
+		var mi3 := nm as MeshInstance3D
+		if mi3 and mi3.mesh:
+			for si in mi3.mesh.get_surface_count():
+				var sm := (mi3.get_active_material(si) as StandardMaterial3D)
+				if sm == null: continue
+				sm = sm.duplicate(); sm.emission_enabled = true; sm.emission_texture = sm.albedo_texture
+				sm.emission = Color(1, 1, 1); sm.emission_energy_multiplier = 0.012
+				mi3.set_surface_override_material(si, sm)
 	# a shut door opens to the side where the swept leaf meets the least (walls, furniture): the plans give no side
 	await get_tree().physics_frame
 	for mi in doors:
@@ -220,7 +235,18 @@ func toggle(d: MeshInstance3D):
 	if s.key == "door_front" and main.has_meta("front_locked"): Sound.one(self, "ch3_rattle", -12.0, (d as Node3D).global_position); return   # locked at 22時 (ch2_21.gd)
 	if s.locked != "":
 		# 2026-11-17 夜（ユーザー「左下の開かない、トル」）: the back door says nothing; it only rattles in its frame (it is not locked: 3:30)
-		if s.key == "door_back": Sound.one(self, "ch3_rattle", -12.0, (d as Node3D).global_position); return
+		# 2026-12-05（ユーザー、2階の案と一緒に）: once her tape is on its edges (0時半, g5) it is not that it will not open: she
+		# will not tear the tape she put on herself. Before that it still only rattles
+		if s.key == "door_back":
+			var st = main.story if "story" in main else null
+			var taped: bool = st != null and "seal_order" in st and (st.seal_order as Array).has("g5")
+			if taped:
+				Sound.one(self, "ch3_tape", -20.0, (d as Node3D).global_position)
+				# her own words, at the top left (what she remembers: 2026-11-20 語りの決まり), not under the door
+				if st.has_method("_say_tes"): st._say_tes("勝手口は、開けませんでした。自分で貼ったテープを、はがしたくなかったんです。")
+				else: label.text = "自分で貼ったテープを、はがしたくなかった。"; say_until = t + 2.6
+				return
+			Sound.one(self, "ch3_rattle", -12.0, (d as Node3D).global_position); return
 		Sound.one(self, "ch3_rattle", -14.0, (d as Node3D).global_position)
 		label.text = s.locked; say_until = t + 2.2; return
 	s.is_open = not s.is_open
