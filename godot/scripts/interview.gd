@@ -713,7 +713,10 @@ func _tv():
 			var v: Node3D = (load("res://props/vcr.glb") as PackedScene).instantiate(); deck_root.add_child(v)
 			v.scale = Vector3(0.44, 0.68, 0.44); v.rotation.y = deg_to_rad(90.0)
 			var vb := _aabb(v)
-			v.global_position += Vector3(bb.get_center().x - vb.get_center().x, bb.end.y + 0.002 - vb.position.y, bb.get_center().z - vb.get_center().z)
+			# 2026-12-07（ユーザー「デッキはテレビの下に置く」）: the deck on the cabinet, the set on the deck. The set is lifted
+			# by the deck's height when the deck is in the room (_set_deck), and stands on the cabinet before it comes
+			v.global_position += Vector3(bb.get_center().x - vb.get_center().x, at.y - vb.position.y, bb.get_center().z - vb.get_center().z)
+			deck_lift = _aabb(v).size.y + 0.002
 		# the glass: a little in front of the set's face, most of its width
 		screen = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(bb.size.z * 0.66, bb.size.y * 0.57); screen.mesh = q
 		var sh := Shader.new(); sh.code = SCREEN_SH; screen_mat = ShaderMaterial.new(); screen_mat.shader = sh; screen.material_override = screen_mat
@@ -734,7 +737,18 @@ func _tv():
 		add_child(screen_lb)
 		screen_lb.global_transform = screen.global_transform * Transform3D(Basis(), Vector3(-q.size.x * 0.30, q.size.y * 0.36, 0.002))
 	# the deck comes with her: it is in the room once she has played the tape (証言 一), and stays (二、三、第11章)
-	deck_root.visible = which >= 2
+	_set_deck(which >= 2)
+
+var deck_lift := 0.0
+var _deck_on := false
+# the deck in the room or not; the set (and its glass and the words on it) stands on it when it is
+func _set_deck(on: bool):
+	deck_root.visible = on
+	if on == _deck_on: return
+	_deck_on = on
+	var d := Vector3(0.0, deck_lift if on else -deck_lift, 0.0)
+	for n in [tv_root, screen, screen_lb]:
+		if n: (n as Node3D).global_position += d
 
 # the top of whatever stands under a point (the room's meshes whose box holds it), at most half a metre over the guess
 func _top_under(p: Vector3, guess: float) -> float:
@@ -1255,7 +1269,7 @@ func _stills(spec: String):
 		for q in range(1, parts.size()):
 			var w := String(parts[q])
 			if w == "fist": fist = 1.0
-			elif w == "deck": deck_root.visible = true
+			elif w == "deck": _set_deck(true)
 			elif w == "meishi": meishi.visible = true
 			elif w == "cuff": cuff_on = true
 			elif w.begins_with("tv="):
@@ -1403,7 +1417,7 @@ func _deck_play():
 	if ppl.has("kikite"): ppl.kikite.look_to = Vector2(-18.0, 4.0)
 	if ppl.has("mio"): ppl.mio.look_to = Vector2(16.0, 2.0)
 	_cut("テレビ_引き")
-	deck_root.visible = true
+	_set_deck(true)
 	Snd.one(self, "cassette_in", -8.0)
 	await _hold(1.3)
 	Snd.one(self, "tape_clunk", -8.0)
