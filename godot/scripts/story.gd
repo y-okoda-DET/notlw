@@ -1456,6 +1456,7 @@ func _do(what: String):
 		"house_lights": main.generator(true); _gen_flicker()
 		"taiga_up": _walk_taiga("door")
 		"taiga_reel": _taiga_reel()
+		"taiga_change": _taiga_change()
 		"boards_take": _boards_take()
 		"boards_next": _boards_next()
 		"boards_start": _boards_start()
@@ -2105,6 +2106,7 @@ func _walk_taiga(where: String):
 	taiga_after = ""; taiga_moving = true
 	var path: Array = TAIGA_PATH.slice(1) if where == "gen" else TAIGA_PATH.slice(0, -1)
 	if where == "door": path.reverse(); path.append(TAIGA_DOORWAY); taiga_aside = true
+	if where == "door" and taiga_at == "change": path.pop_front()   # from the change-over box, not back round the generator
 	var dn = main.get_node_or_null("Doors")
 	if dn: dn.open_key("door_cellar"); dn.open_key("door_barred")
 	var J: Dictionary = main.T20.taiga_gen if where == "gen" else main.T20.taiga
@@ -2173,7 +2175,7 @@ func _house_tick(dt):
 			_walk_taiga("gen")
 		elif pz < -0.4 and taiga_at == "door" and not taiga_moving: taiga_after = "gen"
 		if taiga_at == "gen" and pz < ZB + 0.5 and player.global_position.distance_to(gp(GEN_P, GEN_Y, ZB)) < 3.6:
-			hs = 2; _gen_items(); talk_with = "taiga"
+			hs = 2; _gen_items(); talk_with = "taiga"; gen.sw = true   # 2026-12-10: he puts the switch on himself
 			_start(B("発電機.着いた"))
 	# a running engine with the choke still out floods and dies
 	if gen.run and gen.choke:
@@ -2199,10 +2201,8 @@ func _gen_items():
 	var x := GEN_P - 0.3   # the panel's face
 	add.call("g_fuel", gp(x, GEN_Y + 0.17, ZB + 0.56), 0.06, "燃料のつまみ")
 	add.call("g_choke", gp(x, GEN_Y + 0.03, ZB + 0.44), 0.06, "チョーク")
-	add.call("g_sw", gp(x, GEN_Y - 0.1, ZB + 0.56), 0.06, "エンジンのスイッチ")
 	add.call("g_pull", gp(GEN_P, GEN_Y - 0.42, ZB + 0.42), 0.08, "引き綱")
 	add.call("g_gauge", gp(GEN_P, GEN_Y + 0.1, ZB + 0.66), 0.07, "燃料の目盛り")
-	add.call("g_change", gp(6.18, 3.75, ZB + 1.34), 0.12, "切り替えスイッチ")
 	_gen_marks()
 
 # 試作313 #7（ユーザー「発電機のテープ、読めないので、いっそのことなしにしようか。でも、どこでインタラクトできるのかはある程度
@@ -2272,6 +2272,19 @@ func _gen_use(key: String):
 			_taiga_reel()
 			if co_lever: create_tween().tween_property(co_lever, "rotation:x", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 			_start(B("切り替え.点く"))
+
+# 2026-12-10（ユーザーが採った「作業の長さを詰める」：スイッチと切り替えは大河）: once the choke is back he walks to the grey
+# box under the stair and throws the lever himself; the reel is in his other hand when he turns
+const TAIGA_CHANGE := [6.75, 3.75, ZB]
+func _taiga_change():
+	if hs >= 3: return
+	taiga_moving = true
+	main.walk_to("taiga", [[8.2, 4.6, ZB], TAIGA_CHANGE], func():
+		taiga_moving = false; taiga_at = "change"
+		hs = 3; talk_with = "taiga"
+		_taiga_reel()
+		if co_lever: create_tween().tween_property(co_lever, "rotation:x", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		_start(B("切り替え.点く")))
 
 # 試作98: the change-over switch's lever (ユーザー「上下に動くレバー付けますか。シナリオに合わせて下がる」): it hangs
 # from its pivot on the case's side (rooms2.py changeover_pivot), up before, down once she throws it
@@ -3109,12 +3122,12 @@ func _demo_house():
 		["gop", 4.75, 5.6], ["gop", 5.2, 5.95], ["gop", 5.5, 5.8], ["gop", 5.5, 2.6, -30.0], ["gop", 5.5, 2.15], ["gop", 6.8, 2.2], ["gop", 8.1, 4.6],
 		["until", "taiga", "gen", 40.0], ["gop", 8.65, 5.65], ["until", "hs", 2, 10.0], ["until_free"],
 		["use", "g_pull"], ["until_free"], ["use", "g_pull"], ["until_free"],     # the cord first: nothing (大河: スイッチ、入ってる？)
-		["use", "g_fuel"], ["until_free"], ["use", "g_sw"], ["until_free"],
+		["use", "g_fuel"], ["until_free"],
 		["use", "g_pull"], ["until_free"],                                       # it coughs once
 		["use", "g_pull"], ["until_free"], ["use", "g_choke"], ["until_free"],     # it coughs again (大河: チョークだ。赤いの)
 		["use", "g_pull"], ["until_free"], ["use", "g_choke"], ["until_free"],   # it runs; the choke back
 		["use", "g_gauge"], ["until_free"],
-		["gop", 8.1, 4.6], ["gop", 6.85, 3.75], ["use", "g_change"], ["until_free"], ["until", "hs", 3, 5.0],
+		["until", "hs", 3, 20.0], ["until_free"],
 		["gop", 6.8, 2.2], ["gop", 5.5, 2.15], ["gop", 5.5, 2.6, 28.0], ["gop", 5.5, 5.8, 28.0],
 		["gop", 5.14, 6.25], ["gop", 4.39, 6.2], ["until", "hs", 4, 10.0], ["until_free"],   # 試作282: Taiga steps into the north room's doorway: past him on the hall's south side
 		["gop", 4.26, 3.9], ["gop", 4.26, 3.15], ["use", "radio"], ["until_free"],

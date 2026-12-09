@@ -495,7 +495,11 @@ func _call_tick():
 		var at := ln.find("：")
 		_close_silence0()
 		_say(ln.substr(0, at) if at > 0 else "警察官", ln.substr(at + 1) if at > 0 else ln)
+	# 2026-12-10（UI の検証「呼びかけが名前だけで字が出ない」）: ＞silence clears cur, which stopped his line before its first letter
+	# was typed. The silence under it starts without taking his line away
+	var keep := cur; var keep_lb = cur_lb
 	_do0("silence")
+	if not keep.is_empty(): cur = keep; cur_lb = keep_lb
 
 func _close_silence0():
 	if silence0.has("lb"):

@@ -115,6 +115,19 @@ var credits_y0 := 0.0
 # 2026-11-27（ユーザー赤字 #599「タイトルは『NIGHT OF THE LIVING WITNESS』で。あと、入れられるクレジット入れておいて」）: the credits
 # docs/素材とアドオン.md asks for or allows (the staff names are left out until the user gives them)
 const CREDITS_TEXT := "NIGHT OF THE LIVING WITNESS\n\n\n\n澪\n\n夏希\n\n桐生\n\n真琴\n\n大河\n\n陽太\n\n\n\n\nMUSIC\nW. A. Mozart\nEin musikalischer Spass K.522\nII. Menuetto\n\n\n\nSOUND EFFECTS\nOtoLogic\nPixabay\nKrotos\nParallel Minds\nOpenTracks\n\n\n\nVOICE\nVOICEVOX:青山龍星\nVOICEVOX:冥鳴ひまり\n\n\n\nTEXTURES & MODELS\nPoly Haven\nambientCG\n\nMOTION\nMixamo\n\n\n\nFONTS\nShippori Mincho B1\nBIZ UDMincho\nDotGothic16\nYomogi\nNoto CJK\nAnton\nSIL Open Font License 1.1\n\n\n\nMADE WITH\nGodot Engine\nBlender"
+# 2026-12-10（ユーザーが採った「押さなかった人にも結果を残す」）: one line before the title, in the transcript's voice, no strike:
+# not rewound, the tape went back to the families; rewound, it was never found. The two ends say different things the same way
+const LINE_HOLD := 5.0
+var end_lb: Label
+func _end_line():
+	var cl := CanvasLayer.new(); cl.layer = 23; add_child(cl)
+	end_lb = Label.new(); end_lb.text = T("（定点のテープは、見つからなかった。）") if rw_t >= 0.0 else T("（定点のテープは、遺族に返却された。）")
+	end_lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; end_lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	end_lb.add_theme_font_override("font", Type.card()); end_lb.add_theme_font_size_override("font_size", 30)
+	end_lb.add_theme_color_override("font_color", Color(0.86, 0.85, 0.80))
+	var vs := get_viewport().get_visible_rect().size
+	end_lb.position = Vector2.ZERO; end_lb.size = vs; end_lb.modulate.a = 0.0; cl.add_child(end_lb)
+	print("STORY ch11 end line: ", end_lb.text)
 func _credits():
 	var cl := CanvasLayer.new(); cl.layer = 23; add_child(cl)
 	credits = Label.new(); credits.text = CREDITS_TEXT; credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -898,11 +911,15 @@ func _room_tick(dt: float):
 				face_tr.modulate.a = smoothstep(16.5 + face_off, 19.5 + face_off, end_t2)
 				cred_at = CREDITS_AT + face_off
 			if refl == "e" and end_t2 > cred_at and black2.color.a < 1.0:
-				black2.color.a = 1.0; print("STORY ch11 black (e) rewound=%s" % (rw_t >= 0.0)); _credits()
-			if credits: credits.position.y = lerp(credits_y0, -credits.size.y, clampf((end_t2 - cred_at) / CREDITS_LEN, 0.0, 1.0))
+				black2.color.a = 1.0; print("STORY ch11 black (e) rewound=%s" % (rw_t >= 0.0)); _end_line()
+			if refl == "e" and end_t2 > cred_at + LINE_HOLD and credits == null:
+				if end_lb: end_lb.queue_free(); end_lb = null
+				_credits()
+			if end_lb: end_lb.modulate.a = smoothstep(cred_at + 0.6, cred_at + 1.6, end_t2) * (1.0 - smoothstep(cred_at + LINE_HOLD - 1.0, cred_at + LINE_HOLD, end_t2))
+			if credits: credits.position.y = lerp(credits_y0, -credits.size.y, clampf((end_t2 - cred_at - LINE_HOLD) / CREDITS_LEN, 0.0, 1.0))
 			if refl == "d" and end_t2 > 10.0 and not look_cam.current:
 				look_cam.current = true; print("STORY ch11 her face")
-			if end_t2 > (cred_at + CREDITS_LEN if refl == "e" else 22.0) and (refl == "e" or not has_meta("endstill")):
+			if end_t2 > (cred_at + LINE_HOLD + CREDITS_LEN if refl == "e" else 22.0) and (refl == "e" or not has_meta("endstill")):
 				st = BLACK; black2.color.a = 1.0
 				print("STORY ch11 black room_t=%.1f heard %d/%d" % [room_t, heard_clear, heard_all])
 		BLACK:
