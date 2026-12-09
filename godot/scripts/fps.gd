@@ -532,12 +532,47 @@ func _do4(what: String):
 			if nstate in ["stand", "walk"]: _grab_start()
 
 # the night itself: the door, the one who comes in
+# 2026-12-10（ユーザーが採った「記録の道具が画の主役になる画を全章に一枚」、第4章）: as the back door opens, a cut to it, close:
+# the tape she put down its seam at half past twelve, torn from the jamb, lifting in the wind through the gap. Then her eye again
+const TAPE_CUT := 2.8
+var tape_cam: Camera3D
+const FLUTTER_SH := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec3 col : source_color = vec3(0.16, 0.16, 0.17);
+void vertex() {
+	float k = clamp((0.25 - VERTEX.y) / 0.5, 0.0, 1.0);   // 0 at the top, still on the jamb; 1 at the torn loose end
+	VERTEX.x += k * k * (0.09 * sin(TIME * 7.0 + VERTEX.y * 9.0) + 0.05);
+	VERTEX.z += k * 0.03 * sin(TIME * 11.0 + VERTEX.y * 14.0);
+}
+void fragment() { ALBEDO = col; ROUGHNESS = 0.5; }
+"""
+func _tape_cut():
+	if "--notapecut" in OS.get_cmdline_user_args(): return
+	var strip := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(0.065, 0.5); pm.subdivide_depth = 12
+	pm.orientation = PlaneMesh.FACE_X; strip.mesh = pm
+	var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = FLUTTER_SH; sm.shader = sh; strip.material_override = sm
+	strip.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	main.add_child(strip)
+	strip.global_position = gp(9.97, 5.32, 1.45)
+	var held := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(0.003, 0.9, 0.065); held.mesh = hb
+	var hm := StandardMaterial3D.new(); hm.albedo_color = Color(0.16, 0.16, 0.17); hm.roughness = 0.5; held.material_override = hm
+	main.add_child(held); held.global_position = gp(9.977, 5.318, 0.55)   # the lower half, still stuck down the seam
+	tape_cam = Camera3D.new(); tape_cam.fov = 30.0; tape_cam.near = 0.02; main.add_child(tape_cam)
+	tape_cam.global_position = gp(9.35, 4.75, 1.35)
+	tape_cam.look_at(gp(9.97, 5.32, 1.2), Vector3.UP)
+	tape_cam.make_current()
+	print("STORY ch4 tape cut")
+
 func _night(dt: float):
 	if door_t >= 0.0:
 		if door_t == 0.0:
 			var dn = main.get_node_or_null("Doors")
 			if dn: dn.open_force("door_back", 4.5)   # the back door, its tape torn (ch4.txt): out of sight, in the kitchen
+			_tape_cut()
 		door_t += dt
+		if tape_cam and door_t > TAPE_CUT and tape_cam.current:
+			player.get_node("Head/Camera").make_current(); print("STORY ch4 tape cut end")
 		var k := clampf(door_t / 4.5, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k)
 		door_light.light_energy = 2.2 * k
 		door_light.shadow_enabled = k > 0.01   # its shadow costs a render of the house: only once the door opens

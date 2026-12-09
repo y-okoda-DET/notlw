@@ -140,6 +140,18 @@ func _eye(h: float, dur := 0.0):
 	eye_tw = create_tween()
 	eye_tw.tween_method(func(v: float): player.eye_height = v; player.get_node("Head").position.y = v, player.eye_height, h, dur).set_trans(Tween.TRANS_SINE)
 
+# 2026-12-10（ユーザーが採った「カメラを取る所は、手元の寄りに切り替えて、手首から先だけを見せる。第6章のほかの「取る」も同じ
+# 手元の寄りにそろえる」）: while her hands work (act), her eye narrows onto them, as one does looking at what the fingers do; the
+# forearm leaves the picture at its edge. Sitting and walking with the tripod keep the wide eye
+const CLOSE_FOV := 34.0
+const CLOSE_ACTS := ["cam", "batt", "tripod", "phone", "pack", "box", "sleeve", "look"]
+var fov0 := -1.0
+func _close_tick(dt: float):
+	var c := _cam()
+	if fov0 < 0.0: fov0 = c.fov
+	var want := CLOSE_FOV if act in CLOSE_ACTS else fov0
+	c.fov = lerpf(c.fov, want, 1.0 - exp(-dt * 3.0))
+
 func _cam() -> Camera3D:
 	return player.get_node("Head/Camera")
 
@@ -461,6 +473,10 @@ func _look_press(k: String, block: String):
 	if k == "bag_n" and phone_st >= 2 and not has_pack: b = "見る.夏希の鞄.差す所"
 	looked[k] = true
 	if k == "makeup" and done6.has("lid"): _start(B(b).filter(func(e): return not e.has("do")).slice(0, 1) + B(b).slice(2)); return
+	# 2026-12-10（ユーザーが採った「記録の道具が画の主役になる画」、第6章）: the five balls of tape in a row, close, while she says so
+	if k == "peeled" and peeled_balls and act == "":
+		act = "look"; _turn_to(peeled_balls.global_position, 0.9)
+		_after(6.5, func(): if act == "look": act = "")
 	_start(B(b))
 
 func _full_hands_at() -> bool:
@@ -657,6 +673,7 @@ func _body_shadow():
 
 func _process(dt):
 	t_now += dt; t_stage += dt
+	_close_tick(dt)
 	_mission_vis()
 	if t_now < 1.0:   # check stills: --hide=a,b hides the nodes of those names (to find what throws a shadow)
 		for a in OS.get_cmdline_user_args():
@@ -997,6 +1014,7 @@ uniform mat4 from_hand;
 uniform float armk = 0.7;    // 2026-11-29 18時（ユーザー「前腕の太さも直す」）: the sleeve round the forearm, thinner toward the elbow
 uniform vec2 arm_c = vec2(0.0, 0.0);
 uniform float ENDK = 0.72;
+uniform float GONE = 0.13;   // metres up from the wrist where the arm stops being drawn (2026-12-10)
 void vertex() {
 	hp = (to_hand * vec4(VERTEX, 1.0)).xyz;
 	float k = mix(1.0, armk, smoothstep(cuff, cuff + 0.07, hp.z));
@@ -1052,6 +1070,10 @@ void fragment() {
 	float aa = atan(hp.x, hp.y);
 	float fold = 0.5 + 0.5 * sin(hp.z * (70.0 + 50.0 * along) + aa * 2.0 + vn(vec2(hp.z * 16.0, aa * 1.3)) * 4.0);
 	c *= mix(1.0, (0.58 - 0.26 * along) * (0.72 + 0.42 * fold), sl);
+	// 2026-12-10（ユーザーが採った「第6章のカメラに伸びる腕：腕を出さない。手首から先だけを見せる」）: past the cuff the sleeve
+	// goes into the dark and stops; the close view (_close_tick) keeps the rest out of the picture
+	c *= 1.0 - smoothstep(GONE - 0.07, GONE, hp.z);
+	if (hp.z > GONE) discard;
 	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = mix(0.15, 0.04, sl);
 }
 """
@@ -1213,7 +1235,7 @@ func _upper_sleeve(hh: Node3D, so: Node3D):
 	var t := clampf(-sh.dot(d) / maxf(ln * ln, 1e-6), 0.0, 1.0)
 	var near := (sh + d * t).length()
 	so.visible = hh.visible and ln > 0.08 and near > 0.17 and hh.position.length() > 0.25   # 2026-12-06: passing close by the eye it filled a corner of the picture as a flat slab
-	if "--c6nosleeve" in OS.get_cmdline_user_args(): so.visible = false   # check only
+	so.visible = false   # 2026-12-10（ユーザーが採った「腕を出さない」）: no upper sleeve; the forearm ends in shadow a hand's width up
 	if not so.visible: return
 	var y := (c - sh).normalized()   # the cylinder's +Y (its narrow end) toward the cuff
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized(); var z := x.cross(y)
@@ -1524,7 +1546,7 @@ func _props6():
 	for i in 5:
 		var b := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.022 + rng.randf() * 0.008; sp.height = sp.radius * 1.5; b.mesh = sp
 		b.material_override = _tape_mat(); b.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		peeled_balls.add_child(b); b.position = Vector3(rng.randf_range(-0.09, 0.09), 0.0, rng.randf_range(-0.05, 0.05)); b.rotation = Vector3(rng.randf(), rng.randf(), rng.randf())
+		peeled_balls.add_child(b); b.position = Vector3(-0.12 + 0.06 * i + rng.randf_range(-0.006, 0.006), 0.0, rng.randf_range(-0.008, 0.008)); b.rotation = Vector3(rng.randf(), rng.randf(), rng.randf())   # 2026-12-10: in a row, five (「五つです。」), for the close look
 	peeled_balls.global_position = _target("peeled").pos if not _target("peeled").is_empty() else gp(6.6, 7.55, 0.93)
 	# Kiryu's tape on the bedroom window upstairs: still on
 	up_tape = MeshInstance3D.new(); var tb := BoxMesh.new(); tb.size = Vector3(0.9, 0.05, 0.004); up_tape.mesh = tb
