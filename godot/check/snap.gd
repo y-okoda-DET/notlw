@@ -112,3 +112,7 @@ func _process(dt: float):
 				cam.global_position = Vector3(c[0] - 4.8, c[2], c[1] - 6.3)
 				cam.rotation = Vector3(deg_to_rad(c[4]), deg_to_rad(c[3]), 0.0)
 				cam.make_current()
+				# 試し（2026-12-09）：lookrec＝手すりの定点のカメラを見る
+				var mm2 := _main()
+				if "lookrec" in w and mm2 and mm2.get("story") and mm2.story.get("fixed_cam") and is_instance_valid(mm2.story.fixed_cam):
+					cam.look_at(mm2.story.fixed_cam.global_position + Vector3(0, 0.05, 0) + Vector3(0, float(c[5]) if c.size() > 5 else 0.0, 0), Vector3.UP)
