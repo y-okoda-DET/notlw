@@ -117,7 +117,7 @@ func _ready():
 	_candle()
 	_gen_fore()
 	call_deferred("_doors")
-	if "--recdot" in OS.get_cmdline_user_args(): _rail_cam5()
+	if not ("--norecdot" in OS.get_cmdline_user_args()): _rail_cam5()
 	demo5 = "--demo" in OS.get_cmdline_user_args() or DEMO_HOUSE
 	demo_on = demo5
 	for a in OS.get_cmdline_user_args():
@@ -129,7 +129,7 @@ func _ready():
 	_place_for(start_at)
 	print("STORY ch5 start=", start_at, " order=", ",".join(order))
 
-# 試し（プロデューサーの目 2026-12-09、ブランチだけ）：4時も定点は手すりで回っている（テープが終わるのは第6章の始め）
+# 2026-12-09 試し、12-10 本体に：4時も定点は手すりで回っている（テープが終わるのは第6章の始め）
 func _rail_cam5():
 	_fixed_cam()
 	var ta := _target_angles()

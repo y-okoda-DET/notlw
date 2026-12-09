@@ -594,7 +594,7 @@ func _finder():
 
 # the small camcorder: a palm-sized body, the lens, the flip screen folded, a clamp under it
 func _fixed_cam():
-	if "--recdot" in OS.get_cmdline_user_args() and rec_glow == null: _rec_glow.call_deferred()
+	if not ("--norecdot" in OS.get_cmdline_user_args()) and rec_glow == null: _rec_glow.call_deferred()
 	fixed_cam = Node3D.new(); fixed_cam.name = "fixedcam"
 	# silver, like the consumer camcorders of the time: a black one in her hand vanished into the dark of the print
 	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.62, 0.62, 0.6); dark.roughness = 0.35; dark.metallic = 0.5
@@ -651,7 +651,7 @@ var rec_dot: MeshInstance3D
 class RecGlow extends Control:
 	var st
 	func _draw():
-		if "--recdot" in OS.get_cmdline_user_args(): _draw_eye(); return
+		if not ("--norecdot" in OS.get_cmdline_user_args()): _draw_eye(); return
 		if st == null or not st.recording or st.rec_dot == null or not is_instance_valid(st.rec_dot) or not st.rec_dot.is_visible_in_tree(): return
 		var env: Environment = st.main.env
 		if env == null or env.tonemap_exposure > 0.6: return
@@ -663,7 +663,7 @@ class RecGlow extends Control:
 		var r := clampf(5.0 / d, 2.0, 9.0) * get_viewport_rect().size.y / 1080.0
 		draw_circle(p, r * 2.2, Color(0.9, 0.12, 0.04, 0.25 * a))
 		draw_circle(p, r, Color(1.0, 0.25, 0.08, a))
-	# 試し（プロデューサーの目 2026-12-09、ブランチだけ）：赤い点＝定点の目。点が点いていて、見る人が定点の画角の中にいて、
+	# 2026-12-09 プロデューサーの目の試し、2026-12-10 本体に（ユーザーが採った）：赤い点＝定点の目。点が点いていて、見る人が定点の画角の中にいて、
 	# 間に物がなければ、距離によらず数ピクセルの橙で見える（本物のランプと同じ：見えるなら、撮られている）
 	func _draw_eye():
 		if st == null or st.fixed_cam == null or not is_instance_valid(st.fixed_cam) or not st.fixed_cam.is_inside_tree(): return
@@ -673,7 +673,7 @@ class RecGlow extends Control:
 		if cam == null: return
 		var fc: Node3D = st.fixed_cam
 		var at: Vector3 = fc.global_position + Vector3(0, 0.05, 0)
-		if Engine.get_process_frames() % 120 == 0: print("RECDOT cam plan(%.2f, %.2f) y=%.2f fwd=%s viewer plan(%.2f, %.2f)" % [at.x + 4.8, at.z + 6.3, at.y, str(-fc.global_basis.z), cam.global_position.x + 4.8, cam.global_position.z + 6.3])
+		if "--recdotdbg" in OS.get_cmdline_user_args() and Engine.get_process_frames() % 120 == 0: print("RECDOT cam plan(%.2f, %.2f) y=%.2f fwd=%s viewer plan(%.2f, %.2f)" % [at.x + 4.8, at.z + 6.3, at.y, str(-fc.global_basis.z), cam.global_position.x + 4.8, cam.global_position.z + 6.3])
 		if cam.is_position_behind(at): return
 		var fwd := -fc.global_basis.z.normalized()
 		var to := (cam.global_position - at).normalized()
@@ -681,12 +681,15 @@ class RecGlow extends Control:
 		var dbg := "--recdotdbg" in OS.get_cmdline_user_args()
 		if dbg: print("RDBG ang=%.1f cam=%s" % [ang, str(cam.global_position)])
 		if ang > 38.0: return
-		var q := PhysicsRayQueryParameters3D.create(cam.global_position, at + to * 0.12)
-		var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
-		if dbg and not hit.is_empty(): print("RDBG hit ", hit.collider, " ", hit.collider.get_parent(), " at ", hit.position)
-		# the rail and the stair's own walls hold the camera: hits within 45 cm of it are its own mount
-		# (試し: the stair's own collider lies along the line from the hall, so the walls are not tested here: each shot is looked at by eye)
-		pass
+		# 2026-12-10（本体に入れるとき）: hidden behind walls. The ray starts 45 cm out from the camera (the rail and the stair's own
+		# walls hold it) and stops short of her (her own body is left out)
+		var dist := cam.global_position.distance_to(at)
+		if dist > 0.6:
+			var q := PhysicsRayQueryParameters3D.create(at + to * 0.45, cam.global_position - to * 0.15)
+			if st.player: q.exclude = [st.player.get_rid()]
+			var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
+			if dbg and not hit.is_empty(): print("RDBG hit ", hit.collider, " ", hit.collider.get_parent(), " at ", hit.position)
+			if not hit.is_empty(): return
 		var p := cam.unproject_position(at)
 		if dbg: print("RDBG p=", p)
 		if not get_viewport_rect().has_point(p): return
@@ -698,7 +701,7 @@ class RecGlow extends Control:
 var rec_glow: RecGlow
 func _rec_glow():
 	var lay := CanvasLayer.new(); lay.layer = 9; add_child(lay)
-	if "--recdot" in OS.get_cmdline_user_args(): lay.layer = 11   # 試し: over the print, in its own orange ink (under the transcript)
+	if not ("--norecdot" in OS.get_cmdline_user_args()): lay.layer = 11   # over the print, in its own orange ink (under the transcript)
 	rec_glow = RecGlow.new(); rec_glow.st = self; rec_glow.set_anchors_preset(Control.PRESET_FULL_RECT); rec_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lay.add_child(rec_glow)
 
