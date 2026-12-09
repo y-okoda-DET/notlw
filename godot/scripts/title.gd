@@ -114,7 +114,13 @@ func _page_top():
 func _page_opt():
 	page = "opt"
 	var q: bool = bool(_prefs().get("q", true)); var v: int = int(_prefs().get("vol", 2))
-	_set_rows([["q", "QUALITY  " + ("HIGH" if q else "LOW")], ["vol", "VOLUME  " + ["I", "II", "III"][clampi(v - 1, 0, 2)]], ["back", "BACK"]], 0)
+	# 2026-12-10（UI の検証「設定が QUALITY と VOLUME だけ」）: the mouse's speed, looking up and down the other way, the lines
+	# larger and darker underneath, and the lines held until E
+	var sv: int = int(_prefs().get("sens", 3)); var inv: bool = bool(_prefs().get("inv", false))
+	var sub: bool = bool(_prefs().get("subs", false)); var ea: bool = bool(_prefs().get("eadv", false))
+	_set_rows([["q", "QUALITY  " + ("HIGH" if q else "LOW")], ["vol", "VOLUME  " + ["I", "II", "III"][clampi(v - 1, 0, 2)]],
+		["sens", "LOOK SPEED  " + ["I", "II", "III", "IV", "V"][clampi(sv - 1, 0, 4)]], ["inv", "INVERT LOOK  " + ("ON" if inv else "OFF")],
+		["subs", "SUBTITLES  " + ("LARGE" if sub else "NORMAL")], ["eadv", "LINES  " + ("WAIT FOR E" if ea else "AUTO")], ["back", "BACK"]], 0)
 
 func _move(d: int):
 	if going or rows.is_empty(): return
@@ -124,8 +130,8 @@ func _choose():
 	if going or rows.is_empty() or mk < 0.5: return
 	var k: String = rows[sel].key
 	match k:
-		"new": _go("")
-		"cont": _go(_progress())
+		"new": clear_night(); _go("")
+		"cont": restore_night(); _go(_progress())
 		"opt": _one("dial_tick", -8.0); _page_opt()
 		"quit": going = true; _fade(func(): get_tree().quit())
 		"q":
@@ -133,6 +139,11 @@ func _choose():
 			_one("dial_tick", -8.0); _page_opt(); sel = 0
 		"vol":
 			var p := _prefs(); p["vol"] = (int(p.get("vol", 2)) % 3) + 1; _save_prefs(p); _apply_vol(); _one("dial_tick", -8.0); _page_opt(); sel = 1
+		"sens", "inv", "subs", "eadv":
+			var p := _prefs(); var i := sel
+			if k == "sens": p["sens"] = (int(p.get("sens", 3)) % 5) + 1
+			else: p[k] = not bool(p.get(k, false))
+			_save_prefs(p); _one("dial_tick", -8.0); _page_opt(); sel = i
 		"back": _one("dial_tick", -8.0); _page_top(); sel = rows.size() - 2
 
 func _go(cont: String):
@@ -228,16 +239,34 @@ func _loop(k: String, db: float):
 	p.finished.connect(p.play)
 
 # ---------------------------------------------------------------- what is kept between plays (user://progress.json)
+static var _cache = null
 static func _prefs() -> Dictionary:
-	if not FileAccess.file_exists("user://progress.json"): return {}
+	if _cache is Dictionary: return (_cache as Dictionary).duplicate(true)
+	if not FileAccess.file_exists("user://progress.json"): _cache = {}; return {}
 	var j = JSON.parse_string(FileAccess.get_file_as_string("user://progress.json"))
-	return j if j is Dictionary else {}
+	_cache = j if j is Dictionary else {}
+	return (_cache as Dictionary).duplicate(true)
 static func _save_prefs(p: Dictionary):
+	_cache = p.duplicate(true)
 	var f := FileAccess.open("user://progress.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(p))
+static func pref(k: String, def = null): return _prefs().get(k, def)
 static func _progress() -> String: return String(_prefs().get("play", ""))
+# 2026-12-10（UI の検証「その夜の記録が保存されない」）: what she did that night (the words she chose, the door, where she was at
+# half past two, the swing at half past three, whether she went out, the boards) lived only in Engine's meta. It is kept with the
+# chapter now, and CONTINUE puts it back, so the testimonies and 第11章 do not run as a night in which she did nothing
 static func save_progress(play: String):
-	var p := _prefs(); p["play"] = play; _save_prefs(p)
+	var p := _prefs(); p["play"] = play
+	p["night_flags"] = Engine.get_meta("night_flags", {})
+	p["ch2_left"] = Engine.get_meta("ch2_left", null)
+	_save_prefs(p)
+static func restore_night():
+	var p := _prefs()
+	if p.get("night_flags") is Dictionary: Engine.set_meta("night_flags", p.night_flags)
+	if p.get("ch2_left") != null: Engine.set_meta("ch2_left", p.ch2_left)
+static func clear_night():
+	Engine.set_meta("night_flags", {})
+	if Engine.has_meta("ch2_left"): Engine.remove_meta("ch2_left")
 static func _apply_vol():
 	var v: int = int(_prefs().get("vol", 2))
 	AudioServer.set_bus_volume_db(0, [-14.0, -7.0, 0.0][clampi(v - 1, 0, 2)])

@@ -70,6 +70,9 @@ func _house_pack():
 			return
 
 func _ready():
+	# 2026-12-10（UI の検証「パッドで遊べない」）: the pad, turned into keys and the mouse (scripts/pad.gd); it stays across the reloads
+	if not get_tree().root.has_node("Pad"):
+		var pd: Node = preload("res://scripts/pad.gd").new(); pd.name = "Pad"; get_tree().root.add_child.call_deferred(pd)
 	if SCENES_RUN > 0: f0 = Engine.get_process_frames()
 	SCENES_RUN += 1
 	_house_pack()

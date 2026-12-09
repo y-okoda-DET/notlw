@@ -301,8 +301,9 @@ func _guestbook():
 # The Japanese column of the table carries the phrase breaks (U+200B, put there by lang/extract.py with BudouX): Tw()
 # keeps them for text that is wrapped (wrap() breaks only there), T() drops them for everything else.
 const ZW := "\u200b"
+const Pad = preload("res://scripts/pad.gd")
 static func Tw(s: String) -> String:
-	return s if s == "" else String(TranslationServer.translate(s))
+	return s if s == "" else Pad.swap(String(TranslationServer.translate(s)))   # (2026-12-10: the pad's buttons in the prompts)
 
 static func T(s: String) -> String:
 	return Tw(s).replace(ZW, "")
@@ -367,10 +368,14 @@ static func _kan(n: int) -> String:
 func _label(size: float, col := Color(0, 0, 0, 0), shadow := true) -> Label:
 	var lb := Label.new()
 	lb.add_theme_font_override("font", font)
-	lb.add_theme_font_size_override("font_size", int(size * u))
+	# 2026-12-10（UI の検証「字幕（ふつう/はっきり）」）: LARGE: a fifth larger, the pool under it twice as dark
+	var big := bool(preload("res://scripts/title.gd").pref("subs", false))
+	lb.add_theme_font_size_override("font_size", int(size * u * (1.2 if big else 1.0)))
 	lb.add_theme_color_override("font_color", paper if col.a == 0.0 else col)
 	# no outline, no hard shadow: a wide thin pool of the print's darkest ink under the line (type.gd, docs/フォント設計.md)
-	if shadow: Type.soft(lb, u)
+	if shadow:
+		Type.soft(lb, u)
+		if big: (lb.get_node("soft") as Control).set("kk", 2.0)
 	lb.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # translated by T() before it is set (typed text is partial)
 	return lb
@@ -1434,8 +1439,11 @@ func _talk_tick(dt):
 			# 試作97: a line goes on by itself once there has been time to read it (ユーザー「台詞終わりEを押し忘れて、
 			# 動けない」). E still hurries it; only the choices wait for her.
 			read_t += dt
+			# 2026-12-10（UI の検証「台詞を E で進める」）: LINES WAIT FOR E: a spoken line stays until E (the unattended run goes on)
+			if e_adv and not demo_on: return
 			if read_t > AUTO_READ + n * AUTO_PER_CHAR: read_t = 0.0; _next()
 
+var e_adv := bool(preload("res://scripts/title.gd").pref("eadv", false))
 const AUTO_READ := 1.3        # s after the line is all there
 const AUTO_PER_CHAR := 0.075  # s more per character (reading Japanese at about 13 a second)
 var read_t := 0.0

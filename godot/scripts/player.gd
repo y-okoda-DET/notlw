@@ -35,14 +35,19 @@ var lean := 0.0                      # 段階1 (扉の場面): a half step forwa
 @onready var head: Node3D = $Head
 @onready var cam: Camera3D = $Head/Camera
 
+const Title = preload("res://scripts/title.gd")
+var invert := false
 func _ready():
 	head.position.y = eye_height
+	# 2026-12-10（UI の検証）: OPTIONS' look speed (I..V) and invert
+	mouse_sens = 0.0022 * [0.5, 0.75, 1.0, 1.4, 2.0][clampi(int(Title.pref("sens", 3)) - 1, 0, 4)]
+	invert = bool(Title.pref("inv", false))
 
 func _unhandled_input(e):
 	if not input_enabled: return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and look_enabled:
 		yaw -= e.relative.x * mouse_sens
-		pitch = clamp(pitch - e.relative.y * mouse_sens, -1.2, 1.2)
+		pitch = clamp(pitch - e.relative.y * mouse_sens * (-1.0 if invert else 1.0), -1.2, 1.2)
 	elif e is InputEventMouseButton and e.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
