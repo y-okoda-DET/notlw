@@ -1212,7 +1212,16 @@ func _b_face():
 func _rewind_tick(dt: float):
 	# from the set going off (her eyes still on the deck, the key lit) until eight seconds after she is in the glass
 	var open := off_t > 0.3 and end_t2 < RW_OPEN + RW_WAIT and rw_t < 0.0
-	if rw_light: rw_light.light_energy = move_toward(rw_light.light_energy, float(_arg("d11rwe", "0.32")) if open else 0.0, dt * 1.5)
+	# 2026-12-10（ユーザーが採った「巻き戻したあとは、光が録画のキーに移る」）: once the counter has stopped, the same thin light
+	# slides from 巻戻し to 録画 and stays there into the black
+	var on_rec := rw_t >= 0.0 and end_t2 - rw_t > 5.2
+	if rw_light and on_rec and not rw_light.has_meta("rec"):
+		rw_light.set_meta("rec", true)
+		var dx := Vector3(REC_X - RW_KEY.x, 0, 0)
+		create_tween().tween_property(rw_light, "global_position", rw_light.global_position + dx, 1.4).set_trans(Tween.TRANS_SINE)
+		create_tween().tween_property(rw_spill, "global_position", rw_spill.global_position + dx, 1.4).set_trans(Tween.TRANS_SINE)
+		print("STORY ch11 light to rec")
+	if rw_light: rw_light.light_energy = move_toward(rw_light.light_energy, float(_arg("d11rwe", "0.32")) if (open or on_rec) else 0.0, dt * 1.5)
 	if rw_spill: (rw_spill.material_override as ShaderMaterial).set_shader_parameter("a", rw_light.light_energy / 2.2 * float(_arg("d11rwspill", "0.08")))
 	var press := Input.is_key_pressed(KEY_R) or (demo11 and end_t2 > RW_OPEN + float(_arg("d11rwat", "3.0")) and not "--d11norw" in OS.get_cmdline_user_args())
 	if open and press:
