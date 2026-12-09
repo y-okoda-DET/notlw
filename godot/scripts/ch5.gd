@@ -117,6 +117,7 @@ func _ready():
 	_candle()
 	_gen_fore()
 	call_deferred("_doors")
+	if "--recdot" in OS.get_cmdline_user_args(): _rail_cam5()
 	demo5 = "--demo" in OS.get_cmdline_user_args() or DEMO_HOUSE
 	demo_on = demo5
 	for a in OS.get_cmdline_user_args():
@@ -127,6 +128,16 @@ func _ready():
 	if start_at != "t4": card_t = 0.3; card_next = start_at
 	_place_for(start_at)
 	print("STORY ch5 start=", start_at, " order=", ",".join(order))
+
+# 試し（プロデューサーの目 2026-12-09、ブランチだけ）：4時も定点は手すりで回っている（テープが終わるのは第6章の始め）
+func _rail_cam5():
+	_fixed_cam()
+	var ta := _target_angles()
+	var tf := Transform3D(Basis.from_euler(Vector3(ta[1], ta[0], 0.0), EULER_ORDER_YXZ), g([TARGET_POS[0], TARGET_POS[1], _rail_z(TARGET_POS[1]) + 0.065]))
+	if PLACED.has("pos"): tf = Transform3D(PLACED.basis, PLACED.pos)
+	fixed_cam.global_transform = tf
+	var dm := (fixed_cam.get_node("recdot") as MeshInstance3D).material_override as StandardMaterial3D
+	dm.emission_energy_multiplier = 6.0
 
 # ---------------------------------------------------------------- the stage
 func _face(from: Array, to: Array) -> float:
