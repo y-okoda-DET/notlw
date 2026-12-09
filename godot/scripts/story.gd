@@ -686,8 +686,10 @@ class RecGlow extends Control:
 		if dbg: print("RDBG p=", p)
 		if not get_viewport_rect().has_point(p): return
 		var k := get_viewport_rect().size.y / 1080.0
-		draw_circle(p, 14.0 * k, Color(1.0, 0.424, 0.184, 0.18))
-		draw_circle(p, 6.0 * k, Color(1.0, 0.424, 0.184, 1.0))
+		# 2回目（ユーザー「絵として詰めれば」）：紙の白で縁取った橙の点。橙の刷りの中でも、白い輪で読める
+		draw_circle(p, 22.0 * k, Color(0.945, 0.925, 0.875, 0.16))
+		draw_circle(p, 13.0 * k, Color(0.945, 0.925, 0.875, 1.0))
+		draw_circle(p, 9.0 * k, Color(1.0, 0.424, 0.184, 1.0))
 	func _process(_dt): queue_redraw()
 var rec_glow: RecGlow
 func _rec_glow():
