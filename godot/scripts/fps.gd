@@ -895,6 +895,7 @@ func _after(dt: float):
 		var rot := {}
 		for i in nsk.get_bone_count(): rot[nsk.get_bone_name(i)] = nsk.get_bone_pose_rotation(i)
 		LAST_FALL = {"xf": nrig.global_transform, "rot": rot, "mio": player.global_position}
+		print("FALLEND head=%s rig=%s mio=%s" % [_nhead(), nrig.global_position, player.global_position])
 	if rec_t >= 0.0:
 		rec_t += dt
 		black.color.a = clampf(rec_t / 1.6, 0.0, 1.0)

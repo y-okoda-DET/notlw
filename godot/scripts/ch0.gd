@@ -155,6 +155,8 @@ func _front_door_mine():
 
 # She is where the second blow put her (fps.gd's own fall, run to its end and held), the trail from the door to her.
 var blanket_at := Vector3.ZERO
+const FALL_RIG := Vector3(-0.06, 0.0, -2.63)    # and her hips (CH5 natsuki rig)
+const FALL_HEAD := Vector3(-0.32, 0.0, -3.75)   # Godot: 第5章 after 第4章 played (CH5 natsuki head, demo run 2026-12-10); plan (4.48, 2.55)
 func _lay_her_down():
 	nat.visible = true
 	# 2026-11-17 夜（ユーザー「倒れた場所…テープに写ってる位置もそろえたい」）: where 第4章 as played puts her (NPATH_GAME, Mio at MIO_AT);
@@ -219,10 +221,22 @@ func _settle():
 	if "--c0lift" in OS.get_cmdline_user_args(): _clear_of_stair()
 	# 2026-12-10（件 4）: where the fall left her, the stair stands over her: she lay in the space under its steps, behind the
 	# stair's side panel, and the first picture showed the stair. She is moved out into the open hall (west, 1.2 m), in front of Mio
-	var sh := Vector3(-1.2, 0.0, 0.0)
+	# 2026-12-10（ユーザー、試作320 04「これ、実際に倒れる場面と場所合わせてね」）: not a fixed 1.2 m but onto the place 第4章
+	# leaves her and 第5章 shows her (measured from the demo: 第5章's head after the fall, FALL_HEAD). Her head is put there; the
+	# body lies as this chapter's settle has it (an hour later, flatter)
+	if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
+	var hn := _nhead()
+	var sh := Vector3(FALL_HEAD.x - hn.x, 0.0, FALL_HEAD.z - hn.z)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--c0shift="): var v := a.substr(10).split(","); sh = Vector3(float(v[0]), 0.0, float(v[1]))
 	nrig.global_position += sh
+	if not "--c0shift" in " ".join(OS.get_cmdline_user_args()):
+		# and turned about her head so the body lies along the same line as 第5章's (head to hips)
+		var hh := _nhead(); var r0 := nrig.global_position - hh; var r1 := FALL_RIG - FALL_HEAD
+		var da := atan2(r1.x, r1.z) - atan2(r0.x, r0.z)
+		var xf := nrig.global_transform
+		nrig.global_transform = Transform3D(Basis(Vector3.UP, da) * xf.basis, hh + (xf.origin - hh).rotated(Vector3.UP, da))
+	if "--c0dbg" in OS.get_cmdline_user_args(): print("C0LIE head=%s rig=%s shift=%s" % [_nhead(), nrig.global_position, sh])
 	if "--c0white" in OS.get_cmdline_user_args():
 		var wm := StandardMaterial3D.new(); wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; wm.albedo_color = Color(1, 0.2, 0.2); wm.no_depth_test = true
 		for gi in (nat as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).material_overlay = wm
