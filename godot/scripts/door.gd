@@ -53,6 +53,7 @@ func _ready():
 	_night_cam()
 	_end_card()
 	call_deferred("_strike_walk")
+	if not "--nodoorgap" in OS.get_cmdline_user_args(): call_deferred("_door_gap")
 	# 試作281（ユーザー「細い窓越しに見える腕が変。いっそのこと、ここに夏希の手を映さなくてもいいかもね」）: behind the door she is only
 	# her light on the slit and her knocking; her body is not drawn (the node stays, its visible is the story's "she has gone")
 	if main.S.has("natsuki_node"):
@@ -142,6 +143,7 @@ func _process(dt):
 	slip = want if want.length() > slip.length() else slip.move_toward(want, dt * 40.0)
 	if main.PRINT_V == 2 and main.riso: main.riso.set_shader_parameter("slip", slip)
 	_update_looks()
+	_gap_tick(dt)
 
 # ---------------------------------------------------------------- 2026-11-20 12時28分（ユーザー「もう一つの形にする」）: the lock
 # Between 8 and 68 s she can go to the lock and turn it (once). Taiga throws his weight on the door as it gives and locks it
@@ -253,6 +255,7 @@ func _event(e: Array):
 				var tw := create_tween(); tw.tween_property(offer.row, "modulate:a", 0.0, 0.6); tw.tween_callback((offer.row as Node).queue_free)
 			offer = {}
 		"leave":
+			gap_left = t_now
 			# she goes: the knocking stops, the door settles, her light leaves the glass
 			main.S.erase("knocks")
 			if main.door_pivot: main.door_pivot.position = main.S.door_rest; main.door_pivot.rotation.y = main.S.door_rot
@@ -391,3 +394,103 @@ func _kiryu_to_mio():
 	if Vector2(d.x, d.z).length() < 0.2: return
 	var yaw := atan2(d.x, d.z)
 	var tw := create_tween(); tw.tween_property(r, "rotation:y", r.rotation.y + wrapf(yaw - r.rotation.y, -PI, PI), 0.9).set_trans(Tween.TRANS_SINE)
+
+# ---------------------------------------------------------------- 2026-12-10（レビューで採った件「23時の扉の約100秒」）
+# The camera does not move; only the light in the gap under the door changes. Outside, her phone and the night lie
+# along the floor of the porch, and a band of it comes in under the door onto the genkan. Each time she moves in front
+# of the door the band breaks and comes back; whoever looks down at the foot of the door sees her two feet as shadows
+# in it. When she has gone the band is whole.
+const GAP_SH := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec3 col = vec3(0.62, 0.72, 1.0);
+uniform float level = 1.0;
+uniform float cut = 0.0;       // 0 whole, 1 the gap dark (she is right against it)
+uniform vec2 feet = vec2(0.42, 0.58);
+uniform float fw = 0.075;      // a foot's width, as a part of the door's width
+uniform float feet_a = 1.0;    // 0 when she has gone
+varying vec2 uvv;
+void vertex() { uvv = UV; }
+void fragment() {
+	float x = uvv.x, y = uvv.y;                      // x along the door, y away from it (0 at the door)
+	float band = exp(-y * 5.5) * smoothstep(0.0, 0.06, x) * smoothstep(1.0, 0.94, x);
+	float sp = fw * (1.0 + y * 2.2);                  // the shadows widen as they come in
+	float s1 = 1.0 - smoothstep(sp * 0.7, sp, abs(x - feet.x));
+	float s2 = 1.0 - smoothstep(sp * 0.7, sp, abs(x - feet.y));
+	float sh = clamp(s1 + s2, 0.0, 1.0) * feet_a * (1.0 - smoothstep(0.35, 0.7, y));
+	ALBEDO = col * band * level * (1.0 - cut) * (1.0 - 0.92 * sh);
+	ALPHA = 1.0;
+}
+"""
+var gap_mat: ShaderMaterial
+var gap_left := -1.0
+var gap_cut := 0.0
+var gap_feet := Vector2(0.42, 0.58)
+var gap_next := 6.0           # when she next moves
+var gap_move := {}            # {t0, from, to, dur}
+var gap_rng := RandomNumberGenerator.new()
+
+func _door_gap():
+	if main.door_pivot == null: return
+	var box := AABB(); var first := true
+	for mi in main.door_pivot.find_children("*", "MeshInstance3D", true, false):
+		if not (mi as MeshInstance3D).visible: continue
+		var b: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		if b.size.y < 1.2: continue   # the leaf, not the knob or the slit glass
+		box = b if first else box.merge(b); first = false
+	if first: return
+	var along: Vector3 = Vector3.RIGHT if box.size.x >= box.size.z else Vector3.BACK
+	var width: float = max(box.size.x, box.size.z)
+	var c: Vector3 = box.get_center()
+	var inward: Vector3 = (player as Node3D).global_position - c; inward.y = 0.0
+	inward = (inward - along * inward.dot(along)).normalized()
+	var face: Vector3 = c + inward * (min(box.size.x, box.size.z) * 0.5 + 0.004)
+	# the floor on this side of the door
+	var y0: float = box.position.y
+	var q := PhysicsRayQueryParameters3D.create(face + inward * 0.2 + Vector3.UP * 0.6, face + inward * 0.2 + Vector3.DOWN * 2.0)
+	q.exclude = [player.get_rid()] if player is CollisionObject3D else []
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit: y0 = (hit.position as Vector3).y
+	var depth := 0.9
+	var m := MeshInstance3D.new()
+	var pm := PlaneMesh.new(); pm.size = Vector2(width, depth)
+	m.mesh = pm
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gap_mat = ShaderMaterial.new(); var sh := Shader.new(); sh.code = GAP_SH; gap_mat.shader = sh
+	m.material_override = gap_mat
+	add_child(m)
+	# PlaneMesh lies in XZ, its UV.x along X and UV.y along +Z: turn it so x runs along the door and y away from it
+	var bx: Vector3 = along; var bz: Vector3 = inward
+	if bx.cross(Vector3.UP).dot(bz) > 0.0: bx = -bx   # keep the basis right-handed (x, up, z)
+	m.global_transform = Transform3D(Basis(bx, Vector3.UP, bz), Vector3(face.x, y0 + 0.004, face.z) + bz * depth * 0.5)
+	gap_rng.seed = 23
+	print("DOORGAP w=%.2f y0=%.2f at=%s" % [width, y0, str(m.global_position)])
+
+func _gap_tick(dt: float):
+	if gap_mat == null: return
+	var gone := gap_left >= 0.0
+	var want_cut := 0.0
+	if not gone:
+		if t_now >= gap_next and gap_move.is_empty():
+			# she shifts: a step to one side, or up against the door (the band goes dark for a moment, then back)
+			var against := gap_rng.randf() < 0.35
+			var mid := gap_rng.randf_range(0.32, 0.68)
+			var sp := gap_rng.randf_range(0.13, 0.17)
+			gap_move = {"t0": t_now, "from": gap_feet, "to": Vector2(mid - sp * 0.5, mid + sp * 0.5), "dur": gap_rng.randf_range(0.6, 1.1), "against": against}
+		if not gap_move.is_empty():
+			var k: float = clamp((t_now - float(gap_move.t0)) / float(gap_move.dur), 0.0, 1.0)
+			# one foot, then the other
+			var a: Vector2 = gap_move.from; var b: Vector2 = gap_move.to
+			gap_feet = Vector2(lerp(a.x, b.x, smoothstep(0.0, 0.6, k)), lerp(a.y, b.y, smoothstep(0.4, 1.0, k)))
+			if gap_move.against: want_cut = sin(k * PI) * 0.9
+			if k >= 1.0:
+				gap_move = {}; gap_next = t_now + gap_rng.randf_range(5.0, 11.0)
+		# each knock: her weight on the door, the band flickers
+		if main.S.has("knocks") and main.door_pivot and main.S.has("door_rest"):
+			var j: float = abs((main.door_pivot.position - main.S.door_rest).z) / 0.012
+			want_cut = max(want_cut, 0.5 * clamp(j, 0.0, 1.0))
+	gap_cut = move_toward(gap_cut, want_cut, dt * 6.0)
+	gap_mat.set_shader_parameter("cut", gap_cut)
+	gap_mat.set_shader_parameter("feet", gap_feet)
+	gap_mat.set_shader_parameter("feet_a", 1.0 - clamp((t_now - gap_left) / 1.5, 0.0, 1.0) if gone else 1.0)
+	gap_mat.set_shader_parameter("level", 0.55 if gone else 0.85)

@@ -92,6 +92,7 @@ var door_pos := Vector3.ZERO
 var knock_ts: Array = []
 var gaps := []                 # {key, at (Godot), player, sealed, tape}
 var sealed_n := 0
+var mio_n := 0                  # the ones she taped herself (2026-12-10: three of the five)
 var seal_order: Array = []     # 第5章 peels them in this order
 var front_seen := false
 var cellar_said := false
@@ -927,6 +928,7 @@ func _swap_do():
 			Sound.one(self, "cassette_in", -16.0, fixed_cam.global_position)
 			var h := _cassette(); cam.add_child(h); h.position = Vector3(0.06, -0.11, -0.3); h.rotation = Vector3(0.3, 0.2, PI / 2.0)
 			swap.hand = h
+			_say_tes(B("零時.抜いた")[0].text)   # 2026-12-10: the rewind's meaning, taught before the last cut
 		2:   # the new one in
 			var h: Node3D = swap.hand
 			if h: h.queue_free(); swap.hand = null
@@ -964,7 +966,7 @@ func _swap_tick(dt: float):
 func _near_gap() -> Dictionary:
 	var cam: Camera3D = player.get_node("Head/Camera")
 	for gq in gaps:
-		if gq.sealed or gq.key != _next_gap(): continue
+		if gq.sealed or gq.key != _next_gap() or gq.key in MK_SEALS: continue
 		var to: Vector3 = (gq.at as Vector3) - cam.global_position
 		if _aim_ok(to, 1.9, 32.0): return gq   # 試作281 (story.gd _aim_ok)
 	return {}
@@ -1046,7 +1048,21 @@ func _makoto_follow(_dt: float):
 	var pts := []
 	for w in way: pts.append([w[0], w[1], 0.0])
 	var last: Array = way[way.size() - 1]
-	main.walk_to("makoto", pts, func(): mk_at = k; mk_going = "", _face([last[0], last[1]], _gap_at(k)))
+	main.walk_to("makoto", pts, func():
+		mk_at = k; mk_going = ""; _face([last[0], last[1]], _gap_at(k))
+		if k in MK_SEALS: _makoto_seal(k))
+
+# 2026-12-10（ユーザーが採った「作業の長さを詰める」）: of the five, Mio tapes the living room, the kitchen and the back door; the
+# dining room and the vent Makoto tapes herself (真琴「こっちは、私が。」). 第5章 still peels all five: Mio takes off the ones she
+# did not put on
+const MK_SEALS := ["g2", "g4"]
+func _makoto_seal(k: String):
+	talk_with = "makoto"
+	_start(B("目張り.真琴が貼る.%s" % k))
+	get_tree().create_timer(1.8).timeout.connect(func():
+		for gq in gaps:
+			if gq.key == k and not gq.sealed: _seal(gq); sealed_n += 1
+		if sealed_n >= 5: _start(B("目張り.五つ")))
 
 # only the gap she goes to is heard (the front's stays, under the door)
 func _wind_for(k: String):
@@ -1587,16 +1603,16 @@ func _seal_done(gq: Dictionary):
 	gq.erase("weak")
 	_seal(gq)
 	if was_weak: wind_dim[gq.key] = 0.8   # the thin wind fades from where it was, not from full
-	sealed_n += 1
+	sealed_n += 1; mio_n += 1
 	talk_with = "makoto"
 	var q: Array = []
 	var leak := String(gq.get("leak", ""))
 	if leak != "": q.append_array(B("目張り.%s" % leak))   # 試作311 (#22): one line on how it went, no score
 	if gq.key == "g5": q.append_array(B("目張り.勝手口"))
-	elif leak != "" and sealed_n == 1: q.append_array(B("目張り.貼った.1.漏れ"))
-	else: q.append_array(B("目張り.貼った.%d" % mini(sealed_n, 4)))
-	if sealed_n == 3: q.append_array(B("目張り.問い"))
-	if sealed_n == 5: q.append_array(B("目張り.五つ"))
+	elif leak != "" and mio_n == 1: q.append_array(B("目張り.貼った.1.漏れ"))
+	else: q.append_array(B("目張り.貼った.%d" % mini(mio_n, 2)))
+	if mio_n == 2: q.append_array(B("目張り.問い"))
+	if sealed_n >= 5: q.append_array(B("目張り.五つ"))
 	_start(q)
 
 func _wind_tick(dt: float):
@@ -2493,9 +2509,9 @@ func _demo_script():
 	# 零時半: five gaps, the cellar door once, the front last (routes laid on the --ch3map of the house: the narrow
 	# way past the lamp stand at x 4.3, the dining table, the open kitchen door)
 	steps.append(["walk", [[4.6, 4.2], [4.1, 3.7], [3.6, 3.7], [2.7, 2.8], [2.7, 0.7], [2.6, 0.6]]]); steps.append(["gap", "g1"])
-	steps.append(["walk", [[2.6, 3.5], [0.7, 5.4], [0.7, 6.0], [0.5, 6.2]]]); steps.append(["gap", "g2"])
+	steps.append(["walk", [[2.6, 3.5], [0.7, 5.4], [0.7, 6.0], [0.5, 6.2]]])   # g2: Makoto tapes it
 	steps.append(["walk", [[0.5, 5.6], [0.9, 5.2], [1.6, 5.2], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 5.9], [5.8, 6.2], [6.5, 6.2], [7.4, 7.1]]]); steps.append(["gap", "g3"])
-	steps.append(["walk", [[7.4, 6.8], [7.9, 6.3], [9.4, 6.3], [9.5, 6.2]]]); steps.append(["gap", "g4"])
+	steps.append(["walk", [[7.4, 6.8], [7.9, 6.3], [9.4, 6.3], [9.5, 6.2]]])   # g4: Makoto tapes it
 	steps.append(["walk", [[9.5, 4.9]]]); steps.append(["gap", "g5"])
 	steps.append(["walk", [[8.2, 4.9], [6.9, 6.2], [5.7, 6.2], [5.5, 6.3]]]); steps.append(["aim", gp(5.5, 5.62, 1.0)]); steps.append(["press"]); steps.append(["wait_free"])
 	steps.append(["walk", [[5.5, 6.0], [5.1, 6.0], [4.8, 5.7], [4.8, 4.2], [4.3, 3.7], [4.2, 3.4], [4.3, 3.2], [4.3, 2.9], [4.6, 2.6], [4.6, 1.9], [4.8, 1.5], [5.0, 1.2]]])

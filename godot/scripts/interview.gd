@@ -156,7 +156,7 @@ func _environment():
 	env.ambient_light_energy = AMBIENT
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.0
-	env.ssao_enabled = true; env.ssao_radius = 0.35; env.ssao_intensity = 1.6   # the room has no baked light: the corners still sink
+	env.ssao_enabled = not "--nossao" in OS.get_cmdline_user_args(); env.ssao_radius = 0.35; env.ssao_intensity = 1.6   # the room has no baked light: the corners still sink
 	we.environment = env
 	add_child(we)
 
@@ -182,6 +182,7 @@ func _room():
 			m.layers = 1 | 8   # the sheen light (_lights) is for this top only
 		if n.begins_with("rec_time") or n.begins_with("recorder_display"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_post_s()
 	var probe := ReflectionProbe.new(); probe.position = Vector3(0, 0.9, 0); probe.size = Vector3(3.7, 2.4, 3.7)   # the low table's lacquer shows the shoji
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.interior = true; probe.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
 	probe.cull_mask = 1 | 2; probe.box_projection = true; probe.intensity = 1.0
@@ -265,7 +266,78 @@ func _people():
 	if ResourceLoader.exists(A + "kikite_rig.glb"): ppl["kikite"] = _person("kikite", "kikite_rig.glb", "seiza", 1.0)
 	if ResourceLoader.exists(A + "mio_rig.glb"): ppl["mio"] = _person("mio", "mio_rig.glb", "lap", -1.0)
 	if ppl.has("kikite"): _pencil(ppl.kikite)
+	# (件 7 の「手は天板の上」: tried with a reach from the shoulder; her arms are too short for this low table and came out
+	# straight and stiff, a standing woman's. Left in the lap as before; --handtable to see the try)
+	if ppl.has("mio") and "--handtable" in OS.get_cmdline_user_args(): _table_hands(ppl.mio)
+	# 2026-12-10（ユーザー、試作320 18「影、不自然なのでもとに戻す」）: the knuckles' shading (件 18) is off; --knuckles to see it
+	if "--knuckles" in OS.get_cmdline_user_args():
+		for k in ppl: _knuckles(ppl[k])
 	for k in ppl: _pose(ppl[k], 0.0)
+	# 2026-12-10（ユーザー、試作320 07「ここの影が変」）: the new front angle (件 7) looks into her right armpit, a deep fold of
+	# the scanned sweater where no light reaches: it came out pure black, a slit cut in the cloth (and a black notch by the
+	# arm's outer edge). The sweater takes a little light through from its back side (backlight), so the fold's far side
+	# is lit like cloth; the lit side is unchanged. --mioback=v (0 for the old look)
+	var mback := 0.5
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--mioback="): mback = float(a.substr(10))
+	if ppl.has("mio") and mback > 0.0:
+		var mb := (ppl.mio.root as Node).find_child("mio_body", true, false) as MeshInstance3D
+		if mb:
+			for si in mb.mesh.get_surface_count():
+				var bm := mb.get_active_material(si) as BaseMaterial3D
+				if bm and bm.albedo_texture and String(bm.albedo_texture.resource_path).contains("basecolor"):
+					var d := bm.duplicate() as BaseMaterial3D
+					d.backlight_enabled = true; d.backlight = Color(mback, mback, mback)
+					mb.set_surface_override_material(si, d)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--meshdbg") and ppl.has("mio"):
+			var hide := a.substr(10) if a.length() > 10 else ""
+			for mi in (ppl.mio.root as Node).find_children("*", "MeshInstance3D", true, false):
+				print("MESHDBG %s" % mi.name)
+				if hide != "" and String(mi.name).containsn(hide): (mi as MeshInstance3D).visible = false
+
+# 2026-12-10（件 7）: in her answer's cut her hands lie on the table top (her two forms have them in her lap). Each arm is
+# reached there from the shoulder; when she lies they leave the table for her lap and close there (the fist, as before).
+const TABLE_HANDS := {"l": [-0.15, -0.31, 0.40], "r": [0.15, -0.31, 0.40]}   # she faces north: her left is west (-x)   # Blender: the wrists, on Mio's edge of the top
+var table_iks: Array = []
+var table_k := 0.0            # 1 while her answer's cut is up
+# a two-bone reach (as fps.gd's Hold): the upper arm turns so the elbow lies toward the pole, the forearm so the wrist
+# comes to the target. Target and pole are in the world; w blends it in
+class TableHand extends SkeletonModifier3D:
+	var side := "l"
+	var target := Vector3.ZERO
+	var pole := Vector3.ZERO
+	var w := 0.0
+	func _process_modification():
+		var sk := get_skeleton()
+		if sk == null or w <= 0.001: return
+		var ua := sk.find_bone("upperarm_" + side); var la := sk.find_bone("lowerarm_" + side); var ha := sk.find_bone("hand_" + side)
+		if ua < 0 or la < 0 or ha < 0: return
+		var inv := sk.global_transform.affine_inverse()
+		var t: Vector3 = inv * target
+		var pl: Vector3 = (inv.basis * pole).normalized()
+		var sp := sk.get_bone_global_pose(ua).origin
+		var l1 := sp.distance_to(sk.get_bone_global_pose(la).origin); var l2 := sk.get_bone_global_pose(la).origin.distance_to(sk.get_bone_global_pose(ha).origin)
+		var n := t - sp; var d := minf(n.length(), l1 + l2 - 0.005); n = n.normalized()
+		var a := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+		var pv := (pl - n * pl.dot(n)).normalized()
+		var elbow := sp + n * a + pv * sqrt(maxf(l1 * l1 - a * a, 0.0))
+		var g1 := sk.get_bone_global_pose(ua)
+		var q1 := Quaternion((sk.get_bone_global_pose(la).origin - sp).normalized(), (elbow - sp).normalized())
+		sk.set_bone_global_pose(ua, Transform3D(Basis(Quaternion().slerp(q1, w)) * g1.basis, g1.origin))
+		var g2 := sk.get_bone_global_pose(la)
+		var q2 := Quaternion((sk.get_bone_global_pose(ha).origin - g2.origin).normalized(), (sp + n * d - g2.origin).normalized())
+		sk.set_bone_global_pose(la, Transform3D(Basis(Quaternion().slerp(q2, w)) * g2.basis, g2.origin))
+
+func _table_hands(p: Dictionary):
+	var sk: Skeleton3D = p.sk
+	for side in ["l", "r"]:
+		if sk.find_bone("upperarm_" + side) < 0 or sk.find_bone("hand_" + side) < 0: return
+		var th := TableHand.new(); th.side = side
+		th.target = b2g(TABLE_HANDS[side])
+		th.pole = b2g([-0.5 if side == "l" else 0.5, -0.4, -0.7])   # elbows out to the side and down
+		sk.add_child(th)
+		table_iks.append(th)
 
 # 試作297（赤字 #28「このへんが気になる」, circled: the two points where the cardigan meets the white collar by the neck):
 # the generated cardigan stands up in two little navy ears at the collar's outer corners (|x| 3.5–10 cm, up to 1.274 m
@@ -545,6 +617,11 @@ func _pose(p: Dictionary, dt: float):
 	# Mio's fist
 	if p.key == "mio":
 		p.fist = move_toward(float(p.fist), float(p.fist_to), dt / (0.35 if float(p.fist_to) > float(p.fist) else 1.6))
+	if p.key == "mio":
+		for ik in table_iks: (ik as TableHand).w = table_k * (1.0 - clampf(float(p.fist) * 2.0, 0.0, 1.0))
+		if "--ikdbg" in OS.get_cmdline_user_args() and not table_iks.is_empty():
+			var sk2: Skeleton3D = p.sk; var hb := sk2.find_bone("hand_l")
+			print("IKDBG k=%.2f hand_l=%s target=%s active=%s" % [table_k, str(sk2.global_transform * sk2.get_bone_global_pose(hb).origin), str(b2g(TABLE_HANDS.l)), str((table_iks[0] as TableHand).w)])
 	if p.key == "mio" and float(p.fist) > 0.0:
 		_set_form_pose(p, "lap", "fist", float(p.fist), x)
 	else:
@@ -858,6 +935,35 @@ const SHOTS := {
 	"テレビ_寄る": [[-0.55, -0.40, 0.74], [-1.94, -0.95, 0.70], 36.0, 0.0, [], [-1.40, -0.93, 0.70], 5.0],
 	"澪_手_沈黙": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 44.0, 0.0, ["people"], [-0.78, -0.53, 0.43], 6.0],
 }
+# 2026-12-10（レビューで採った件 7「証言の澪の正面」）: her answer was a flat cut of her mouth from the empty place across the
+# table (the interviewer hidden). Now from where the interviewer sits, at a seated eye's height, past her shoulder (its edge
+# near in the lower right; her head out of the frame), the table top across the lower third, the post of the
+# south wall standing behind her. Her face stays out (the room's rule: every cut stops at the mouth or below): the frame's
+# top edge climbs each testimony, 一 at her chest, 二 at her chin, 三 at her mouth (the interviewer's head is above it).
+# [start, at, lens, shift_y, hide, end, seconds] as SHOTS
+const MIO_FRONT := {
+	1: [[0.55, 1.50, 0.95], [0.0, -0.72, 0.30], 55.0, 0.0, [], [0.53, 1.44, 0.95], 4.0],
+	2: [[0.55, 1.50, 0.95], [0.0, -0.72, 0.42], 55.0, 0.0, [], [0.53, 1.44, 0.95], 4.0],
+	3: [[0.55, 1.50, 0.95], [0.0, -0.72, 0.555], 70.0, 0.0, [], [0.53, 1.44, 0.95], 4.0],
+}
+var POST_X := -0.6   # the post in the south wall (Blender x): off her shoulder, the frame split at its left third
+
+func _post_s():
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--postx="): POST_X = float(a.substr(8))
+		if a == "--nopost": return
+	var wood: Material = null
+	for mi in room.find_children("kamoiS*", "MeshInstance3D", true, false):
+		wood = (mi as MeshInstance3D).get_active_material(0)
+	var m := MeshInstance3D.new(); var bm := BoxMesh.new()
+	bm.size = Vector3(0.105, 2.4, 0.03)   # Godot axes: x across, y up, z out of the wall (3 cm proud of the plaster)
+	m.mesh = bm
+	var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.50, 0.38, 0.27); wm.roughness = 0.75   # (a copy of the kamoi's baked wood came out black: this one has no light of its own)
+	if wood is BaseMaterial3D and (wood as BaseMaterial3D).albedo_texture: wm.albedo_texture = (wood as BaseMaterial3D).albedo_texture
+	m.material_override = wm
+	room.add_child(m)
+	m.position = b2g([POST_X, -1.82 + 0.015, 1.2])
+
 # 受けの画：the interviewer after an answer, cut lower each time (証言 一 胸、二 顎、三 口元)
 const RECEIVE := {1: "k3a_聞き手_胸", 2: "k3b_聞き手_顎", 3: "k3c_聞き手_口元"}
 
@@ -890,6 +996,10 @@ func _set_cam(f: Dictionary):
 # a shot of SHOTS as frames at 12 a second: from its start to its end over its seconds, slow at both ends
 func _shot_frames(name: String, sec := 0.0) -> Array:
 	var s: Array = SHOTS[name]
+	if name == "澪_口元" and not "--oldfront" in OS.get_cmdline_user_args():
+		s = (MIO_FRONT[clampi(which, 1, 3)] as Array).duplicate(true)
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--frontx="): var dx := float(a.substr(9)); s[0][0] += dx; s[5][0] += dx
 	var dur: float = sec if sec > 0.0 else float(s[6])
 	var n := maxi(int(dur * FPS), 1)
 	var out: Array = []
@@ -903,6 +1013,7 @@ func _shot_frames(name: String, sec := 0.0) -> Array:
 # a cut: its frames laid out one per 1/12 s (hold = that many); sec > 0 stretches it to that length
 func _cut(name: String, sec := 0.0) -> float:
 	frames = []
+	table_k = 1.0 if name == "澪_口元" else 0.0
 	if SHOTS.has(name):
 		frames = _shot_frames(name, sec)
 		frame_dt = 1.0 / FPS
@@ -919,6 +1030,8 @@ func _cut(name: String, sec := 0.0) -> float:
 	return frames.size() * frame_dt
 
 func _still(name: String):
+	# 件 7: the still of her front (＞cam k4_澪_口元) is the new answer's framing too
+	if name == "k4_澪_口元" and not "--oldfront" in OS.get_cmdline_user_args(): name = "澪_口元"
 	if SHOTS.has(name):
 		_cut(name)
 		var f0: Dictionary = frames[0]
@@ -1454,3 +1567,71 @@ func _finish():
 	print("DEMO DONE interview %d fails=%d" % [which, fails])
 	if only: get_tree().quit(); return
 	load("res://scripts/order.gd").go(self, "i%d" % which)
+
+# ---------------------------------------------------------------- 2026-12-10（レビューで採った件 18「手元の指の関節の影」）
+# The generated hands are one smooth skin: in the close shots of the table (k5_手元, the cards) the fingers read flat. Over
+# each person an overlay multiplies in, along every finger bone, a little roundness (darker toward the finger's edges as
+# seen) and at the two finger joints a thin crease with a soft shadow just past it. Taken from the bones each frame,
+# after the skeleton is posed (the table hands' reach included).
+const KNUCKLE_SH := """
+shader_type spatial;
+render_mode unshaded, blend_mul, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+uniform vec3 seg_a[30];
+uniform vec3 seg_b[30];
+uniform float rad = 0.0105;
+uniform float crease = 0.5;
+varying vec3 wp;
+varying vec3 wn;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); }
+void fragment() {
+	float m = 1.0;
+	vec3 vd = normalize(CAMERA_POSITION_WORLD - wp);
+	for (int i = 0; i < 30; i++) {
+		vec3 a = seg_a[i]; vec3 ab = seg_b[i] - a;
+		float L = length(ab);
+		if (L < 0.001) continue;
+		vec3 d = ab / L;
+		float t = dot(wp - a, d);
+		if (t < -0.006 || t > L + 0.004) continue;
+		float r = length(wp - a - d * t);
+		if (r > rad * 1.6) continue;
+		// roundness: the skin turning away from the eye darkens
+		float edge = 1.0 - abs(dot(wn, vd));
+		m = min(m, 1.0 - 0.32 * smoothstep(0.35, 0.95, edge));
+		// the joint at the segment's start: a crease, and a soft shade on its far side
+		if (i % 3 != 0) {
+			float c = 1.0 - smoothstep(0.0009, 0.0022, abs(t));
+			float sh = smoothstep(0.0, 0.002, t) * (1.0 - smoothstep(0.002, 0.009, t));
+			m = min(m, 1.0 - crease * c - 0.18 * sh);
+		}
+	}
+	ALBEDO = vec3(m);
+}
+"""
+const FINGERS := ["thumb", "index", "middle", "ring", "pinky"]
+var knuckle := {}            # person key -> [material, [[b1,b2,b3] per finger per side]]
+func _knuckles(p: Dictionary):
+	var sk: Skeleton3D = p.sk
+	var chains := []
+	for side in ["l", "r"]:
+		for f in FINGERS:
+			var c := []
+			for j in ["01", "02", "03"]: c.append(sk.find_bone("%s_%s_%s" % [f, j, side]))
+			if c.has(-1): return
+			chains.append(c)
+	var mat := ShaderMaterial.new(); var sh := Shader.new(); sh.code = KNUCKLE_SH; mat.shader = sh
+	for mi in (p.root as Node).find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_overlay = mat
+	knuckle[p.key] = [mat, chains]
+	sk.skeleton_updated.connect(_knuckle_tick.bind(p))
+
+func _knuckle_tick(p: Dictionary):
+	var sk: Skeleton3D = p.sk
+	var mat: ShaderMaterial = knuckle[p.key][0]
+	var A := PackedVector3Array(); var B := PackedVector3Array()
+	var gt := sk.global_transform
+	for c in knuckle[p.key][1]:
+		var q := [gt * sk.get_bone_global_pose(c[0]).origin, gt * sk.get_bone_global_pose(c[1]).origin, gt * sk.get_bone_global_pose(c[2]).origin]
+		var tip: Vector3 = q[2] + (q[2] - q[1]) * 0.85
+		A.append(q[0]); B.append(q[1]); A.append(q[1]); B.append(q[2]); A.append(q[2]); B.append(tip)
+	mat.set_shader_parameter("seg_a", A); mat.set_shader_parameter("seg_b", B)

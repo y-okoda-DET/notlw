@@ -117,6 +117,7 @@ func _ready():
 	_candle()
 	_gen_fore()
 	call_deferred("_doors")
+	if not ("--norecdot" in OS.get_cmdline_user_args()): _rail_cam5()
 	demo5 = "--demo" in OS.get_cmdline_user_args() or DEMO_HOUSE
 	demo_on = demo5
 	for a in OS.get_cmdline_user_args():
@@ -127,6 +128,16 @@ func _ready():
 	if start_at != "t4": card_t = 0.3; card_next = start_at
 	_place_for(start_at)
 	print("STORY ch5 start=", start_at, " order=", ",".join(order))
+
+# 2026-12-09 試し、12-10 本体に：4時も定点は手すりで回っている（テープが終わるのは第6章の始め）
+func _rail_cam5():
+	_fixed_cam()
+	var ta := _target_angles()
+	var tf := Transform3D(Basis.from_euler(Vector3(ta[1], ta[0], 0.0), EULER_ORDER_YXZ), g([TARGET_POS[0], TARGET_POS[1], _rail_z(TARGET_POS[1]) + 0.065]))
+	if PLACED.has("pos"): tf = Transform3D(PLACED.basis, PLACED.pos)
+	fixed_cam.global_transform = tf
+	var dm := (fixed_cam.get_node("recdot") as MeshInstance3D).material_override as StandardMaterial3D
+	dm.emission_energy_multiplier = 6.0
 
 # ---------------------------------------------------------------- the stage
 func _face(from: Array, to: Array) -> float:
@@ -221,7 +232,7 @@ func _doors():
 			print("CH5 door_back pivot %s rest %.2f open %.2f leaf %s" % [_plan_of(s.pivot), float(s.rest), float(s.open), bb])
 		if s.key == "door_cellar" and s.is_open: dn.toggle(k)
 	if start_at in ["peel", "end"] and not _sixth():   # (checking from the tape: Makoto is already down)
-		_cellar_ajar(); _cellar_lock("……先に、テープ。" if start_at == "peel" else "下りませんでした。真琴ちゃんが、来ないでって。")
+		_cellar_ajar(); _cellar_lock("先に、テープ。" if start_at == "peel" else "下りませんでした。真琴ちゃんが、来ないでって。")
 	# 試作127（ユーザー「一度勝手口から外に出て…家の中に戻れなくなった」）: the door stands ajar, but she never goes out (rule 1):
 	# an unseen wall in the doorway. The door's look and 「［Ｅ　外に出る］」→ the silence stay as they were (they go by where she looks)
 	# 2026-11-20: until she goes out (_go_out takes it away and opens the door all the way)
@@ -1170,13 +1181,13 @@ func _do(what: String):
 			talk_with = ""
 			if looks.has("makoto"): (looks.makoto as Look).max_pitch = 0.0
 			if mk_at_cellar:
-				_cellar_lock("……先に、テープ。")
+				_cellar_lock("先に、テープ。")
 				get_tree().create_timer(4.0).timeout.connect(_cellar_ajar)
 				main.walk_to("makoto", [[5.5, 2.6, ZBASE], [5.5, 2.15, ZBASE], [6.8, 2.2, ZBASE], [8.2, 4.6, ZBASE], [MK_GEN[0], MK_GEN[1], ZBASE]], func():
 					main.set_stand("makoto", _kneel_anim(), 0.4), _face(MK_GEN, [9.45, 6.3]))
 			else: main.walk_to("makoto", [[5.8, 6.2, 0.0], [5.5, 5.9, 0.0]], func():
 				if dn: dn.open_key("door_cellar")
-				_cellar_lock("……先に、テープ。")
+				_cellar_lock("先に、テープ。")
 				get_tree().create_timer(4.0).timeout.connect(_cellar_ajar)
 				# 試作176 A18（ユーザー「真琴は下に行っているはずなのに、誰も居ない」）: she goes on down to the generator and
 				# kneels at its panel (Taiga's way at 20:00, story.gd TAIGA_PATH), her phone's light on it

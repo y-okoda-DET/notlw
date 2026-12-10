@@ -70,6 +70,9 @@ func _house_pack():
 			return
 
 func _ready():
+	# 2026-12-10（UI の検証「パッドで遊べない」）: the pad, turned into keys and the mouse (scripts/pad.gd); it stays across the reloads
+	if not get_tree().root.has_node("Pad"):
+		var pd: Node = preload("res://scripts/pad.gd").new(); pd.name = "Pad"; get_tree().root.add_child.call_deferred(pd)
 	if SCENES_RUN > 0: f0 = Engine.get_process_frames()
 	SCENES_RUN += 1
 	_house_pack()
@@ -2467,11 +2470,63 @@ func _night_ground():
 					# (the warm plate takes it where a lamp reaches: fine orange dots in the blue), dull. White is left to the puddles
 					d.albedo_color = d.albedo_color * Color(0.56, 0.4, 0.27); d.roughness = 0.9; d.metallic_specular = 0.12
 					done[m] = d
+					if not ARGS.has("flatground"): done[m] = _ground_mat(d, nm)
 				m3.set_surface_override_material(i, done[m]); n += 1
 			elif m is ShaderMaterial and not done.has(m):
 				print("night ground: ", nm, " is a ShaderMaterial (", (m as ShaderMaterial).shader.resource_path, ")"); done[m] = m
 	print("night ground: %d surfaces darker" % n)
 	_puddles()
+
+# 2026-12-10（レビューで採った件 8「夜の外の地面」）: one even mud read as a flat sheet (and in the print as snow). The
+# surface is broken up: along the drive and the road two ruts where the wheels go (darker, and on the storm's night water
+# lies in them), and on the storm's night (二時) wet patches of the open ground that take the lamps as long vertical
+# streaks running toward the eye, as wet ground at night does. Last summer's nights (y21, y02) the earth is dry: no
+# streaks, the ruts only darker. --flatground for the even mud as it was
+const GROUND_SH := """shader_type spatial;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool has_tex = false;
+uniform sampler2D ntex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform bool has_n = false;
+uniform float nscale = 1.0;
+uniform vec4 col : source_color = vec4(1.0);
+uniform vec3 uvs = vec3(1.0); uniform vec3 uvo = vec3(0.0);
+uniform float storm = 0.0;
+uniform float strip_uv = 0.0;     // the drive's and the road's UV: x is the offset across in m / strip_uv
+varying vec3 wp;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void vertex() { UV = UV * uvs.xy + uvo.xy; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec3 a = col.rgb * (has_tex ? texture(tex, UV).rgb : vec3(1.0));
+	float rut = 0.0;
+	if (strip_uv > 0.0) {
+		float lat = abs((UV.x - uvo.x) / max(uvs.x, 1e-4) * strip_uv);
+		float wob = 0.06 * (n(wp.xz * 0.7) - 0.5);
+		rut = 1.0 - smoothstep(0.10, 0.19, abs(lat - 0.74 + wob));
+	}
+	float patch = smoothstep(0.52, 0.66, n(wp.xz * 0.45) * 0.7 + n(wp.xz * 1.9) * 0.3);
+	float wet = storm * max(patch, rut);
+	a *= mix(1.0, 0.72, rut);            // the ruts: pressed, darker
+	a *= mix(1.0, 0.62, wet);            // wet earth darkens
+	ALBEDO = a;
+	ROUGHNESS = mix(0.9, 0.13, wet);
+	SPECULAR = mix(0.12, 0.55, wet);
+	if (has_n) { NORMAL_MAP = texture(ntex, UV).rgb; NORMAL_MAP_DEPTH = nscale * (1.0 - 0.8 * wet); }
+}
+"""
+var ground_sh: Shader
+func _ground_mat(d: StandardMaterial3D, nm: String) -> Material:
+	if ground_sh == null: ground_sh = Shader.new(); ground_sh.code = GROUND_SH
+	var g := ShaderMaterial.new(); g.shader = ground_sh
+	g.set_shader_parameter("col", d.albedo_color)
+	if d.albedo_texture: g.set_shader_parameter("tex", d.albedo_texture); g.set_shader_parameter("has_tex", true)
+	if d.normal_enabled and d.normal_texture:
+		g.set_shader_parameter("ntex", d.normal_texture); g.set_shader_parameter("has_n", true); g.set_shader_parameter("nscale", d.normal_scale)
+	g.set_shader_parameter("uvs", d.uv1_scale); g.set_shader_parameter("uvo", d.uv1_offset)
+	g.set_shader_parameter("storm", 1.0 if TIME == "t02" or ARGS.has("stormground") else 0.0)
+	g.set_shader_parameter("strip_uv", 2.0 if nm.contains("drive") else (4.0 if nm.contains("road") else 0.0))
+	return g
 
 # (レビュー8) puddles in the mud: only they print white, the sky and the lamps in them. Flat soft-edged discs laid on the
 # ground where it is level (a ray down onto it), within 45 m of the house, seeded (the same every time)
@@ -2484,10 +2539,16 @@ float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 *
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = length(q) + 0.35 * (n(UV * 4.0) - 0.5) + 0.15 * (n(UV * 11.0) - 0.5);
-	if (r > 0.82) discard;
+	if (r > 1.0) discard;
+	if (r > 0.82) {   // 2026-12-10（件 8）: the edge, mud soaked dark and glossy round the water (it breaks the even ground)
+		float e = smoothstep(1.0, 0.86, r);
+		if (h(FRAGCOORD.xy * 0.731) > e) discard;   // its outer edge thinned in a dither (it stays in the opaque pass)
+		ALBEDO = vec3(0.035, 0.026, 0.018); ROUGHNESS = 0.3; SPECULAR = 0.4;
+	} else {
 	ALBEDO = vec3(0.02, 0.025, 0.03);
 	ROUGHNESS = 0.04; METALLIC = 0.0; SPECULAR = 1.0;
 	EMISSION = vec3(0.075, 0.085, 0.105) * (0.6 + 0.4 * smoothstep(0.82, 0.4, r));   // the sky's light held in the water: a little lighter than the mud, not paper (a lamp's glint on it is)
+	}
 }
 """
 func _puddles():
@@ -2506,7 +2567,7 @@ func _puddles():
 		var col := hit.collider as Node
 		if col == null or not (String(col.name).contains("ground") or String(col.get_parent().name).contains("ground") or String(col.get_parent().name).contains("gravel")): continue
 		var mi := MeshInstance3D.new(); var pm := PlaneMesh.new()
-		var w := rng.randf_range(0.45, 1.5); pm.size = Vector2(w, w * rng.randf_range(0.45, 0.85)); mi.mesh = pm
+		var w := rng.randf_range(0.45, 1.5) * 1.22; pm.size = Vector2(w, w * rng.randf_range(0.45, 0.85)); mi.mesh = pm   # (件 8) 22% more for the soaked rim
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("seed", float(i) * 1.7); mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		add_child(mi); mi.global_position = (hit.position as Vector3) + Vector3(0, 0.012, 0); mi.rotation.y = rng.randf() * TAU

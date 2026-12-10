@@ -80,14 +80,28 @@ func _ready():
 		var pb := nsk.find_bone("pelvis")
 		if pb >= 0:
 			var aim: Vector3 = ((nsk.global_transform * nsk.get_bone_global_pose(pb).origin) * 0.6 + _nhead() * 0.4)
+			# 2026-12-10（件 4）: what the picture shows of her is the blanket over her: the look and the light go to it
+			if blanket_at != Vector3.ZERO and not "--c0oldaim" in OS.get_cmdline_user_args(): aim = blanket_at
 			var to: Vector3 = aim - (player.global_position + Vector3(0, SIT_EYE, 0))
 			player.yaw = atan2(-to.x, -to.z); player.pitch = clampf(asin(clampf(to.normalized().y, -1.0, 1.0)), deg_to_rad(-40.0), deg_to_rad(-12.0))
 			print("C0LOOK yaw=%.0f pitch=%.0f" % [rad_to_deg(player.yaw), rad_to_deg(player.pitch)])
+			if "--c0dbg" in OS.get_cmdline_user_args():
+				var eye: Vector3 = (player as Node3D).global_position + Vector3(0, SIT_EYE, 0)
+				for nm in ["head", "spine_03", "pelvis", "calf_l", "foot_r"]:
+					var bp: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone(nm)).origin
+					var q := PhysicsRayQueryParameters3D.create(eye, bp); q.exclude = [(player as CollisionObject3D).get_rid()]
+					var hit: Dictionary = (player as Node3D).get_world_3d().direct_space_state.intersect_ray(q)
+					print("C0RAY %s at %s hit %s" % [nm, str(bp), (str(hit.collider.name) + " " + str(hit.collider.get_parent().name) + " " + str(hit.position)) if hit else "none"])
 			# and she is seen: in the print her dark clothes on the dark boards were one black shape (a beam, not a person).
 			# The first grey of the dawn through the door's glass falls on her, softly, no shadow of its own
-			var gl := OmniLight3D.new(); gl.name = "c0_on_her"; gl.light_color = Color(0.78, 0.84, 0.95)
-			gl.light_energy = float(ARGS0.get("c0her", 0.35)); gl.omni_range = 1.5; gl.omni_attenuation = 1.2; gl.shadow_enabled = false; gl.light_specular = 0.15
-			main.add_child(gl); gl.global_position = aim + Vector3(0.0, 0.85, 0.0)
+			# 2026-12-10（レビューで採った件 4、アートディレクター AD13）: under the cold grey the rust blanket printed the same blue
+			# as the boards and nobody saw a person. The lantern's colour instead (fps.gd, the night's one warm light, its battery
+			# going): in the blue hall the blanket alone takes the orange plate. --c0cold for the grey as it was
+			var gl := OmniLight3D.new(); gl.name = "c0_on_her"
+			gl.light_color = Color(0.78, 0.84, 0.95) if "--c0cold" in OS.get_cmdline_user_args() else Color(1.0, 0.74, 0.50)
+			gl.light_energy = float(ARGS0.get("c0her", 0.5)); gl.omni_range = 1.5; gl.omni_attenuation = 1.2; gl.shadow_enabled = false; gl.light_specular = 0.15
+			for a in OS.get_cmdline_user_args(): if a.begins_with("--c0herh="): ARGS0["c0herh"] = float(a.substr(9))
+			main.add_child(gl); gl.global_position = aim + Vector3(0.0, float(ARGS0.get("c0herh", 0.55)), 0.0)
 	mio_shadow.scale = Vector3(1.0, SIT_EYE / STAND_EYE, 1.0)          # her shadow from the lantern is a sitting one
 	_foot.call_deferred("マウス 見る　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放")
 	_car()
@@ -140,6 +154,9 @@ func _front_door_mine():
 		print("C0DBG pivot=%s leaf=%s %s nrig=%s nhead=%s player=%s hand=%s" % [main.door_pivot.global_position if main.door_pivot else null, front_leaf.name if front_leaf else null, bb, nrig.global_position, _nhead(), player.global_position, hand.global_position if hand else null])
 
 # She is where the second blow put her (fps.gd's own fall, run to its end and held), the trail from the door to her.
+var blanket_at := Vector3.ZERO
+const FALL_RIG := Vector3(-0.06, 0.0, -2.63)    # and her hips (CH5 natsuki rig)
+const FALL_HEAD := Vector3(-0.32, 0.0, -3.75)   # Godot: 第5章 after 第4章 played (CH5 natsuki head, demo run 2026-12-10); plan (4.48, 2.55)
 func _lay_her_down():
 	nat.visible = true
 	# 2026-11-17 夜（ユーザー「倒れた場所…テープに写ってる位置もそろえたい」）: where 第4章 as played puts her (NPATH_GAME, Mio at MIO_AT);
@@ -166,6 +183,13 @@ func _lay_her_down():
 	var chest: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("spine_03")).origin
 	bl.setup(nat, nsk, chest, _nhead(), [player.get_rid()])
 	bl.show_now()
+	blanket_at = bl.global_transform * bl.get_aabb().get_center()
+	if "--c0dbg" in OS.get_cmdline_user_args():
+		for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):
+			var bb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			if bb.grow(0.05).intersects(AABB(blanket_at - Vector3(0.5, 0.2, 0.5), Vector3(1.0, 0.6, 1.0))) and bb.size.length() < 8.0 and (mi as MeshInstance3D).is_visible_in_tree():
+				print("C0NEAR %s %s" % [mi.name, str(bb)])
+	if "--c0dbg" in OS.get_cmdline_user_args(): print("C0BLANKET at=%s aabb=%s" % [str(blanket_at), str(bl.global_transform * bl.get_aabb())])
 
 # 2026-11-13 (ユーザー「倒れている夏希、自然な倒れ方にしたい」): ch4's fall ends on her knees and forward, the legs still folded
 # under her and the feet in the air. An hour and a half later her weight has taken her down flat: face down, a little onto
@@ -194,6 +218,32 @@ func _settle():
 	# 試作313 #1（ユーザー「夏希が壁にめり込んでいる」）: 試作310 #28 slid her out of the house's walls in 第5章・第6章 only
 	# (ch5.gd); at five she lay where the fall left her, half in the hall's wall. The same here
 	clear_of_house(nsk, nrig)
+	if "--c0lift" in OS.get_cmdline_user_args(): _clear_of_stair()
+	# 2026-12-10（件 4）: where the fall left her, the stair stands over her: she lay in the space under its steps, behind the
+	# stair's side panel, and the first picture showed the stair. She is moved out into the open hall (west, 1.2 m), in front of Mio
+	# 2026-12-10（ユーザー、試作320 04「これ、実際に倒れる場面と場所合わせてね」）: not a fixed 1.2 m but onto the place 第4章
+	# leaves her and 第5章 shows her (measured from the demo: 第5章's head after the fall, FALL_HEAD). Her head is put there; the
+	# body lies as this chapter's settle has it (an hour later, flatter)
+	if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
+	var hn := _nhead()
+	var sh := Vector3(FALL_HEAD.x - hn.x, 0.0, FALL_HEAD.z - hn.z)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--c0shift="): var v := a.substr(10).split(","); sh = Vector3(float(v[0]), 0.0, float(v[1]))
+	nrig.global_position += sh
+	if not "--c0shift" in " ".join(OS.get_cmdline_user_args()):
+		# and turned about her head so the body lies along the same line as 第5章's (head to hips)
+		var hh := _nhead(); var r0 := nrig.global_position - hh; var r1 := FALL_RIG - FALL_HEAD
+		var da := atan2(r1.x, r1.z) - atan2(r0.x, r0.z)
+		var xf := nrig.global_transform
+		nrig.global_transform = Transform3D(Basis(Vector3.UP, da) * xf.basis, hh + (xf.origin - hh).rotated(Vector3.UP, da))
+	if "--c0dbg" in OS.get_cmdline_user_args(): print("C0LIE head=%s rig=%s shift=%s" % [_nhead(), nrig.global_position, sh])
+	if "--c0white" in OS.get_cmdline_user_args():
+		var wm := StandardMaterial3D.new(); wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; wm.albedo_color = Color(1, 0.2, 0.2); wm.no_depth_test = true
+		for gi in (nat as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).material_overlay = wm
+	# 2026-12-10（件 4）: she was not drawn at all. The rig is turned onto its face (90° about x), and the skinned meshes'
+	# bounds stayed where the rest pose put them (5.9 m up, over the hall): the camera's culling threw her away. Bounds
+	# wide enough to hold her wherever the bones take her
+	for gi in (nat as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).extra_cull_margin = 8.0
 	if "--c0dbg" in OS.get_cmdline_user_args():
 		if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
 		for nm in ["pelvis", "spine_03", "head", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "hand_l", "hand_r"]:
@@ -495,7 +545,11 @@ func _call_tick():
 		var at := ln.find("：")
 		_close_silence0()
 		_say(ln.substr(0, at) if at > 0 else "警察官", ln.substr(at + 1) if at > 0 else ln)
+	# 2026-12-10（UI の検証「呼びかけが名前だけで字が出ない」）: ＞silence clears cur, which stopped his line before its first letter
+	# was typed. The silence under it starts without taking his line away
+	var keep := cur; var keep_lb = cur_lb
 	_do0("silence")
+	if not keep.is_empty(): cur = keep; cur_lb = keep_lb
 
 func _close_silence0():
 	if silence0.has("lb"):
@@ -636,3 +690,45 @@ func _demo0(dt: float):
 			if note_lb.text != "": _open(); dstep = 4
 			elif dwait <= 0.0:
 				print("DEMO FAIL ch0: cannot open the front door t=%.1f at=%s" % [clock, player.global_position]); DEMO_FAILS += 1; dstep = 4; _open()
+
+# 2026-12-10（レビューで採った件 4「序章の最初の画で夏希が見えない」）: the reason was not only the colour. head_to_floor
+# put her on y 0, but the hall's floor where she fell is 25 cm higher (a ray down from above lands at 0.25 under every
+# bone): she lay under the boards, and the first picture showed bare floor. She is lifted onto the floor found there
+# (the blanket is laid after this, on her).
+func _clear_of_stair():
+	if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
+	var space := (player as Node3D).get_world_3d().direct_space_state
+	var ys: Array = []
+	for nm in ["head", "spine_03", "pelvis", "calf_l", "calf_r"]:
+		var bi := nsk.find_bone(nm)
+		if bi < 0: continue
+		var p: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(bi).origin
+		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, 1.3, p.z), Vector3(p.x, -0.5, p.z))
+		q.exclude = [(player as CollisionObject3D).get_rid()]
+		var hit: Dictionary = space.intersect_ray(q)
+		if not hit.is_empty(): ys.append((hit.position as Vector3).y)
+	if "--c0map" in OS.get_cmdline_user_args():
+		var hp: Vector3 = _nhead()
+		for iz in range(-8, 13):
+			var row := ""
+			for ix in range(-12, 13):
+				var x := hp.x + ix * 0.1; var z := hp.z + iz * 0.1
+				var q2 := PhysicsRayQueryParameters3D.create(Vector3(x, 1.3, z), Vector3(x, -0.5, z)); q2.exclude = [(player as CollisionObject3D).get_rid()]
+				var h2: Dictionary = space.intersect_ray(q2)
+				var y: float = (h2.position as Vector3).y if h2 else -9.0
+				row += ("." if y < 0.06 else ("#" if y > 1.0 else str(clampi(int(y * 10.0), 0, 9))))
+			print("C0MAP z=%+.1f %s" % [iz * 0.1, row])
+		for nm in ["head", "spine_03", "pelvis", "calf_l", "foot_r", "hand_l"]:
+			var bp: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone(nm)).origin
+			print("C0MAPB %s dx=%.1f dz=%.1f" % [nm, bp.x - hp.x, bp.z - hp.z])
+	if "--c0dbg" in OS.get_cmdline_user_args():
+		for gi in (nat as Node).find_children("*", "GeometryInstance3D", true, false):
+			var g3 := gi as GeometryInstance3D
+			if g3 is MeshInstance3D: print("C0SKEL %s skel=%s node=%s nsk=%s same=%s skin=%s" % [g3.name, str((g3 as MeshInstance3D).skeleton), str((g3 as MeshInstance3D).get_node_or_null((g3 as MeshInstance3D).skeleton)), str(nsk.get_path()), str((g3 as MeshInstance3D).get_node_or_null((g3 as MeshInstance3D).skeleton) == nsk), str((g3 as MeshInstance3D).skin != null)])
+			print("C0GEO %s vis=%s tree=%s aabb=%s layers=%d tr=%.2f" % [g3.name, g3.visible, g3.is_visible_in_tree(), str(g3.global_transform * g3.get_aabb()), g3.layers, g3.transparency])
+	if ys.is_empty(): return
+	ys.sort()
+	var fl: float = ys[ys.size() / 2]
+	if fl > 0.04 and fl < 0.5:
+		nrig.global_position.y += fl
+		print("C0 onto the floor: +%.2f" % fl)
