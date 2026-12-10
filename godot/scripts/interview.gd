@@ -156,7 +156,7 @@ func _environment():
 	env.ambient_light_energy = AMBIENT
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.0
-	env.ssao_enabled = true; env.ssao_radius = 0.35; env.ssao_intensity = 1.6   # the room has no baked light: the corners still sink
+	env.ssao_enabled = not "--nossao" in OS.get_cmdline_user_args(); env.ssao_radius = 0.35; env.ssao_intensity = 1.6   # the room has no baked light: the corners still sink
 	we.environment = env
 	add_child(we)
 
@@ -269,9 +269,32 @@ func _people():
 	# (件 7 の「手は天板の上」: tried with a reach from the shoulder; her arms are too short for this low table and came out
 	# straight and stiff, a standing woman's. Left in the lap as before; --handtable to see the try)
 	if ppl.has("mio") and "--handtable" in OS.get_cmdline_user_args(): _table_hands(ppl.mio)
-	if not "--noknuckles" in OS.get_cmdline_user_args():
+	# 2026-12-10（ユーザー、試作320 18「影、不自然なのでもとに戻す」）: the knuckles' shading (件 18) is off; --knuckles to see it
+	if "--knuckles" in OS.get_cmdline_user_args():
 		for k in ppl: _knuckles(ppl[k])
 	for k in ppl: _pose(ppl[k], 0.0)
+	# 2026-12-10（ユーザー、試作320 07「ここの影が変」）: the new front angle (件 7) looks into her right armpit, a deep fold of
+	# the scanned sweater where no light reaches: it came out pure black, a slit cut in the cloth (and a black notch by the
+	# arm's outer edge). The sweater takes a little light through from its back side (backlight), so the fold's far side
+	# is lit like cloth; the lit side is unchanged. --mioback=v (0 for the old look)
+	var mback := 0.5
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--mioback="): mback = float(a.substr(10))
+	if ppl.has("mio") and mback > 0.0:
+		var mb := (ppl.mio.root as Node).find_child("mio_body", true, false) as MeshInstance3D
+		if mb:
+			for si in mb.mesh.get_surface_count():
+				var bm := mb.get_active_material(si) as BaseMaterial3D
+				if bm and bm.albedo_texture and String(bm.albedo_texture.resource_path).contains("basecolor"):
+					var d := bm.duplicate() as BaseMaterial3D
+					d.backlight_enabled = true; d.backlight = Color(mback, mback, mback)
+					mb.set_surface_override_material(si, d)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--meshdbg") and ppl.has("mio"):
+			var hide := a.substr(10) if a.length() > 10 else ""
+			for mi in (ppl.mio.root as Node).find_children("*", "MeshInstance3D", true, false):
+				print("MESHDBG %s" % mi.name)
+				if hide != "" and String(mi.name).containsn(hide): (mi as MeshInstance3D).visible = false
 
 # 2026-12-10（件 7）: in her answer's cut her hands lie on the table top (her two forms have them in her lap). Each arm is
 # reached there from the shoulder; when she lies they leave the table for her lap and close there (the fist, as before).
@@ -973,7 +996,10 @@ func _set_cam(f: Dictionary):
 # a shot of SHOTS as frames at 12 a second: from its start to its end over its seconds, slow at both ends
 func _shot_frames(name: String, sec := 0.0) -> Array:
 	var s: Array = SHOTS[name]
-	if name == "澪_口元" and not "--oldfront" in OS.get_cmdline_user_args(): s = MIO_FRONT[clampi(which, 1, 3)]
+	if name == "澪_口元" and not "--oldfront" in OS.get_cmdline_user_args():
+		s = (MIO_FRONT[clampi(which, 1, 3)] as Array).duplicate(true)
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--frontx="): var dx := float(a.substr(9)); s[0][0] += dx; s[5][0] += dx
 	var dur: float = sec if sec > 0.0 else float(s[6])
 	var n := maxi(int(dur * FPS), 1)
 	var out: Array = []
