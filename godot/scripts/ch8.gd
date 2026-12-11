@@ -61,6 +61,7 @@ var nat_line_i := 0
 var nat_was_speaking := false
 var light_want := 0.0
 var amb0 := -1.0
+var out_k := 0.0
 var car_dome: OmniLight3D
 var car_body: MeshInstance3D   # #30: the car's one mesh; her door is cut from it while it is open
 var car_door: Node3D            # the door's hinge (a child of the body)
@@ -1197,6 +1198,7 @@ func _grab_arm():
 func _cel_done():
 	cel8 = "done"
 	player.auto_path = []; demo_goal = []; demo_route = []
+	demo_wait = 2.5   # (the unattended run stands a moment facing her, as a player comes out of the cut: #24)
 	if grab8: grab8.visible = false
 	var cl := CanvasLayer.new(); cl.layer = 11; add_child(cl)
 	var bk := ColorRect.new(); bk.color = Color(0, 0, 0, 1); bk.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1645,6 +1647,10 @@ func _light_tick(dt: float):
 	if main.env and not "--oldground" in OS.get_cmdline_user_args():
 		if amb0 < 0.0: amb0 = main.env.ambient_light_energy
 		main.env.ambient_light_energy = move_toward(main.env.ambient_light_energy, amb0 * (1.6 if out else 1.0), dt * amb0)
+		# the print too: the night sheet's dark parts are lifted further outside (main.NIGHT_PRINT t02: dodge .45, its gain up to 1.8)
+		if main.riso:
+			out_k = move_toward(out_k, 1.0 if out else 0.0, dt * 0.8)
+			main.riso.set_shader_parameter("dodge", lerpf(0.45, 0.8, out_k)); main.riso.set_shader_parameter("dodge_max", lerpf(1.8, 3.0, out_k))
 	if car_dome: car_dome.light_energy = move_toward(car_dome.light_energy, 3.0 if stage == "car" else 0.0, dt * 4.0)
 	if door_gap: door_gap.light_energy = move_toward(door_gap.light_energy, (2.2 * _gap_k()) if stage in ["out", "to_knock", "door"] else 0.0, dt * 2.0)
 	bolt8.light_energy = bolt_e
