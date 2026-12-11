@@ -865,11 +865,13 @@ func _do(what: String):
 		"upstairs_off":
 			# 20 s after she came to (whether or not he is looking at it)
 			script_q.clear(); mode = END
-			_after(maxf(0.5, 20.0 - (t_now - ravine_t0)), func():
+			# 2026-12-11（試作321 #29・#30「倒れてからフェードアウトまで、ちょっと時間が長い」「待ちぼうけの時間が続く」）: 20 s → 9 s,
+			# and the crickets' going out below in half the time
+			_after(maxf(0.5, 9.0 - (t_now - ravine_t0)), func():
 				if is_instance_valid(rv_win): rv_win.visible = false
 				if is_instance_valid(rv_win_l): rv_win_l.light_energy = 0.0
 				print("STORY ch7 upstairs_off t=%.1f" % t_now)
-				_after(5.0, _insects_fade))
+				_after(2.0, _insects_fade))
 		"insects_fade":
 			pass
 		"end":
@@ -929,16 +931,16 @@ func _ravine_tick(_dt: float):
 
 func _insects_fade():
 	# one by one: the crickets go down in steps, and stop; the breath has stopped before them
-	_loop_db("c7_breath", -60.0, 6.0)
-	for i in 4: _after(1.5 + i * 2.2, func(): _loop_db("c7_crickets", -10.0 - 9.0 * (i + 1), 1.2))
-	_after(10.5, func(): _loop_db("c7_crickets", -80.0, 0.6); _loop_db("c7_stream", -60.0, 3.0))
-	_after(12.0, func(): _fade(1.0, 2.5))
-	_after(15.5, func(): _start_end())
+	_loop_db("c7_breath", -60.0, 3.5)
+	for i in 4: _after(0.8 + i * 1.1, func(): _loop_db("c7_crickets", -10.0 - 9.0 * (i + 1), 0.7))
+	_after(5.2, func(): _loop_db("c7_crickets", -80.0, 0.5); _loop_db("c7_stream", -60.0, 2.0))
+	_after(5.8, func(): _fade(1.0, 2.0))
+	_after(8.0, func(): _start_end())
 
 func _start_end():
 	# black. The crickets go on, and stop
-	_after(5.0, func(): _loop_db("c7_crickets", -70.0, 0.05))
-	_after(8.0, func():
+	_after(3.0, func(): _loop_db("c7_crickets", -70.0, 0.05))
+	_after(5.0, func():
 		if demo7: print("DEMO ch7 t=%.1f fails=%d" % [t_now, DEMO_FAILS])
 		if demo7 and "--ch7only" in OS.get_cmdline_user_args(): print("DEMO DONE ch7"); get_tree().quit(); return
 		DEMO_HOUSE = demo7

@@ -1202,7 +1202,12 @@ func _cel_done():
 	bk.set_anchors_preset(Control.PRESET_FULL_RECT); cl.add_child(bk)
 	var tw := create_tween(); tw.tween_interval(0.25); tw.tween_property(bk, "color:a", 0.0, 0.9); tw.tween_callback(cl.queue_free)
 	_put("mio", MIO_WAIT2, _face(MIO_WAIT2, TAKE_AT))
-	_stand_at([4.75, 3.7], rad_to_deg(atan2(-(TRIPOD[0] - 4.75), -(TRIPOD[1] - 3.7))), -10.0, 0.0)
+	# 2026-12-11（ユーザー、試作321 #24「桐生が止めて1階でのシーン、最初から澪の方を向いている構図で」）: he was turned to the
+	# tripod and found her by turning. He comes out of the cut facing her (--ch8tripodfirst: as it was)
+	if "--ch8tripodfirst" in OS.get_cmdline_user_args():
+		_stand_at([4.75, 3.7], rad_to_deg(atan2(-(TRIPOD[0] - 4.75), -(TRIPOD[1] - 3.7))), -10.0, 0.0)
+	else:
+		_stand_at([4.75, 3.7], rad_to_deg(atan2(-(MIO_WAIT2[0] - 4.75), -(MIO_WAIT2[1] - 3.7))), -12.0, 0.0)
 	_set_mission("")
 
 func _knock():
@@ -1631,7 +1636,7 @@ func _zoom_tick(dt: float):
 
 func _light_tick(dt: float):
 	var out := _outside() and fin_on
-	if stage in ["to_car", "car", "to_knock", "door", "road", "corner", "edge", "out", "leaving"] and out: light_want = 1.0
+	if stage in ["to_car", "car", "to_knock", "door", "road", "corner", "edge", "out", "leaving"] and out: light_want = 1.0 if "--oldground" in OS.get_cmdline_user_args() else 1.3   # (#25) the gain a step up outside
 	elif stage == "top": light_want = 0.0
 	elif stage in ["taking", "hall", "rec_wait", "flash", "rec", "to_door", "opening"]: light_want = 0.4
 	cam_light.light_energy = move_toward(cam_light.light_energy, 0.55 * light_want, dt * 2.0)

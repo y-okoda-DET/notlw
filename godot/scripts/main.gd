@@ -2469,7 +2469,9 @@ func _night_ground():
 					var d := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 					# 2026-12-05（決定事項、レビュー8「夜の外の土を、夏の土に」）: not a darker grey but wet summer earth: dark, and warm
 					# (the warm plate takes it where a lamp reaches: fine orange dots in the blue), dull. White is left to the puddles
-					d.albedo_color = d.albedo_color * Color(0.56, 0.4, 0.27); d.roughness = 0.9; d.metallic_specular = 0.12
+					# 2026-12-11（ユーザー、試作321 #25「2時の外、ちょっと真っ暗すぎる」）: at 2時 (Kiryu's finder, its gain up) a step lighter
+					var gk := Color(0.78, 0.6, 0.42) if TIME == "t02" and not ARGS.has("oldground") else Color(0.56, 0.4, 0.27)
+					d.albedo_color = d.albedo_color * gk; d.roughness = 0.9; d.metallic_specular = 0.12
 					done[m] = d
 					if not ARGS.has("flatground"): done[m] = _ground_mat(d, nm)
 				m3.set_surface_override_material(i, done[m]); n += 1

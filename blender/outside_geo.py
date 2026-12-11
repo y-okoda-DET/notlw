@@ -167,6 +167,11 @@ def final(x, y, state='ok'):
         m = d < reach
         if m.any():
             z[m] = _cut(z[m], d[m], side[m], i[m], road, walls)
+    # (#26) where the drive comes down onto the road the ditch is filled (the drive's own culvert): its end ran out into the
+    # ditch's line, a 40 cm hole beside the drive's corner that she stepped into and could not leave
+    dd, _s3, _i3 = DRIVE.query(x, y); dr, _s4, ir = ROAD.query(x, y)
+    fill = (dd < DRIVE.hw + 1.6) & (dr > ROAD.hw) & (dr < ROAD.hw + 2.5)
+    z[fill] = np.maximum(z[fill], ROAD.z[ir[fill]] - .06)
     d, side, i = ROAD.query(x, y)                         # the road's own bed stays under the asphalt
     on = d <= ROAD.hw; z[on] = ROAD.z[i[on]] - .03
     sl = on & slip_region(x, y); z[sl] = ROAD.z[i[sl]] - .1      # under the settled outer slab (it sinks 5.5 cm before it goes)
@@ -199,6 +204,14 @@ def walkable(x, y):
     x = np.asarray(x, float); y = np.asarray(y, float)
     dh = np.maximum(np.maximum(HX0 - 7 - x, x - HX1 - 6), 0) ** 2 + np.maximum(np.maximum(HYN - 6 - y, y - HYS - 9), 0) ** 2
     ok = dh < 1e-9
-    d, side, i = DRIVE.query(x, y); ok |= (d < DRIVE.hw + 1.2).reshape(x.shape)
-    d, side, i = ROAD.query(x, y); ok |= ((d < ROAD.hw + .1) & (i >= WALK_START) & (i <= WALK_END)).reshape(x.shape)
+    d, side, i = DRIVE.query(x, y)
+    # 2026-12-11（試作321 #26「動けなくなってしまった。何かにハマった感じ」、2時の下り道の終わり）: the drive's 1.2 m of margin
+    # reached past its foot into the road's ditch (40 cm under the road, walled round by the unwalkable cells): she stepped
+    # down into it and could not climb out. The margin stops at the road's shoulder band; the drive's own bed still crosses it
+    dr, _s2, _i2 = ROAD.query(x, y)
+    band = (dr > ROAD.hw + .1) & (dr < ROAD.hw + 2.5)
+    ok |= (((d < DRIVE.hw + 1.2) & ~band) | (d < DRIVE.hw)).reshape(x.shape)
+    # (#26) the unseen walls stand on the edges of 1 m cells whose middles are walkable: a middle up to hw + .1 let a cell
+    # reach 60 cm past the asphalt into the ditch (40 cm under it), a strip she could step down into and not climb out of
+    d, side, i = ROAD.query(x, y); ok |= ((d < ROAD.hw - .4) & (i >= WALK_START) & (i <= WALK_END)).reshape(x.shape)
     return ok
