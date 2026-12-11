@@ -616,7 +616,8 @@ func _people():
 # Her own body sits there now (第7章's mio.glb, its sitting clip), seated as Natsuki is; the head and the hair are not drawn
 # (the eye is in it) (--nomiobody: as it was)
 func _seat_mio():
-	if "--nomiobody" in OS.get_cmdline_user_args() or not ResourceLoader.exists("res://assets/dusk/mio.glb"): return
+	# (2026-12-11: off. 321 already draws her in the seat, looking down; the user's place (dusk x32 z-34) is after the car)
+	if not "--miobody" in OS.get_cmdline_user_args() or not ResourceLoader.exists("res://assets/dusk/mio.glb"): return
 	if not main.S.has("mio_node"): main._load_scene("res://assets/dusk/mio.glb", "mio")
 	var inst: Node3D = main.S.mio_node
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
@@ -628,7 +629,16 @@ func _seat_mio():
 			if mat != null:
 				var d := mat.duplicate() as BaseMaterial3D; d.cull_mode = BaseMaterial3D.CULL_DISABLED; m3.set_surface_override_material(i, d)
 	_seat("mio", SEAT_MIO + NAT_LIFT + Vector3(0, 0, float(_carg("mioback", "0.0"))), "res://assets/dusk/mio_talk.res", "sit_idle")
-	print("CAR mio body at %s (%d meshes)" % [str(inst.global_position), inst.find_children("*", "MeshInstance3D", true, false).size()])
+	if sitters.has("mio") and not "--miofwd0" in OS.get_cmdline_user_args(): (sitters.mio[1] as Node3D).rotation.y += PI   # (第7章's glb faces the other way)
+	get_tree().create_timer(3.0).timeout.connect(func():
+		var sk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+		var hb := sk.find_bone("hips"); if hb < 0: hb = 0
+		var cam := get_viewport().get_camera_3d()
+		print("CARMIO rig=%s hips=%s cam=%s bones=%d" % [str(sk.get_parent().global_position), str(sk.global_transform * sk.get_bone_global_pose(hb).origin), str(cam.global_position if cam else Vector3.ZERO), sk.get_bone_count()])
+		for ap in inst.find_children("*", "AnimationPlayer", true, false):
+			var an: Animation = (ap as AnimationPlayer).get_animation("car/sit") if (ap as AnimationPlayer).has_animation("car/sit") else null
+			print("CARMIO anim playing=%s tracks=%d first=%s" % [str((ap as AnimationPlayer).is_playing()), an.get_track_count() if an else -1, str(an.track_get_path(0)) if an else ""])
+		for mi in inst.find_children("*", "MeshInstance3D", true, false): print("CARMIO mesh ", mi.name, " vis=", (mi as MeshInstance3D).is_visible_in_tree(), " aabb=", (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()))
 
 func _seat(k: String, at: Vector3, lib_path: String, clip: String):
 	if not main.S.has(k + "_node"): return
