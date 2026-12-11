@@ -97,6 +97,7 @@ var demo_aims := [[44.0, 52.0, "natsuki"], [53.0, 60.0, "mirror"], [61.0, 70.0, 
 var blink_t := 0.0
 var loops := {}
 var car_radio_on := false
+var radio_p: AudioStreamPlayer
 var bump := 0.0
 var bump_v := 0.0
 var sway := Vector3.ZERO
@@ -589,6 +590,7 @@ func _people():
 	# the seat's back. 2026-12-01（ユーザー「座る位置を8cm後ろにするんじゃなくてシートを8cm前に出す」）: she stays where she
 	# sat; her seat comes 8 cm on toward the wheel (NAT_SEAT_FWD) to her back
 	_seat("natsuki", SEAT_NAT + NAT_LIFT + Vector3(0, 0, -_natfwd() + float(_carg("natback", "0.0"))), "res://assets/dusk/natsuki_c7.res", "sit_idle")
+	_seat_mio()
 	main.phones(false)   # 試作277（ユーザー「夏希の手持ちのスマホなくす」）：夏希のスマホは吹き出し口の一台だけ。手の中の物は消す
 	_seat("makoto", SEAT_MK, "res://assets/dusk/makoto_talk.res", "sit_a")
 	for k in ["natsuki", "makoto"]:   # layer 5: the face fill (_inside) lights them and nothing else
@@ -609,6 +611,32 @@ func _people():
 		var sk: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
 		nat_ik = ReachIK.new(); nat_ik.name = "reach"; sk.add_child(nat_ik)
 		nat_ik.setup()
+
+# 2026-12-11（ユーザー、試作321 #2「ここ自分の足が見えないの変だね」）: looking down from her seat there was the bare floor.
+# Her own body sits there now (第7章's mio.glb, its sitting clip), seated as Natsuki is; the head and the hair are not drawn
+# (the eye is in it) (--nomiobody: as it was)
+func _seat_mio():
+	# (the first try turned her rig round by PI and so sat her facing the seat's back, out of sight: the sitting clip on this
+	# glb already faces the car's front, as Natsuki's does. --mioflip: that wrong turn, for the before picture)
+	if "--nomiobody" in OS.get_cmdline_user_args() or not ResourceLoader.exists("res://assets/dusk/mio.glb"): return
+	if not main.S.has("mio_node"): main._load_scene("res://assets/dusk/mio.glb", "mio")
+	var inst: Node3D = main.S.mio_node
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D; var nm := String(m3.name)
+		if nm.contains("head") or nm.contains("hair"): m3.visible = false; continue
+		m3.extra_cull_margin = 1.0; m3.layers |= 16   # (the face fill lights her as it does the others)
+		for i in range(m3.mesh.get_surface_count()):
+			var mat := m3.get_active_material(i) as BaseMaterial3D
+			if mat != null:
+				var d := mat.duplicate() as BaseMaterial3D; d.cull_mode = BaseMaterial3D.CULL_DISABLED; m3.set_surface_override_material(i, d)
+	# her back to her seat's back, as Natsuki's is (her seat did not come forward: Natsuki sits 8 cm further back on hers), and the
+	# eye a little on (it was 13 cm behind her head's bone, in the headrest: looking down, her own chest hid her lap)
+	_seat("mio", SEAT_MIO + NAT_LIFT + Vector3(0, 0, float(_carg("mioback", "0.08"))), "res://assets/dusk/mio_talk.res", "sit_idle")
+	if sitters.has("mio") and "--mioflip" in OS.get_cmdline_user_args(): (sitters.mio[1] as Node3D).rotation.y += PI
+	if not "--miochair" in OS.get_cmdline_user_args():   # (carlegs.gd: the feet out into the footwell; --miochair: the chair's)
+		var msk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+		var lg: SkeletonModifier3D = load("res://scripts/carlegs.gd").new(); lg.name = "carlegs"; msk.add_child(lg)
+		lg.set("reach", float(_carg("mioreach", "0.12")))
 
 func _seat(k: String, at: Vector3, lib_path: String, clip: String):
 	if not main.S.has(k + "_node"): return
@@ -656,6 +684,7 @@ func _earphone():
 var probed := false
 var probe_n := 0
 var mk_shut := false
+var miocam: Camera3D
 func _place_people():
 	# 試作282: her eyes shut, whenever the faces are made (they may come after this scene's _ready)
 	if not mk_shut and main.faces.has("makoto") and not "--mkopen" in OS.get_cmdline_user_args():
@@ -665,6 +694,12 @@ func _place_people():
 	for k in sitters:
 		var r: Node3D = sitters[k][0]; var h: Node3D = sitters[k][1]
 		r.global_transform = h.global_transform
+	if sitters.has("mio") and "--miocam" in OS.get_cmdline_user_args():   # check stills: her legs seen from the glovebox
+		if miocam == null: miocam = Camera3D.new(); miocam.near = 0.02; miocam.fov = 70.0; add_child(miocam)
+		var r: Node3D = sitters.mio[0]; var fz := r.global_basis.z.normalized()
+		var off := float(_carg("miocamx", "0.0"))
+		miocam.global_position = r.global_position + fz * 0.62 + Vector3.UP * 0.62 + r.global_basis.x.normalized() * off
+		miocam.look_at(r.global_position + fz * 0.25 + Vector3.UP * 0.2, Vector3.UP); miocam.make_current()
 	if not probed and Engine.get_process_frames() > 150 and "--carprobe" in OS.get_cmdline_user_args():
 		probed = true
 		for k in sitters:
@@ -732,7 +767,7 @@ func _follow():
 	var fw := -cb.z; fw.y = 0.0
 	var lvl := Basis.looking_at(fw.normalized(), Vector3.UP) if fw.length() > 0.01 else cb
 	var hb := lvl.slerp(cb, 0.33)
-	var at := car.global_transform * (SEAT_MIO + Vector3(0.30 * k, 0.03 * k, -0.04 * k))
+	var at := car.global_transform * (SEAT_MIO + Vector3(0.30 * k, 0.03 * k, -0.04 * k - (_eyefwd() if sitters.has("mio") else 0.0)))
 	player.global_transform = Transform3D(hb, at)
 	player.velocity = Vector3.ZERO
 	# she turns in her seat, not round: to her window and back over her shoulder, a little toward Natsuki
@@ -933,12 +968,17 @@ func _title_tick(dt: float):
 				title_freeze.texture = ImageTexture.create_from_image(img); title_freeze.visible = true
 				if not "--nosound" in OS.get_cmdline_user_args():
 					title_music = Sound.one(self, "credits_joke", -2.0)
+					# 2026-12-11（ユーザー、試作321 #3「車のシーン、途中で音楽の冗談が止まった。ずっと流れててOK」）: it plays on to the
+					# end of the car (it was cut with the name), from the top again if it runs out
+					if title_music is AudioStreamPlayer:
+						var tm := title_music as AudioStreamPlayer
+						tm.finished.disconnect(tm.queue_free); tm.finished.connect(tm.play)
+					if is_instance_valid(radio_p): create_tween().tween_property(radio_p, "volume_db", -60.0, 0.4)   # one music at a time
 			title_rect.modulate.a = 1.0
 		if t0 < hold and title_t >= hold and title_mode == "stop":   # the name goes; the teal stays to the card
 			create_tween().tween_property(title_rect, "modulate:a", 0.0, 0.5)
 		elif t0 < hold and title_t >= hold:
 			title_rect.modulate.a = 0.0; title_cover.visible = false; title_freeze.visible = false
-			if is_instance_valid(title_music): title_music.queue_free()
 			for k in title_vol: (loops[k] as AudioStreamPlayer).volume_db = title_vol[k]
 		return
 	var a := clampf(title_t / 1.6, 0.0, 1.0) * clampf((8.2 - title_t) / 1.8, 0.0, 1.0)
@@ -946,7 +986,7 @@ func _title_tick(dt: float):
 
 func _to_dusk():
 	main._save_settings(); main.SCENE = "house"; main.NEXT_PLAY = "ch1"; main.FROM_CAR = true   # a --play= on the command line must not bring the car back
-	get_tree().reload_current_scene()
+	main._keep_used(); get_tree().reload_current_scene()
 
 # ---------------------------------------------------------------- what is said (on its second, like door.gd)
 func _lines(dt: float):
@@ -1060,7 +1100,10 @@ func _radio():
 	if "--nosound" in OS.get_cmdline_user_args(): return
 	var s := Sound.stream("car_radio")
 	if s == null: return
-	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -30.0; add_child(p); p.play(RADIO_FROM)
+	# 2026-12-11（ユーザー、試作321 #3「車のシーン、途中で音楽の冗談が止まった。ずっと流れててOK」）: the record ran out (133 s
+	# from where it starts) before the car was done; it goes round again from the same place
+	if s is AudioStreamOggVorbis: s = (s as AudioStreamOggVorbis).duplicate(); (s as AudioStreamOggVorbis).loop = true; (s as AudioStreamOggVorbis).loop_offset = RADIO_FROM
+	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -30.0; add_child(p); p.play(RADIO_FROM); radio_p = p
 	create_tween().tween_property(p, "volume_db", -12.0, 0.6)
 	print("SOUND one car_radio from %.1f" % RADIO_FROM)
 
@@ -1421,6 +1464,7 @@ class ReachIK extends SkeletonModifier3D:
 
 func _natfwd() -> float: return float(_carg("natfwd", str(NAT_FWD)))
 const NAT_SEAT_FWD := 0.08   # 試作304 #5: her seat only (not she), on toward the wheel to her back (--natseat=0: as 試作303)
+func _eyefwd() -> float: return float(_carg("eyefwd", "0.06"))   # (with her body in the seat: _seat_mio)
 func _natseat() -> float: return float(_carg("natseat", str(NAT_SEAT_FWD)))
 func _carg(k: String, d: String) -> String:   # check stills: --k=value
 	for a in OS.get_cmdline_user_args():

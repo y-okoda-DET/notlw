@@ -69,7 +69,12 @@ func _house_pack():
 			ProjectSettings.load_resource_pack(f, false)
 			return
 
+var _lt0 := 0
+static var LT_DONE := false
+func _lt(tag: String):
+	if "--loadtime" in OS.get_cmdline_user_args(): print("LT %s %d" % [tag, Time.get_ticks_msec() - _lt0])
 func _ready():
+	_lt0 = Time.get_ticks_msec()
 	# 2026-12-10（UI の検証「パッドで遊べない」）: the pad, turned into keys and the mouse (scripts/pad.gd); it stays across the reloads
 	if not get_tree().root.has_node("Pad"):
 		var pd: Node = preload("res://scripts/pad.gd").new(); pd.name = "Pad"; get_tree().root.add_child.call_deferred(pd)
@@ -131,6 +136,7 @@ func _ready():
 		if a.begins_with("--scene=") and SCENE == "": SCENE = a.substr(8)
 		if a == "--nostory": ARGS["nostory"] = true
 		if a == "--frameclock": ARGS["frameclock"] = true
+		if a.begins_with("--ltnext="): ARGS["ltnext"] = a.substr(9)
 		if a.begins_with("--lite="): ARGS["lite"] = a.substr(7)
 		if a == "--perf": ARGS["perf"] = true
 		if a == "--old3": ONE = false                          # 試作97: the three scenes as they were (to compare)
@@ -178,9 +184,12 @@ func _ready():
 		PRINT_EXP["house"] = float(ARGS.get("pexp", ST.exp))
 		if CARD_TIME > 0.0: CARD_TIME = 1.0
 	_environment()
+	_lt("envset")
 	_load_scene(BASE + "env.glb", "env")
+	_lt("envglb")
 	for n in ([] if ARGS.has("nochars") else CHARS):
 		if ResourceLoader.exists(BASE + "%s.glb" % n): _load_scene(BASE + "%s.glb" % n, n)
+	_lt("chars")
 	ch2_house = (CH2 or ARGS.has("ch2")) and SCENE == "house"; CH2 = false
 	if ch2_house: _t20_people()
 	if play == "ch1" and not ARGS.has("nochars"): _ch1_set()
@@ -204,8 +213,10 @@ func _ready():
 		# culls, and the dawn came through every wall (段階2, 4:30 の廊下が真っ白)
 		if SCENE == "house" and mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	if SCENE == "dusk" or play == "ch1": TALK = {"natsuki": [[2.0, 4.6], [9.0, 10.4], [14.5, 16.8]], "kiryu": [[11.2, 12.4]]}
+	_lt("pre_faces")
 	_faces()
 	_camcorder_lcd()
+	_lt("faces_lcd")
 	if ARGS.has("minicam"): _minicam_dbg()
 	if SCENE == "house":
 		_house_state(); _lights_house()
@@ -220,10 +231,13 @@ func _ready():
 		_window_glass(); _wear(); _house_cheaper()
 	elif SCENE == "dusk": _lights_dusk()
 	else: _lights()
+	_lt("house_state")
 	_gi()
+	_lt("gi")
 	_colliders()
 	_rain()
 	_player()
+	_lt("coll_player")
 	if SCENE == "house":   # 試作90: E opens and shuts the doors (ユーザー「扉、開くと嬉しい」)
 		var dn = preload("res://scripts/doors.gd").new(); dn.name = "Doors"; add_child(dn); dn.setup(self)
 	_print_layer()
@@ -258,11 +272,13 @@ func _ready():
 	FROM_STORY = false
 	if not checking0 and not has_node("Sound"):   # ステップ E: the stand-in sounds (rain, generator, knock, radio, tape; scripts/sound.gd)
 		var snd: Node = load("res://scripts/sound.gd").new(); snd.name = "Sound"; add_child(snd); snd.setup(self)
+	_lt("story")
 	_card()
 	_restore_settings()
 	_perf(checking0)
 	if record == "": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	t0 = Time.get_ticks_msec() / 1000.0
+	_lt("ready_end")
 	if title_on:   # the title screen over the house (scripts/title.gd): the house's own keys are off while it is up
 		set_process_input(false); set_process_unhandled_input(false)
 		var tn: Node = Title.new(); tn.main = self; tn.name = "Title"; add_child(tn)
@@ -337,6 +353,18 @@ func _ps_keep() -> Dictionary:
 		KEEP_NODE = Node.new(); KEEP_NODE.name = "PSKeep"; KEEP_NODE.set_meta("d", {})
 		get_tree().root.add_child.call_deferred(KEEP_NODE)
 	return KEEP_NODE.get_meta("d")
+# 2026-12-11（ユーザー、試作321 #21「章の切り替え、やたらと時間がかかるところがある」）: timed (--loadtime), a chapter's head
+# read the people and props again (mio.glb and its textures alone were most of it), though the next chapter has the same
+# people. Before a reload, every glb of the people and props this chapter put in the scene is held from then on (about
+# 150 MB if every one is), so a later chapter's load() finds them in memory. (--nokeepused: as before)
+func _keep_used():
+	if "--nokeepused" in OS.get_cmdline_user_args() or not is_inside_tree(): return
+	var keep := _ps_keep()
+	var used: Dictionary = keep.get_or_add("used", {})
+	for n in find_children("*", "", true, false):
+		var sp: String = n.scene_file_path
+		if sp == "" or used.has(sp) or keep.has(sp) or not (sp.begins_with("res://assets/dusk/") or sp.begins_with("res://props/")): continue
+		if ResourceLoader.has_cached(sp): used[sp] = load(sp)
 func _load_scene(path: String, key: String):
 	var keep := _ps_keep() if SCENE == "house" and not ARGS.has("bake") else {}
 	var ps: PackedScene = keep.get(path)
@@ -500,7 +528,7 @@ func _gi():
 		get_tree().quit()
 		return
 	if ResourceLoader.exists(_gi_path()):
-		voxel_gi.data = load(_gi_path())
+		_lt("gi_pre"); voxel_gi.data = load(_gi_path()); _lt("gi_load")
 		print("GI DATA ", voxel_gi.data != null)
 	# art-directed bounce: the haze in the house scatters the key everywhere, so the bounce is pushed above physical
 	if voxel_gi.data:
@@ -525,7 +553,7 @@ func _gi_path() -> String:
 func _lightmap():
 	var lp: String = BASE + TIME + "/lightmap.exr" if SCENE == "house" else BASE + "lightmap.exr"
 	if not FileAccess.file_exists(lp) and not ResourceLoader.exists(lp): return
-	var lm: Texture2D = load(lp)
+	_lt("lm_pre"); var lm: Texture2D = load(lp); _lt("lm_load")
 	var sh: Shader = load("res://shaders/lightmapped.gdshader")
 	# 試作93: the house comes in pieces (export_house.split_env: by floor and a 2.5 m grid), each piece env_static*;
 	# pieces that share a material share one ShaderMaterial
@@ -665,7 +693,8 @@ func _house_state():
 		# 試作231（ユーザー「このなつきのテープなくす」、序章・第6章の4時半）: the crew's floor mark with Natsuki's name is 第1章's
 		elif nm.begins_with("tapeX"): mi.visible = TIME != "t0430"
 		# 試作277（ユーザー「テープ、「なつき」の文字なくす」、23時）: the strip with her name is off at 23時 too; the X stays
-		elif nm.begins_with("tapeN"): mi.visible = TIME != "t0430" and TIME != "t23"
+		# 2026-12-11（ユーザー、試作321 #17「バミリの「なつき」という文字を取る」、3時半）: after the crew's evening it is not seen again
+		elif nm.begins_with("tapeN"): mi.visible = TIME in ["dusk", "t20"]
 		# 試作281（ユーザー「延長ケーブルはいつの間に床に？」、二度目）: the cord from the cellar to the hall's fresnel read as come from
 		# nowhere at 3時半; it is not laid (the fresnel still burns: its cord is not the night's story)
 		elif nm.begins_with("gencord"): mi.visible = false
@@ -1184,6 +1213,10 @@ func _process(dt):
 	_clock_tick(dt)
 	_moon_tick()
 	_people_tone_tick()
+	if Engine.get_process_frames() - f0 < 4: _lt("frame%d" % (Engine.get_process_frames() - f0))
+	if ARGS.has("ltnext") and LT_DONE and Time.get_ticks_msec() / 1000.0 - t0 > 6.0: print("LT quit"); get_tree().quit(); return
+	if ARGS.has("ltnext") and not LT_DONE and Time.get_ticks_msec() / 1000.0 - t0 > 14.0:   # (the check only: --ltnext=<chapter>, a switch 14 s in, timed with --loadtime)
+		LT_DONE = true; print("LT switch to ", ARGS.ltnext); to_chapter(String(ARGS.ltnext)); return
 	if COVER:   # _cover(): off once this scene has drawn twice (its card is up by then)
 		cover_frames += 1
 		if cover_frames > 2:
@@ -1321,6 +1354,7 @@ func _camcorder_lcd():
 	# its origin (the screen's middle), so the counter ran off the right edge. Its line's middle on the screen's middle
 	lab.offset = Vector2(-tw_px * 0.5, 0.0)
 	lab.global_transform = Transform3D(Basis(rt, up, n), ctr + n * 0.0015 + up * minf(0.016, scr_h * 0.3))
+	_lcd_picture(mi, ctr, rt, up, n, scr_w, scr_h)
 	var base: float = {"night": 2465.0, "dusk": 252.0}.get(SCENE, 0.0)
 	if SCENE == "house": base = {"dusk": 252.0, "t20": 1000.0, "t23": 2465.0, "t02": 3757.0, "t0330": 4438.0, "t0430": 4880.0}.get(TIME, 0.0)
 	var t := [base]
@@ -1329,6 +1363,29 @@ func _camcorder_lcd():
 		var s := int(t[0])
 		var dot: String = "●" if fmod(t[0], 1.0) < 0.6 else "  "
 		lab.text = "%s REC  %d:%02d:%02d" % [dot, s / 3600, (s / 60) % 60, s % 60])
+
+# 2026-12-11（ユーザー、試作321 #12「ここのカメラモニター、桐生が写ってないと変じゃないかな」）: the flip-out screen was black
+# under its ● REC. It shows what the camera sees: a small camera at its lens (the screen faces back to the one filming, the
+# lens the other way), drawn into a small picture only while she is within 3 m of it. Both ride the screen's mesh, so they go
+# where the camera is carried (--nolcdpic: black, as it was)
+func _lcd_picture(mi: MeshInstance3D, ctr: Vector3, rt: Vector3, up: Vector3, n: Vector3, scr_w: float, scr_h: float):
+	if ARGS.has("nolcdpic") or scr_w < 0.01 or scr_h < 0.01: return
+	var sv := SubViewport.new(); sv.size = Vector2i(200, int(200.0 * scr_h / scr_w)); sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	sv.msaa_3d = Viewport.MSAA_DISABLED; sv.positional_shadow_atlas_size = 0
+	add_child(sv)
+	var cam := Camera3D.new(); cam.fov = 42.0; cam.near = 0.05; cam.far = 40.0; sv.add_child(cam)
+	var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(scr_w * 0.94, scr_h * 0.94); q.mesh = qm
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = sv.get_texture()
+	m.albedo_color = Color(0.85, 0.88, 0.92); q.material_override = m; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mi.add_child(q); q.global_transform = Transform3D(Basis(rt, up, n), ctr + n * 0.0008)
+	var lens := Node3D.new(); mi.add_child(lens)
+	lens.global_transform = Transform3D(Basis(rt, up, n), ctr - n * 0.16 + up * 0.01)   # looking out of the front (-n), level with the screen
+	get_tree().process_frame.connect(func():
+		if not is_instance_valid(q) or not is_instance_valid(player): return
+		var near: bool = q.is_visible_in_tree() and q.global_position.distance_to(player.global_position + Vector3(0, 1.4, 0)) < 3.0
+		sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS if near else SubViewport.UPDATE_DISABLED
+		if near: cam.global_transform = lens.global_transform)
 
 func _wear():
 	# 段階2 室内の質感（試作57）: years of use, as Decals placed from the plan (blender/wear.py): grime along the skirting,
@@ -2216,6 +2273,7 @@ func to_chapter(p: String):
 # 試作125 (ユーザー「21時のカードの前、一瞬何かが写る」): between one chapter and the next the screen held the last frame
 # of the old one, or showed the new one before its card. The card's paper over everything until the next scene draws its own
 func _cover():
+	_keep_used()
 	var layer := CanvasLayer.new(); layer.layer = 100; get_tree().root.add_child(layer)
 	var c := ColorRect.new(); c.color = CARD_BG; c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(c)
@@ -2468,14 +2526,18 @@ func _night_ground():
 					var d := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 					# 2026-12-05（決定事項、レビュー8「夜の外の土を、夏の土に」）: not a darker grey but wet summer earth: dark, and warm
 					# (the warm plate takes it where a lamp reaches: fine orange dots in the blue), dull. White is left to the puddles
-					d.albedo_color = d.albedo_color * Color(0.56, 0.4, 0.27); d.roughness = 0.9; d.metallic_specular = 0.12
+					# 2026-12-11（ユーザー、試作321 #25「2時の外、ちょっと真っ暗すぎる」）: at 2時 (Kiryu's finder, its gain up) a step lighter
+					var gk := Color(0.78, 0.6, 0.42) if TIME == "t02" and not ARGS.has("oldground") else Color(0.56, 0.4, 0.27)
+					d.albedo_color = d.albedo_color * gk; d.roughness = 0.9; d.metallic_specular = 0.12
 					done[m] = d
 					if not ARGS.has("flatground"): done[m] = _ground_mat(d, nm)
 				m3.set_surface_override_material(i, done[m]); n += 1
 			elif m is ShaderMaterial and not done.has(m):
 				print("night ground: ", nm, " is a ShaderMaterial (", (m as ShaderMaterial).shader.resource_path, ")"); done[m] = m
 	print("night ground: %d surfaces darker" % n)
-	_puddles()
+	# 2026-12-11（ユーザー、試作321 #28「この白いやつなんだろう。直す」、去年の夏の二時）: the puddles printed as white flat cards
+	# on last summer's dry ground. That summer had no rain: no puddles (件 8 already kept its ground dry)
+	if not TIME.begins_with("y"): _puddles()
 
 # 2026-12-10（レビューで採った件 8「夜の外の地面」）: one even mud read as a flat sheet (and in the print as snow). The
 # surface is broken up: along the drive and the road two ruts where the wheels go (darker, and on the storm's night water

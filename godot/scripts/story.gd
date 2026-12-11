@@ -109,9 +109,12 @@ func _ready():
 				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
 					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
 					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", _arg_f("--boardwait=", 3.0)], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]])
-				if BOARD_WINS == 2:   # (レビュー3) two windows: not the kitchen's east one
+				if BOARD_WINS <= 2:   # (レビュー3) two windows: not the kitchen's east one
 					for j in range(demo.size()):
-						if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 10.0): demo = demo.slice(0, j - 2) + demo.slice(j + 2); break)
+						if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 10.0): demo = demo.slice(0, j - 2) + demo.slice(j + 2); break
+				if BOARD_WINS == 1:   # (#7) one window: not the dining room's either
+					for j in range(demo.size()):
+						if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 7.4): demo = demo.slice(0, j) + demo.slice(j + 2); break)
 		if "--hamnow" in OS.get_cmdline_user_args():   # stills only: straight to the hammer at the cellar window
 			get_tree().create_timer(_arg_f("--hamat=", 40.0)).timeout.connect(func():
 				_boards_start(); player.global_position = gp(CELLAR_WIN[0] + 0.95, CELLAR_WIN[1], -1.88); _hammer_start()
@@ -680,7 +683,11 @@ class RecGlow extends Control:
 		var ang := rad_to_deg(acos(clampf(fwd.dot(to), -1.0, 1.0)))
 		var dbg := "--recdotdbg" in OS.get_cmdline_user_args()
 		if dbg: print("RDBG ang=%.1f cam=%s" % [ang, str(cam.global_position)])
-		if ang > 38.0: return
+		# 2026-12-11（ユーザー、試作321 #5「見えるはずの位置からでもカメラの赤いランプが見えなくなるときがある」）: at 38° it went out
+		# within a step to one side (the camera on the stair's rail, seen from under it). Full to 46°, fading out by 62°
+		var lim0 := 38.0 if "--oldrecang" in OS.get_cmdline_user_args() else 46.0; var lim1 := 38.0 if "--oldrecang" in OS.get_cmdline_user_args() else 62.0
+		if ang > lim1: return
+		var fa := 1.0 if ang <= lim0 else 1.0 - (ang - lim0) / (lim1 - lim0)
 		# 2026-12-10（本体に入れるとき）: hidden behind walls. The ray starts 45 cm out from the camera (the rail and the stair's own
 		# walls hold it) and stops short of her (her own body is left out)
 		var dist := cam.global_position.distance_to(at)
@@ -695,8 +702,8 @@ class RecGlow extends Control:
 		if not get_viewport_rect().has_point(p): return
 		var k := get_viewport_rect().size.y / 1080.0
 		# ユーザー 2026-12-09「白い縁はなし、前のデザインで」：1回目の橙の点に戻す
-		draw_circle(p, 14.0 * k, Color(1.0, 0.424, 0.184, 0.18))
-		draw_circle(p, 6.0 * k, Color(1.0, 0.424, 0.184, 1.0))
+		draw_circle(p, 14.0 * k, Color(1.0, 0.424, 0.184, 0.18 * fa))
+		draw_circle(p, 6.0 * k, Color(1.0, 0.424, 0.184, fa))
 	func _process(_dt): queue_redraw()
 var rec_glow: RecGlow
 func _rec_glow():
@@ -784,6 +791,7 @@ class Look extends SkeletonModifier3D:
 					sk.set_bone_global_pose(pair[0], Transform3D(Basis(ax, pit * e * pair[1]) * p2.basis, p2.origin))
 
 var looks := {}
+var glance := {}   # k -> [looking at her, seconds left]
 var look_eye := Vector3.ZERO   # stills (--lookfrom): where she turns to when the camera is elsewhere
 func _lookers():
 	for k in ["kiryu", "natsuki", "makoto", "taiga"]:
@@ -834,6 +842,16 @@ func _update_looks():
 			lm.target = radio.global_position; lm.want = 0.9
 		# 試作304（#10「夏希がしゃべるときずっとスマホ見てるの不自然。台詞のタイミングで顔を上げる」）: on her own lines she
 		# lifts her eyes from the phone to the one she talks to (Mio's eye), and goes back to it after
+		# 2026-12-11（ユーザー、試作321 #13「桐生が生きているキャラに見えない」）: out of talk they stood as if she were not there.
+		# Someone standing within 3.5 m of her glances at her now and then (2.5 to 5 s, then away 3 to 8 s), a little (--noglance)
+		if lm.want < 0.5 and not "--nolook" in OS.get_cmdline_user_args() and not "--noglance" in OS.get_cmdline_user_args() and not main.walking(k):
+			var rg: Node3D = main._rig_of(k)
+			var gl: Array = glance.get(k, [false, randf_range(1.0, 4.0)])
+			gl[1] -= get_process_delta_time()
+			if gl[1] <= 0.0: gl[0] = not gl[0]; gl[1] = randf_range(2.5, 5.0) if gl[0] else randf_range(3.0, 8.0)
+			glance[k] = gl
+			if gl[0] and rg.is_visible_in_tree() and rg.global_position.distance_to(player.global_position) < 3.5:
+				lm.target = eye; lm.want = 0.6
 		if k == "natsuki":
 			var speaking: bool = mode == TALK and WHO_KEY.get(String(cur.get("who", "")), "") == "natsuki"
 			lm.lift = 0.42 if ch2 else 0.0   # (kept while w eases out, so the head comes down smoothly; 20時 only, where she reads her phone)
@@ -2375,10 +2393,11 @@ func _house_conv(key: String, n: int) -> Array:
 			if hs <= 2: return B("20時.桐生.暗い.一回目" if n == 0 else "20時.桐生.暗い.二回目から")
 			return B("20時.桐生.点いた")
 		"natsuki":
-			if hs == 5: return B("20時.夏希.板")
+			if hs == 5 and BOARD_WINS > 1: return B("20時.夏希.板")   # (#8: her phone's light on a window: only when they each took one)
 			return B("20時.夏希.暗い" if hs <= 2 else "20時.夏希.点いた")
 		"makoto":
-			if hs == 5: return B("20時.真琴.板")
+			if hs == 5 and BOARD_WINS > 1: return B("20時.真琴.板")
+			if hs == 5: return B("20時.真琴.二回目から")
 			return B("20時.真琴.一回目" if n == 0 else "20時.真琴.二回目から")
 		"taiga":
 			if hs == 5 and wins_done < BOARD_WINS: return B("20時.大河.板.一階")
@@ -2395,6 +2414,9 @@ func _house_conv(key: String, n: int) -> Array:
 # phone in the hand lights a window, not a wall
 func _helpers_to_windows():
 	if wins.is_empty(): return
+	# 2026-12-11（ユーザー、試作321 #8「旧版のセリフと立ち位置が残っている」）: with one window to board (#7) the others had
+	# still gone off each to a window of their own with a phone's light, from when every window was boarded. They stay
+	if BOARD_WINS == 1 and not "--helpers" in OS.get_cmdline_user_args(): return
 	var mid := Vector3.ZERO
 	for w in wins: mid += w.c
 	mid /= wins.size()
@@ -2518,7 +2540,8 @@ var wins := []                 # [{"boards": [MeshInstance3D], "c": Vector3}], o
 var wins_done := 0
 # 2026-12-05（決定事項、レビュー③「澪が手で打つ一階の窓は2つ」）: two windows, then 【板.残りはみんなが】; the cellar's four get the care
 var BOARD_WINS: int:
-	get: return 2 if (BOARDS_BY_HAND and not "--boards=key" in OS.get_cmdline_user_args()) else 3
+	# 2026-12-11（ユーザー、試作321 #7「そもそも塞ぐ窓はひとつでいいかもね」）: one by hand (with Taiga), then the cellar's
+	get: return (2 if "--boards2" in OS.get_cmdline_user_args() else 1) if (BOARDS_BY_HAND and not "--boards=key" in OS.get_cmdline_user_args()) else 3
 var cellar_boards := []
 var cellar_done := false
 const CELLAR_WIN := [10.0, 6.45, -1.4]     # plan: the cellar's window in the east wall (rooms2.boards)
@@ -3192,9 +3215,12 @@ func _demo_house():
 		["use", "w_cellar"], ["until_free"], ["wait", 4.0],
 		["quit"],
 	]
-	if BOARD_WINS == 2:   # (レビュー③) the third window (the kitchen's east one) is the others'
+	if BOARD_WINS <= 2:   # (レビュー③) the third window (the kitchen's east one) is the others'
 		for j in range(demo.size()):
 			if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 10.0): demo = demo.slice(0, j - 2) + demo.slice(j + 2); break
+	if BOARD_WINS == 1:   # (#7) one window: not the dining room's either
+		for j in range(demo.size()):
+			if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 7.4): demo = demo.slice(0, j) + demo.slice(j + 2); break
 	# --demogo=x,y;x,y;... : only walk these plan points and say where she got to (to try a way through the house)
 	for a2 in OS.get_cmdline_user_args():
 		if a2.begins_with("--demogo="):

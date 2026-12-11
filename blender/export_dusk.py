@@ -115,9 +115,12 @@ def pose_natsuki(n, t):
     tilt = E.noise1(t, 4.0, .5)
     # arms down, the tape roll hanging from the fingers of the right hand at the thigh; the left hand rests on her hip
     laugh = sum(E.snap(t, a, .35) * (1 - E.snap(t, b, .5)) for a, b in TALK)
-    C.arm_to(n, 'r', nl((-.23, -.07 + .01 * tilt, .79 + .01 * laugh)), Vector((-.35, .3, 0)))
-    C.arm_to(n, 'l', nl((.245, -.04, .80 + .01 * laugh)), Vector((.08, .3, 0))); C.palm_to(n, 'l', nl((.6, -.05, .80)), limit=35)   # a small roll only: turning the forearm further wrung the puffy sleeve into a step at the elbow   # hanging relaxed: the generated puffy sleeve dents and tears when the elbow is bent hard (hand on hip)
-    C.palm_to(n, 'r', nl((-.6, -.07, .79)))   # palm inward toward the thigh, the roll hangs below
+    # 2026-12-11（ユーザー、試作321 #4「夏希と大河、同じ腕のかたち（体勢）なのが気持ち悪い」）: her hands at .79/.80 bent both
+    # forearms forward at the waist, Taiga's box hold beside her. They hang now, 5-6 cm lower and in at the thighs (--old: .79/.80)
+    hz = (.79, .80) if os.environ.get('NATSUKI_OLD_ARMS') else (.735, .745)
+    C.arm_to(n, 'r', nl((-.215, -.05 + .01 * tilt, hz[0] + .01 * laugh)), Vector((-.35, .3, 0)))
+    C.arm_to(n, 'l', nl((.225, -.03, hz[1] + .01 * laugh)), Vector((.08, .3, 0))); C.palm_to(n, 'l', nl((.6, -.03, hz[1])), limit=35)   # a small roll only: turning the forearm further wrung the puffy sleeve into a step at the elbow   # hanging relaxed: the generated puffy sleeve dents and tears when the elbow is bent hard (hand on hip)
+    C.palm_to(n, 'r', nl((-.6, -.05, hz[0])))   # palm inward toward the thigh, the roll hangs below
     C.grip(n, 'r', .85); C.grip(n, 'l', .25)
     C.rot_world(n, 'head', (0, 0, 1), 8 + 6 * tilt)
     C.rot_world(n, 'neck_01', E.axis_local(n, (0, 1, 0)), 5 * laugh)

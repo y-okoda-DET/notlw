@@ -143,7 +143,7 @@ func _eye(h: float, dur := 0.0):
 # 2026-12-10（ユーザーが採った「カメラを取る所は、手元の寄りに切り替えて、手首から先だけを見せる。第6章のほかの「取る」も同じ
 # 手元の寄りにそろえる」）: while her hands work (act), her eye narrows onto them, as one does looking at what the fingers do; the
 # forearm leaves the picture at its edge. Sitting and walking with the tripod keep the wide eye
-const CLOSE_FOV := 34.0
+const CLOSE_FOV := 44.0   # 2026-12-11（試作321 #20「ちょっとアップにしすぎ」）: 34 → 44
 const CLOSE_ACTS := ["cam", "batt", "tripod", "phone", "pack", "box", "sleeve", "look"]
 var fov0 := -1.0
 func _close_tick(dt: float):
@@ -189,6 +189,14 @@ func _candle_tick(dt: float):
 	if candle_held:
 		var cam := _cam()
 		var p: Vector3 = cam.global_position + Basis(Vector3.UP, player.yaw) * candle_off_now
+		# 2026-12-11（ユーザー、試作321 #18「手が壁にめり込む」）: by a wall the candle (and the hand round it) went into it. It
+		# is drawn in along the line from her eye, 9 cm short of whatever is there (her hand comes back to her)
+		var q := PhysicsRayQueryParameters3D.create(cam.global_position, p + (p - cam.global_position).normalized() * 0.09)
+		q.exclude = [(player as CollisionObject3D).get_rid()]
+		var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty() and not "--oldcandle" in OS.get_cmdline_user_args():
+			var dirn: Vector3 = (p - cam.global_position).normalized()
+			p = (hit.position as Vector3) - dirn * 0.09
 		candle.global_transform = Transform3D(Basis(), p)
 	candle_off_now = candle_off_now.lerp(candle_off, 1.0 - exp(-dt * 5.0))
 	var lean := Vector3.ZERO; var best := 99.0
@@ -1452,6 +1460,7 @@ var case6: Node3D              # the 「上映用」 box, in her hands
 var case_lid: Node3D
 var box_env: Array = []
 var water: MeshInstance3D
+var splash: CPUParticles3D
 var basin: MeshInstance3D
 var basin_mat: StandardMaterial3D
 var tri_blood: MeshInstance3D
@@ -2399,23 +2408,69 @@ func _box_step():
 var wash := 0.0
 var water_p: AudioStreamPlayer3D
 var sleeve_wait := false
+var wash_l := Vector3(0.16, -0.12, -0.40)
+var wash_r := Vector3(0.10, -0.09, -0.27)
 
+const WATER_SH := """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void vertex() {
+	VERTEX.xz *= 1.0 + 0.18 * sin(VERTEX.y * 60.0 - TIME * 40.0);
+}
+void fragment() {
+	float edge = abs(dot(NORMAL, VIEW));
+	float fall = UV.y * 26.0 + TIME * 9.0;
+	float st = smoothstep(0.55, 1.0, sin(fall + h(vec2(floor(UV.x * 7.0), 0.0)) * 6.28));
+	float rim = 1.0 - edge;
+	ALBEDO = vec3(0.80, 0.88, 0.95) * (0.6 + 0.6 * st + 0.5 * rim);
+	ALPHA = clamp(0.10 + 0.45 * rim + 0.40 * st, 0.0, 0.75);
+}
+"""
 func _sink6():
 	var tp := gp(TAP[0], TAP[1], TAP[2])
-	water = MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.005; cy.bottom_radius = 0.007; cy.height = 0.26; water.mesh = cy
-	var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.85, 0.9, 0.95, 0.8); wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; wm.roughness = 0.05
+	water = MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.006; cy.bottom_radius = 0.011; cy.height = 0.26; water.mesh = cy   # (#19「水の表現が全然ダメ」: a little fuller, and see _water_tick)
+	var wm: Material
+	if "--oldsink" in OS.get_cmdline_user_args():
+		var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.85, 0.9, 0.95, 0.8); sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.roughness = 0.05; wm = sm
+	else:
+		# (#19) running water, not a glass rod: bright streaks falling down it, its edges thin and clear, a wobble
+		var sh := Shader.new(); sh.code = WATER_SH; var shm := ShaderMaterial.new(); shm.shader = sh; wm = shm
 	water.material_override = wm; water.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(water)
 	water.global_position = tp + Vector3(0, -0.15, -0.12); water.visible = false
+	if not "--oldsink" in OS.get_cmdline_user_args():
+		# (#19) where it falls on her wrist, it breaks: drops thrown up and out, falling back
+		splash = CPUParticles3D.new(); splash.amount = 70; splash.lifetime = 0.38; splash.emitting = false
+		var dm := SphereMesh.new(); dm.radius = 0.002; dm.height = 0.004; dm.radial_segments = 6; dm.rings = 3; splash.mesh = dm
+		var spm := StandardMaterial3D.new(); spm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; spm.albedo_color = Color(0.85, 0.91, 0.97, 0.7)
+		spm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; splash.material_override = spm
+		splash.direction = Vector3.UP; splash.spread = 75.0; splash.initial_velocity_min = 0.35; splash.initial_velocity_max = 0.9
+		splash.gravity = Vector3(0, -9.8, 0); splash.scale_amount_min = 0.5; splash.scale_amount_max = 1.2
+		splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; splash.emission_sphere_radius = 0.012
+		splash.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(splash); splash.global_position = water.global_position
 	basin = MeshInstance3D.new(); var dc := CylinderMesh.new(); dc.top_radius = 0.17; dc.bottom_radius = 0.17; dc.height = 0.003; basin.mesh = dc
 	basin_mat = StandardMaterial3D.new(); basin_mat.albedo_color = Color(0.5, 0.56, 0.6, 0.0); basin_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; basin_mat.roughness = 0.05
 	basin.material_override = basin_mat; basin.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(basin)
 	basin.global_position = tp + Vector3(0, -0.29, -0.12); basin.scale = Vector3(1.3, 1.0, 0.9); basin.visible = false
 	water_p = AudioStreamPlayer3D.new(); water_p.stream = Sound.stream("rain", true); water_p.pitch_scale = 1.9; water_p.volume_db = -60.0; water_p.unit_size = 1.2
+	# (#19) a real tap over a kitchen sink, hands in it (Pixabay: washing-hands-in-kitchen-sink-30759), not the rain made higher
+	var sw := Sound.stream("sink_wash", true)
+	if sw and not "--oldsink" in OS.get_cmdline_user_args(): water_p.stream = sw; water_p.pitch_scale = 1.0
 	add_child(water_p); water_p.global_position = tp
 
 func _sleeve_press():
 	act = "sleeve"; step = 0; note_lb.text = ""; sleeve_wait = true
-	_go([TAP[0], TAP[1] - 0.72], STAND_EYE6, gp(TAP[0], TAP[1] - 0.1, TAP[2] - 0.25))
+	# 2026-12-11（ユーザー、試作321 #19「シンクの外で手を洗うのはちょっとさすがに違和感がある」）: she stood 72 cm back and the
+	# hands were where they are for a look at the sleeve, short of the sink. Up at the counter now (--oldsink: as it was)
+	# The hands ride the eye, so the eye goes where the hands must be: bent over the basin (eye 1.40), looking 60° down, the
+	# left wrist (0.16, -0.12, -0.48 from the eye) under the tap's water. A hand sent down to the water from an upright eye was
+	# held back by the arm's reach (the shoulder turns down with the eye) and stopped short of the sink
+	if "--oldsink" in OS.get_cmdline_user_args():
+		_go([TAP[0], TAP[1] - 0.72], STAND_EYE6, gp(TAP[0], TAP[1] - 0.1, TAP[2] - 0.25))
+	else:
+		# her feet stop at the counter's front (the body is held there); the head goes on over the basin (player.lean)
+		var st := [TAP[0] + WASH_L.x, TAP[1] - 0.46]   # (facing the tap, her right is -x: the wrist under the water, not beside it)
+		_go(st, STAND_EYE6, gp(st[0], st[1] + 0.5, STAND_EYE6 - 0.866))
+		_after(1.15, _lean_over)
 	_candle_down(gp(TAP[0] - 0.72, TAP[1] - 0.10, 0.895))
 	_after(1.3, func():
 		# before the water: she looks at it once. The blood has the shape of fingers
@@ -2425,9 +2480,41 @@ func _sleeve_press():
 			_ret_open("袖.見る")
 			step = 10))
 
+# the wash pose's wrist (0.16, -0.12, -0.40 from the eye, as far as the reach lets it), the eye 60° down: where the head must be for that wrist to be under the
+# tap's water. lean moves the head forward (and down 0.12, and the look down 0.35 rad, for each metre: player.gd)
+const WASH_PITCH := -60.0
+# The wash pose as fitted put the left wrist 24° under the middle of the eye: out of the picture's foot (half of 44° is 22°).
+# Both hands moved together by (-0.06, 0.08, 0.04) (the reach had held the left one at (0.101, -0.176, -0.405)), so the pose
+# between them is the same, and the wrist is 8° under the middle
+const WASH_L := Vector3(-0.009, -0.051, -0.355)   # and once more by (-0.05, 0.045, 0.01): the hands' far half was still cut by the foot
+const WASH_R := Vector3(-0.01, 0.035, -0.22)
+func _lean_over():
+	var pt := deg_to_rad(WASH_PITCH)
+	var wl := _reach_clamp(hand_l, WASH_L)
+	var ahead := -wl.y * sin(pt) - wl.z * cos(pt); var below := wl.y * cos(pt) - wl.z * sin(pt)
+	var w := gp(TAP[0], TAP[1], TAP[2]) + Vector3(0, -0.10, -0.12)   # the water, a hand's height over the basin
+	var fwd := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
+	var L: float = clampf((w - player.global_position).dot(fwd) - ahead, 0.0, 0.5)
+	var eh: float = w.y - player.global_position.y - below + 0.12 * L
+	print("C6LEAN L=%.3f eye=%.3f" % [L, eh])
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(player, "lean", L, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(player, "pitch", pt + 0.35 * L, 0.9).set_trans(Tween.TRANS_SINE)
+	_eye(eh, 0.9)
+
+func _lean_back():
+	if player.lean <= 0.0: return
+	create_tween().tween_property(player, "lean", 0.0, 1.0).set_trans(Tween.TRANS_SINE)
+	_eye(STAND_EYE6, 1.0)
+
 func _water(on: bool):
 	if water.visible == on: return
 	water.visible = on
+	if splash:
+		splash.emitting = on
+		if on:   # on the wrist, under the stream
+			var hp: Vector3 = rig6.global_transform * _reach_clamp(hand_l, WASH_L)
+			splash.global_position = Vector3(water.global_position.x, hp.y + 0.03, water.global_position.z)
 	if on and water_p.stream and not water_p.playing: water_p.play()
 	Sound.one(self, "ch3_rattle", -22.0, water.global_position)
 
@@ -2437,16 +2524,20 @@ func _sleeve_tick(dt: float):
 	if step == 1:
 		var on := _holding()
 		_water(on)
-		water_p.volume_db = move_toward(water_p.volume_db, -16.0 if on else -60.0, dt * 80.0)
+		water_p.volume_db = move_toward(water_p.volume_db, (-12.0 if water_p.pitch_scale == 1.0 else -16.0) if on else -60.0, dt * 80.0)
 		if on:
 			if wash <= 0.0:
-				_hand_to(hand_l, Vector3(0.16, -0.12, -0.40), Vector3(15, -55, 0), 0.5)
-				_hand_to(hand_r, Vector3(0.10, -0.09, -0.27) + Vector3(-0.0117, -0.0351, -0.0166), Vector3(30, 35, 0), 0.5); _grip(hand_r, "wash", 0.45)   # laid over the forearm, the fingers round it, the thumb beside
-				for kk in 3: _fit_dev(hand_r, "wash%d" % kk, [hand_l], 0.6 + 0.02 * kk, Vector3(0.10, -0.09, -0.27) + Vector3(-0.82, 0.0, 0.57) * 0.03 * (kk - 1), true, false, -9.0, true)
+				# (#19) the left wrist under the tap's water, in the sink; the right hand over the forearm as before, by the same offset
+				# the pose as it was fitted (the right hand over the left forearm); she leans over the sink (_sleeve_press) so it falls under the tap
+				wash_l = Vector3(0.16, -0.12, -0.40); wash_r = wash_l + Vector3(-0.06, 0.03, 0.13)
+				if not "--oldsink" in OS.get_cmdline_user_args(): wash_l = WASH_L; wash_r = WASH_R
+				_hand_to(hand_l, wash_l, Vector3(15, -55, 0), 0.5)
+				_hand_to(hand_r, wash_r + Vector3(-0.0117, -0.0351, -0.0166), Vector3(30, 35, 0), 0.5); _grip(hand_r, "wash", 0.45)   # laid over the forearm, the fingers round it, the thumb beside
+				for kk in 3: _fit_dev(hand_r, "wash%d" % kk, [hand_l], 0.6 + 0.02 * kk, wash_r + Vector3(-0.82, 0.0, 0.57) * 0.03 * (kk - 1), true, false, -9.0, true)
 			wash = minf(1.0, wash + dt / 6.5)
 			if wash > 0.08:   # along her forearm and back, on the sleeve (it thickens to the elbow: found at three points with --c6fit)
 				var sw := sin(t_now * 6.5)
-				hand_r.position = Vector3(0.10, -0.09, -0.27) + Vector3(-0.82, 0.0, 0.57) * 0.03 * sw + Vector3(-0.0117, -0.0351, -0.0166) + Vector3(-0.00325, -0.010, -0.00475) * sw
+				hand_r.position = wash_r + Vector3(-0.82, 0.0, 0.57) * 0.03 * sw + Vector3(-0.0117, -0.0351, -0.0166) + Vector3(-0.00325, -0.010, -0.00475) * sw
 			sleeve_l.set_shader_parameter("wash", wash); sleeve_l.set_shader_parameter("wet", clampf(wash * 4.0, 0.0, 1.0))
 			# the water goes red, and then clear
 			var red := smoothstep(0.0, 0.22, wash) * (1.0 - smoothstep(0.5, 0.95, wash))
@@ -2458,7 +2549,7 @@ func _sleeve_tick(dt: float):
 				_ret_after("袖.あと", 12.0)
 				_hand_away(hand_r, 0.7); _hand_to(hand_l, Vector3(0.16, -0.10, -0.38), Vector3(15, -55, 0), 0.8)   # she looks at what is left
 				_after(3.2, func():
-					_hand_away(hand_l, 0.9)
+					_hand_away(hand_l, 0.9); _lean_back()
 					_candle_up()
 					_after(1.0, func(): act = ""; done6["sleeve"] = true))
 

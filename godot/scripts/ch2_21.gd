@@ -389,6 +389,12 @@ func _do(what: String):
 			# behind her once she is out of sight (not while she is in the doorway)
 			# 試作127（ユーザー「夏希が扉を開けていると感じられる動きにしたい。いまは謎に扉が開く→夏希が振り返る→外へ出る」）:
 			# she turns from Mio to the door and steps up to it first; only then does it open, as she is at the handle
+			# 2026-12-11（ユーザー、試作321 #11「扉出るところの動きがまだ変。どうにもならないもの？」）: five tries at her hand on
+			# the knob, the step back, the turn and the pull have not made a body that goes through a door as one does. It is not
+			# shown: Mio looks down at the step (as one does at a goodbye) and hears it — the latch, the storm in the open door,
+			# the shut — and looks up at the shut door (--oldnatout: the walk out, as it was)
+			if not "--oldnatout" in OS.get_cmdline_user_args():
+				_nat_out_unseen(); return
 			var at := [4.97, 0.42, 0.0]
 			# 2026-11-17 夜（ユーザー「扉に手をかけて扉を開けるアニメーション入れられるか？」）: her hand on the knob, the door comes
 			# to her and she steps back with it (story.gd _front_open_by); then out, and it shuts behind her once she is gone
@@ -422,6 +428,31 @@ func _do(what: String):
 				if demo21 and "--demoquit" in OS.get_cmdline_user_args() and "--h21only" in OS.get_cmdline_user_args(): print("DEMO DONE h21"); get_tree().quit(); return
 				main.to_night(true))
 		_: super._do(what)
+
+func _nat_out_unseen():
+	var held := script_q.duplicate(); script_q.clear()
+	var rest: float = main.door_pivot.rotation.y if main.door_pivot else 0.0
+	player.look_enabled = false
+	player.auto_path = []   # (the unattended run's walk left over sets the view each frame: it would keep her eyes up)
+	var p0: float = player.pitch
+	var tw := create_tween()
+	tw.tween_property(player, "pitch", deg_to_rad(-62.0), 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(0.3)
+	tw.tween_callback(func():
+		Sound.one(self, "door_open", -4.0, gp(5.0, 0.0, 1.0))
+		if main.door_pivot: create_tween().tween_property(main.door_pivot, "rotation:y", rest + deg_to_rad(70.0), 0.9).set_trans(Tween.TRANS_SINE)
+		if has_method("_porch_light"): call("_porch_light", rest))
+	tw.tween_interval(1.4)
+	tw.tween_callback(func():
+		var rig: Node3D = main._rig_of("natsuki")
+		if rig: rig.visible = false
+		if main.S.has("natsuki_col"): (main.S.natsuki_col as Node3D).global_position = Vector3(0, -50, 0)
+		if main.door_pivot: create_tween().tween_property(main.door_pivot, "rotation:y", rest, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN))
+	tw.tween_interval(0.8)
+	tw.tween_callback(func(): Sound.one(self, "door_close", -8.0, gp(5.0, 0.0, 1.0)))
+	tw.tween_interval(0.9)
+	tw.tween_property(player, "pitch", maxf(p0, deg_to_rad(-10.0)), 1.1).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func(): player.look_enabled = true; _start(held))
 
 # ---------------------------------------------------------------- 21時: Natsuki fetches Kiryu's camera (2026-11-17 夜)
 # She gets up, goes out to the hall, takes the camcorder off its tripod at the stair's foot, brings it back and sets it

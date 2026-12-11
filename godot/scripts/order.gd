@@ -41,6 +41,8 @@ static func go(from: Node, cur: String):
 static func start(from: Node, name: String):
 	var tree := from.get_tree()
 	print("ORDER ", name)
+	for n in tree.root.find_children("*", "", true, false):   # (#21: the people's glbs are held over: main.gd _keep_used)
+		if n.has_method("_keep_used"): n._keep_used(); break
 	if name.begins_with("i") or STAND_IN.has(name): load("res://scripts/title.gd").save_progress(name)   # house chapters save in main.to_chapter
 	if name.begins_with("i") and ready_to_play(name):
 		_cover(from)
