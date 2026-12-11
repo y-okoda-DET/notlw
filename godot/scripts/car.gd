@@ -590,6 +590,7 @@ func _people():
 	# the seat's back. 2026-12-01（ユーザー「座る位置を8cm後ろにするんじゃなくてシートを8cm前に出す」）: she stays where she
 	# sat; her seat comes 8 cm on toward the wheel (NAT_SEAT_FWD) to her back
 	_seat("natsuki", SEAT_NAT + NAT_LIFT + Vector3(0, 0, -_natfwd() + float(_carg("natback", "0.0"))), "res://assets/dusk/natsuki_c7.res", "sit_idle")
+	_seat_mio()
 	main.phones(false)   # 試作277（ユーザー「夏希の手持ちのスマホなくす」）：夏希のスマホは吹き出し口の一台だけ。手の中の物は消す
 	_seat("makoto", SEAT_MK, "res://assets/dusk/makoto_talk.res", "sit_a")
 	for k in ["natsuki", "makoto"]:   # layer 5: the face fill (_inside) lights them and nothing else
@@ -610,6 +611,23 @@ func _people():
 		var sk: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
 		nat_ik = ReachIK.new(); nat_ik.name = "reach"; sk.add_child(nat_ik)
 		nat_ik.setup()
+
+# 2026-12-11（ユーザー、試作321 #2「ここ自分の足が見えないの変だね」）: looking down from her seat there was the bare floor.
+# Her own body sits there now (第7章's mio.glb, its sitting clip), seated as Natsuki is; the head and the hair are not drawn
+# (the eye is in it) (--nomiobody: as it was)
+func _seat_mio():
+	if "--nomiobody" in OS.get_cmdline_user_args() or not ResourceLoader.exists("res://assets/dusk/mio.glb"): return
+	if not main.S.has("mio_node"): main._load_scene("res://assets/dusk/mio.glb", "mio")
+	var inst: Node3D = main.S.mio_node
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D; var nm := String(m3.name)
+		if nm.contains("head") or nm.contains("hair"): m3.visible = false; continue
+		m3.extra_cull_margin = 1.0; m3.layers |= 16   # (the face fill lights her as it does the others)
+		for i in range(m3.mesh.get_surface_count()):
+			var mat := m3.get_active_material(i) as BaseMaterial3D
+			if mat != null:
+				var d := mat.duplicate() as BaseMaterial3D; d.cull_mode = BaseMaterial3D.CULL_DISABLED; m3.set_surface_override_material(i, d)
+	_seat("mio", SEAT_MIO + NAT_LIFT + Vector3(0, 0, float(_carg("mioback", "0.0"))), "res://assets/dusk/mio_talk.res", "sit_idle")
 
 func _seat(k: String, at: Vector3, lib_path: String, clip: String):
 	if not main.S.has(k + "_node"): return

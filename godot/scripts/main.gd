@@ -1322,6 +1322,7 @@ func _camcorder_lcd():
 	# its origin (the screen's middle), so the counter ran off the right edge. Its line's middle on the screen's middle
 	lab.offset = Vector2(-tw_px * 0.5, 0.0)
 	lab.global_transform = Transform3D(Basis(rt, up, n), ctr + n * 0.0015 + up * minf(0.016, scr_h * 0.3))
+	_lcd_picture(mi, ctr, rt, up, n, scr_w, scr_h)
 	var base: float = {"night": 2465.0, "dusk": 252.0}.get(SCENE, 0.0)
 	if SCENE == "house": base = {"dusk": 252.0, "t20": 1000.0, "t23": 2465.0, "t02": 3757.0, "t0330": 4438.0, "t0430": 4880.0}.get(TIME, 0.0)
 	var t := [base]
@@ -1330,6 +1331,29 @@ func _camcorder_lcd():
 		var s := int(t[0])
 		var dot: String = "●" if fmod(t[0], 1.0) < 0.6 else "  "
 		lab.text = "%s REC  %d:%02d:%02d" % [dot, s / 3600, (s / 60) % 60, s % 60])
+
+# 2026-12-11（ユーザー、試作321 #12「ここのカメラモニター、桐生が写ってないと変じゃないかな」）: the flip-out screen was black
+# under its ● REC. It shows what the camera sees: a small camera at its lens (the screen faces back to the one filming, the
+# lens the other way), drawn into a small picture only while she is within 3 m of it. Both ride the screen's mesh, so they go
+# where the camera is carried (--nolcdpic: black, as it was)
+func _lcd_picture(mi: MeshInstance3D, ctr: Vector3, rt: Vector3, up: Vector3, n: Vector3, scr_w: float, scr_h: float):
+	if ARGS.has("nolcdpic") or scr_w < 0.01 or scr_h < 0.01: return
+	var sv := SubViewport.new(); sv.size = Vector2i(200, int(200.0 * scr_h / scr_w)); sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	sv.msaa_3d = Viewport.MSAA_DISABLED; sv.positional_shadow_atlas_size = 0
+	add_child(sv)
+	var cam := Camera3D.new(); cam.fov = 42.0; cam.near = 0.05; cam.far = 40.0; sv.add_child(cam)
+	var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(scr_w * 0.94, scr_h * 0.94); q.mesh = qm
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = sv.get_texture()
+	m.albedo_color = Color(0.85, 0.88, 0.92); q.material_override = m; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mi.add_child(q); q.global_transform = Transform3D(Basis(rt, up, n), ctr + n * 0.0008)
+	var lens := Node3D.new(); mi.add_child(lens)
+	lens.global_transform = Transform3D(Basis(rt, up, n), ctr - n * 0.16 + up * 0.01)   # looking out of the front (-n), level with the screen
+	get_tree().process_frame.connect(func():
+		if not is_instance_valid(q) or not is_instance_valid(player): return
+		var near: bool = q.is_visible_in_tree() and q.global_position.distance_to(player.global_position + Vector3(0, 1.4, 0)) < 3.0
+		sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS if near else SubViewport.UPDATE_DISABLED
+		if near: cam.global_transform = lens.global_transform)
 
 func _wear():
 	# 段階2 室内の質感（試作57）: years of use, as Decals placed from the plan (blender/wear.py): grime along the skirting,

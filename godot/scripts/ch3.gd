@@ -1902,7 +1902,9 @@ func _flow_event(e: Dictionary):
 				# 試作282（ユーザー「この絵の直前、真琴がパッと出る」）: she was put down in the hall, 3 m before Mio. She comes from the
 				# kitchen, where she kept the candle at one, through its door and down the hall, the candle with her
 				_put("makoto", [6.6, 6.4], -PI / 2.0); main.set_stand("makoto", "talk/idle", 0.0); candle.visible = true
-				main.walk_to("makoto", [[5.6, 6.4, 0.0], [4.75, 6.0, 0.0], [4.7, 2.6, 0.0]], Callable(), _face([4.7, 2.6], SIT_AT))
+				# 2026-12-11（ユーザー、試作321 #15「真琴が廊下に置かれたスタンドを通り抜けてくる」）: straight down the hall's middle
+				# went through the fresnel's stand (plan 4.7, 3.4, its feet .25 out). Round it as MK_WAY.front does
+				main.walk_to("makoto", [[5.6, 6.4, 0.0], [5.1, 6.0, 0.0], [4.8, 5.7, 0.0], [4.8, 4.2, 0.0], [4.3, 3.7, 0.0], [4.2, 3.4, 0.0], [4.3, 3.2, 0.0], [4.4, 2.9, 0.0], [4.7, 2.6, 0.0]], Callable(), _face([4.7, 2.6], SIT_AT))
 				talk_with = "makoto"
 			"makoto_head":
 				main.set_stand("makoto", "talk/think"); _vary("makoto", "talk/think", "talk/idle")

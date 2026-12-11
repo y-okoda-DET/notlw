@@ -35,7 +35,10 @@ const REACH := 1.75                               # eye to her head: the tripod'
 # phone's arm. --zwalk=1 (the arms hanging forward, the feet dragged) | 2 (the arms up before her) | 0 (default: as before)
 var nwalk_speed := 1.14 / 1.25   # the clip's own metres a second, for the feet to keep to the ground
 func _zombie_walk():
-	var which := ""   # 2026-11-28 ユーザーと決めた：前の歩き（夏希は実は生きている。あとで真相に気づいたとき、普通に歩いていたと思い出せる方）
+	# 2026-11-28 ユーザーと決めた：前の歩き（夏希は実は生きている。あとで真相に気づいたとき、普通に歩いていたと思い出せる方）。
+	# 2026-12-11（ユーザー、試作321 #16「（ゾンビではないんだけど）ゾンビっぽく見せたい」）: the dragged walk, the arms hanging
+	# forward (zwalk 1: a hurt, dazed body reads as one in this light; the arms not up before her as in the films). --zwalk=0: as before
+	var which := "zwalk"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--zwalk="): which = {"0": "", "1": "zwalk", "2": "zwalk2"}.get(a.substr(8), "")
 	var p := "res://assets/dusk/natsuki_zwalk.glb"
@@ -183,6 +186,9 @@ func _stage():
 	nhead = nsk.find_bone("head")
 	nap.stop(); nsk.reset_bone_poses()
 	_zombie_walk()
+	# (#16「手がでかすぎる」) the Tripo body's hands are a size too big for her, and near Mio's eye they filled the picture (--bighands: as they were)
+	if not "--bighands" in OS.get_cmdline_user_args():
+		var hs := HandSize.new(); hs.name = "hand_size"; nsk.add_child(hs)
 	if "--d4bones" in OS.get_cmdline_user_args():
 		for i in nsk.get_bone_count(): print("BONE %d %s parent=%d rest=%s" % [i, nsk.get_bone_name(i), nsk.get_bone_parent(i), nsk.get_bone_global_rest(i).origin])
 		for mi in nat.find_children("*", "MeshInstance3D", true, false): print("MESH %s xf=%s surf=%d aabb=%s" % [mi.name, (mi as MeshInstance3D).global_transform, (mi as MeshInstance3D).mesh.get_surface_count(), (mi as MeshInstance3D).get_aabb()])
@@ -1125,6 +1131,15 @@ func _wobble(dt: float):
 	_weapon_rest()
 	weapon.global_transform = weapon.global_transform * Transform3D(Basis(Vector3(1, 0, 0.4).normalized(), a), Vector3.ZERO)
 	if wob_t > 2.0: wob_t = -1.0; _weapon_rest()
+
+class HandSize extends SkeletonModifier3D:
+	const K := 0.8
+	func _process_modification():
+		var sk := get_skeleton()
+		if sk == null: return
+		for bn in ["hand_l", "hand_r"]:
+			var b := sk.find_bone(bn)
+			if b >= 0: sk.set_bone_pose_scale(b, Vector3(K, K, K))
 
 # Natsuki's right hand to Mio's sleeve (two-bone reach, as Hold; w 0 leaves the clip's arm)
 class Reach extends SkeletonModifier3D:
