@@ -23,7 +23,7 @@ const TH := 0.022             # a board's thickness
 # one length, six to a window; the window is done when they are all up (or it is shut)
 const KINDS := [["板", 0.32, 6]]   # name, length over the window's width, how many
 const DEER_X := 2.1           # the deer head on the living room's front wall (blender/furnish.py deer, rooms2.DEER_X)
-const DEER_LAP := 0.03        # her boards stop this far onto the casing on its side (rooms2.boards does the same)
+const DEER_LAP := 0.07        # her boards stop this far past the casing on its side. 2026-12-11（ユーザー、試作321 #6「板の位置、やけに右によっている気がする。もう少し左に。ただ、鹿の剥製には被らせたくない」）: 0.03 → 0.07 (the deer plaque, 0.22 m round its middle 0.30 off the casing, ends 0.08 past it)
 const WHO := ["taiga", "natsuki"]   # 2026-12-05（レビュー③、ユーザー「一階の窓を2つ」）: two windows, Taiga then Natsuki
 const JP := {"taiga": "大河", "makoto": "真琴", "natsuki": "夏希"}
 const GOOD := [0.28, 1.05]    # E held this long: a full blow (story.gd HAM_GOOD)
@@ -717,7 +717,8 @@ func _light_tick(dt: float):
 	var f: float = p.call(flash_age, 0.0, 0.035) + 0.6 * p.call(flash_age, 0.12, 0.03) + 0.25 * p.call(flash_age, 0.3, 0.05)
 	if is_instance_valid(bolt): bolt.light_energy = 18.0 * f if on else 0.0
 	for b in beams:
-		if is_instance_valid(b): (b.material_override as ShaderMaterial).set_shader_parameter("k", 0.015 + 0.35 * f)
+		# 2026-12-11（ユーザー、試作321 #10「窓の隙間から射してくる光は、雷がなったときだけにする？」）: no standing glow, the flash only
+		if is_instance_valid(b): (b.material_override as ShaderMaterial).set_shader_parameter("k", 0.35 * f)
 
 const BEAM_SHADER := """
 shader_type spatial;
@@ -821,7 +822,7 @@ static func apply(m: Node):
 
 func _process(_dt: float):
 	if st != null or main == null: return   # (the 20:00 one is ticked by story.gd)
-	var k := 0.006
+	var k := 0.0   # (#10: the lightning only; the dawn at 4:30 stays)
 	if main.TIME == "t0430": k = 0.09
 	elif main.lights.has("bolt") and is_instance_valid(main.lights.bolt): k += 0.35 * clampf(float(main.lights.bolt.light_energy) / 22.0, 0.0, 1.0)
 	for b in beams:

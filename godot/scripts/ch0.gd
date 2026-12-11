@@ -101,7 +101,10 @@ func _ready():
 			gl.light_color = Color(0.78, 0.84, 0.95) if "--c0cold" in OS.get_cmdline_user_args() else Color(1.0, 0.74, 0.50)
 			gl.light_energy = float(ARGS0.get("c0her", 0.5)); gl.omni_range = 1.5; gl.omni_attenuation = 1.2; gl.shadow_enabled = false; gl.light_specular = 0.15
 			for a in OS.get_cmdline_user_args(): if a.begins_with("--c0herh="): ARGS0["c0herh"] = float(a.substr(9))
-			main.add_child(gl); gl.global_position = aim + Vector3(0.0, float(ARGS0.get("c0herh", 0.55)), 0.0)
+			# (試作321 #1) over the blanket and her head between, so the head under it is lit too (omni_range 1.5 → 1.9)
+			var lat: Vector3 = aim.lerp(_nhead(), 0.45) if not "--c0oldaim" in OS.get_cmdline_user_args() else aim
+			if lat != aim: gl.omni_range = 1.9
+			main.add_child(gl); gl.global_position = lat + Vector3(0.0, float(ARGS0.get("c0herh", 0.55)), 0.0)
 	mio_shadow.scale = Vector3(1.0, SIT_EYE / STAND_EYE, 1.0)          # her shadow from the lantern is a sitting one
 	_foot.call_deferred("マウス 見る　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放")
 	_car()
@@ -201,7 +204,10 @@ func _settle():
 	for nm in ["thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]:
 		var bi := nsk.find_bone(nm)
 		if bi >= 0 and pose0.has(nm): pose0[nm][0] = nsk.get_bone_rest(bi).basis.get_rotation_quaternion()
-	_pose({"head": [-0.15, -1.0, 0.0], "neck_01": [0.0, -0.35, 0.0],
+	var hy := 1.0; var hp := -0.15   # 2026-12-11（ユーザー、試作321 #1「頭がなくなっている？」）: face down, only the dark hair showed. Turned the other way: her cheek to Mio
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--c0head="): var hv := a.substr(9).split(","); hp = float(hv[0]); hy = float(hv[1])
+	_pose({"head": [hp, hy, 0.0], "neck_01": [0.0, hy * 0.35, 0.0],
 		"spine_03": [-0.04, 0.0, 0.0], "spine_02": [0.0, 0.0, 0.0], "spine_01": [0.0, 0.0, 0.0],
 		"thigh_l": [0.05, 0.0, 0.0], "calf_l": [0.20, 0.0, 0.0], "foot_l": [0.75, 0.0, 0.0],
 		"thigh_r": [-0.10, 0.0, 0.0], "calf_r": [0.15, 0.0, 0.0], "foot_r": [0.85, 0.0, 0.0],

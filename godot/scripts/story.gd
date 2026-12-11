@@ -109,9 +109,12 @@ func _ready():
 				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
 					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
 					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", _arg_f("--boardwait=", 3.0)], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]])
-				if BOARD_WINS == 2:   # (レビュー3) two windows: not the kitchen's east one
+				if BOARD_WINS <= 2:   # (レビュー3) two windows: not the kitchen's east one
 					for j in range(demo.size()):
-						if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 10.0): demo = demo.slice(0, j - 2) + demo.slice(j + 2); break)
+						if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 10.0): demo = demo.slice(0, j - 2) + demo.slice(j + 2); break
+				if BOARD_WINS == 1:   # (#7) one window: not the dining room's either
+					for j in range(demo.size()):
+						if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 7.4): demo = demo.slice(0, j) + demo.slice(j + 2); break)
 		if "--hamnow" in OS.get_cmdline_user_args():   # stills only: straight to the hammer at the cellar window
 			get_tree().create_timer(_arg_f("--hamat=", 40.0)).timeout.connect(func():
 				_boards_start(); player.global_position = gp(CELLAR_WIN[0] + 0.95, CELLAR_WIN[1], -1.88); _hammer_start()
@@ -2518,7 +2521,8 @@ var wins := []                 # [{"boards": [MeshInstance3D], "c": Vector3}], o
 var wins_done := 0
 # 2026-12-05（決定事項、レビュー③「澪が手で打つ一階の窓は2つ」）: two windows, then 【板.残りはみんなが】; the cellar's four get the care
 var BOARD_WINS: int:
-	get: return 2 if (BOARDS_BY_HAND and not "--boards=key" in OS.get_cmdline_user_args()) else 3
+	# 2026-12-11（ユーザー、試作321 #7「そもそも塞ぐ窓はひとつでいいかもね」）: one by hand (with Taiga), then the cellar's
+	get: return (2 if "--boards2" in OS.get_cmdline_user_args() else 1) if (BOARDS_BY_HAND and not "--boards=key" in OS.get_cmdline_user_args()) else 3
 var cellar_boards := []
 var cellar_done := false
 const CELLAR_WIN := [10.0, 6.45, -1.4]     # plan: the cellar's window in the east wall (rooms2.boards)
@@ -3192,9 +3196,12 @@ func _demo_house():
 		["use", "w_cellar"], ["until_free"], ["wait", 4.0],
 		["quit"],
 	]
-	if BOARD_WINS == 2:   # (レビュー③) the third window (the kitchen's east one) is the others'
+	if BOARD_WINS <= 2:   # (レビュー③) the third window (the kitchen's east one) is the others'
 		for j in range(demo.size()):
 			if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 10.0): demo = demo.slice(0, j - 2) + demo.slice(j + 2); break
+	if BOARD_WINS == 1:   # (#7) one window: not the dining room's either
+		for j in range(demo.size()):
+			if demo[j][0] == "usewin" and is_equal_approx(float(demo[j][1]), 7.4): demo = demo.slice(0, j) + demo.slice(j + 2); break
 	# --demogo=x,y;x,y;... : only walk these plan points and say where she got to (to try a way through the house)
 	for a2 in OS.get_cmdline_user_args():
 		if a2.begins_with("--demogo="):

@@ -97,6 +97,7 @@ var demo_aims := [[44.0, 52.0, "natsuki"], [53.0, 60.0, "mirror"], [61.0, 70.0, 
 var blink_t := 0.0
 var loops := {}
 var car_radio_on := false
+var radio_p: AudioStreamPlayer
 var bump := 0.0
 var bump_v := 0.0
 var sway := Vector3.ZERO
@@ -933,12 +934,17 @@ func _title_tick(dt: float):
 				title_freeze.texture = ImageTexture.create_from_image(img); title_freeze.visible = true
 				if not "--nosound" in OS.get_cmdline_user_args():
 					title_music = Sound.one(self, "credits_joke", -2.0)
+					# 2026-12-11（ユーザー、試作321 #3「車のシーン、途中で音楽の冗談が止まった。ずっと流れててOK」）: it plays on to the
+					# end of the car (it was cut with the name), from the top again if it runs out
+					if title_music is AudioStreamPlayer:
+						var tm := title_music as AudioStreamPlayer
+						tm.finished.disconnect(tm.queue_free); tm.finished.connect(tm.play)
+					if is_instance_valid(radio_p): create_tween().tween_property(radio_p, "volume_db", -60.0, 0.4)   # one music at a time
 			title_rect.modulate.a = 1.0
 		if t0 < hold and title_t >= hold and title_mode == "stop":   # the name goes; the teal stays to the card
 			create_tween().tween_property(title_rect, "modulate:a", 0.0, 0.5)
 		elif t0 < hold and title_t >= hold:
 			title_rect.modulate.a = 0.0; title_cover.visible = false; title_freeze.visible = false
-			if is_instance_valid(title_music): title_music.queue_free()
 			for k in title_vol: (loops[k] as AudioStreamPlayer).volume_db = title_vol[k]
 		return
 	var a := clampf(title_t / 1.6, 0.0, 1.0) * clampf((8.2 - title_t) / 1.8, 0.0, 1.0)
@@ -1060,7 +1066,10 @@ func _radio():
 	if "--nosound" in OS.get_cmdline_user_args(): return
 	var s := Sound.stream("car_radio")
 	if s == null: return
-	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -30.0; add_child(p); p.play(RADIO_FROM)
+	# 2026-12-11（ユーザー、試作321 #3「車のシーン、途中で音楽の冗談が止まった。ずっと流れててOK」）: the record ran out (133 s
+	# from where it starts) before the car was done; it goes round again from the same place
+	if s is AudioStreamOggVorbis: s = (s as AudioStreamOggVorbis).duplicate(); (s as AudioStreamOggVorbis).loop = true; (s as AudioStreamOggVorbis).loop_offset = RADIO_FROM
+	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = -30.0; add_child(p); p.play(RADIO_FROM); radio_p = p
 	create_tween().tween_property(p, "volume_db", -12.0, 0.6)
 	print("SOUND one car_radio from %.1f" % RADIO_FROM)
 

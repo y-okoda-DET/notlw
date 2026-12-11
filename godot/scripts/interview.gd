@@ -723,6 +723,13 @@ var deck_root: Node3D
 var screen: MeshInstance3D
 var screen_mat: ShaderMaterial
 var screen_lb: Label3D
+# 2026-12-11（ユーザー、試作321 #23「黒い丸みたいなの変」）: the set's own tube bulges forward through the flat picture 3 cm in
+# from its face, a dark disc over it. The picture sits just under the face now (--tvin=m)
+var TV_GLASS_IN := 0.004
+func _tv_in() -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tvin="): return float(a.substr(7))
+	return TV_GLASS_IN
 const TV_AT := [-1.96, -0.95, 0.42]      # Blender: on the low cabinet of the tokowaki (west wall, south of the post), facing east. 2026-12-07（#24 まだ浮いている）: at x -1.50 it stood 30 cm out in the room, in front of the cabinet (the cabinet is in the recess, x -2.14..-1.82)
 const SCREEN_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -806,9 +813,15 @@ func _tv():
 			var la: AABB = (inv * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()
 			lb = la if lf else lb.merge(la); lf = false
 		q.size = Vector2(lb.size.z * 0.66, lb.size.y * 0.57) * k
-		screen.global_transform = t.global_transform.orthonormalized() * Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(lb.end.x - 0.03 / k, lb.position.y + lb.size.y * 0.565, lb.get_center().z) * k)
+		screen.global_transform = t.global_transform.orthonormalized() * Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(lb.end.x - _tv_in() / k, lb.position.y + lb.size.y * 0.565, lb.get_center().z) * k)
 		screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		screen_lb = Label3D.new(); screen_lb.font = Type.cam(); screen_lb.font_size = 48; screen_lb.pixel_size = 0.0006
+		for a in OS.get_cmdline_user_args():
+			if a == "--tvdbg":
+				for mi in t.find_children("*", "MeshInstance3D", true, false): print("TVDBG %s %s" % [mi.name, (inv * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()])
+			if a.begins_with("--tvhide="):
+				for mi in t.find_children("*", "MeshInstance3D", true, false):
+					if String(mi.name).containsn(a.substr(9)): (mi as MeshInstance3D).visible = false
+		screen_lb = Label3D.new(); screen_lb.font = Type.cam(); screen_lb.font_size = 48; screen_lb.pixel_size = 0.0003   # 2026-12-11（ユーザー、試作321 #23「RECという文字が大きく表示されすぎ」）: half
 		screen_lb.modulate = Color(0.85, 0.88, 0.9); screen_lb.outline_size = 0; screen_lb.shaded = false; screen_lb.text = ""
 		screen_lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		add_child(screen_lb)
@@ -1093,8 +1106,7 @@ func _label(size: float, col := Color(0, 0, 0, 0), shadow := true) -> Label:
 	lb.add_theme_font_size_override("font_size", int(size * u))
 	lb.add_theme_color_override("font_color", PAPER if col.a == 0.0 else col)
 	if shadow: Type.soft(lb, u)
-	# the ink's edge round the letters: the day print is paper white behind them (試作232、全体レビュー3)
-	lb.add_theme_color_override("font_outline_color", Color(INK.r, INK.g, INK.b, 0.9)); lb.add_theme_constant_override("outline_size", maxi(4, int(7.0 * u)))
+	# 2026-12-11（ユーザー、試作321 #22「袋文字はやめたい」）: no ink edge round the letters (試作232 had one); the soft shadow stays
 	lb.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	return lb

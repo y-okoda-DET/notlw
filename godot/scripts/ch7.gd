@@ -833,9 +833,8 @@ func _do(what: String):
 		"conte_add":
 			conte_done[2] = true
 			_conte_fill(true)
-			_conte_show(true); _one("c7_pencil", -8.0)
-			_after(3.6, func(): _conte_show(false))
-			_after(3.8, func(): if stage == "door_end": _begin("to_back"))
+			_conte_show(true)
+			_after(0.6, func(): if stage == "door_end": _begin("to_back"))
 			hour = 2; minute = 7
 		"cut":
 			script_q.clear(); mode = END
@@ -1298,6 +1297,8 @@ func _drunk_tick(dt: float):
 	c.fov = drunk_fov * (1.0 + sin(w * 0.29 + 0.5) * 0.018)
 
 func _conte_show(on: bool):
+	# 2026-12-11（ユーザー、試作321 #27「陽太の絵コンテ、いらない」）: his sheet is not shown (Tab and the 2時 drawing-in); --conte7 to see it
+	if on and not "--conte7" in OS.get_cmdline_user_args(): on = false
 	conte_up = on; conte_layer.visible = on
 
 # ================================================================ every frame

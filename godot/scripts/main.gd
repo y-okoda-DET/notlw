@@ -665,7 +665,8 @@ func _house_state():
 		# 試作231（ユーザー「このなつきのテープなくす」、序章・第6章の4時半）: the crew's floor mark with Natsuki's name is 第1章's
 		elif nm.begins_with("tapeX"): mi.visible = TIME != "t0430"
 		# 試作277（ユーザー「テープ、「なつき」の文字なくす」、23時）: the strip with her name is off at 23時 too; the X stays
-		elif nm.begins_with("tapeN"): mi.visible = TIME != "t0430" and TIME != "t23"
+		# 2026-12-11（ユーザー、試作321 #17「バミリの「なつき」という文字を取る」、3時半）: after the crew's evening it is not seen again
+		elif nm.begins_with("tapeN"): mi.visible = TIME in ["dusk", "t20"]
 		# 試作281（ユーザー「延長ケーブルはいつの間に床に？」、二度目）: the cord from the cellar to the hall's fresnel read as come from
 		# nowhere at 3時半; it is not laid (the fresnel still burns: its cord is not the night's story)
 		elif nm.begins_with("gencord"): mi.visible = false
@@ -2475,7 +2476,9 @@ func _night_ground():
 			elif m is ShaderMaterial and not done.has(m):
 				print("night ground: ", nm, " is a ShaderMaterial (", (m as ShaderMaterial).shader.resource_path, ")"); done[m] = m
 	print("night ground: %d surfaces darker" % n)
-	_puddles()
+	# 2026-12-11（ユーザー、試作321 #28「この白いやつなんだろう。直す」、去年の夏の二時）: the puddles printed as white flat cards
+	# on last summer's dry ground. That summer had no rain: no puddles (件 8 already kept its ground dry)
+	if not TIME.begins_with("y"): _puddles()
 
 # 2026-12-10（レビューで採った件 8「夜の外の地面」）: one even mud read as a flat sheet (and in the print as snow). The
 # surface is broken up: along the drive and the road two ruts where the wheels go (darker, and on the storm's night water
