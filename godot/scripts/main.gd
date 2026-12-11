@@ -69,7 +69,12 @@ func _house_pack():
 			ProjectSettings.load_resource_pack(f, false)
 			return
 
+var _lt0 := 0
+static var LT_DONE := false
+func _lt(tag: String):
+	if "--loadtime" in OS.get_cmdline_user_args(): print("LT %s %d" % [tag, Time.get_ticks_msec() - _lt0])
 func _ready():
+	_lt0 = Time.get_ticks_msec()
 	# 2026-12-10（UI の検証「パッドで遊べない」）: the pad, turned into keys and the mouse (scripts/pad.gd); it stays across the reloads
 	if not get_tree().root.has_node("Pad"):
 		var pd: Node = preload("res://scripts/pad.gd").new(); pd.name = "Pad"; get_tree().root.add_child.call_deferred(pd)
@@ -131,6 +136,7 @@ func _ready():
 		if a.begins_with("--scene=") and SCENE == "": SCENE = a.substr(8)
 		if a == "--nostory": ARGS["nostory"] = true
 		if a == "--frameclock": ARGS["frameclock"] = true
+		if a.begins_with("--ltnext="): ARGS["ltnext"] = a.substr(9)
 		if a.begins_with("--lite="): ARGS["lite"] = a.substr(7)
 		if a == "--perf": ARGS["perf"] = true
 		if a == "--old3": ONE = false                          # 試作97: the three scenes as they were (to compare)
@@ -178,9 +184,12 @@ func _ready():
 		PRINT_EXP["house"] = float(ARGS.get("pexp", ST.exp))
 		if CARD_TIME > 0.0: CARD_TIME = 1.0
 	_environment()
+	_lt("envset")
 	_load_scene(BASE + "env.glb", "env")
+	_lt("envglb")
 	for n in ([] if ARGS.has("nochars") else CHARS):
 		if ResourceLoader.exists(BASE + "%s.glb" % n): _load_scene(BASE + "%s.glb" % n, n)
+	_lt("chars")
 	ch2_house = (CH2 or ARGS.has("ch2")) and SCENE == "house"; CH2 = false
 	if ch2_house: _t20_people()
 	if play == "ch1" and not ARGS.has("nochars"): _ch1_set()
@@ -204,8 +213,10 @@ func _ready():
 		# culls, and the dawn came through every wall (段階2, 4:30 の廊下が真っ白)
 		if SCENE == "house" and mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	if SCENE == "dusk" or play == "ch1": TALK = {"natsuki": [[2.0, 4.6], [9.0, 10.4], [14.5, 16.8]], "kiryu": [[11.2, 12.4]]}
+	_lt("pre_faces")
 	_faces()
 	_camcorder_lcd()
+	_lt("faces_lcd")
 	if ARGS.has("minicam"): _minicam_dbg()
 	if SCENE == "house":
 		_house_state(); _lights_house()
@@ -220,10 +231,13 @@ func _ready():
 		_window_glass(); _wear(); _house_cheaper()
 	elif SCENE == "dusk": _lights_dusk()
 	else: _lights()
+	_lt("house_state")
 	_gi()
+	_lt("gi")
 	_colliders()
 	_rain()
 	_player()
+	_lt("coll_player")
 	if SCENE == "house":   # 試作90: E opens and shuts the doors (ユーザー「扉、開くと嬉しい」)
 		var dn = preload("res://scripts/doors.gd").new(); dn.name = "Doors"; add_child(dn); dn.setup(self)
 	_print_layer()
@@ -258,11 +272,13 @@ func _ready():
 	FROM_STORY = false
 	if not checking0 and not has_node("Sound"):   # ステップ E: the stand-in sounds (rain, generator, knock, radio, tape; scripts/sound.gd)
 		var snd: Node = load("res://scripts/sound.gd").new(); snd.name = "Sound"; add_child(snd); snd.setup(self)
+	_lt("story")
 	_card()
 	_restore_settings()
 	_perf(checking0)
 	if record == "": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	t0 = Time.get_ticks_msec() / 1000.0
+	_lt("ready_end")
 	if title_on:   # the title screen over the house (scripts/title.gd): the house's own keys are off while it is up
 		set_process_input(false); set_process_unhandled_input(false)
 		var tn: Node = Title.new(); tn.main = self; tn.name = "Title"; add_child(tn)
@@ -337,6 +353,18 @@ func _ps_keep() -> Dictionary:
 		KEEP_NODE = Node.new(); KEEP_NODE.name = "PSKeep"; KEEP_NODE.set_meta("d", {})
 		get_tree().root.add_child.call_deferred(KEEP_NODE)
 	return KEEP_NODE.get_meta("d")
+# 2026-12-11（ユーザー、試作321 #21「章の切り替え、やたらと時間がかかるところがある」）: timed (--loadtime), a chapter's head
+# read the people and props again (mio.glb and its textures alone were most of it), though the next chapter has the same
+# people. Before a reload, every glb of the people and props this chapter put in the scene is held from then on (about
+# 150 MB if every one is), so a later chapter's load() finds them in memory. (--nokeepused: as before)
+func _keep_used():
+	if "--nokeepused" in OS.get_cmdline_user_args() or not is_inside_tree(): return
+	var keep := _ps_keep()
+	var used: Dictionary = keep.get_or_add("used", {})
+	for n in find_children("*", "", true, false):
+		var sp: String = n.scene_file_path
+		if sp == "" or used.has(sp) or keep.has(sp) or not (sp.begins_with("res://assets/dusk/") or sp.begins_with("res://props/")): continue
+		if ResourceLoader.has_cached(sp): used[sp] = load(sp)
 func _load_scene(path: String, key: String):
 	var keep := _ps_keep() if SCENE == "house" and not ARGS.has("bake") else {}
 	var ps: PackedScene = keep.get(path)
@@ -500,7 +528,7 @@ func _gi():
 		get_tree().quit()
 		return
 	if ResourceLoader.exists(_gi_path()):
-		voxel_gi.data = load(_gi_path())
+		_lt("gi_pre"); voxel_gi.data = load(_gi_path()); _lt("gi_load")
 		print("GI DATA ", voxel_gi.data != null)
 	# art-directed bounce: the haze in the house scatters the key everywhere, so the bounce is pushed above physical
 	if voxel_gi.data:
@@ -525,7 +553,7 @@ func _gi_path() -> String:
 func _lightmap():
 	var lp: String = BASE + TIME + "/lightmap.exr" if SCENE == "house" else BASE + "lightmap.exr"
 	if not FileAccess.file_exists(lp) and not ResourceLoader.exists(lp): return
-	var lm: Texture2D = load(lp)
+	_lt("lm_pre"); var lm: Texture2D = load(lp); _lt("lm_load")
 	var sh: Shader = load("res://shaders/lightmapped.gdshader")
 	# 試作93: the house comes in pieces (export_house.split_env: by floor and a 2.5 m grid), each piece env_static*;
 	# pieces that share a material share one ShaderMaterial
@@ -1185,6 +1213,10 @@ func _process(dt):
 	_clock_tick(dt)
 	_moon_tick()
 	_people_tone_tick()
+	if Engine.get_process_frames() - f0 < 4: _lt("frame%d" % (Engine.get_process_frames() - f0))
+	if ARGS.has("ltnext") and LT_DONE and Time.get_ticks_msec() / 1000.0 - t0 > 6.0: print("LT quit"); get_tree().quit(); return
+	if ARGS.has("ltnext") and not LT_DONE and Time.get_ticks_msec() / 1000.0 - t0 > 14.0:   # (the check only: --ltnext=<chapter>, a switch 14 s in, timed with --loadtime)
+		LT_DONE = true; print("LT switch to ", ARGS.ltnext); to_chapter(String(ARGS.ltnext)); return
 	if COVER:   # _cover(): off once this scene has drawn twice (its card is up by then)
 		cover_frames += 1
 		if cover_frames > 2:
@@ -2241,6 +2273,7 @@ func to_chapter(p: String):
 # 試作125 (ユーザー「21時のカードの前、一瞬何かが写る」): between one chapter and the next the screen held the last frame
 # of the old one, or showed the new one before its card. The card's paper over everything until the next scene draws its own
 func _cover():
+	_keep_used()
 	var layer := CanvasLayer.new(); layer.layer = 100; get_tree().root.add_child(layer)
 	var c := ColorRect.new(); c.color = CARD_BG; c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(c)

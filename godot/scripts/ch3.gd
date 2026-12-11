@@ -1163,6 +1163,11 @@ func _trace_end():
 			if int(bins[bi]) == 3: miss += 1
 			if int(bins[bi]) != 1: leak_at += s0.lerp(s1, (float(bi) + 0.5) / nb)
 		if wr + miss > 0: leak_at /= float(wr + miss)
+	if trace.has("glow"):   # (#14) the line goes out under good tape; a leak goes on, faint
+		var gl: Array = trace.glow
+		for bi in gl.size():
+			if int((trace.bins as Array)[bi]) == 1: (gl[bi] as Node).queue_free()
+			else: (gl[bi] as MeshInstance3D).set_instance_shader_parameter("glow", 0.3)
 	trace = {}
 	if not strips.is_empty():   # her own strips stay (the neat one _seal lays is hidden under them)
 		gq["leak"] = "しわ" if wr >= miss and wr > 0 else ("ずれ" if miss > 0 else "")
@@ -1241,7 +1246,11 @@ func _seam_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
 		if Vector2(bc.x - c.x, bc.z - c.z).length() > 0.9 or absf(bc.y - c.y) > 0.9: continue
 		var la: AABB = m.get_aabb(); var sz := la.size
 		# (sorted, so that two equal sides never give the same axis twice: a board's box can tie, and 3 - 0 - 0 was no axis)
-		var ord := [0, 1, 2]; ord.sort_custom(func(i, j): return sz[i] > sz[j])
+		# (2026-12-11 #14: by the sides as they stand in the world: a board that is a unit box scaled by its node had three
+		# equal sides, and its "length" came out as its thickness: no slit was found next to it)
+		var bs := m.global_transform.basis
+		var wsz := Vector3(sz.x * bs.x.length(), sz.y * bs.y.length(), sz.z * bs.z.length())
+		var ord := [0, 1, 2]; ord.sort_custom(func(i, j): return wsz[i] > wsz[j])
 		var ax_l: int = ord[0]; var ax_h: int = ord[1]
 		var lc := la.get_center()
 		var hv := Vector3.ZERO; hv[ax_h] = sz[ax_h] * 0.5
@@ -1253,29 +1262,54 @@ func _seam_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
 			ends.append([e0, e1] if (e1 - e0).dot(axis) >= 0.0 else [e1, e0])
 		var hi_e: Array = ends[0] if (ends[0][0] as Vector3).y + (ends[0][1] as Vector3).y > (ends[1][0] as Vector3).y + (ends[1][1] as Vector3).y else ends[1]
 		var lo_e: Array = ends[1] if hi_e == ends[0] else ends[0]
-		edges.append({"top": hi_e, "bot": lo_e, "a0": ((hi_e[0] as Vector3) - c).dot(axis), "a1": ((hi_e[1] as Vector3) - c).dot(axis), "cy": bc.y})
+		var fc := -99.0   # (#14: this board's own inside face, the tape lies on the slit's two boards, not on the deepest of all)
+		for k in 8: fc = maxf(fc, (T * (lc + Vector3(sz.x * (0.5 if k & 1 else -0.5), sz.y * (0.5 if k & 2 else -0.5), sz.z * (0.5 if k & 4 else -0.5))) - c).dot(nn))
+		edges.append({"top": hi_e, "bot": lo_e, "a0": ((hi_e[0] as Vector3) - c).dot(axis), "a1": ((hi_e[1] as Vector3) - c).dot(axis), "cy": bc.y, "f": fc})
 	edges.sort_custom(func(p, q): return float(p.cy) < float(q.cy))
 	var y_at := func(e: Array, a: float) -> float:
 		var p0: Vector3 = e[0]; var p1: Vector3 = e[1]
 		var a0: float = (p0 - c).dot(axis); var a1: float = (p1 - c).dot(axis)
 		return lerpf(p0.y, p1.y, clampf((a - a0) / maxf(a1 - a0, 0.001), 0.0, 1.0))
 	var best := 99.0; var cy0 := c.y
+	var face_s := -99.0
 	var slit := []   # [a_lo, a_hi, y at a_lo, y at a_hi]
-	for i in edges.size() - 1:
-		var lw: Dictionary = edges[i]; var up: Dictionary = edges[i + 1]
-		var a_lo := maxf(minf(float(lw.a0), float(lw.a1)), minf(float(up.a0), float(up.a1))) + 0.02
-		var a_hi := minf(maxf(float(lw.a0), float(lw.a1)), maxf(float(up.a0), float(up.a1))) - 0.02
-		if a_hi - a_lo < 0.25: continue
+	# (2026-12-11 #14: the board above is the nearest one over it, not the next by height: a window boarded in two columns
+	# put a board of the other column between them, and 321's g1 found no slit at all)
+	for i in edges.size():
+		var lw: Dictionary = edges[i]; var up := {}; var a_lo := 0.0; var a_hi := 0.0; var gap := 99.0
+		for j in edges.size():
+			if j == i: continue
+			var cj: Dictionary = edges[j]
+			if float(cj.cy) <= float(lw.cy): continue
+			var l0 := maxf(minf(float(lw.a0), float(lw.a1)), minf(float(cj.a0), float(cj.a1))) + 0.02
+			var h0 := minf(maxf(float(lw.a0), float(lw.a1)), maxf(float(cj.a0), float(cj.a1))) - 0.02
+			if h0 - l0 < 0.25: continue
+			var g: float = y_at.call(cj.bot, (l0 + h0) * 0.5) - y_at.call(lw.top, (l0 + h0) * 0.5)
+			if g > -0.005 and g < gap: gap = g; up = cj; a_lo = l0; a_hi = h0
+		if up.is_empty(): continue
 		var am := (a_lo + a_hi) * 0.5
-		var gap: float = y_at.call(up.bot, am) - y_at.call(lw.top, am)
 		if gap < 0.002 or gap > 0.12: continue
 		var ym: float = (y_at.call(up.bot, am) + y_at.call(lw.top, am)) * 0.5
 		if absf(ym - cy0) < best and absf(ym - cy0) < 0.5:
 			best = absf(ym - cy0)
+			trace["slit_h"] = gap
+			face_s = maxf(float(lw.f), float(up.f))
 			slit = [a_lo, a_hi, (y_at.call(up.bot, a_lo) + y_at.call(lw.top, a_lo)) * 0.5, (y_at.call(up.bot, a_hi) + y_at.call(lw.top, a_hi)) * 0.5]
 	if not slit.is_empty():
 		lo = slit[0]; hi = slit[1]; c.y = (float(slit[2]) + float(slit[3])) * 0.5
+	if face_s > -50.0 and not "--tapenolight" in OS.get_cmdline_user_args(): face = face_s
 	var off := nn * ((face + 0.004) if face > -50.0 else 0.012)
+	if "--seamdbg" in OS.get_cmdline_user_args():
+		print("SEAMDBG face=%.3f slit face=%.3f" % [face, face_s])
+		for q in main.find_children("*", "MeshInstance3D", true, false):
+			var mq := q as MeshInstance3D
+			if not mq.is_visible_in_tree(): continue
+			var qb: AABB = mq.global_transform * mq.get_aabb()
+			if qb.size.length() > 6.0: continue
+			if qb.end.y < 0.8 or qb.position.y > 1.4: continue
+			var qc := qb.get_center()
+			if Vector2(qc.x - c.x, qc.z - c.z).length() > 0.8: continue
+			print("SEAMDBG mesh %s %s" % [mq.name, str(qb)])
 	trace["seam"] = true; trace["s0"] = c + off + axis * lo; trace["s1"] = c + off + axis * hi
 	if not slit.is_empty():   # (the slit's slant)
 		trace.s0 = Vector3((trace.s0 as Vector3).x, float(slit[2]), (trace.s0 as Vector3).z)
@@ -1290,8 +1324,11 @@ func _seam_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
 	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll)
 	roll.basis = Basis(Vector3.RIGHT, PI * 0.5) if along_x else Basis(Vector3.FORWARD, PI * 0.5)
 	trace["roll"] = roll
+	_seam_glow(gq)
 	# the wind's sound sits at the open part's middle (where the flame leans)
 	print("STORY seam %s len=%.2f y=%.2f slit=%.2f boards=%d" % [gq.key, hi - lo, c.y, best, edges.size()])
+	if "--seamdbg" in OS.get_cmdline_user_args():
+		for e in edges: print("SEAMDBG cy=%.3f a=%.2f..%.2f top=%s bot=%s" % [float(e.cy), float(e.a0), float(e.a1), str(e.top), str(e.bot)])
 
 # 試作313 #24（ユーザー「扉だけテープ張りの操作感が変わってない」）: the back door's edge was still 283's hold-Ｅ bar. The same
 # hand as the windows now: the seam on the latch side, from the sill up to the head (plan y 5.335, the leaf's inside face 9.975),
@@ -1310,6 +1347,7 @@ func _seam_start_door(gq: Dictionary, mi: MeshInstance3D):
 	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.16, 0.16, 0.17); rmat.roughness = 0.5; roll.material_override = rmat
 	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); roll.basis = Basis(Vector3.RIGHT, PI * 0.5)
 	trace["roll"] = roll
+	_seam_glow(gq)
 
 # 試作311（#22、ユーザー 2026-12-02 11時41分「浮きの演出は入れなくていいかな。他全てオッケー」）: the tape is a hand's work now.
 # The mouse pulls the roll along the gap; Ｅ (or the left button) held presses the tape off it onto the seam, letting go cuts it.
@@ -1317,6 +1355,58 @@ func _seam_start_door(gq: Dictionary, mi: MeshInstance3D):
 # own), it misses the slit. Either way the wind still gets through at that spot. Tape laid over it again closes it. When the
 # whole seam is covered and the hand lets go, it is done, whatever is left: a leak goes on whistling thin from where it is,
 # and Makoto's flame leans to it. No score; Makoto says one line. Nothing is lifted again later.
+# 2026-12-11（ユーザー、試作321 #14「テープ貼る場面、どこに貼ったらいいか、どうすれば上手く貼れるのかがつかめない」、
+# 案「隙間から漏れる光の筋をなぞる」）: the slit shows itself as a thin line of the storm's light coming through, brighter when the
+# lightning goes. Where good tape is laid the line goes out; under a wrinkled or strayed piece it still leaks, dimmer. So where to
+# tape is the light, and whether it took is the light going out. (--tapenolight: without, to compare)
+const GLOW_SH := """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+instance uniform float glow = 1.0;
+instance uniform float core_w = 0.16;
+void fragment() {
+	float d = abs(UV.y - 0.5) * 2.0;
+	float core = smoothstep(core_w, core_w * 0.4, d);
+	float halo = exp(-d * d * 7.0) * 0.22;
+	ALBEDO = vec3(0.72, 0.80, 1.0) * (core * 1.5 + halo) * glow;
+}
+"""
+func _seam_glow(gq: Dictionary):
+	if "--tapenolight" in OS.get_cmdline_user_args(): return
+	var s0: Vector3 = trace.s0; var s1: Vector3 = trace.s1
+	var dir := (s1 - s0).normalized()
+	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
+	var upv := nn.cross(dir).normalized()
+	if upv.y < 0.0 or (absf(upv.y) < 0.01 and upv.dot(trace.get("sd", upv)) < 0.0): upv = -upv
+	var nb: int = (trace.bins as Array).size()
+	var seg := s0.distance_to(s1) / nb
+	var sh := Shader.new(); sh.code = GLOW_SH
+	var mat := ShaderMaterial.new(); mat.shader = sh
+	var q := QuadMesh.new(); q.size = Vector2(seg * 1.04, clampf(float(trace.get("slit_h", 0.0)) * 2.4, 0.06, 0.16))
+	var glow := []
+	for bi in nb:
+		var g := MeshInstance3D.new(); g.mesh = q; g.material_override = mat
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		add_child(g)
+		g.global_transform = Transform3D(Basis(dir, upv, dir.cross(upv)), s0.lerp(s1, (float(bi) + 0.5) / nb) + nn * 0.002)
+		g.set_instance_shader_parameter("glow", 1.0)
+		g.set_instance_shader_parameter("core_w", clampf(float(trace.get("slit_h", 0.0)) / q.size.y, 0.16, 0.5))
+		glow.append(g)
+	trace["glow"] = glow; trace["glow_v"] = []
+	(trace.glow_v as Array).resize(nb); (trace.glow_v as Array).fill(1.0)
+
+func _seam_glow_tick(dt: float):
+	if not trace.has("glow"): return
+	var bins: Array = trace.bins; var glow: Array = trace.glow; var gv: Array = trace.glow_v
+	var bolt := 0.0
+	if main.lights.has("bolt") and is_instance_valid(main.lights.bolt): bolt = clampf(float(main.lights.bolt.light_energy) / 22.0, 0.0, 1.0)
+	var t := Time.get_ticks_msec() * 0.001
+	for bi in glow.size():
+		var want := 1.0 if int(bins[bi]) == 0 else (0.0 if int(bins[bi]) == 1 else 0.4)
+		gv[bi] = move_toward(float(gv[bi]), want, dt * 4.0)
+		var fl := 0.85 + 0.15 * sin(t * 3.1 + bi * 0.7) * sin(t * 1.7)
+		(glow[bi] as MeshInstance3D).set_instance_shader_parameter("glow", float(gv[bi]) * (fl + 2.5 * bolt))
+		(glow[bi] as MeshInstance3D).visible = float(gv[bi]) > 0.001
+
 const SEAM_BIN := 0.03         # metres of seam one piece of tape lays
 const SEAM_FAST := 0.55        # metres a second: faster than this, it wrinkles
 const SEAM_MISS := 0.018       # metres off the slit's middle: the tape misses it
@@ -1395,6 +1485,7 @@ func _seam_tick(dt: float, held: bool):
 	if wp:
 		wp.volume_db = lerpf(-30.0, -6.0, float(open_n) / nb) if open_n > 0 else -40.0
 		if open_n > 0: wp.global_position = s0 + dir * (leak_mid / open_n)
+	_seam_glow_tick(dt)
 	var covered := true
 	for v in bins:
 		if int(v) == 0: covered = false; break

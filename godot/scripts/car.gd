@@ -970,7 +970,7 @@ func _title_tick(dt: float):
 
 func _to_dusk():
 	main._save_settings(); main.SCENE = "house"; main.NEXT_PLAY = "ch1"; main.FROM_CAR = true   # a --play= on the command line must not bring the car back
-	get_tree().reload_current_scene()
+	main._keep_used(); get_tree().reload_current_scene()
 
 # ---------------------------------------------------------------- what is said (on its second, like door.gd)
 func _lines(dt: float):
