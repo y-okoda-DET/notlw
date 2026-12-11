@@ -616,8 +616,9 @@ func _people():
 # Her own body sits there now (第7章's mio.glb, its sitting clip), seated as Natsuki is; the head and the hair are not drawn
 # (the eye is in it) (--nomiobody: as it was)
 func _seat_mio():
-	# (2026-12-11: off. 321 already draws her in the seat, looking down; the user's place (dusk x32 z-34) is after the car)
-	if not "--miobody" in OS.get_cmdline_user_args() or not ResourceLoader.exists("res://assets/dusk/mio.glb"): return
+	# (the first try turned her rig round by PI and so sat her facing the seat's back, out of sight: the sitting clip on this
+	# glb already faces the car's front, as Natsuki's does. --mioflip: that wrong turn, for the before picture)
+	if "--nomiobody" in OS.get_cmdline_user_args() or not ResourceLoader.exists("res://assets/dusk/mio.glb"): return
 	if not main.S.has("mio_node"): main._load_scene("res://assets/dusk/mio.glb", "mio")
 	var inst: Node3D = main.S.mio_node
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
@@ -628,17 +629,14 @@ func _seat_mio():
 			var mat := m3.get_active_material(i) as BaseMaterial3D
 			if mat != null:
 				var d := mat.duplicate() as BaseMaterial3D; d.cull_mode = BaseMaterial3D.CULL_DISABLED; m3.set_surface_override_material(i, d)
-	_seat("mio", SEAT_MIO + NAT_LIFT + Vector3(0, 0, float(_carg("mioback", "0.0"))), "res://assets/dusk/mio_talk.res", "sit_idle")
-	if sitters.has("mio") and not "--miofwd0" in OS.get_cmdline_user_args(): (sitters.mio[1] as Node3D).rotation.y += PI   # (第7章's glb faces the other way)
-	get_tree().create_timer(3.0).timeout.connect(func():
-		var sk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
-		var hb := sk.find_bone("hips"); if hb < 0: hb = 0
-		var cam := get_viewport().get_camera_3d()
-		print("CARMIO rig=%s hips=%s cam=%s bones=%d" % [str(sk.get_parent().global_position), str(sk.global_transform * sk.get_bone_global_pose(hb).origin), str(cam.global_position if cam else Vector3.ZERO), sk.get_bone_count()])
-		for ap in inst.find_children("*", "AnimationPlayer", true, false):
-			var an: Animation = (ap as AnimationPlayer).get_animation("car/sit") if (ap as AnimationPlayer).has_animation("car/sit") else null
-			print("CARMIO anim playing=%s tracks=%d first=%s" % [str((ap as AnimationPlayer).is_playing()), an.get_track_count() if an else -1, str(an.track_get_path(0)) if an else ""])
-		for mi in inst.find_children("*", "MeshInstance3D", true, false): print("CARMIO mesh ", mi.name, " vis=", (mi as MeshInstance3D).is_visible_in_tree(), " aabb=", (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()))
+	# her back to her seat's back, as Natsuki's is (her seat did not come forward: Natsuki sits 8 cm further back on hers), and the
+	# eye a little on (it was 13 cm behind her head's bone, in the headrest: looking down, her own chest hid her lap)
+	_seat("mio", SEAT_MIO + NAT_LIFT + Vector3(0, 0, float(_carg("mioback", "0.08"))), "res://assets/dusk/mio_talk.res", "sit_idle")
+	if sitters.has("mio") and "--mioflip" in OS.get_cmdline_user_args(): (sitters.mio[1] as Node3D).rotation.y += PI
+	if not "--miochair" in OS.get_cmdline_user_args():   # (carlegs.gd: the feet out into the footwell; --miochair: the chair's)
+		var msk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+		var lg: SkeletonModifier3D = load("res://scripts/carlegs.gd").new(); lg.name = "carlegs"; msk.add_child(lg)
+		lg.set("reach", float(_carg("mioreach", "0.12")))
 
 func _seat(k: String, at: Vector3, lib_path: String, clip: String):
 	if not main.S.has(k + "_node"): return
@@ -686,6 +684,7 @@ func _earphone():
 var probed := false
 var probe_n := 0
 var mk_shut := false
+var miocam: Camera3D
 func _place_people():
 	# 試作282: her eyes shut, whenever the faces are made (they may come after this scene's _ready)
 	if not mk_shut and main.faces.has("makoto") and not "--mkopen" in OS.get_cmdline_user_args():
@@ -695,6 +694,12 @@ func _place_people():
 	for k in sitters:
 		var r: Node3D = sitters[k][0]; var h: Node3D = sitters[k][1]
 		r.global_transform = h.global_transform
+	if sitters.has("mio") and "--miocam" in OS.get_cmdline_user_args():   # check stills: her legs seen from the glovebox
+		if miocam == null: miocam = Camera3D.new(); miocam.near = 0.02; miocam.fov = 70.0; add_child(miocam)
+		var r: Node3D = sitters.mio[0]; var fz := r.global_basis.z.normalized()
+		var off := float(_carg("miocamx", "0.0"))
+		miocam.global_position = r.global_position + fz * 0.62 + Vector3.UP * 0.62 + r.global_basis.x.normalized() * off
+		miocam.look_at(r.global_position + fz * 0.25 + Vector3.UP * 0.2, Vector3.UP); miocam.make_current()
 	if not probed and Engine.get_process_frames() > 150 and "--carprobe" in OS.get_cmdline_user_args():
 		probed = true
 		for k in sitters:
@@ -762,7 +767,7 @@ func _follow():
 	var fw := -cb.z; fw.y = 0.0
 	var lvl := Basis.looking_at(fw.normalized(), Vector3.UP) if fw.length() > 0.01 else cb
 	var hb := lvl.slerp(cb, 0.33)
-	var at := car.global_transform * (SEAT_MIO + Vector3(0.30 * k, 0.03 * k, -0.04 * k))
+	var at := car.global_transform * (SEAT_MIO + Vector3(0.30 * k, 0.03 * k, -0.04 * k - (_eyefwd() if sitters.has("mio") else 0.0)))
 	player.global_transform = Transform3D(hb, at)
 	player.velocity = Vector3.ZERO
 	# she turns in her seat, not round: to her window and back over her shoulder, a little toward Natsuki
@@ -1459,6 +1464,7 @@ class ReachIK extends SkeletonModifier3D:
 
 func _natfwd() -> float: return float(_carg("natfwd", str(NAT_FWD)))
 const NAT_SEAT_FWD := 0.08   # 試作304 #5: her seat only (not she), on toward the wheel to her back (--natseat=0: as 試作303)
+func _eyefwd() -> float: return float(_carg("eyefwd", "0.06"))   # (with her body in the seat: _seat_mio)
 func _natseat() -> float: return float(_carg("natseat", str(NAT_SEAT_FWD)))
 func _carg(k: String, d: String) -> String:   # check stills: --k=value
 	for a in OS.get_cmdline_user_args():
