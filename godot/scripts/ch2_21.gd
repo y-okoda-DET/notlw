@@ -433,6 +433,7 @@ func _nat_out_unseen():
 	var held := script_q.duplicate(); script_q.clear()
 	var rest: float = main.door_pivot.rotation.y if main.door_pivot else 0.0
 	player.look_enabled = false
+	player.auto_path = []   # (the unattended run's walk left over sets the view each frame: it would keep her eyes up)
 	var p0: float = player.pitch
 	var tw := create_tween()
 	tw.tween_property(player, "pitch", deg_to_rad(-62.0), 0.9).set_trans(Tween.TRANS_SINE)

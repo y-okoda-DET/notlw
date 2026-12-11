@@ -105,6 +105,13 @@ func _process(dt: float):
 						cam = Camera3D.new(); get_tree().root.add_child(cam)
 						if prev: cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes
 						cam.near = 0.03; cam.look_at_from_position(eye, at, Vector3.UP); cam.make_current()
+			for k in w:   # tilt=<度>：主人公の目のまま、下へ（負）・上へ（正）向けて撮る
+				if String(k).begins_with("tilt=") and prev and cam == null:
+					cam = Camera3D.new(); get_tree().root.add_child(cam)
+					cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes; cam.near = 0.03
+					cam.global_transform = prev.global_transform
+					cam.rotate_object_local(Vector3.RIGHT, deg_to_rad(float(String(k).substr(5))))
+					cam.make_current()
 			if cam == null and c.size() >= 5:
 				cam = Camera3D.new(); get_tree().root.add_child(cam)
 				if prev: cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes
@@ -112,6 +119,11 @@ func _process(dt: float):
 				cam.global_position = Vector3(c[0] - 4.8, c[2], c[1] - 6.3)
 				cam.rotation = Vector3(deg_to_rad(c[4]), deg_to_rad(c[3]), 0.0)
 				cam.make_current()
+				for k in w:   # aim=<名前の頭>：その名前の物（MeshInstance3D）の真ん中へ向ける
+					if String(k).begins_with("aim="):
+						for q in get_tree().root.find_children(String(k).substr(4) + "*", "MeshInstance3D", true, false):
+							if (q as MeshInstance3D).is_visible_in_tree():
+								cam.look_at((q as MeshInstance3D).global_transform * (q as MeshInstance3D).get_aabb().get_center(), Vector3.UP); print("SNAPAIM ", q.name); break
 				# 試し（2026-12-09）：lookrec＝手すりの定点のカメラを見る
 				var mm2 := _main()
 				if "lookrec" in w and mm2 and mm2.get("story") and mm2.story.get("fixed_cam") and is_instance_valid(mm2.story.fixed_cam):

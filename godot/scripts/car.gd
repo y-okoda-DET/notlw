@@ -628,6 +628,7 @@ func _seat_mio():
 			if mat != null:
 				var d := mat.duplicate() as BaseMaterial3D; d.cull_mode = BaseMaterial3D.CULL_DISABLED; m3.set_surface_override_material(i, d)
 	_seat("mio", SEAT_MIO + NAT_LIFT + Vector3(0, 0, float(_carg("mioback", "0.0"))), "res://assets/dusk/mio_talk.res", "sit_idle")
+	print("CAR mio body at %s (%d meshes)" % [str(inst.global_position), inst.find_children("*", "MeshInstance3D", true, false).size()])
 
 func _seat(k: String, at: Vector3, lib_path: String, clip: String):
 	if not main.S.has(k + "_node"): return

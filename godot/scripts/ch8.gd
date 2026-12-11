@@ -60,6 +60,7 @@ var nat_face: OmniLight3D
 var nat_line_i := 0
 var nat_was_speaking := false
 var light_want := 0.0
+var amb0 := -1.0
 var car_dome: OmniLight3D
 var car_body: MeshInstance3D   # #30: the car's one mesh; her door is cut from it while it is open
 var car_door: Node3D            # the door's hinge (a child of the body)
@@ -1636,10 +1637,14 @@ func _zoom_tick(dt: float):
 
 func _light_tick(dt: float):
 	var out := _outside() and fin_on
-	if stage in ["to_car", "car", "to_knock", "door", "road", "corner", "edge", "out", "leaving"] and out: light_want = 1.0 if "--oldground" in OS.get_cmdline_user_args() else 1.3   # (#25) the gain a step up outside
+	if stage in ["to_car", "car", "to_knock", "door", "road", "corner", "edge", "out", "leaving"] and out: light_want = 1.0 if "--oldground" in OS.get_cmdline_user_args() else 1.9   # (#25) the gain up outside (1.3 did not show in the viewfinder)
 	elif stage == "top": light_want = 0.0
 	elif stage in ["taking", "hall", "rec_wait", "flash", "rec", "to_door", "opening"]: light_want = 0.4
 	cam_light.light_energy = move_toward(cam_light.light_energy, 0.55 * light_want, dt * 2.0)
+	# (#25) and the night itself a little less black outside: the ambient up by half while he is out
+	if main.env and not "--oldground" in OS.get_cmdline_user_args():
+		if amb0 < 0.0: amb0 = main.env.ambient_light_energy
+		main.env.ambient_light_energy = move_toward(main.env.ambient_light_energy, amb0 * (1.6 if out else 1.0), dt * amb0)
 	if car_dome: car_dome.light_energy = move_toward(car_dome.light_energy, 3.0 if stage == "car" else 0.0, dt * 4.0)
 	if door_gap: door_gap.light_energy = move_toward(door_gap.light_energy, (2.2 * _gap_k()) if stage in ["out", "to_knock", "door"] else 0.0, dt * 2.0)
 	bolt8.light_energy = bolt_e
