@@ -786,3 +786,5 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - rain.ogg の山は +2.5 dBFS（ogg を浮動小数で読むと 1 を越える）。窓越しの加工のあとで山をそろえていない（cut_materials.py の rms() だけ）。
 - car_radio.ogg と sink_wash.ogg には .import が無い（ほかの 107 本にはある）。credits_joke.ogg と sink_wash.ogg は、作り直すスクリプトが無い。
 - 音ごとの出どころ・長さ・大きさ（LUFS）の表は /mnt/project-files/音/出どころと素材_2026-12-14/音の出どころ一覧.md（表を作る.py、測る.py で作り直せる）。
+
+- 2026-12-14（資料の PDF）：godot/fonts の Shippori Mincho B1 はゲームで使う字だけに絞った物（make_subset.py）。資料や発注書の PDF に使うと、無い字だけ別の書体に落ちて「条件」「報酬」などの太字が化ける。PDF には Google Fonts の全部の字の版（raw.githubusercontent.com/google/fonts/main/ofl/shipporiminchob1/）を使う。置き場：/mnt/project-files/音/声の発注_安達優菜/作り方/fullfont/。
