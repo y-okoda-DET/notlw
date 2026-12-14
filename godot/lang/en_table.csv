@@ -269,7 +269,7 @@
 "e2bb0d","ui","画面・設定・操作の案内","scripts/main.gd:34","","code","","","","","","","1","","四時半（夜明け）","四時半（夜明け）"
 "6c0ab5","ui","画面・設定・操作の案内","scripts/main.gd:34","","code","","","","","","","1","","去年の夏 二十一時半","去年の夏 二十一時半"
 "b684b0","ui","画面・設定・操作の案内","scripts/main.gd:34","","code","","","","","","","1","","去年の夏 二時","去年の夏 二時"
-"c5fa6d","ui","画面・設定・操作の案内","scripts/main.gd:100","_data_missing_stop","code","","","","","","","1","","ゲームのデータが足りません：%s\nzip の中のファイルを、すべて同じフォルダに展開してください。\n\n","Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n"
+"249584","ui","画面・設定・操作の案内","scripts/main.gd:100","_data_missing_stop","code","","","","","","","1","","ゲームのデータが足りません：%s\nzip の中のファイルを、すべて同じ場所に展開してください。\n\n","Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n"
 "886aba","ui","画面・設定・操作の案内","scripts/main.gd:101","_data_missing_stop","code","","","","","","","1","","Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n（Esc）","Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n(Esc)"
 "3df9b3","ui","画面・設定・操作の案内","scripts/main.gd:607","_gi","code","","","","","","","1","","焼き込み","焼き込み"
 "1a2e92","ui","画面・設定・操作の案内","scripts/main.gd:607","_gi","code","","","","","","","2","","なし","なし"

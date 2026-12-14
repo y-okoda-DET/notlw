@@ -258,7 +258,7 @@ ca21c3	棚に戻す	棚に戻す
 #【入口が 2026-12-14 に直した行（台本 1-09〜1-15 ほか。見直し済み）】
 c9aa81	［Ｅ　%sに置く］	[E  Set it on the %s]
 c12140	日本語	日本語
-c5fa6d	ゲームのデータが足りません：%s\nzip の中のファイルを、すべて同じフォルダに展開してください。\n\n	Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n
+249584	ゲームのデータが足りません：%s\nzip の中のファイルを、すべて同じ場所に展開してください。\n\n	Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n
 886aba	Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n（Esc）	Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n(Esc)
 da3aab	Ｎ	Ｎ
 55dcf7	Ｔ	Ｔ

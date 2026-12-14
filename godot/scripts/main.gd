@@ -97,7 +97,7 @@ func _data_missing_stop():
 	var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_font_override("font", Type.say()); l.add_theme_font_size_override("font_size", 26); l.add_theme_color_override("font_color", Color(0.92, 0.9, 0.85))
-	l.text = ("ゲームのデータが足りません：%s\nzip の中のファイルを、すべて同じフォルダに展開してください。\n\n"
+	l.text = ("ゲームのデータが足りません：%s\nzip の中のファイルを、すべて同じ場所に展開してください。\n\n"
 		+ "Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n（Esc）") % [DATA_MISSING, DATA_MISSING]
 	cl.add_child(l)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

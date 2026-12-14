@@ -269,7 +269,7 @@
 "四時半（夜明け）","四時半​（夜明け）","四時半（夜明け）"
 "去年の夏 二十一時半","去年の​夏 二十一時半","去年の夏 二十一時半"
 "去年の夏 二時","去年の​夏 二時","去年の夏 二時"
-"ゲームのデータが足りません：%s\nzip の中のファイルを、すべて同じフォルダに展開してください。\n\n","ゲームの​データが​足りません：%s\nzip の​中の​ファイルを、​すべて​同じ​フォルダに​展開してください。​\n\n","Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n"
+"ゲームのデータが足りません：%s\nzip の中のファイルを、すべて同じ場所に展開してください。\n\n","ゲームの​データが​足りません：%s\nzip の​中の​ファイルを、​すべて​同じ​場所に​展開してください。​\n\n","Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n"
 "Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n（Esc）","Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n​（Esc）","Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n(Esc)"
 "焼き込み","焼き込み","焼き込み"
 "なし","なし","なし"
