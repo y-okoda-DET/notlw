@@ -791,3 +791,10 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - 版の番号：build.sh が godot/version.txt に N を書き、pck に入れる（コミットしない）。設定と止める画面の左上に小さく、ログの頭に VERSION の行。
 - セーブの置き場（2-21）：窓の題を変えても前のセーブを見えるように、config/custom_user_dir_name="Godot/app_userdata/RULES - 23:00"（いままでの既定の置き場と同じ）。
 - godot/check/silent_check.py（check.sh の 0d）：godot/sound の音を全部ほどいて、山が -60dBFS 未満の物を出す。
+## 2026-12-14 音の点検（「音の出どころと素材をそろえる」のスレッド）
+- godot/sound/door_close.wav は中身が全部 0（無音）だった。元にした /mnt/project-files/音/素材_2026-11-17_2/木の扉が閉まる_door-open-close-45475_後半.wav（24kHz）がもう無音で、cut_materials_1117.py の peak() は 0 を割っても 0 のまま書く。作り直しは元の freesound_community-door-open-close-45475.mp3 の 1.30 秒から後ろ（/mnt/project-files/音/出どころと素材_2026-12-14/作り方_1.py）。音を切るスクリプトは、書いた物の山が 0 なら止まるようにするとよい。
+- rain.ogg の山は +2.5 dBFS（ogg を浮動小数で読むと 1 を越える）。窓越しの加工のあとで山をそろえていない（cut_materials.py の rms() だけ）。
+- car_radio.ogg と sink_wash.ogg には .import が無い（ほかの 107 本にはある）。credits_joke.ogg と sink_wash.ogg は、作り直すスクリプトが無い。
+- 音ごとの出どころ・長さ・大きさ（LUFS）の表は /mnt/project-files/音/出どころと素材_2026-12-14/音の出どころ一覧.md（表を作る.py、測る.py で作り直せる）。
+
+- 2026-12-14（資料の PDF）：godot/fonts の Shippori Mincho B1 はゲームで使う字だけに絞った物（make_subset.py）。資料や発注書の PDF に使うと、無い字だけ別の書体に落ちて「条件」「報酬」などの太字が化ける。PDF には Google Fonts の全部の字の版（raw.githubusercontent.com/google/fonts/main/ofl/shipporiminchob1/）を使う。置き場：/mnt/project-files/音/声の発注_安達優菜/作り方/fullfont/。
