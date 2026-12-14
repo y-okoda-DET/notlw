@@ -1,289 +1,289 @@
 # 第2章「籠城」 20時 停電・発電機・ラジオ・板
 # id	日本語（読むためだけ。話し手→相手 ［条件］ ｜印）	下訳
 #【停電.直後】
-688d34	澪＊：八時ごろには、外はひどい雨になっていました。	
-9a1e5a	澪＊：何回目かの本番の途中で、電気が消えたんです。	
-ee3c19	夏希：……え、停電？	
-1cc59f	桐生：カット、カット。ブレーカー？	
-7dc423	大河：いや、家じゅうだ。発電機。地下だ。	
-b1004f	大河：澪、来て。手が足りない。	
-d2d09a	◇大河について、地下へ下りました。	
+688d34	澪＊：八時ごろには、外はひどい雨になっていました。	By around eight, it was raining hard outside.
+9a1e5a	澪＊：何回目かの本番の途中で、電気が消えたんです。	In the middle of one of the takes, the power went out.
+ee3c19	夏希：……え、停電？	...Huh? A blackout?
+1cc59f	桐生：カット、カット。ブレーカー？	Cut, cut. The breaker?
+7dc423	大河：いや、家じゅうだ。発電機。地下だ。	No, it's the whole house. The generator. It's in the cellar.
+b1004f	大河：澪、来て。手が足りない。	Mio, come. I need a hand.
+d2d09a	◇大河について、地下へ下りました。	I followed Taiga-kun down to the cellar.
 #【大河.先に下りる】
-05be88	大河：先、下りる。足もと、気をつけて。急だから。	
+05be88	大河：先、下りる。足もと、気をつけて。急だから。	I'll go first. Watch your step. It's steep.
 #【発電機.着いた】
-706fae	大河：これ。管理の人に、一回だけ教わった。	
-398f79	大河：スイッチは、俺が入れる。燃料のつまみ開けて、そこの綱を引く。たしか、もう一個あった。	
-e72d22	◇発電機を、ひとつずつ調べました。	
+706fae	大河：これ。管理の人に、一回だけ教わった。	This. The caretaker showed me once.
+398f79	大河：スイッチは、俺が入れる。燃料のつまみ開けて、そこの綱を引く。たしか、もう一個あった。	I'll do the switch. Open the fuel valve, pull that cord. There was one more thing, I think.
+e72d22	◇発電機を、ひとつずつ調べました。	I checked the generator, one part at a time.
 #【発電機.燃料.開ける】
-c275b4	澪＊：燃料のつまみを、横から縦に回しました。	
+c275b4	澪＊：燃料のつまみを、横から縦に回しました。	I turned the fuel valve from horizontal to vertical.
 #【発電機.燃料.閉める】
-8646db	澪＊：燃料のつまみを、横に戻しました。	
+8646db	澪＊：燃料のつまみを、横に戻しました。	I turned the fuel valve back to horizontal.
 #【発電機.燃料.閉めて止まる】
-5763e6	澪＊：燃料のつまみを戻すと、しばらくしてエンジンが止まりました。	
+5763e6	澪＊：燃料のつまみを戻すと、しばらくしてエンジンが止まりました。	When I turned the fuel valve back, the engine died after a while.
 #【発電機.チョーク.引く】
-0a1568	澪＊：チョークを、いっぱいに引きました。	
+0a1568	澪＊：チョークを、いっぱいに引きました。	I pulled the choke all the way out.
 #【発電機.チョーク.戻す】
-213c80	澪＊：チョークを、戻しました。	
+213c80	澪＊：チョークを、戻しました。	I pushed the choke back in.
 #【発電機.チョーク.戻して落ち着く】
-573021	澪＊：チョークを戻すと、音が落ち着きました。	
-91acc6	大河：よし。切り替えは、俺が下ろす。	
+573021	澪＊：チョークを戻すと、音が落ち着きました。	When I pushed the choke back in, the sound settled down.
+91acc6	大河：よし。切り替えは、俺が下ろす。	Okay. I'll throw the transfer switch.
 #【発電機.チョーク.もう戻した】
-170bd3	澪＊：チョークは、もう戻してありました。	
+170bd3	澪＊：チョークは、もう戻してありました。	The choke was already pushed back in.
 #【発電機.スイッチ.入れる】
-52c678	澪＊：エンジンのスイッチを、入れました。	
+52c678	澪＊：エンジンのスイッチを、入れました。	I turned on the engine switch.
 #【発電機.スイッチ.切る】
-ad24cd	澪＊：スイッチを、切りました。	
+ad24cd	澪＊：スイッチを、切りました。	I turned the switch off.
 #【発電機.スイッチ.切って止まる】
-95e402	澪＊：スイッチを切ると、エンジンが止まりました。	
+95e402	澪＊：スイッチを切ると、エンジンが止まりました。	When I turned the switch off, the engine stopped.
 #【発電機.目盛り】
-ef6cdb	澪＊：燃料の目盛りは、四分の一くらいでした。	
+ef6cdb	澪＊：燃料の目盛りは、四分の一くらいでした。	The fuel gauge was at about a quarter.
 #【発電機.目盛り.大河】
-b569d0	大河：朝までは、もたないな。夜中に一回、足しに来ないと。	
+b569d0	大河：朝までは、もたないな。夜中に一回、足しに来ないと。	That won't last till morning. Someone'll have to come top it up in the middle of the night.
 #【発電機.綱.もう回っている】
-898d0c	澪＊：エンジンは、もう回っていました。	
+898d0c	澪＊：エンジンは、もう回っていました。	The engine was already running.
 #【発電機.綱.空回り】
-649f8e	澪＊：引き綱を引きました。空回りするだけでした。	
+649f8e	澪＊：引き綱を引きました。空回りするだけでした。	I pulled the pull cord. It just spun.
 #【発電機.綱.空回り.大河】
-3cf2e9	大河：燃料のつまみ、開いてる？	
+3cf2e9	大河：燃料のつまみ、開いてる？	Is the fuel valve open?
 #【発電機.綱.咳】
-402d36	澪＊：引き綱を引くと、一度だけ咳きこんで、止まりました。	
+402d36	澪＊：引き綱を引くと、一度だけ咳きこんで、止まりました。	When I pulled the cord, it coughed once and died.
 #【発電機.綱.咳.大河】
-b4fa67	大河：チョークだ。赤いの。それ引いてから、綱。	
+b4fa67	大河：チョークだ。赤いの。それ引いてから、綱。	The choke. The red one. Pull that, then the cord.
 #【発電機.綱.かかる】
-34342d	澪＊：三回引いて、かかりました。ひどい音でした。	
-ad3d56	大河：かかった！　……チョーク。戻さないと、かぶる。	
+34342d	澪＊：三回引いて、かかりました。ひどい音でした。	It caught on the third pull. It was a horrible noise.
+ad3d56	大河：かかった！　……チョーク。戻さないと、かぶる。	It caught! ...The choke. Push it back in or it'll flood.
 #【発電機.かぶる】
-904cbd	澪＊：エンジンが咳きこんで、止まりました。	
-3d455e	大河：かぶった。チョーク、かかったらすぐ戻すんだ。	
+904cbd	澪＊：エンジンが咳きこんで、止まりました。	The engine coughed and died.
+3d455e	大河：かぶった。チョーク、かかったらすぐ戻すんだ。	It flooded. Once it catches, push the choke right back in.
 #【切り替え.点かない】
-b3c022	澪＊：切り替えのレバーは、大河に任せました。	
+b3c022	澪＊：切り替えのレバーは、大河に任せました。	I left the transfer switch lever to Taiga.
 #【切り替え.もう下りている】
-8b114c	澪＊：レバーは、もう下りていました。	
+8b114c	澪＊：レバーは、もう下りていました。	The lever was already down.
 #【切り替え.点く】
-dd91e5	澪＊：大河がレバーを下ろすと、頭の上で電球が点きました。	
-279bc4	大河：点いた。でも、ここと前室だけか。	
-6ae94e	大河：発電機につながってるの、一部の回路だけなんだって。管理の人が言ってた。	
-28004e	大河：停電したら、まずラジオだ。これも管理の人。	
-650307	大河：あと、照明。コード、ここから上まで引いてく。延長、そこにあったから。	
-17180d	大河：上、戻ろう。	
-e4e21a	◇一階へ、戻りました。	
+dd91e5	澪＊：大河がレバーを下ろすと、頭の上で電球が点きました。	When Taiga pulled the lever down, a bulb came on above our heads.
+279bc4	大河：点いた。でも、ここと前室だけか。	It's on. But only here and the anteroom.
+6ae94e	大河：発電機につながってるの、一部の回路だけなんだって。管理の人が言ってた。	Only some of the circuits are hooked up to the generator, apparently. The caretaker said.
+28004e	大河：停電したら、まずラジオだ。これも管理の人。	When the power goes out, first thing's the radio. That's the caretaker, too.
+650307	大河：あと、照明。コード、ここから上まで引いてく。延長、そこにあったから。	And the lights. I'll run a cord from here up the stairs. There was an extension over there.
+17180d	大河：上、戻ろう。	Let's go back up.
+e4e21a	◇一階へ、戻りました。	I went back up to the first floor.
 #【20時.見る.照明】
-7bb83c	澪＊：照明は、消えたあとも、しばらく熱が残っていました。	
+7bb83c	澪＊：照明は、消えたあとも、しばらく熱が残っていました。	Even after it went off, the light held its heat for a while.
 #【20時.見る.桐生のカメラ】
-7b23bb	澪＊：桐生さんのカメラは、三脚に載ったままでした。誰も、触っていませんでした。	
+7b23bb	澪＊：桐生さんのカメラは、三脚に載ったままでした。誰も、触っていませんでした。	Kiryu-san's camera was still on the tripod. Nobody had touched it.
 #【20時.見る.床のテープ】
-47b82a	澪＊：夏希の立ち位置のテープが、スマホの光で、白く浮いて見えました。	
+47b82a	澪＊：夏希の立ち位置のテープが、スマホの光で、白く浮いて見えました。	The tape marking Natsuki's spot glowed white in the light of a phone.
 #【20時.見る.靴】
-68b705	澪＊：玄関の靴は、そろえたままでした。外は、もう雨でした。	
+68b705	澪＊：玄関の靴は、そろえたままでした。外は、もう雨でした。	The shoes at the entrance were still lined up. Outside, it was raining now.
 #【20時.見る.冷蔵庫】
-7b6873	澪＊：冷蔵庫の音が、止まっていました。止まって初めて、鳴っていたことに気づきました。	
+7b6873	澪＊：冷蔵庫の音が、止まっていました。止まって初めて、鳴っていたことに気づきました。	The refrigerator had stopped humming. Only when it stopped did I notice it had been making a sound.
 #【20時.見る.浴槽】
-d2101c	澪＊：浴槽には、水が張ってありました。誰が溜めたのかは、聞きませんでした。	
+d2101c	澪＊：浴槽には、水が張ってありました。誰が溜めたのかは、聞きませんでした。	The bathtub had been filled with water. I didn't ask who had filled it.
 #【20時.見る.洗濯機】
-0ade88	澪＊：洗濯機は、止まっていました。家の中の音が、一つずつ消えていきました。	
+0ade88	澪＊：洗濯機は、止まっていました。家の中の音が、一つずつ消えていきました。	The washing machine had stopped. One by one, the sounds in the house were going out.
 #【20時.見る.ポリタンク】
-0e7a6e	澪＊：水のポリタンクでした。二十リットル。大河くんが、車から上げてくれたものです。	
+0e7a6e	澪＊：水のポリタンクでした。二十リットル。大河くんが、車から上げてくれたものです。	It was a water tank. Twenty liters. Taiga-kun had carried it in from the car.
 #【20時.桐生.暗い.一回目】
-69a501	桐生：電波、一本も立たない。山だな。	
+69a501	桐生：電波、一本も立たない。山だな。	Not a single bar of signal. Mountains, I guess.
 #【20時.桐生.暗い.二回目から】
-f13456	桐生：定点、回ってるな。暗いけど、まあ、撮れてる。	
+f13456	桐生：定点、回ってるな。暗いけど、まあ、撮れてる。	The fixed camera's rolling. It's dark, but, well, it's getting something.
 #【20時.桐生.点いた】
-7801be	桐生：点いた。廊下は真っ暗のままだけどな。	
+7801be	桐生：点いた。廊下は真っ暗のままだけどな。	It's on. The hallway's still pitch black, though.
 #【20時.桐生.板】
-29f446	桐生：板の隙間から外が見える。“地獄が満員になると、死者が地上を歩く”。	
+29f446	桐生：板の隙間から外が見える。“地獄が満員になると、死者が地上を歩く”。	You can see outside through the gaps in the boards. "When there's no more room in hell, the dead will walk the earth."
 #【20時.夏希.暗い】
-2f356b	夏希：真っ暗。澪、大河についてってあげて。	
+2f356b	夏希：真っ暗。澪、大河についてってあげて。	It's pitch black. Mio, go with Taiga.
 #【20時.夏希.点いた】
-efc6f7	夏希：前室だけ明るいの、逆に怖くない？	
+efc6f7	夏希：前室だけ明るいの、逆に怖くない？	Isn't it creepier, only the anteroom being lit?
 #【20時.夏希.板】
-f7c97f	夏希：照らしてるから、打って。ほんとに打つんだ。あとで管理の人に、なんて言うの。	
+f7c97f	夏希：照らしてるから、打って。ほんとに打つんだ。あとで管理の人に、なんて言うの。	I'm lighting it, so nail it. We're really nailing it. What are we gonna tell the caretaker?
 #【20時.真琴.一回目】
-43f98b	真琴：レフ、どこ置いたっけ……。あ、スマホのライト、こっち向けときますね。	
+43f98b	真琴：レフ、どこ置いたっけ……。あ、スマホのライト、こっち向けときますね。	Where did I put the bounce board... Oh, I'll point my phone light over here.
 #【20時.真琴.二回目から】
-cd4c0a	真琴：電池、予備あります。ロケ用の。	
+cd4c0a	真琴：電池、予備あります。ロケ用の。	I've got spare batteries. For the location shoot.
 #【20時.真琴.板】
-d72488	真琴：こっちの窓、照らしてます。……釘、斜めって大河さん言ってました。	
+d72488	真琴：こっちの窓、照らしてます。……釘、斜めって大河さん言ってました。	I'm lighting this window. ...Taiga-san said to drive the nails at an angle.
 #【20時.大河.地下へ】
-b62578	大河：地下。発電機、動かす。来て。	
+b62578	大河：地下。発電機、動かす。来て。	Cellar. We're starting the generator. Come on.
 #【20時.大河.発電機】
-0cce2f	大河：燃料のつまみ、スイッチ、綱。もう一個、なんだっけ。	
+0cce2f	大河：燃料のつまみ、スイッチ、綱。もう一個、なんだっけ。	Fuel valve, switch, cord. What was the other one?
 #【20時.大河.発電機.かかった】
-b154b9	大河：かかった。チョーク、戻さないと。	
+b154b9	大河：かかった。チョーク、戻さないと。	It caught. Gotta push the choke back.
 #【20時.大河.発電機.回った】
-2e509a	大河：回ってる。あとは、壁の切り替え。	
+2e509a	大河：回ってる。あとは、壁の切り替え。	It's running. Now just the transfer switch on the wall.
 #【20時.大河.戻ろう】
-1c4a92	大河：上、戻ろう。ラジオ。	
+1c4a92	大河：上、戻ろう。ラジオ。	Let's go back up. The radio.
 #【20時.大河.板.一階】
-47d997	大河：一階の窓。隙間、あけないで。釘は斜めに。	
+47d997	大河：一階の窓。隙間、あけないで。釘は斜めに。	First-floor windows. Don't leave gaps. Nails at an angle.
 #【20時.大河.板.地下へ】
-6f93f5	大河：地下の窓。勝手口から出て、家の裏。	
+6f93f5	大河：地下の窓。勝手口から出て、家の裏。	The cellar window. Go out the back door, round the back of the house.
 #【20時.大河.板.照らす】
-6cf1a2	大河：照らしてる。その下。手すりの下の、小さい窓。	
+6cf1a2	大河：照らしてる。その下。手すりの下の、小さい窓。	I'm lighting it. Down there. The little window under the railing.
 #【ラジオ.一階に戻った】
-d2755c	大河：ラジオ。りんご箱の上の。	
-f2f697	桐生：澪、つけて。停電、ラジオ、山の中。お決まりの始まり方だな。	
-8768a5	夏希：桐生、今それ言う？	
+d2755c	大河：ラジオ。りんご箱の上の。	The radio. On the apple crate.
+f2f697	桐生：澪、つけて。停電、ラジオ、山の中。お決まりの始まり方だな。	Mio, turn it on. Blackout, radio, in the mountains. Classic opening.
+8768a5	夏希：桐生、今それ言う？	Kiryu, seriously? Now?
 #【ラジオ.近く】
-ef8fab	◇りんご箱の上の、ラジオをつけました。	
-ea1e0d	［ラジオ｜Ｅ］	
+ef8fab	◇りんご箱の上の、ラジオをつけました。	I turned on the radio on the apple crate.
+ea1e0d	［ラジオ｜Ｅ］	[Radio | E]
 #【ラジオ.取る】
-36e73f	澪＊：スイッチを入れると、目盛りに明かりが点きました。	
-beac17	［右クリック（押したまま）で顔の前へ　マウスで目盛りを合わせる］	
+36e73f	澪＊：スイッチを入れると、目盛りに明かりが点きました。	When I switched it on, the dial lit up.
+beac17	［右クリック（押したまま）で顔の前へ　マウスで目盛りを合わせる］	[Right click (hold) to bring it to your face   Mouse to turn the dial]
 #【ラジオ.ヒント1】
-34717f	大河：管理の人、千十七って言ってた。テープにも書いてあるだろ。	
-a68423	大河：目盛りの、百のちょい右。	
+34717f	大河：管理の人、千十七って言ってた。テープにも書いてあるだろ。	The caretaker said ten-seventeen. It's written on the tape, too.
+a68423	大河：目盛りの、百のちょい右。	Just right of the 100 on the dial.
 #【ラジオ.ヒント2】
-953bbe	大河：もうちょい右。ゆっくり。	
-91595b	大河：もうちょい左。ゆっくり。	
+953bbe	大河：もうちょい右。ゆっくり。	A little more to the right. Slowly.
+91595b	大河：もうちょい左。ゆっくり。	A little more to the left. Slowly.
 #【ラジオ.どこだって】
-e29e80	大河：どこだって？　今、どこって言った？	
-521e84	？聞き取れなかった	
-acded2	桐生：地名だけ、飛んだな。	
-766f5b	？……もう一回	
-fa491b	桐生：待って。繰り返すはず。	
-0c4dc0	［右クリック（押したまま）で顔の前へ］	
+e29e80	大河：どこだって？　今、どこって言った？	Where? Where did it just say?
+521e84	？聞き取れなかった	I couldn't catch it
+acded2	桐生：地名だけ、飛んだな。	Only the place name dropped out.
+766f5b	？……もう一回	...Again
+fa491b	桐生：待って。繰り返すはず。	Wait. They'll repeat it.
+0c4dc0	［右クリック（押したまま）で顔の前へ］	[Right click (hold) to bring it to your face]
 #【ラジオ.ルール1】
-2e9b2d	桐生：接触を避けて、って言った？	
-fb7c48	真琴：人と、ってことですか？　……感染経路は？　空気？　体液？	
-d50a40	夏希：車のラジオなら、ちゃんと入るかも。地名も。	
-c7685c	桐生：やめとけ。夜は、外に出るな。	
-071aa3	（間）	
-98aafe	桐生：ルール１な。	
-e75bfd	大河：はいはい。窓、塞いどこう。板なら、地下にあった。	
-d95a49	夏希：みんな、映画の観すぎ。	
+2e9b2d	桐生：接触を避けて、って言った？	Did it say "avoid contact"?
+fb7c48	真琴：人と、ってことですか？　……感染経路は？　空気？　体液？	With people, you mean? ...What's the route of transmission? Airborne? Bodily fluids?
+d50a40	夏希：車のラジオなら、ちゃんと入るかも。地名も。	The car radio might get it clearly. The place name too.
+c7685c	桐生：やめとけ。夜は、外に出るな。	Don't. Don't go out at night.
+071aa3	（間）	(Pause)
+98aafe	桐生：ルール１な。	That's Rule One.
+e75bfd	大河：はいはい。窓、塞いどこう。板なら、地下にあった。	Yeah, yeah. Let's board up the windows. There were boards in the cellar.
+d95a49	夏希：みんな、映画の観すぎ。	You all watch too many movies.
 #【放送.臨時ニュース】
-f5f0fe	……臨時ニュースを、お伝えします。	
-ac9c33	今日午後七時すぎ、#~~~~~~~~~~~~~~~~~~広がっているとの情報が入っています。	
-a37d5d	#と、その周辺にお住まいの方は、屋内にとどまり、窓を閉めてください。	
-4095de	屋外にいた方は、ほかの人との接触を避けてください。	
-58fc0c	頭痛、めまい、ろれつが回らないなどの、体調に異変のある方は、~~~~~~~~~その場で救助を待ってください。	
-f2f35c	繰り返します。	
+f5f0fe	……臨時ニュースを、お伝えします。	...We interrupt this program with a news bulletin.
+ac9c33	今日午後七時すぎ、#~~~~~~~~~~~~~~~~~~広がっているとの情報が入っています。	Shortly after 7 p.m. today, we received reports of ~~~~~~~~~~~~~~~~ spreading in #~~~~~.
+a37d5d	#と、その周辺にお住まいの方は、屋内にとどまり、窓を閉めてください。	Residents of # and the surrounding area are advised to stay indoors and close their windows.
+4095de	屋外にいた方は、ほかの人との接触を避けてください。	Anyone who has been outdoors should avoid contact with other people.
+58fc0c	頭痛、めまい、ろれつが回らないなどの、体調に異変のある方は、~~~~~~~~~その場で救助を待ってください。	Anyone experiencing symptoms such as headache, dizziness, or slurred speech should ~~~~~~~~~ stay where they are and wait for rescue.
+f2f35c	繰り返します。	I repeat.
 #【板.始まり】
-d7e58a	澪＊：大河が、地下から板を持って上がってきました。古い、物置の棚板です。	
-0224fa	大河：一階の窓、全部。手分けして。澪、こっち。板と、金づちと釘。	
-d816de	◇大河くんのところへ、板を取りに行きました。	
+d7e58a	澪＊：大河が、地下から板を持って上がってきました。古い、物置の棚板です。	Taiga came up from the cellar carrying boards. Old shelf boards from the storeroom.
+0224fa	大河：一階の窓、全部。手分けして。澪、こっち。板と、金づちと釘。	All the first-floor windows. Let's split up. Mio, over here. Boards, a hammer, and nails.
+d816de	◇大河くんのところへ、板を取りに行きました。	I went over to Taiga-kun to get boards.
 #【板.受け取る】
-d0cfed	大河：窓ひとつに、六枚。足りなきゃ、まだある。釘は、この箱。	
-1362d3	澪＊：板の束と、金づちと、釘の箱を受け取りました。思ったより、重くて。	
-1852a6	◇一階の窓に、板を打ちつけて回りました。	
-878faf	［窓に板を打つ｜Ｅ］	
+d0cfed	大河：窓ひとつに、六枚。足りなきゃ、まだある。釘は、この箱。	Six per window. If that's not enough, there's more. Nails are in this box.
+1362d3	澪＊：板の束と、金づちと、釘の箱を受け取りました。思ったより、重くて。	I took the stack of boards, the hammer, and the box of nails. They were heavier than I expected.
+1852a6	◇一階の窓に、板を打ちつけて回りました。	I went around boarding up the first-floor windows.
+878faf	［窓に板を打つ｜Ｅ］	[Board up the window | E]
 #【板.一つ目】
-370ab0	澪＊：窓に、板を打ちつけました。釘が、なかなか入らなくて。	
+370ab0	澪＊：窓に、板を打ちつけました。釘が、なかなか入らなくて。	I nailed boards over the window. The nails wouldn't go in easily.
 #【板.二つ目】
-0475a8	澪＊：二枚目の窓。板と板のあいだに、少し隙間が残りました。	
+0475a8	澪＊：二枚目の窓。板と板のあいだに、少し隙間が残りました。	The second window. Between the boards, a little gap was left.
 #【板.三つ目】
-46fb8d	澪＊：三つ目。手のひらが、じんじんしました。	
+46fb8d	澪＊：三つ目。手のひらが、じんじんしました。	The third. My palms were stinging.
 #【板.二つ目.隙間なし】
-12778a	澪＊：二枚目の窓。今度は、隙間が残りませんでした。	
+12778a	澪＊：二枚目の窓。今度は、隙間が残りませんでした。	The second window. This time, there was no gap.
 #【板.手.大河.始め】
-af4f5e	大河：板、足もと。端はこっちで持つ。	
+af4f5e	大河：板、足もと。端はこっちで持つ。	Boards are by your feet. I'll hold this end.
 #【板.手.大河.押さえる】
-453cbf	大河：押さえてる。枠に打てよ。窓のとこに打っても、効かないからな。	
+453cbf	大河：押さえてる。枠に打てよ。窓のとこに打っても、効かないからな。	I've got it. Nail into the frame. Nailing into the window won't hold.
 #【板.手.大河.次】
-7acbbb	大河：次。下から詰めてけ。	
+7acbbb	大河：次。下から詰めてけ。	Next. Work your way up from the bottom.
 #【板.手.大河.曲がった】
-e9482e	大河：曲がったな。いい、横にもう一本。	
+e9482e	大河：曲がったな。いい、横にもう一本。	It bent. Fine, put another one in next to it.
 #【板.手.大河.外した】
-ae05b0	大河：枠、いったろ。……まあいい、続けろ。	
+ae05b0	大河：枠、いったろ。……まあいい、続けろ。	That hit the frame, didn't it. ...Whatever, keep going.
 #【板.手.大河.浮いた】
-7e58ed	大河：そこ、浮いてる。風で鳴るぞ。	
+7e58ed	大河：そこ、浮いてる。風で鳴るぞ。	That one's loose. It'll rattle in the wind.
 #【板.手.大河.落ちた】
-1280c4	大河：落ちた。枠まで届いてない。もう一回。	
+1280c4	大河：落ちた。枠まで届いてない。もう一回。	It fell. It didn't reach the frame. Again.
 #【板.手.大河.隙間】
-abdc54	大河：隙間、残ったな。……いい、あとでテープでも貼っとく。	
+abdc54	大河：隙間、残ったな。……いい、あとでテープでも貼っとく。	There's a gap left. ...It's fine, I'll tape it later.
 #【板.手.大河.終わり】
-0ce8ec	大河：よし。上出来だろ。	
+0ce8ec	大河：よし。上出来だろ。	There. Not bad.
 #【板.手.大河.足りない】
-5ecf0b	大河：まだ空いてる。ほら、もう一枚。	
+5ecf0b	大河：まだ空いてる。ほら、もう一枚。	Still open. Here, one more.
 #【板.手.大河.足りない2】
-96f251	大河：全然空いてるじゃん。二枚、いや、もっとか。ほら。	
+96f251	大河：全然空いてるじゃん。二枚、いや、もっとか。ほら。	It's wide open. Two—no, more than that. Here.
 #【板.手.真琴.始め】
-288df9	真琴：私、こっち押さえます。……下から、ですよね？	
+288df9	真琴：私、こっち押さえます。……下から、ですよね？	I'll hold this side. ...From the bottom, right?
 #【板.手.真琴.押さえる】
-f5845c	真琴：押さえてます。釘、斜めでしたよね？	
+f5845c	真琴：押さえてます。釘、斜めでしたよね？	I'm holding it. The nails go in at an angle, right?
 #【板.手.真琴.次】
-9b532c	真琴：次、いきますか？	
+9b532c	真琴：次、いきますか？	Shall we do the next one?
 #【板.手.真琴.曲がった】
-4af024	真琴：曲がりましたね。……抜きますか？　そのままで、いいですか？	
+4af024	真琴：曲がりましたね。……抜きますか？　そのままで、いいですか？	It bent. ...Should we pull it out? Or is it okay like that?
 #【板.手.真琴.外した】
-69d331	真琴：今の、枠ですよね。手、大丈夫ですか？	
+69d331	真琴：今の、枠ですよね。手、大丈夫ですか？	That was the frame, wasn't it? Is your hand okay?
 #【板.手.真琴.浮いた】
-8af0f3	真琴：ここ、浮いてます。風、入りますよね？	
+8af0f3	真琴：ここ、浮いてます。風、入りますよね？	This one's loose. The wind'll get in, won't it?
 #【板.手.真琴.落ちた】
-3bbc15	真琴：……落ちました。端、枠まで届いてなかったですか？	
+3bbc15	真琴：……落ちました。端、枠まで届いてなかったですか？	...It fell. Did the end not reach the frame?
 #【板.手.真琴.隙間】
-044a62	真琴：隙間、見えてます。……これくらいなら、平気ですか？	
+044a62	真琴：隙間、見えてます。……これくらいなら、平気ですか？	I can see a gap. ...Is this much okay?
 #【板.手.真琴.終わり】
-f797fd	真琴：塞がりました。……ちゃんと、真っ暗ですね。	
+f797fd	真琴：塞がりました。……ちゃんと、真っ暗ですね。	It's covered. ...Properly pitch black, now.
 #【板.手.真琴.足りない】
-90374c	真琴：まだ、空いてますよね？　……一枚、どうぞ。	
+90374c	真琴：まだ、空いてますよね？　……一枚、どうぞ。	It's still open, isn't it? ...Here, one board.
 #【板.手.真琴.足りない2】
-d2e6eb	真琴：……まだ、だいぶ空いてます。何枚か、どうぞ。	
+d2e6eb	真琴：……まだ、だいぶ空いてます。何枚か、どうぞ。	...There's still a lot open. Here, a few boards.
 #【板.手.夏希.始め】
-43d1c3	夏希：スマホ、窓枠に置くね。照らしながらじゃ持てないから。	
+43d1c3	夏希：スマホ、窓枠に置くね。照らしながらじゃ持てないから。	I'll put my phone on the window frame. I can't hold it and light it.
 #【板.手.夏希.押さえる】
-9db83b	夏希：持ってる。はい、本番。	
+9db83b	夏希：持ってる。はい、本番。	I've got it. Okay, this is a take.
 #【板.手.夏希.次】
-b78535	夏希：次。あと何枚？	
+b78535	夏希：次。あと何枚？	Next. How many more?
 #【板.手.夏希.曲がった】
-9344ea	夏希：曲がった。NG、テイク２。	
+9344ea	夏希：曲がった。NG、テイク２。	It bent. No good. Take two.
 #【板.手.夏希.外した】
-aef6ea	夏希：今の、窓枠。あとで管理の人に怒られるやつ。	
+aef6ea	夏希：今の、窓枠。あとで管理の人に怒られるやつ。	That was the window frame. The caretaker's gonna yell at us.
 #【板.手.夏希.浮いた】
-ddcd52	夏希：浮いてる。ガタガタいうよ、それ。	
+ddcd52	夏希：浮いてる。ガタガタいうよ、それ。	It's loose. That's gonna rattle.
 #【板.手.夏希.落ちた】
-754699	夏希：落ちた。……今の、撮っとけばよかった。	
+754699	夏希：落ちた。……今の、撮っとけばよかった。	It fell. ...I should've been filming that.
 #【板.手.夏希.隙間】
-58f138	夏希：隙間あいてる。……外、見える。	
+58f138	夏希：隙間あいてる。……外、見える。	There's a gap. ...I can see outside.
 #【板.手.夏希.終わり】
-c0560c	夏希：はい、カット。……手、赤いよ。	
+c0560c	夏希：はい、カット。……手、赤いよ。	Okay, cut. ...Your hands are red.
 #【板.手.夏希.足りない】
-8d770c	夏希：まだ空いてるとこ、ある。はい、もう一枚。	
+8d770c	夏希：まだ空いてるとこ、ある。はい、もう一枚。	There's still an open spot. Here, one more.
 #【板.手.夏希.足りない2】
-079aec	夏希：これ、まだ全然だよ。はい、まとめて。	
+079aec	夏希：これ、まだ全然だよ。はい、まとめて。	This isn't even close. Here, take a bunch.
 #【板.残りはみんなが】
-94e28d	澪＊：気がつくと、ほかの窓は、みんなが塞いでいました。	
-f6dee2	大河：あと、地下の窓。あそこは外からしか打てない。勝手口から回って。	
-402bd9	桐生：外、出るなって言ったばっかだけどな。	
-002f6d	大河：すぐそこだ。家の裏。先に出て、照らしとく。	
-da9cc7	◇勝手口から外へ出て、地下の窓を塞ぎに行きました。	
+94e28d	澪＊：気がつくと、ほかの窓は、みんなが塞いでいました。	Before I knew it, everyone else had covered the other windows.
+f6dee2	大河：あと、地下の窓。あそこは外からしか打てない。勝手口から回って。	And the cellar window. You can only board that one from outside. Go round by the back door.
+402bd9	桐生：外、出るなって言ったばっかだけどな。	I did just say don't go outside, but.
+002f6d	大河：すぐそこだ。家の裏。先に出て、照らしとく。	It's right there. Back of the house. I'll go first and light it.
+da9cc7	◇勝手口から外へ出て、地下の窓を塞ぎに行きました。	I went out the back door to board up the cellar window.
 #【板.地下の窓.届かない】
-b61c2a	澪＊：地下の窓は、内側からは手が届きませんでした。	
+b61c2a	澪＊：地下の窓は、内側からは手が届きませんでした。	I couldn't reach the cellar window from the inside.
 #【板.地下の窓】
-c89fd6	澪＊：地下の小さな窓に、外から板を四枚、打ちつけました。	
-f3e85f	（板の下で、小さな音）	
-8c1cbf	（すぐ横の雨戸が、風で叩きつけられる）	
-2f7c65	大河：っ！　……雨戸かよ。	
-9ec945	大河：っ。	
-3e3fbe	澪＊：板を押さえていた大河の腕を、飛び出した釘が引っかきました。	
-acf6e9	大河：平気。錆びてるやつ。	
-6b1ca3	澪＊：私はポーチから絆創膏を出して、貼りました。予備は、いつも持っているので。	
-f697ad	大河：用意いいな。	
+c89fd6	澪＊：地下の小さな窓に、外から板を四枚、打ちつけました。	I nailed four boards over the little cellar window, from outside.
+f3e85f	（板の下で、小さな音）	(Under the board, a small sound)
+8c1cbf	（すぐ横の雨戸が、風で叩きつけられる）	(The storm shutter right next to them slams in the wind)
+2f7c65	大河：っ！　……雨戸かよ。	Agh! ...It's just the shutter.
+9ec945	大河：っ。	Ngh.
+3e3fbe	澪＊：板を押さえていた大河の腕を、飛び出した釘が引っかきました。	A nail sticking out scratched Taiga's arm while he was holding the board.
+acf6e9	大河：平気。錆びてるやつ。	I'm fine. It's a rusty one.
+6b1ca3	澪＊：私はポーチから絆創膏を出して、貼りました。予備は、いつも持っているので。	I took a bandage out of my pouch and put it on him. I always carry spares.
+f697ad	大河：用意いいな。	You're prepared.
 #【旧.ラジオへ】
-648140	大河：停電したら、まずラジオだ。管理の人が言ってた。	
+648140	大河：停電したら、まずラジオだ。管理の人が言ってた。	When the power goes out, first thing's the radio. The caretaker said.
 #【】
-2793c1	板	
+2793c1	板	Boards
 #【begin】
-dc3ff9	始め	
+dc3ff9	始め	始め
 #【_bark】
-482058	板.手.%s.%s	
+482058	板.手.%s.%s	板.手.%s.%s
 #【note】
-7ca54d	［板を取る｜Ｅ］	
-8e703f	［足もとの板を取る］	
-d5455b	［マウスで動かす　ホイールで傾ける　ここに当てる｜Ｅ］	
-4563e8	［マウスで釘の場所　Ｅ を押したまま振り上げて、離して打つ］	
+7ca54d	［板を取る｜Ｅ］	[Take a board | E]
+8e703f	［足もとの板を取る］	[Pick up a board at your feet]
+d5455b	［マウスで動かす　ホイールで傾ける　ここに当てる｜Ｅ］	[Mouse  Move   Wheel  Tilt   Place it here | E]
+4563e8	［マウスで釘の場所　Ｅ を押したまま振り上げて、離して打つ］	[Mouse  Where to nail   Hold E to raise, release to strike]
 #【_set_board】
-44451e	押さえる	
+44451e	押さえる	押さえる
 #【_blow】
-f8ceb0	外した	
-eb0b64	曲がった	
+f8ceb0	外した	外した
+eb0b64	曲がった	曲がった
 #【_board_done】
-abdb10	落ちた	
-75f8b4	浮いた	
-5e5b81	次	
+abdb10	落ちた	落ちた
+75f8b4	浮いた	浮いた
+5e5b81	次	次
 #【_one_more】
-803d14	足りない	
-88cffc	足りない2	
+803d14	足りない	足りない
+88cffc	足りない2	足りない2
 #【_end_window】
-646016	隙間	
-2d7e56	終わり	
+646016	隙間	隙間
+2d7e56	終わり	終わり

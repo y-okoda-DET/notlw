@@ -1,40 +1,40 @@
 # 序章「夜明け」 5時、玄関
 # id	日本語（読むためだけ。話し手→相手 ［条件］ ｜印）	下訳
 #【序.カード】
-6e60de	序 章	
-5fdee4	夜明け	
-8123c1	あの夜のことを、最初から聞かせてもらえますか？	
+6e60de	序 章	Prologue
+5fdee4	夜明け	Dawn
+8123c1	あの夜のことを、最初から聞かせてもらえますか？	Could you tell me about that night, from the beginning?
 #【序.流れ】
-13608a	2.0 （名前）澪	
-946c04	2.0 澪＊：五時でした。発電機の音が、止まったんです。	
-bfb976	5.0 （発電機の音が止まる）	
-8b8322	12.0 澪＊：静かになって、窓から、車のライトが射してきました。	
-53a7bf	19.0 （車のドアの音）	
-0884d3	24.2 （ノックの音）	
-70575e	27.0 （名前）警察官	
-0a66bb	27.0 警察官：警察です。どなたか、いらっしゃいますか。	
-a60f7d	43.0 警察官：大丈夫ですか。開けてもらえますか。	
+13608a	2.0 （名前）澪	Mio
+946c04	2.0 澪＊：五時でした。発電機の音が、止まったんです。	It was five o'clock. The generator stopped.
+bfb976	5.0 （発電機の音が止まる）	(The generator stops)
+8b8322	12.0 澪＊：静かになって、窓から、車のライトが射してきました。	It went quiet, and car headlights shone in through the window.
+53a7bf	19.0 （車のドアの音）	(The sound of a car door)
+0884d3	24.2 （ノックの音）	(Knocking)
+70575e	27.0 （名前）警察官	Police officer
+0a66bb	27.0 警察官：警察です。どなたか、いらっしゃいますか。	Police. Is anyone there?
+a60f7d	43.0 警察官：大丈夫ですか。開けてもらえますか。	Are you all right? Could you open the door?
 #【序.呼びかけ】
-2f198d	警察官：……聞こえますか。警察です。	
-a29968	警察官：表に、車が停まっていましたので。どなたか、いらっしゃいますよね。	
-a15948	警察官：お怪我、されてませんか。返事だけでも、いいので。	
-66c2d1	警察官：寒いでしょう。……ここ、開けてもらえますか。	
-a89753	警察官：……もう一度、ノックしますね。	
+2f198d	警察官：……聞こえますか。警察です。	...Can you hear me? It's the police.
+a29968	警察官：表に、車が停まっていましたので。どなたか、いらっしゃいますよね。	There's a car parked out front. Someone's in there, aren't they.
+a15948	警察官：お怪我、されてませんか。返事だけでも、いいので。	Are you hurt? Just answer, that's all I need.
+66c2d1	警察官：寒いでしょう。……ここ、開けてもらえますか。	You must be cold. ...Could you open up for me?
+a89753	警察官：……もう一度、ノックしますね。	...I'm going to knock again.
 #【序.立つ】
-33ae2a	［Ｗ 立つ］	
+33ae2a	［Ｗ 立つ］	[W  Stand up]
 #【序.扉】
-7e9b57	［Ｅ 開ける］	
+7e9b57	［Ｅ 開ける］	[E  Open]
 #【序.あと】
-2431f7	警察官：……。	
-1b28bb	澪＊：なんで私が一人残ったのか。ずっと、それを考えています。	
+2431f7	警察官：……。	......
+1b28bb	澪＊：なんで私が一人残ったのか。ずっと、それを考えています。	Why was I the one left? I keep thinking about it.
 #【_ready】
-75d4ec	マウス 見る　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放	
+75d4ec	マウス 見る　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放	Mouse  Look    F12  Screenshot   Esc  Free the mouse
 #【_event0】
-061d56	車のドア	
+061d56	車のドア	Car door
 #【_do0】
-d883e8	SAY %.1f ＞%s｜開発用	
-ae14cf	（沈黙）	
+d883e8	SAY %.1f ＞%s｜開発用	SAY %.1f ＞%s
+ae14cf	（沈黙）	(Silence)
 #【_close_silence0】
-945d6b	（沈黙・%s秒）	
+945d6b	（沈黙・%s秒）	(Silence, %s seconds)
 #【_stand_tick】
-996484	ＷＡＳＤ 歩く　マウス 見る　Ｅ 開ける　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放	
+996484	ＷＡＳＤ 歩く　マウス 見る　Ｅ 開ける　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放	WASD  Walk   Mouse  Look   E  Open    F12  Screenshot   Esc  Free the mouse
