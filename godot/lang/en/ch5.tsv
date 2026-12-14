@@ -1,0 +1,149 @@
+# 第5章「地下」 4時
+# id	日本語（読むためだけ。話し手→相手 ［条件］ ｜印）	下訳
+#【五.カード】
+a02e95	第 五 章	Chapter Five
+ced95f	地下	The Cellar
+3d3d2b	地下には、降りなかったんですか？	You never went down to the cellar?
+#【四時.カード】
+6fd47d	四時	4:00 a.m.
+#【四時.会話】
+c6d012	澪＊：どれくらい、そうしていたのか、覚えていません。	I don't remember how long I stayed like that.
+9f68a8	澪＊：四時ごろ、真琴ちゃんが二階から下りてきました。	Around four, Makoto-chan came down from upstairs.
+f2e834	真琴：澪さん？　さっき、すごい音が。	Mio-san? I heard a huge noise just now.
+1f9ee0	真琴：夏希さん……？	Natsuki-san...?
+200bac	真琴：……冷たい。	...She's cold.
+943936	澪＊：真琴ちゃんは、夏希の頭の傷を見ていました。それから、廊下の奥を。	Makoto-chan was looking at the wound on Natsuki's head. Then down the end of the hall.
+10e542	真琴：……風。どこから。	...A draft. From where?
+41760f	◇真琴ちゃんについて、台所へ行きました。	I followed Makoto-chan to the kitchen.
+#【四時.勝手口】
+b9da94	真琴：テープ、はがれてる。外から、押されて。	The tape's come off. Pushed in from outside.
+0f53db	？三時に、裏で、音がした。	At three, I heard a noise at the back.
+b05f03	？勝手口、誰も、鍵を見てない。	Nobody checked the lock on the back door.
+0c0aec	真琴：頭、一時半から、ずっと痛いんです。澪さんは？	My head's been hurting since one-thirty. What about you, Mio-san?
+7de3c5	真琴：ずっと、玄関にいたから。テープの、付かなかったところ。	Because you were at the front door the whole time. Where the tape wouldn't stick.
+9d31aa	澪＊：板に手を当てると、床の下から、発電機の音が響いてきました。	When I put my hand on the boards, I could hear the generator rumbling up through the floor.
+36978e	澪＊：台所の真下が、発電機の部屋でした。その窓にも、八時に、板を打っていました。	Right under the kitchen was the generator room. We'd boarded up that window too, at eight.
+9a1869	？地下の窓も、外から、打った。四枚。	We boarded up the cellar window too. From outside. Four boards.
+d7c0f6	？八時に、私が、地下の窓を打った。	At eight, I boarded up the cellar window.
+add616	真琴：発電機の、部屋の窓。	The window of the generator room.
+5dd9dc	真琴：それから、隙間も、全部ふさいだ。	And then we sealed every gap.
+ca05d5	？……私たちが。	...We did.
+9f3748	？……真琴と、私で。	...Makoto and me.
+e568d5	？うつらないように、って。	So it wouldn't spread.
+09eeb4	真琴：ゾンビなんて、いない。	There are no zombies.
+6ce210	真琴：これ、持っててください。風が通ったら、炎がそっちへ傾きます。	Hold this. If air is moving, the flame will lean toward it.
+93f825	真琴：澪さん。テープ、全部はがしてください。……さっきと、逆です。	Mio-san. Take all the tape off. ...The opposite of before.
+f70ed9	真琴：大河さんも、たぶん、……発電機の、一酸化炭——	Taiga-san, too, probably... from the generator. Carbon monox—
+7926c4	真琴：来ないで。あなたまで倒れる。……そしたら、誰が開けるんですか。	Don't come. You'll collapse too. ...Then who's going to open up?
+cba36f	真琴：はがしたら、外に回って、窓の板も。	When the tape's off, go around outside. The window boards too.
+c91adf	◇真琴ちゃんは地下へ下りていきました。私は、一階のテープを、はがしにいきました。	Makoto-chan went down into the cellar. I went to take the tape off downstairs.
+#【はがす.案内】
+f952c2	［Ｅ　テープをはがす］	[E  Peel off the tape]
+#【はがす.一つ目】
+d5adea	澪＊：はがすと、そこからまた、風の音がしました。	When I peeled it off, I could hear the wind through the gap again.
+#【はがす.勝手口.最後】
+ab5434	澪＊：最後の一枚は、もうはがれていました。	The last piece had already come off.
+#【はがす.勝手口】
+ad0874	澪＊：勝手口のは、もうはがれていました。	The one on the back door had already come off.
+#【はがす.五つ目】
+537011	澪＊：家の中に、また風が入ってきました。	The wind came back into the house.
+#【地下.扉】
+6daab8	1.0 （下で、扉が何かに当たって止まる音）	(Below, the sound of a door hitting something and stopping)
+6cf27f	4.0 （名前）真琴（下から）	Makoto (from below)
+05c654	4.0 真琴（下から）：……大河さん？	...Taiga-san?
+87b086	8.0 （扉を、肩で押す音）	(The sound of a shoulder shoving the door)
+ee7b84	13.0 真琴（下から）：開いてた。……閂、外してある。	It was open. ...The bolt's been slid back.
+bf027a	18.0 真琴（下から）：大河さん！	Taiga-san!
+#【地下.案内.呼ぶ】
+9e525a	［Ｅ　下へ、声をかける］	[E  Call down]
+#【地下.案内.下りる】
+b0f4bb	［Ｅ　下りる］	[E  Go down]
+#【地下.一】
+82c216	澪：真琴ちゃん？	Makoto-chan?
+e6161e	真琴（下から）：澪さん、……テープ、……はがせましたか。……こっち、息が、しにくい、です。	Mio-san... the tape... did you get it off? ...It's... hard to breathe... down here.
+6cfef9	澪：いま、はがしてる。	I'm taking it off now.
+3ac06d	真琴（下から）：……ぜんぶ、……お願いします。	...All of it... please.
+#【地下.三】
+357cbb	澪：真琴ちゃん。大河さんは？	Makoto-chan. What about Taiga-san?
+b2c5ca	真琴（下から）：……息、……してない。……重くて、……運べない……	...He's... not breathing. ...He's too heavy... I can't move him...
+818917	澪：上がってきて。真琴ちゃんだけでも。	Come up. At least you.
+155223	真琴（下から）：……もう少し、……だけ。	...Just... a little longer.
+#【地下.まだ】
+2cebff	真琴（下から）：……だいじょうぶ、……です。……テープ……	...I'm... okay. ...The tape...
+#【地下.五】
+931454	澪：真琴ちゃん。ぜんぶ、はがした。	Makoto-chan. It's all off.
+0243bc	真琴（下から）：……よかった……。……窓、……外の……	...Good... ...The window... outside...
+6b88b8	澪：……真琴ちゃん！	...Makoto-chan!
+555019	◇地下へ、行こうとしました。	I tried to go down to the cellar.
+#【地下へ.下りる】
+00d031	澪＊：階段を、二段、下りました。	I went down two steps.
+f35081	澪＊：息を吸うと、頭の中が白くなって、膝が抜けました。	When I breathed in, my head went white and my knees gave out.
+4adf07	澪＊：気がつくと、階段の上に、座りこんでいました。	When I came to, I was sitting at the top of the stairs.
+e35843	澪＊：下からは、発電機の音しか、しませんでした。	From below, there was nothing but the sound of the generator.
+#【しない.地下】
+372f58	澪＊：下りませんでした。真琴ちゃんが、来ないでって。	I didn't go down. Makoto-chan told me not to come.
+#【しない.玄関】
+a44961	［Ｅ　鍵を開ける］	[E  Unlock]
+20c49c	澪＊：玄関は、開けませんでした。朝まで誰も入れるなって、桐生さんに言われていたので。	I didn't open the front door. Kiryu-san had told me not to let anyone in till morning.
+#【しない.勝手口】
+41c46c	［Ｅ　外に出る］	[E  Go outside]
+#【外.出る】
+549fd9	（嵐。雨が顔に当たる）	(The storm. Rain hits her face)
+7cc9c8	◇地下の窓の板を、外しに行きました。	I went to take the boards off the cellar window.
+#【台所.板.案内】
+21cb7b	［Ｅ　板を調べる］	[E  Check the boards]
+#【外.板.案内】
+94e838	［Ｅ（押したまま）　風で板が浮いたら、引く］	[E (hold)  When the wind lifts the board, pull]
+#【外.板.一】
+e82458	（板が外れる。発電機の音と、排気があふれる）	(The board comes off. The sound of the generator and its exhaust pour out)
+08ed24	（名前）真琴（窓の向こうから）	Makoto (through the window)
+9802d3	真琴（窓の向こうから）：……澪さん？　……外に、いるんですか。	...Mio-san? ...Are you outside?
+6d6fc8	澪：板、外してる。待ってて。	I'm taking the boards off. Hold on.
+#【外.板.二】
+b15317	真琴（窓の向こうから）：……風、……入って、きました……	...Air... is coming in...
+f7127e	澪：大河さんは？	What about Taiga-san?
+4687f4	真琴（窓の向こうから）：……もう、……息……	...He's not... breathing...
+#【外.板.三】
+8946b7	真琴（窓の向こうから）：……澪さん、……手、……痛く、ないですか……	...Mio-san... your hands... don't they hurt...?
+5d4896	澪：平気。あと一枚。	I'm fine. One more.
+011acb	（窓の向こうで、咳）	(Through the window, a cough)
+675ef5	真琴（窓の向こうから）：……すみま、……せん……	...I'm... sorry...
+5c1472	（発電機の音の中で、何かが倒れる音）	(Under the sound of the generator, something falls over)
+#【外.板.四】
+60b0a2	澪：真琴ちゃん！	Makoto-chan!
+7dcde2	（発電機の音）	(The sound of the generator)
+9a40f4	澪＊：四枚、外しました。指が、木に食い込んで、血が出ていました。	I took off four boards. The wood had dug into my fingers, and they were bleeding.
+333792	澪＊：真琴ちゃんの声は、もう、しませんでした。	I couldn't hear Makoto-chan's voice anymore.
+#【五.終わり】
+42f9e1	澪＊：私は、言われたとおりに、一階のテープをはがしました。	I did as I was told and took the tape off downstairs.
+f56952	［not_went_out］澪＊：外には、出ませんでした。夜は、外に出るなって。	I didn't go outside. Don't go out at night, he'd said.
+fa584b	［went_out］澪＊：私は、外に出て、板を外しました。間に合いませんでした。	I went outside and took off the boards. I didn't make it in time.
+e4b5c7	澪＊：地下には、下りられませんでした。	I couldn't go down to the cellar.
+#【】
+6c37b6	居間の窓	Living room window
+9bb6d2	食堂の窓	Dining room window
+e0541d	台所の窓	Kitchen window
+fcfd07	勝手口	Back door
+#【_doors】
+960e7c	先に、テープ。	The tape first.
+#【_next】
+a3bcb8	澪さん、……板、外せましたか。	Mio-san... did you get the boards off?
+fd5707	澪さん、……止め方、……つまみ、……どれ。	Mio-san... how do I stop it... which... switch...
+#【_voice】
+d55476	下から	from below
+#【_board_off】
+1cb096	外.板.	外.板.
+4f8874	四	四
+0413f6	咳	咳
+512d99	倒れる	倒れる
+#【_peel_mission】
+58b3a4	地下の扉から、真琴ちゃんに、声をかけました。	From the cellar door, I called down to Makoto-chan.
+b5bcbb	一階のテープを、はがしました。残りは、%s。	I took the tape off downstairs. Still to go: %s.
+a991fa	と、	, 
+#【_call_down】
+5a1cd1	まだ	まだ
+#【_below_step】
+d10780	地下.四	地下.四
+#【_below_tick】
+afb4c6	止まる	止まる
+59eac6	肩で	肩で

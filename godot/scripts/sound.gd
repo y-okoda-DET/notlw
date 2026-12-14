@@ -32,7 +32,8 @@ var steps_n := 0
 var g_was := {}
 var catch_t := -1.0   # seconds since the pull that catches: ブオ、ブオ、ブオーン (ユーザー 2026-11-14)
 # the three stations (2026-11-13): kHz and strength, as the recipe has them; the dB are where the mix sits in the game (仮)
-const RADIO := {"music": [594.0, 0.75], "news": [1017.0, 0.85], "foreign": [1350.0, 0.6]}
+# 2026-12-14（やること一覧 2-23）: two stations, the music and the news (the foreign one's voices cannot be given out)
+const RADIO := {"music": [594.0, 0.75], "news": [1017.0, 0.85]}
 const RADIO_DB := -4.0
 const STEPS := false
 const STATIC_DB := -11.0   # 2026-11-14（ユーザー「ノイズ、もう少しだけ抑える」）: -8 から -3dB
@@ -163,6 +164,16 @@ func _process(dt):
 				if catch_t > CATCH[2] + 0.5: catch_t = -1.0
 			g_was = g.duplicate()
 		var on := _gen_running()
+		# 2026-12-14（やること一覧 2-27 ②）: under the credits (第11章, tape.gd) the generator went on humming. It goes, slowly, with no
+		# stop of its engine (the night is over, not the fuel)
+		var stc = main.story
+		var ended: bool = stc != null and is_instance_valid(stc) and stc.get("credits") != null
+		if ended:
+			for k in ["generator", "generator_far"]:
+				if loops.has(k):
+					var lp = loops[k]; lp.set("volume_db", float(lp.get("volume_db")) - dt * 20.0)
+					if float(lp.get("volume_db")) < -60.0: _stop(k)
+			on = false; gen_was = false
 		if on:
 			var fresh := not loops.has("generator_far")
 			var near := _loop("generator", -6.0, _gen_at())
@@ -178,7 +189,7 @@ func _process(dt):
 				var k := 1.0 if fresh else minf(1.0, dt * 3.0)
 				near.set("volume_db", lerpf(near.get("volume_db"), -6.0 if cellar else -40.0, k))
 				far.set("volume_db", lerpf(far.get("volume_db"), far_db, k))
-		elif gen_was:
+		elif gen_was and not ended:
 			_stop("generator"); _stop("generator_far"); one(self, "generator_stop", -5.0, _gen_at())
 		gen_was = on
 	# the power cut (第1章): the breaker

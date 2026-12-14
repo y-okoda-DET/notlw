@@ -244,9 +244,9 @@ func note() -> String:
 	match phase:
 		"walk": return ""
 		"pick":
-			if pile_hi >= 0: return st.T("［板を取る｜Ｅ］")
+			if pile_hi >= 0: return st.T("［Ｅ　板を取る］")
 			return st.T("［足もとの板を取る］")
-		"place": return st.T("［マウスで動かす　ホイールで傾ける　ここに当てる｜Ｅ］")
+		"place": return st.T("［マウスで動かす　ホイールで傾ける　Ｅ　ここに当てる］")
 		"nail":
 			if nails.is_empty() and float(nail_cur.get("sunk", 0.0)) <= 0.0: return st.T("［マウスで釘の場所　Ｅ を押したまま振り上げて、離して打つ］")
 	return ""
@@ -447,7 +447,7 @@ func _blow():
 		return
 	var add := 0.17 if hold < GOOD[0] else 0.5
 	nl.sunk = minf(1.0, float(nl.sunk) + add)
-	Sound.one(self, "hit", -6.0 if add > 0.3 else -14.0, at)
+	Sound.one(self, "nail%d" % (randi() % 5 + 1), -6.0 if add > 0.3 else -14.0, at)   # 2026-12-14（2-33）: not the 3:30 blow
 	_nail_pose(nl)
 	if float(nl.sunk) >= 1.0:
 		nails.append(nl); nail_cur = {}

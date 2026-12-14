@@ -9,6 +9,7 @@
 extends Node
 
 var main: Node
+const Type = preload("res://scripts/type.gd")
 const ORANGE := Color(0.91, 0.46, 0.27)
 const PAPER := Color(0.945, 0.925, 0.875)
 const INK := Color(0.03, 0.13, 0.14)
@@ -48,6 +49,7 @@ func _ready():
 	var vs := get_viewport().get_visible_rect().size
 	u = minf(vs.x / 1920.0, vs.y / 1080.0); o = Vector2((vs.x - 1920.0 * u) * 0.5, vs.y - 1080.0 * u)
 	font = FontVariation.new(); font.base_font = load("res://fonts/Anton-Regular.ttf"); font.spacing_glyph = int(SPACING * u)
+	font.fallbacks = [Type.say()]   # (日本語 on the LANGUAGE row: the lines' type, where Anton has no glyph)
 	cam = Camera3D.new(); var pc: Camera3D = main.player.get_node("Head/Camera")
 	cam.fov = pc.fov; cam.near = pc.near; cam.far = pc.far; main.add_child(cam)
 	# the body stands where the camera is (the outside haze is measured from it) and is held there
@@ -104,23 +106,31 @@ func _set_rows(items: Array, first := 0):
 		layer.move_child(lb, layer.get_child_count() - 2)   # under the cover
 	sel = clampi(first, 0, n - 1)
 
+var verlb: Label = null
+func _ver(on: bool):   # 2-20: the build number, small in the settings' corner
+	if verlb: verlb.queue_free(); verlb = null
+	if not on: return
+	verlb = Label.new(); verlb.text = main.version(); verlb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	verlb.add_theme_font_size_override("font_size", int(15 * u)); verlb.add_theme_color_override("font_color", Color(PAPER, 0.45))
+	verlb.position = Vector2(24, 18) * u; layer.add_child(verlb); layer.move_child(verlb, layer.get_child_count() - 2)
+
 func _page_top():
-	page = "top"
+	page = "top"; _ver(false)
 	var items := []
 	if _progress() != "": items.append(["cont", "CONTINUE"])
 	items.append_array([["new", "NEW GAME"], ["opt", "OPTIONS"], ["quit", "QUIT"]])
 	_set_rows(items, 0)
 
 func _page_opt():
-	page = "opt"
+	page = "opt"; _ver(true)
 	var q: bool = bool(_prefs().get("q", true)); var v: int = int(_prefs().get("vol", 2))
 	# 2026-12-10（UI の検証「設定が QUALITY と VOLUME だけ」）: the mouse's speed, looking up and down the other way, the lines
 	# larger and darker underneath, and the lines held until E
 	var sv: int = int(_prefs().get("sens", 3)); var inv: bool = bool(_prefs().get("inv", false))
 	var sub: bool = bool(_prefs().get("subs", false)); var ea: bool = bool(_prefs().get("eadv", false))
-	_set_rows([["q", "QUALITY  " + ("HIGH" if q else "LOW")], ["vol", "VOLUME  " + ["I", "II", "III"][clampi(v - 1, 0, 2)]],
+	_set_rows([["lang", "LANGUAGE  " + ("ENGLISH" if TranslationServer.get_locale().begins_with("en") else "日本語")], ["q", "QUALITY  " + ("HIGH" if q else "LOW")], ["vol", "VOLUME  " + ["I", "II", "III"][clampi(v - 1, 0, 2)]],
 		["sens", "LOOK SPEED  " + ["I", "II", "III", "IV", "V"][clampi(sv - 1, 0, 4)]], ["inv", "INVERT LOOK  " + ("ON" if inv else "OFF")],
-		["subs", "SUBTITLES  " + ("LARGE" if sub else "NORMAL")], ["eadv", "LINES  " + ("WAIT FOR E" if ea else "AUTO")], ["back", "BACK"]], 0)
+		["subs", "SUBTITLES  " + ("CLEAR" if sub else "NORMAL")], ["eadv", "DIALOGUE  " + ("PRESS E" if ea else "AUTO")], ["back", "BACK"]], 0)
 
 func _move(d: int):
 	if going or rows.is_empty(): return
@@ -134,11 +144,14 @@ func _choose():
 		"cont": restore_night(); _go(_progress())
 		"opt": _one("dial_tick", -8.0); _page_opt()
 		"quit": going = true; _fade(func(): get_tree().quit())
+		"lang":   # 2026-12-14（2-02）: 日本語／ENGLISH, kept in the prefs (main sets it at the start; the PC's language until chosen)
+			var p := _prefs(); p["lang"] = "ja" if TranslationServer.get_locale().begins_with("en") else "en"; _save_prefs(p)
+			TranslationServer.set_locale(String(p.lang)); _one("dial_tick", -8.0); _page_opt(); sel = 0
 		"q":
 			var p := _prefs(); p["q"] = not bool(p.get("q", true)); _save_prefs(p); main._quality(bool(p.q)); main.SET["q"] = bool(p.q)   # (main keeps Q: the prefs follow it)
-			_one("dial_tick", -8.0); _page_opt(); sel = 0
+			_one("dial_tick", -8.0); _page_opt(); sel = 1
 		"vol":
-			var p := _prefs(); p["vol"] = (int(p.get("vol", 2)) % 3) + 1; _save_prefs(p); _apply_vol(); _one("dial_tick", -8.0); _page_opt(); sel = 1
+			var p := _prefs(); p["vol"] = (int(p.get("vol", 2)) % 3) + 1; _save_prefs(p); _apply_vol(); _one("dial_tick", -8.0); _page_opt(); sel = 2
 		"sens", "inv", "subs", "eadv":
 			var p := _prefs(); var i := sel
 			if k == "sens": p["sens"] = (int(p.get("sens", 3)) % 5) + 1

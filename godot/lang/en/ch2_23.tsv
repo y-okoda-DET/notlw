@@ -1,0 +1,37 @@
+# 第2章 23時 扉の前
+# id	日本語（読むためだけ。話し手→相手 ［条件］ ｜印）	下訳
+#【扉.流れ】
+3b4281	1.0 澪＊：二十三時ごろでした。夏希が、外から扉を叩いたんです。	It was around eleven. Natsuki knocked on the door from outside.
+310ea8	8.0 夏希：澪？　……澪、いるんでしょ。	Mio? ...Mio, I know you're there.
+086b67	13.5 大河：開けんなよ。	Don't open it.
+f2aa4e	17.5 夏希：開けて。……ゾンビ映画ごっこはもういいから。話が、（雨の音）……ある。	Open up. ...Enough playing zombie movie. I've got something, (the sound of rain) ...to tell you.
+107ce6	24.5 桐生→澪：外にいたやつは、潜伏期間かもしれない。	Anyone who was outside could be in the incubation period.
+fd2590	30.5 夏希：澪。	Mio.
+3a53b4	38.0 （扉の向こうで、夏希が咳をする）	(Behind the door, Natsuki coughs)
+75566b	40.5 桐生：いまの、咳か。	Was that a cough?
+9326a6	42.5 （居間のラジオ）……頭痛、めまい、……体調に異変のある方は、……	(The radio in the living room) ...headache, dizziness... anyone experiencing symptoms...
+0fb648	48.0 桐生→扉：夏希。車で朝まで待て。朝になったら、必ず入れる。	Natsuki. Wait in the car till morning. When it's morning, we'll let you in. I promise.
+f234b7	55.5 夏希：……澪は？	...What about Mio?
+1f777a	69.5 夏希：……わかった。	...Okay.
+1b27c0	74.0 （足音が遠ざかる）	(Footsteps moving away)
+6d2359	91.5 澪＊：夏希は、車に戻りました。わかってくれたんだと、思います。	Natsuki went back to the car. I think she understood.
+4664ca	96.0 ［not_tried］澪＊：足が、動きませんでした。	My legs wouldn't move.
+4a272b	100.0 ［not_tried］澪＊：開けたかったんです。でも、みんなが。	I wanted to open it. But everyone...
+d21232	96.0 ［tried］澪＊：開けようとしたんです。でも、みんなが。	I tried to open it. But everyone...
+#【扉.見る1】
+162219	扉は、叩かれるたびに少しだけ揺れていました。大河くんの手の下で。	Every time it was knocked on, the door shook a little. Under Taiga-kun's hand.
+#【扉.見る2】
+46d3dc	細い窓に、夏希のスマホの明かりが映っていました。雨で、にじんで。	The light of Natsuki's phone showed in the narrow window. Blurred by the rain.
+4ad86f	細い窓は、もう暗いだけでした。	The narrow window was just dark now.
+#【扉.開ける】
+38b376	大河：澪。やめとけ。	Mio. Don't.
+f3aacf	桐生：澪。開けたら、全員だ。	Mio. You open it, it's all of us.
+#【_show_end】
+7bdc70	「扉を開けなかったのは、なぜですか？」	"Why didn't you open the door?"
+#【_process】
+b70bcd	［扉］	[Door]
+1f8e41	［鍵｜Ｅ］	[Lock | E]
+#【_event】
+27f1dd	入れて	入れて
+#【_strike_walk】
+a57171	ＷＡＳＤ 歩く	WASD  Walk

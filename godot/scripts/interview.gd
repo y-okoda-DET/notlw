@@ -892,7 +892,7 @@ func _clipping():
 func _clip_look():
 	# ［切り抜き｜Ｅ］ for a while; Ｅ: down onto it, her line at the top left. Not pressed: it stays where it was, and the room goes on
 	if clip == null: return
-	note_lb.text = T("［切り抜き｜Ｅ］")
+	note_lb.text = T("［Ｅ　切り抜き］")
 	skip = false
 	var t := 0.0; var go := false
 	while t < 7.0:
@@ -1304,7 +1304,7 @@ func _pick(e: Dictionary):
 		lb2 = _say_row("澪", String(card.text))
 		n = lb2.text.length()
 		lb2.visible_characters = 0
-		if not said_whole_once: note_lb.text = T("［言う｜Ｅ を押しているあいだ］")
+		if not said_whole_once: note_lb.text = T("［Ｅ（押したまま）　言う］")
 		var t := 0.0
 		var started := false
 		var let_go := false

@@ -124,7 +124,7 @@ func _process(dt):
 	var cam: Camera3D = player.get_node("Head/Camera")
 	var at_door := (-cam.global_basis.z).angle_to(g(DOOR_AT) - cam.global_position) < deg_to_rad(13.0)
 	note_lb.text = T("［扉］") if at_door and looked < DOOR_LOOKS.size() else ""
-	if _lock_open() and _lock_looked() and unlock_q.is_empty(): note_lb.text = T("［鍵｜Ｅ］")
+	if _lock_open() and _lock_looked() and unlock_q.is_empty(): note_lb.text = T("［Ｅ　鍵］")
 	if dlook.has("lb") and dlook.typed < String(dlook.text).length():
 		dlook.typed = min(float(String(dlook.text).length()), dlook.typed + dt * 20.0)
 		_type(dlook.lb, String(dlook.text), int(dlook.typed))

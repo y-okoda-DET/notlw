@@ -32,6 +32,9 @@ var on_knob := false
 var tape_t := 0.0
 var room_t := 0.0
 var end_t2 := -1.0
+var black_t := 0.0     # in the last black (2-10: ten seconds, then the title)
+var went_title := false
+const Title = preload("res://scripts/title.gd")
 var card11: Control
 var card11_t := 0.0   # 2026-11-20: no card (its question went to 証言 三)
 var tline := {}                # the line being written: {lb, text, written, segs, n_all, n_clear}
@@ -923,10 +926,17 @@ func _room_tick(dt: float):
 				st = BLACK; black2.color.a = 1.0
 				print("STORY ch11 black room_t=%.1f heard %d/%d" % [room_t, heard_clear, heard_all])
 		BLACK:
-			end_t2 += dt
+			end_t2 += dt; black_t += dt
 			if demo11 and end_t2 > 12.0:
 				print("DEMO DONE t=%.1f fails=%d (ch11, heard %d/%d)" % [room_t, DEMO_FAILS, heard_clear, heard_all]); demo11 = false
 				if "--demoquit" in OS.get_cmdline_user_args(): get_tree().quit()
+			# 2026-12-14（やること一覧 2-10）: ten seconds of the black, then the title screen. The night is marked as played through,
+			# and CONTINUE is no more (a new night begins with NEW GAME)
+			if black_t > 10.0 and not went_title:
+				went_title = true
+				var tp := Title._prefs(); tp["play"] = ""; tp["done"] = int(tp.get("done", 0)) + 1; Title._save_prefs(tp)
+				print("STORY ch11 to the title (played through %d)" % int(tp.done))
+				main.to_title()
 
 func _play():
 	st = PLAYING; tape_t = 0.0; play_room_t = room_t

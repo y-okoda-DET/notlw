@@ -6,6 +6,7 @@ extends Node3D
 const Type = preload("res://scripts/type.gd")
 const Order = preload("res://scripts/order.gd")   # 後半の並び（2026-11-19）
 const Title = preload("res://scripts/title.gd")   # タイトル画面（2026-11-28）
+const Pause = preload("res://scripts/pause.gd")   # 遊びの途中で止める（2026-12-14）
 
 var CARD_TIME := 3.2
 const LOOP := 20.0
@@ -53,12 +54,25 @@ static func b2g(v) -> Vector3:
 # 400MiB the user can send and a change to the story scenes alone does not send the house again (決定事項 2026-11-04).
 # Looked for beside the executable, or where --housepack=<file> says (the check shots run the editor binary with
 # --main-pack, which Godot keeps out of the arguments a script can read).
+# 2026-12-14（やること一覧 2-19・2-20）: in the one zip for the judges the files carry the title's name
+# (NightOfTheLivingWitness.exe / _house.pck / _iv.pck, build.sh), so the packs are looked for by the executable's own
+# name first. A missing pack used to fall back without a word to the old chapter 2; now the game says so and stops.
+static var DATA_MISSING := ""
+# 2-20: the build number (version.txt, written by build.sh; "dev" in the editor), small in the settings corner and in the log
+static var VERSION := ""
+static func version() -> String:
+	if VERSION == "":
+		var f := FileAccess.open("res://version.txt", FileAccess.READ)
+		VERSION = ("build " + f.get_as_text().strip_edges()) if f else "dev"
+	return VERSION
 func _house_pack():
-	var fs := [OS.get_executable_path().get_base_dir() + "/RULES_house.pck"]
+	var ed := OS.get_executable_path().get_base_dir()
+	var en := OS.get_executable_path().get_file().get_basename()
+	var fs := [ed + "/" + en + "_house.pck", ed + "/RULES_house.pck"]
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--housepack="): fs.push_front(a.substr(12))
 	# 試作231: the interview room (証言 一〜三) is a third pack, RULES_iv.pck, beside the house's (the body's zip was 521MiB)
-	var ivs := [OS.get_executable_path().get_base_dir() + "/RULES_iv.pck"]
+	var ivs := [ed + "/" + en + "_iv.pck", ed + "/RULES_iv.pck"]
 	for f in fs: ivs.push_front(String(f).get_base_dir() + "/RULES_iv.pck")
 	for f in ivs:
 		if FileAccess.file_exists(f):
@@ -67,20 +81,57 @@ func _house_pack():
 	for f in fs:
 		if FileAccess.file_exists(f):
 			ProjectSettings.load_resource_pack(f, false)
-			return
+			break
+	if OS.has_feature("template") and SCENES_RUN == 1:
+		var miss := []
+		if not FileAccess.file_exists("res://assets/house/scene.json"): miss.append(en + "_house.pck")
+		if not FileAccess.file_exists("res://assets/interview/scene.json"): miss.append(en + "_iv.pck")
+		if not miss.is_empty(): DATA_MISSING = ", ".join(miss)
+	if Array(OS.get_cmdline_user_args()).any(func(x): return String(x).begins_with("--datamissing")): DATA_MISSING = "NightOfTheLivingWitness_house.pck"   # (check shot of the page)
+
+# The data is not all there: say which file, in both languages, and stop (nothing else runs)
+func _data_missing_stop():
+	print("DATA_MISSING ", DATA_MISSING)
+	var cl := CanvasLayer.new(); cl.layer = 200; add_child(cl)
+	var bg := ColorRect.new(); bg.color = Color(0.06, 0.055, 0.05); bg.set_anchors_preset(Control.PRESET_FULL_RECT); cl.add_child(bg)
+	var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", Type.say()); l.add_theme_font_size_override("font_size", 26); l.add_theme_color_override("font_color", Color(0.92, 0.9, 0.85))
+	l.text = ("ゲームのデータが足りません：%s\nzip の中のファイルを、すべて同じフォルダに展開してください。\n\n"
+		+ "Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n（Esc）") % [DATA_MISSING, DATA_MISSING]
+	cl.add_child(l)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	set_process(false); set_physics_process(false)
+	set_process_unhandled_input(false); set_process_input(true)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--datamissing="):   # check: the page saved to the file, then quit
+			var path := a.substr(14)
+			get_tree().create_timer(1.5).timeout.connect(func(): get_viewport().get_texture().get_image().save_png(path); get_tree().quit())
 
 var _lt0 := 0
 static var LT_DONE := false
 func _lt(tag: String):
 	if "--loadtime" in OS.get_cmdline_user_args(): print("LT %s %d" % [tag, Time.get_ticks_msec() - _lt0])
+# 2026-12-14（やること一覧 2-08）: the developer's keys (F5 the chapters, P N T G V H C Q 1 2 7-0 [ ] - =, and their names
+# along the top) work only when this is not the exported game, or a dev.txt lies next to the exe, or --dev. The game's own
+# keys stay: W A S D, the arrows, E, Tab, F, R, Q (a window done), Enter, Space, Esc, the mouse, F11 and F12
+static var DEV := false
+static func dev_check() -> bool:
+	if not OS.has_feature("template") or "--dev" in OS.get_cmdline_user_args(): return true
+	return FileAccess.file_exists(OS.get_executable_path().get_base_dir().path_join("dev.txt"))
+
 func _ready():
 	_lt0 = Time.get_ticks_msec()
+	DEV = dev_check()
 	# 2026-12-10（UI の検証「パッドで遊べない」）: the pad, turned into keys and the mouse (scripts/pad.gd); it stays across the reloads
 	if not get_tree().root.has_node("Pad"):
 		var pd: Node = preload("res://scripts/pad.gd").new(); pd.name = "Pad"; get_tree().root.add_child.call_deferred(pd)
 	if SCENES_RUN > 0: f0 = Engine.get_process_frames()
 	SCENES_RUN += 1
 	_house_pack()
+	if SCENES_RUN == 1: print("VERSION ", version(), " ", OS.get_name(), " ", RenderingServer.get_video_adapter_name())
+	if DATA_MISSING != "":
+		_data_missing_stop(); return
 	get_tree().root.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # every string is translated by hand (story.gd T/Tw), with the phrase marks handled
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--record="): record = a.substr(9)
@@ -160,6 +211,14 @@ func _ready():
 		var ua := Array(OS.get_cmdline_user_args()).filter(func(x): return not String(x).begins_with("--basepack=") and not String(x).begins_with("--housepack="))
 		if ua.is_empty() or ua.has("--titlescreen") or ua.any(func(x): return String(x).begins_with("--titleshot=")):
 			title_on = true; SCENE = "house"; TIME = "dusk"; ARGS["nostory"] = true; CARD_TIME = 0.0
+		# 2026-12-14（2-02）: the language chosen in the pause, else the computer's (Japanese, or English for every other)
+		# (check runs, which are not the exported game, stay in Japanese unless --lang=en says otherwise)
+		var lg := String(tp.get("lang", "ja" if OS.get_locale_language() == "ja" else "en")) if OS.has_feature("template") else "ja"
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--lang="): lg = a.substr(7)
+		TranslationServer.set_locale(lg)
+	if TO_TITLE:   # QUIT in the pause, or the end of the night (2-09, 2-10)
+		TO_TITLE = false; title_on = true; SCENE = "house"; TIME = "dusk"; ARGS["nostory"] = true; CARD_TIME = 0.0; ARGS.erase("play")
 	if NEXT_PLAY == "" and SCENES_RUN == 1 and Order.direct(String(ARGS.get("play", ""))):
 		set_process(false); set_physics_process(false); set_process_input(false); set_process_unhandled_input(false)
 		Order.start.call_deferred(self, String(ARGS.play)); return
@@ -1103,6 +1162,11 @@ func _card():
 	Type.soft(foot, u)
 	foot.anchor_left = 0.05; foot.anchor_top = 0.025; foot.anchor_right = 0.95; foot.anchor_bottom = 0.1
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not DEV:   # (2-08) only the game's own keys are named
+		var keep := []
+		for item in foot.text.split("　", false):
+			if not String(item).split(" ")[0] in ["Ｎ", "Ｔ", "Ｇ", "Ｐ", "Ｖ", "Ｃ", "Ｑ", "Ｈ", "１／２", "－／＝"]: keep.append(item)
+		foot.text = "　".join(keep)
 	foot.text = String(TranslationServer.translate(foot.text)).replace("\u200b", "")
 	# break only between keys (at the full-width spaces), never inside "Ｅｓｃ マウス解放"
 	var fw := (0.95 - 0.05) * get_viewport().get_visible_rect().size.x
@@ -1209,7 +1273,12 @@ func _moon_tick():
 	var cam := get_viewport().get_camera_3d()
 	if cam: moon_disc.global_position = cam.global_position - moon_dir * 24.0
 
+var pause_at := -2.0   # check runs: --pauseat=<s> stops the game that many seconds into the scene (pause.gd)
 func _process(dt):
+	if pause_at == -2.0:
+		pause_at = -1.0
+		for a in OS.get_cmdline_user_args(): if a.begins_with("--pauseat="): pause_at = float(a.substr(10))
+	if pause_at > 0.0 and (Engine.get_process_frames() - f0) / 24.0 > pause_at: pause_at = -1.0; Pause.toggle(self)
 	_clock_tick(dt)
 	_moon_tick()
 	_people_tone_tick()
@@ -1492,7 +1561,10 @@ const CHAPTER_KEYS := "1234567890ABCDEF"
 var chap_menu: CanvasLayer = null
 func _input(e):
 	if not (e is InputEventKey and e.pressed and not e.echo): return
-	if e.keycode == KEY_F5:
+	if DATA_MISSING != "":
+		if e.keycode == KEY_ESCAPE: get_tree().quit()
+		return
+	if e.keycode == KEY_F5 and DEV:
 		get_viewport().set_input_as_handled()
 		if chap_menu: chap_menu.queue_free(); chap_menu = null; return
 		chap_menu = CanvasLayer.new(); chap_menu.layer = 120; add_child(chap_menu)
@@ -1516,8 +1588,12 @@ func _input(e):
 
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
+		if not DEV and not e.keycode in [KEY_ESCAPE, KEY_F11, KEY_F12]: return
 		match e.keycode:
-			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_ESCAPE:
+				# 2026-12-14（やること一覧 2-09）: Esc stops the game (pause.gd); on the title screen it only frees the mouse
+				if title_on or chap_menu: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				else: Pause.toggle(self)
 			KEY_1:
 				_set_ht(0); _status("ht")
 			KEY_2:
@@ -2249,6 +2325,13 @@ func _door_set():
 static var NEXT_PLAY := ""
 static var TITLE_GO := false   # はじめる on the title screen: the reload begins the game as a bare start did
 var title_on := false         # this scene is the title screen's house (scripts/title.gd)
+
+# back to the title screen (pause.gd QUIT, tape.gd after the credits): the reload builds the title's house
+static var TO_TITLE := false
+func to_title():
+	_save_settings(); TO_TITLE = true; NEXT_PLAY = ""; TITLE_GO = false; FROM_CAR = false; DEV_STATE = ""
+	SCENE = "house"; TIME = "dusk"
+	_cover(); get_tree().reload_current_scene()
 
 # the title screen's choice (title.gd): "" = はじめる (序章), else the chapter last reached (user://progress.json)
 func title_go(cont: String):

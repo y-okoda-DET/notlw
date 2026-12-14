@@ -15,6 +15,7 @@ cp $S/check/trial/boot.tscn $O/
 cp $S/shaders/*.gdshader $O/shaders/
 rm -rf $O/story; cp -r $S/story $O/story   # 台本（スクリプトと同じく、いまのリポジトリの物）
 rm -rf $O/sound; mkdir -p $O/sound; cp $S/sound/*.wav $S/sound/*.ogg $O/sound/   # ステップ E：仮の音（scripts/sound.gd）
+rm -rf $O/lang; mkdir -p $O/lang; cp $S/lang/text.csv $S/lang/text.csv.import $O/lang/   # 2026-12-14: the table with its English (the pck's may be older)
 [ -d $S/sound/voice ] && cp -r $S/sound/voice $O/sound/   # 2026-11-17 録った声（sound/voice/、第5章の真琴から）
 cat > $O/boot.gd <<'GD'
 extends Node
@@ -24,7 +25,7 @@ func _ready():
 		if a.begins_with("--basepack="): p = a.substr(11)
 	if not ProjectSettings.has_setting("ov_loaded"):
 		print("BOOT pack ", p, " ", ProjectSettings.load_resource_pack(p, false)); ProjectSettings.set_setting("ov_loaded", true)
-		for f in ["res://lang/text.ja.translation"]:
+		for f in ["res://lang/text.ja.translation", "res://lang/text.en.translation"]:
 			if ResourceLoader.exists(f): TranslationServer.add_translation(load(f))
 	var m: Node = load("res://main.tscn").instantiate()
 	m.set_script(load("res://ov_main.gd"))

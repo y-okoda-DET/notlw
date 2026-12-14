@@ -39,7 +39,10 @@ const Title = preload("res://scripts/title.gd")
 var invert := false
 func _ready():
 	head.position.y = eye_height
-	# 2026-12-10（UI の検証）: OPTIONS' look speed (I..V) and invert
+	read_prefs()
+
+# 2026-12-10（UI の検証）: OPTIONS' look speed (I..V) and invert (2026-12-14: also when they are changed in the pause, pause.gd)
+func read_prefs():
 	mouse_sens = 0.0022 * [0.5, 0.75, 1.0, 1.4, 2.0][clampi(int(Title.pref("sens", 3)) - 1, 0, 4)]
 	invert = bool(Title.pref("inv", false))
 

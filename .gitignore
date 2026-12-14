@@ -16,3 +16,5 @@ tripo/*_head_bakenrm.png
 tripo/*_socks.png
 paths.local.env
 godot/lang/*.translation
+godot/version.txt
+godot/lang/__pycache__/

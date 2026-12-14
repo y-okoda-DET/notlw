@@ -780,3 +780,14 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - 章の切り替えの時間：`--loadtime` で main._ready の区切りごとの ms、`--ltnext=<章>` で始めて14秒後に次の章へ切り替えて6秒で終わる。321 の ch6→ch8（この機械、llvmpipe）：古い場面を捨てるのに約2.4秒、_ready は約0.7〜1.7秒（ライトマップ 50MB・gi.res は 30ms ほどで、重くない。重いのは章のスクリプトが読む人の glb。mio.glb とその絵で約0.7秒）、最初の1コマが ふつうの約2倍。GPU の重さ（最初のコマ）はここでは測れない。
 - 「前の章の間に次の章の光を裏で読む」は試して、効き目がなかった（光の読み込みはもともと速い）ので入れていない。
 - 車の助手席の澪の体（car.gd _seat_mio、2026-12-12）：第7章の mio.glb を夏希と同じ _seat で置くとき、PI 回すと背もたれ向きに座って目に入らない（回さない）。前向きでも、プレイヤーの目（SEAT_MIO＋EYE_UP）は頭の骨より 13cm 後ろで、下を見ると自分の胸（クリーム色の二つのふくらみ）しか見えなかった。体を 8cm 後ろ（夏希は席より 8cm 後ろに座っている）、目を 6cm 前で手とひざが入る。座る形は椅子の物（すねが真下）なので carlegs.gd（2本の骨の IK、足先を床の高さのまま前へ）。0.25m 出すとひざが 12cm 下がり、ひざに置いた手が浮く。0.12 で手が乗ったまま。--miocam で体を前から見る確認の画（snap.gd の座標は動く車には合わない）。
+
+## 2026-12-14（入口、やること一覧の1回目の直し）
+- 止める画面（scripts/pause.gd）は get_tree().paused と Engine.time_scale=0 の両方。create_timer は既定で止まらない（process_always）ので、時間で動く呼び出しは time_scale で止める。pad.gd は PROCESS_MODE_ALWAYS（止めている間もパッドが効く）。確かめ方は `--pauseat=<秒> --pausehold=<秒> --pauseshot=<png>`。ログの PAUSE open／close の lines= が同じなら、止めている間に台詞は進んでいない。
+- 言語：書き出した版は設定の lang（無ければ PC の言語。日本語以外は英語）。確かめの走り（template でない）はいつも日本語で、`--lang=en` で英語。overlay.sh は lang/text.csv を重ねて ja と en の訳を両方読む（pck の中の表は古いことがある）。
+- lang/en_table.csv は表を読むための物で、Godot に訳として読ませない（en_table.csv.import の importer="skip"。無いと列ごとに .translation が16個できる）。
+- 開発用の操作（2-08）は main.DEV（書き出していない、`--dev`、exe の隣に dev.txt のどれか）。上端の帯の字も DEV のときだけ開発用のキーを出す。
+- 応募の zip（2-19・2-20）：build.sh が NightOfTheLivingWitness_buildN.zip を作る。中は NightOfTheLivingWitness/ の1つで、exe と pck を題名の名前にする（exe と同じ名前の pck を Godot が読む。家と証言の部屋は main._house_pack が `<exe の名前>_house.pck`／`_iv.pck` を先に探す）。README.txt は $BUILD/readmeN.txt があればそれ、無ければ blender/dist/README.txt。LICENSES は blender/dist/LICENSES（Godot の許諾文を Engine.get_license_text と get_copyright_info から書いた物）とフォントの OFL。ユーザーへの3つの zip はそのまま。
+- データが欠けたとき：書き出した版で res://assets/house/scene.json か assets/interview/scene.json が無ければ、2か国語で言って止まる（Esc で終わる）。確かめの画は `--datamissing=<png>`。
+- 版の番号：build.sh が godot/version.txt に N を書き、pck に入れる（コミットしない）。設定と止める画面の左上に小さく、ログの頭に VERSION の行。
+- セーブの置き場（2-21）：窓の題を変えても前のセーブを見えるように、config/custom_user_dir_name="Godot/app_userdata/RULES - 23:00"（いままでの既定の置き場と同じ）。
+- godot/check/silent_check.py（check.sh の 0d）：godot/sound の音を全部ほどいて、山が -60dBFS 未満の物を出す。
