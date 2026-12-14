@@ -6,12 +6,12 @@ uid="uid://cyhaj5327lb38"
 
 [deps]
 
-files=["res://lang/text.ja.translation"]
+files=["res://lang/text.ja.translation", "res://lang/text.en.translation"]
 
 source_file="res://lang/text.csv"
-dest_files=["res://lang/text.ja.translation"]
+dest_files=["res://lang/text.ja.translation", "res://lang/text.en.translation"]
 
 [params]
 
-compress=true
+compress=false
 delimiter=0

@@ -180,3 +180,6 @@ a22163	スマホ	Phone
 4f8378	SAY 澪＊：｜開発用	SAY 澪＊：
 #【台本の直しで入る予定の行（1-09・1-12。入口が台本に入れたら、この id で引ける）】
 6bb3b6	上から撮ると、前のは消えるからな。テープ、二本しかないんだから。	If you record over it, what's there gets erased. We've only got two tapes.
+#【入口が 2026-12-14 に直した行（台本 1-09〜1-15 ほか。見直し済み）】
+727eff	［Tab　絵コンテ］	[Tab  Storyboard]
+fa59cd	［Ｅ　カメラを拾い直す］	[E  Pick up the camera again]

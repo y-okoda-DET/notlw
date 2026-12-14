@@ -255,3 +255,18 @@ ca21c3	棚に戻す	棚に戻す
 574416	表示が切れてる	表示が切れてる
 #【_go】
 3223fc	NEW GAME押したら一瞬黒に近いグレーの画面…パッと章カードに切り替わるように	NEW GAME押したら一瞬黒に近いグレーの画面…パッと章カードに切り替わるように
+#【入口が 2026-12-14 に直した行（台本 1-09〜1-15 ほか。見直し済み）】
+c9aa81	［Ｅ　%sに置く］	[E  Set it on the %s]
+c12140	日本語	日本語
+c5fa6d	ゲームのデータが足りません：%s\nzip の中のファイルを、すべて同じフォルダに展開してください。\n\n	Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n
+886aba	Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n（Esc）	Some game data is missing: %s\nPlease extract every file in the zip into the same folder.\n\n(Esc)
+da3aab	Ｎ	Ｎ
+55dcf7	Ｔ	Ｔ
+6a73fb	Ｇ	Ｇ
+42156d	Ｐ	Ｐ
+86b583	Ｖ	Ｖ
+7ea09e	Ｃ	Ｃ
+49b101	Ｈ	Ｈ
+b346e5	１／２	１／２
+c5fd8e	－／＝	－／＝
+bc48fb	 　	 　
