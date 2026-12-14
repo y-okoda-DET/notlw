@@ -12,7 +12,7 @@ c6d012	澪＊：どれくらい、そうしていたのか、覚えていませ�
 f2e834	真琴：澪さん？　さっき、すごい音が。	Mio-san? I heard a huge noise just now.
 1f9ee0	真琴：夏希さん……？	Natsuki-san...?
 200bac	真琴：……冷たい。	...She's cold.
-943936	澪＊：真琴ちゃんは、夏希の頭の傷を見ていました。それから、廊下の奥を。	Makoto-chan was looking at the wound on Natsuki's head. Then down the end of the hall.
+943936	澪＊：真琴ちゃんは、夏希の頭の傷を見ていました。それから、廊下の奥を。	Makoto-chan was looking at the wound on Natsuki's head. Then toward the end of the hall.
 10e542	真琴：……風。どこから。	...A draft. From where?
 41760f	◇真琴ちゃんについて、台所へ行きました。	I followed Makoto-chan to the kitchen.
 #【四時.勝手口】
@@ -31,7 +31,7 @@ ca05d5	？……私たちが。	...We did.
 9f3748	？……真琴と、私で。	...Makoto and me.
 e568d5	？うつらないように、って。	So it wouldn't spread.
 09eeb4	真琴：ゾンビなんて、いない。	There are no zombies.
-6ce210	真琴：これ、持っててください。風が通ったら、炎がそっちへ傾きます。	Hold this. If air is moving, the flame will lean toward it.
+6ce210	真琴：これ、持っててください。風が通ったら、炎がそっちへ傾きます。	Hold this. If air is moving, the flame will lean that way.
 93f825	真琴：澪さん。テープ、全部はがしてください。……さっきと、逆です。	Mio-san. Take all the tape off. ...The opposite of before.
 f70ed9	真琴：大河さんも、たぶん、……発電機の、一酸化炭——	Taiga-san, too, probably... from the generator. Carbon monox—
 7926c4	真琴：来ないで。あなたまで倒れる。……そしたら、誰が開けるんですか。	Don't come. You'll collapse too. ...Then who's going to open up?
@@ -66,7 +66,7 @@ e6161e	真琴（下から）：澪さん、……テープ、……はがせま�
 #【地下.三】
 357cbb	澪：真琴ちゃん。大河さんは？	Makoto-chan. What about Taiga-san?
 b2c5ca	真琴（下から）：……息、……してない。……重くて、……運べない……	...He's... not breathing. ...He's too heavy... I can't move him...
-818917	澪：上がってきて。真琴ちゃんだけでも。	Come up. At least you.
+818917	澪：上がってきて。真琴ちゃんだけでも。	Come up. Even if it's just you.
 155223	真琴（下から）：……もう少し、……だけ。	...Just... a little longer.
 #【地下.まだ】
 2cebff	真琴（下から）：……だいじょうぶ、……です。……テープ……	...I'm... okay. ...The tape...
@@ -128,7 +128,7 @@ fcfd07	勝手口	Back door
 960e7c	先に、テープ。	The tape first.
 #【_next】
 a3bcb8	澪さん、……板、外せましたか。	Mio-san... did you get the boards off?
-fd5707	澪さん、……止め方、……つまみ、……どれ。	Mio-san... how do I stop it... which... switch...
+fd5707	澪さん、……止め方、……つまみ、……どれ。	Mio-san... how do I stop it... which... knob...
 #【_voice】
 d55476	下から	from below
 #【_board_off】
