@@ -26,19 +26,11 @@ for p in sorted(glob.glob(G + '/scripts/*.gd')):
         code = line.split('#', 1)[0] if '"' not in line else line
         for s in re.findall(r'"((?:[^"\\]|\\.)*)"', code):
             if JP.search(s) and s not in keys and s not in NAMES and s.replace('%d', '1') not in NAMES: keys.append(s)
-# the chapter files (story/*.txt, 書式は story/README.md): the words after 名前：, a choice after ？, a note, a plain line
-for p in sorted(glob.glob(G + '/story/*.txt')):
-    for line in open(p, encoding='utf-8'):
-        s = line.strip()
-        if not s or s.startswith('//') or s.startswith('【') or s.startswith('＞'): continue
-        m = re.match(r'^\d+(\.\d+)?\s+(.*)$', s)
-        if m: s = m.group(2)
-        if s.startswith('＞'): continue
-        if s.startswith('？') or s.startswith('◇'): s = s[1:].strip()
-        elif not (s.startswith('［') or s.startswith('（')) and '：' in s:
-            who, s = s.split('：', 1)
-            who = who.rstrip('＊').split('→')[0]
-            if who not in keys: keys.append(who)
+# the chapter files (story/*.txt, 書式は story/README.md): the words as the game looks them up, with the marks it strips
+# taken off (lang/story_lines.py: time, ［flag］, 名前：, ？, the interview's ・ and ｜本当, ×/↩, %s → 右/左)
+import story_lines
+for e in story_lines.lines():
+    for s in ([e['who']] if e['who'] else []) + [e['text']]:
         if JP.search(s) and s not in keys: keys.append(s)
 cols, old = ['keys', 'ja'], {}
 if os.path.exists(OUT):

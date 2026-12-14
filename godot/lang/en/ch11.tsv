@@ -1,0 +1,58 @@
+# 第11章「再生」 数か月後、手すりのカメラのテープ
+# id	日本語（読むためだけ。話し手→相手 ［条件］ ｜印）	下訳
+#【十一.部屋】
+523974	［Ｅ　再生］	
+#【テープ.流れ】
+73a90c	12.0 夏希：……みお。……おきてた。	
+fa6b8d	19.0 夏希：きりゅうが、……おちた。たすけ、よんで。	
+33dc25	27.0 夏希：……ようたと、おなじ。また、おなじ。	
+7e88bf	34.0 夏希：もう、……いおう。いっしょに。	
+935d7e	40.0 夏希：ひとりじゃ、……むりだった。	
+628966	44.5 澪：……夏希？	
+59bf1a	49.0 （物が倒れる音）	
+#【テープ.案内】
+f011fc	［右クリック（押したまま）でつまみに手を置く］	
+d72a7e	［マウスでトラッキングを合わせる］	
+c9720d	［Ｆ（押したまま）　早送り　　Ｒ　巻き戻し］	
+#【テープ.二時半】
+29cc46	4.0 （名前）桐生（遠く）	
+e627e0	24.0 桐生（遠く）：夏希は、ここじゃなかったって言ってる。……俺には、わからん。	
+cbf69d	50.0 ［said_rule］澪：……朝まで、誰も入れるなって。桐生さんが、言った。	
+47c00f	56.0 ［said_rule］桐生（遠く）：……そうだな。……言ったな。	
+#【テープ.問い】
+1f9d44	澪：……何ともないの？	
+2363a4	桐生（遠く）：ずっと車にいた。……咳してる。早く中に入れてやれ。	
+88d45b	澪：……外で、誰かに会った？	
+4c7c3d	桐生（遠く）：誰にも。……車まで行って、夏希と——	
+feb67e	（扉の向こうで、咳）	
+61df9d	澪：……大河くんの声、聞こえてた？	
+#【テープ.三時】
+d1d6eb	8.0 （階段を上がる足音）	
+2770d6	70.0 （遠くで、扉が叩きつけられる音）	
+2cf311	118.0 （階段を下りる足音）	
+#【テープ.四時】
+bbea9c	（階段のほうから、足音）	
+87fac7	（名前）真琴（遠く）	
+b8a1e7	真琴（遠く）：……澪さん？	
+#【】
+a18024	NIGHT OF THE LIVING WITNESS\n\n\n\n澪\n\n夏希\n\n桐生\n\n真琴\n\n大河\n\n陽太\n\n\n\n\nMUSIC\nW. A. Mozart\nEin musikalischer Spass K.522\nII. Menuetto\n\n\n\nSOUND EFFECTS\nOtoLogic\nPixabay\nKrotos\nParallel Minds\nOpenTracks\n\n\n\nVOICE\nVOICEVOX:青山龍星\nVOICEVOX:冥鳴ひまり\n\n\n\nTEXTURES & MODELS\nPoly Haven\nambientCG\n\nMOTION\nMixamo\n\n\n\nFONTS\nShippori Mincho B1\nBIZ UDMincho\nDotGothic16\nYomogi\nNoto CJK\nAnton\nSIL Open Font License 1.1\n\n\n\nMADE WITH\nGodot Engine\nBlender	
+#【_end_line】
+09c385	（定点のテープは、見つからなかった。）	
+1d79eb	（定点のテープは、遺族に返却された。）	
+#【_ready】
+1ac27f	マウス 見る　Ｅ 再生　右クリック（押したまま） つまみに手を置く　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放	
+#【_room】
+66a340	再生	
+38c812	巻戻し	
+8f4e5c	早送り	
+fc1d04	録画	
+bde625	取出し	
+335aa9	トラッキング	
+#【_room_tick】
+dddfee	トラッキング 	
+#【_event】
+d8cb97	夏希？	
+#【_typing】
+f52e58	、。……？！　『』	
+#【_tape_close】
+9f6c0c	SAY %.1f %s：%s  (clear %d/%d)｜開発用	
