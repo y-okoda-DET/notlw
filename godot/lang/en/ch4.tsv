@@ -1,23 +1,23 @@
 # 第4章「戻ってきたもの」 3時半 廊下
 # id	日本語（読むためだけ。話し手→相手 ［条件］ ｜印）	下訳
 #【四.カード】
-5fc07f	第 四 章	
-3493ce	戻ってきたもの	
-410c9c	三時半に、何が見えましたか？	
+5fc07f	第 四 章	Chapter Four
+3493ce	戻ってきたもの	What Came Back
+410c9c	三時半に、何が見えましたか？	At three-thirty, what did you see?
 #【四.流れ】
-888f7e	1.5 澪＊：三時半ごろでした。勝手口の方から、扉がゆっくり開く音がしたんです。	
-738d38	5.2 （裏で、何かが裂ける音）	
-2a901f	11.0 澪＊：誰かが、入ってきました。血だらけで。ゆっくり、こっちへ。	
+888f7e	1.5 澪＊：三時半ごろでした。勝手口の方から、扉がゆっくり開く音がしたんです。	It was around three-thirty. From the back door, I heard a door slowly opening.
+738d38	5.2 （裏で、何かが裂ける音）	(At the back, the sound of something tearing)
+2a901f	11.0 澪＊：誰かが、入ってきました。血だらけで。ゆっくり、こっちへ。	Someone came in. Covered in blood. Slowly, toward me.
 #【四.まだ】
-232ac9	澪＊：三脚は、階段の下に立ててありました。桐生さんが、置いていった物です。	
+232ac9	澪＊：三脚は、階段の下に立ててありました。桐生さんが、置いていった物です。	The tripod was standing at the foot of the stairs. Kiryu-san had left it there.
 #【四.殴らなかった】
-2fb239	澪＊：私は、三脚を取りました。	
+2fb239	澪＊：私は、三脚を取りました。	I grabbed the tripod.
 #【_ready】
-5f5a3a	ＷＡＳＤ 歩く　マウス 見る　Ｅ 手に取る　左クリック 振る　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放	
+5f5a3a	ＷＡＳＤ 歩く　マウス 見る　Ｅ 手に取る　左クリック 振る　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放	WASD  Walk   Mouse  Look   E  Pick up   Left click  Swing    F12  Screenshot   Esc  Free the mouse
 #【_hud】
-8030c7	頭を狙え	
-687f3c	左クリック　振る	
+8030c7	頭を狙え	Aim for the head
+687f3c	左クリック　振る	Left click  Swing
 #【_say】
-87ca35	SAY %.1f %s%s：%s｜開発用	
+87ca35	SAY %.1f %s%s：%s｜開発用	SAY %.1f %s%s：%s
 #【_look_at_things】
-881612	［Ｅ　三脚］	
+881612	［Ｅ　三脚］	[E  Tripod]
