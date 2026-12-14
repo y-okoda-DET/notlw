@@ -7,7 +7,7 @@
 #【四時二十分.カード】
 1fc79e	四時二十分	4:20 a.m.
 #【六.テープ】
-8d0f28	0.5 ◇このままだと、私がみんなを殺したと思われるかもしれない、と思いました。	I thought that, the way things were, people might think I had killed everyone.
+8d0f28	0.5 ◇このままだと、私がみんなを殺したと思われるかもしれない、と思いました。	I thought that if things stayed like this, people might think I had killed everyone.
 83711b	10.2 （階段の手すりに据えたままのビデオカメラが、カチッと止まる音）	(The video camera still mounted on the stair railing stops with a click)
 a0d91b	12.5 澪＊：テープが、終わったんです。四時間、ずっと回っていました。私たちのことも、全部。	The tape had run out. It had been rolling for four hours. On all of us, too.
 #【六.始まり.目当て】
@@ -95,7 +95,7 @@ a9305a	警察官：大丈夫ですか。けがは、ありませんか。	Are yo
 42bf5a	？避難の、車ですか。	Are you here to evacuate us?
 dce3b4	？もう、外に出ても、いいんですか。	Is it safe to go outside now?
 e60dfc	？放送の、とおりにしていました。	We did what the broadcast said.
-27114d	警察官：避難？　……ああ、ゆうべの。	Evacuate? ...Oh, last night's.
+27114d	警察官：避難？　……ああ、ゆうべの。	Evacuation? ...Oh, you mean last night's.
 1f8ce4	警察官：あれは、海のほうですよ。ここは、対象じゃない。……百キロは、離れてます。	That was out by the coast. This area wasn't included. ...That's a good hundred kilometers away.
 ccc67c	？ここじゃ、なかったんですか。	It wasn't here?
 8a24ad	？ラジオが、よく聞こえなくて。	We couldn't hear the radio well.
@@ -104,14 +104,14 @@ d6ec7e	（懐中電灯の光が、廊下の奥へ動いて、止まる）	(The f
 6364fd	警察官：そこを、動かないで。	Stay where you are.
 7e47a1	警察官：ほかに、誰かいますか。何人で、来たんですか。	Is anyone else here? How many of you came?
 4de0af	澪：……五人です。	...Five.
-eca5b9	警察官：下の道の、崩れた所に、一人いました。	There was one down on the road, where it collapsed.
+eca5b9	警察官：下の道の、崩れた所に、一人いました。	There was one person down on the road, where it collapsed.
 f8d67e	警察官：カメラを、握ったままで。	Still holding a camera.
 #【六.終わり】
 1f58c7	澪＊：夏希の、そばに、座っていました。	I was sitting beside Natsuki.
 #【見る.靴】
 874700	澪＊：玄関の靴は、三人ぶんでした。そろえたままでした。	There were three pairs of shoes at the entrance. Still neatly lined up.
 #【見る.床のテープ】
-c4d633	澪＊：夏希の名前のテープは、貼ったままでした。夏希は、そこから少し、ずれた所にいました。	The tape with Natsuki's name on it was still stuck to the floor. Natsuki was a little off from it.
+c4d633	澪＊：夏希の名前のテープは、貼ったままでした。夏希は、そこから少し、ずれた所にいました。	The tape with Natsuki's name on it was still stuck to the floor. Natsuki was a little to one side of it.
 #【見る.地下の扉】
 742a64	澪＊：地下の扉は、開いたままでした。下からは、発電機の音しか、しませんでした。	The cellar door was still open. From below, there was nothing but the sound of the generator.
 873fb8	澪＊：下に、真琴ちゃんが倒れていると思うと、のぞくことが、できませんでした。	Thinking of Makoto-chan lying down there, I couldn't look.
@@ -203,7 +203,7 @@ b0b211	澪：	澪：
 1fa10c	廊下の三脚	the tripod in the hall
 9c02d2	階段のカメラ	the camera on the stairs
 b59e70	夏希のスマホ	Natsuki's phone
-044d5c	まだ、%sが、そのままでした。	%s was still as it had been.
+044d5c	まだ、%sが、そのままでした。	Still untouched: %s.
 #【_uptape】
 4551e3	二階の窓	Upstairs window
 #【_end6】

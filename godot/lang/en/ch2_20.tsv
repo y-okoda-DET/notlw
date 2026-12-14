@@ -6,7 +6,7 @@
 ee3c19	夏希：……え、停電？	...Huh? A blackout?
 1cc59f	桐生：カット、カット。ブレーカー？	Cut, cut. The breaker?
 7dc423	大河：いや、家じゅうだ。発電機。地下だ。	No, it's the whole house. The generator. It's in the cellar.
-b1004f	大河：澪、来て。手が足りない。	Mio, come. I need a hand.
+b1004f	大河：澪、来て。手が足りない。	Mio, come on. I need a hand.
 d2d09a	◇大河について、地下へ下りました。	I followed Taiga-kun down to the cellar.
 #【大河.先に下りる】
 05be88	大河：先、下りる。足もと、気をつけて。急だから。	I'll go first. Watch your step. It's steep.
@@ -80,7 +80,7 @@ e4e21a	◇一階へ、戻りました。	I went back up to the first floor.
 #【20時.見る.浴槽】
 d2101c	澪＊：浴槽には、水が張ってありました。誰が溜めたのかは、聞きませんでした。	The bathtub had been filled with water. I didn't ask who had filled it.
 #【20時.見る.洗濯機】
-0ade88	澪＊：洗濯機は、止まっていました。家の中の音が、一つずつ消えていきました。	The washing machine had stopped. One by one, the sounds in the house were going out.
+0ade88	澪＊：洗濯機は、止まっていました。家の中の音が、一つずつ消えていきました。	The washing machine had stopped. One by one, the sounds in the house were dying away.
 #【20時.見る.ポリタンク】
 0e7a6e	澪＊：水のポリタンクでした。二十リットル。大河くんが、車から上げてくれたものです。	It was a water tank. Twenty liters. Taiga-kun had carried it in from the car.
 #【20時.桐生.暗い.一回目】
@@ -90,13 +90,13 @@ f13456	桐生：定点、回ってるな。暗いけど、まあ、撮れてる�
 #【20時.桐生.点いた】
 7801be	桐生：点いた。廊下は真っ暗のままだけどな。	It's on. The hallway's still pitch black, though.
 #【20時.桐生.板】
-29f446	桐生：板の隙間から外が見える。“地獄が満員になると、死者が地上を歩く”。	You can see outside through the gaps in the boards. "When there's no more room in hell, the dead will walk the earth."
+29f446	桐生：板の隙間から外が見える。“地獄が満員になると、死者が地上を歩く”。	Through the gaps in the boards, you can see out. "When there's no more room in hell, the dead will walk the earth."
 #【20時.夏希.暗い】
 2f356b	夏希：真っ暗。澪、大河についてってあげて。	It's pitch black. Mio, go with Taiga.
 #【20時.夏希.点いた】
 efc6f7	夏希：前室だけ明るいの、逆に怖くない？	Isn't it creepier, only the anteroom being lit?
 #【20時.夏希.板】
-f7c97f	夏希：照らしてるから、打って。ほんとに打つんだ。あとで管理の人に、なんて言うの。	I'm lighting it, so nail it. We're really nailing it. What are we gonna tell the caretaker?
+f7c97f	夏希：照らしてるから、打って。ほんとに打つんだ。あとで管理の人に、なんて言うの。	I've got the light, so nail it. ...We're really doing this. What do we tell the caretaker?
 #【20時.真琴.一回目】
 43f98b	真琴：レフ、どこ置いたっけ……。あ、スマホのライト、こっち向けときますね。	Where did I put the bounce board... Oh, I'll point my phone light over here.
 #【20時.真琴.二回目から】
@@ -153,10 +153,10 @@ e75bfd	大河：はいはい。窓、塞いどこう。板なら、地下にあ�
 d95a49	夏希：みんな、映画の観すぎ。	You all watch too many movies.
 #【放送.臨時ニュース】
 f5f0fe	……臨時ニュースを、お伝えします。	...We interrupt this program with a news bulletin.
-ac9c33	今日午後七時すぎ、#~~~~~~~~~~~~~~~~~~広がっているとの情報が入っています。	Shortly after 7 p.m. today, we received reports of ~~~~~~~~~~~~~~~~ spreading in #~~~~~.
+ac9c33	今日午後七時すぎ、#~~~~~~~~~~~~~~~~~~広がっているとの情報が入っています。	Shortly after 7 p.m. today, we received reports that #~~~~~~~~~~~~~~~~~~ is spreading.
 a37d5d	#と、その周辺にお住まいの方は、屋内にとどまり、窓を閉めてください。	Residents of # and the surrounding area are advised to stay indoors and close their windows.
 4095de	屋外にいた方は、ほかの人との接触を避けてください。	Anyone who has been outdoors should avoid contact with other people.
-58fc0c	頭痛、めまい、ろれつが回らないなどの、体調に異変のある方は、~~~~~~~~~その場で救助を待ってください。	Anyone experiencing symptoms such as headache, dizziness, or slurred speech should ~~~~~~~~~ stay where they are and wait for rescue.
+58fc0c	頭痛、めまい、ろれつが回らないなどの、体調に異変のある方は、~~~~~~~~~その場で救助を待ってください。	Anyone with symptoms such as headache, dizziness, or slurred speech should ~~~~~~~~~ stay put and wait for rescue.
 f2f35c	繰り返します。	I repeat.
 #【板.始まり】
 d7e58a	澪＊：大河が、地下から板を持って上がってきました。古い、物置の棚板です。	Taiga came up from the cellar carrying boards. Old shelf boards from the storeroom.
@@ -172,7 +172,7 @@ d0cfed	大河：窓ひとつに、六枚。足りなきゃ、まだある。釘�
 #【板.二つ目】
 0475a8	澪＊：二枚目の窓。板と板のあいだに、少し隙間が残りました。	The second window. Between the boards, a little gap was left.
 #【板.三つ目】
-46fb8d	澪＊：三つ目。手のひらが、じんじんしました。	The third. My palms were stinging.
+46fb8d	澪＊：三つ目。手のひらが、じんじんしました。	The third window. My palms were stinging.
 #【板.二つ目.隙間なし】
 12778a	澪＊：二枚目の窓。今度は、隙間が残りませんでした。	The second window. This time, there was no gap.
 #【板.手.大河.始め】
@@ -214,7 +214,7 @@ f5845c	真琴：押さえてます。釘、斜めでしたよね？	I'm holding 
 #【板.手.真琴.隙間】
 044a62	真琴：隙間、見えてます。……これくらいなら、平気ですか？	I can see a gap. ...Is this much okay?
 #【板.手.真琴.終わり】
-f797fd	真琴：塞がりました。……ちゃんと、真っ暗ですね。	It's covered. ...Properly pitch black, now.
+f797fd	真琴：塞がりました。……ちゃんと、真っ暗ですね。	It's covered. ...It's really pitch black now.
 #【板.手.真琴.足りない】
 90374c	真琴：まだ、空いてますよね？　……一枚、どうぞ。	It's still open, isn't it? ...Here, one board.
 #【板.手.真琴.足りない2】
@@ -258,7 +258,7 @@ f3e85f	（板の下で、小さな音）	(Under the board, a small sound)
 3e3fbe	澪＊：板を押さえていた大河の腕を、飛び出した釘が引っかきました。	A nail sticking out scratched Taiga's arm while he was holding the board.
 acf6e9	大河：平気。錆びてるやつ。	I'm fine. It's a rusty one.
 6b1ca3	澪＊：私はポーチから絆創膏を出して、貼りました。予備は、いつも持っているので。	I took a bandage out of my pouch and put it on him. I always carry spares.
-f697ad	大河：用意いいな。	You're prepared.
+f697ad	大河：用意いいな。	You came prepared.
 #【旧.ラジオへ】
 648140	大河：停電したら、まずラジオだ。管理の人が言ってた。	When the power goes out, first thing's the radio. The caretaker said.
 #【】
@@ -296,6 +296,6 @@ a018d9	大河くんについて、地下へ下りました。	I followed Taiga-k
 f4fc5a	切り替えのレバーは、大河くんに任せました。	I left the transfer switch lever to Taiga-kun.
 1faf22	大河くんがレバーを下ろすと、頭の上で電球が点きました。	When Taiga-kun pulled the lever down, a bulb came on above our heads.
 74af2a	大河くんが、地下から板を持って上がってきました。古い、物置の棚板です。	Taiga-kun came up from the cellar carrying boards. Old shelf boards from the storeroom.
-1dfa5d	二つ目の窓。板と板のあいだに、少し隙間が残りました。	The second window. Between the boards, a little gap was left.
+1dfa5d	二つ目の窓。板と板のあいだに、少し隙間が残りました。	The second window. A small gap was left between the boards.
 b44611	二つ目の窓。今度は、隙間が残りませんでした。	The second window. This time, there was no gap.
 ca3be1	板を押さえていた大河くんの腕を、飛び出した釘が引っかきました。	A nail sticking out scratched Taiga-kun's arm while he was holding the board.

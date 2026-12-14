@@ -30,20 +30,20 @@ ac4ccc	夏希：桐生？　なに、びっくりした。	Kiryu? What—you sca
 0be129	桐生：そこで、止まってくれ。四時間、外にいただろ。	Stop right there. You were outside for four hours.
 abda62	夏希：車の中だよ。え、なに。撮ってんの？	In the car. Wait, what? Are you filming?
 ade4e9	桐生：記録だ。具合は。熱とか、頭とか。	It's for the record. How do you feel? Fever? Headache?
-fee517	夏希：寒いだけ。ねえ、それより。放送、ここじゃなかったよ。	Just cold. Listen, more importantly. The broadcast wasn't about here.
-e8e978	夏希：零時のニュースで、地名、言ってた。全然、別のとこ。	The midnight news said the place name. Somewhere totally different.
+fee517	夏希：寒いだけ。ねえ、それより。放送、ここじゃなかったよ。	Just cold. Listen, forget that. The broadcast wasn't about here.
+e8e978	夏希：零時のニュースで、地名、言ってた。全然、別のとこ。	On the midnight news, they said where. Somewhere totally different.
 074362	桐生：聞き間違いじゃないのか。この雨で。	Are you sure you didn't mishear? In this rain?
 aa95c3	夏希：聞き間違えてたのは、私たちのほう。	We're the ones who misheard.
-9eaa6b	桐生：大河が、おかしいんだ。零時から、地下に入れてる。うめいて、言葉になってない。	Something's wrong with Taiga. We've had him in the cellar since midnight. He's groaning. Not even words.
-7f773c	夏希：入れてるって、なに。大河のそれ、病気だよ。救急車。	What do you mean, "had him"? Taiga's sick. He needs an ambulance.
+9eaa6b	桐生：大河が、おかしいんだ。零時から、地下に入れてる。うめいて、言葉になってない。	Something's wrong with Taiga. We've kept him in the cellar since midnight. Groaning, no words.
+7f773c	夏希：入れてるって、なに。大河のそれ、病気だよ。救急車。	What do you mean, "kept him"? Taiga's sick. He needs an ambulance.
 a89be8	桐生：電波がない。	There's no signal.
 5d6261	夏希：下の道なら、一本立つかも。車は無理。路肩、落ちてた。十時に見た。	Down on the road, you might get a bar. Not by car. The shoulder's collapsed. I saw it at ten.
 cad694	夏希：澪は？	Where's Mio?
 1e2e7e	桐生：玄関。扉の番だ。朝まで誰も入れるなって、言ってきた。	At the front door. On door duty. I told her not to let anyone in till morning.
 6ae145	夏希：それ、私も入ってる？	Does that include me?
-f359ee	桐生：俺もだ。	It includes me.
+f359ee	桐生：俺もだ。	Me too.
 8cc7eb	夏希：ばかじゃないの。	Are you an idiot?
-d15fae	桐生：開く。俺が言ったんだ。俺が言えば、開く。	She'll open. I'm the one who said it. If I say so, she'll open.
+d15fae	桐生：開く。俺が言ったんだ。俺が言えば、開く。	She'll open up. I'm the one who said it. If I tell her to, she'll open up.
 d97b05	◇扉を、叩く	Knock on the door
 #【八.扉】
 8f6df1	［Ｅ　叩く］	[E  Knock]
@@ -51,7 +51,7 @@ d97b05	◇扉を、叩く	Knock on the door
 f289d5	16.0 夏希：澪！　ここじゃ、なかった！　放送、ここじゃなかったの！	Mio! It wasn't here! The broadcast wasn't about here!
 28539c	34.0 夏希：聞こえてるよ、たぶん。	She can hear us. Probably.
 f52df5	36.0 桐生：聞こえてる。俺が、そう言ったんだ。誰も入れるな、って。	She can hear us. I'm the one who told her. Don't let anyone in.
-cfcf7d	40.0 夏希：朝になったら入れるって言ったのも、桐生だよ。	You're also the one who said they'd come in when it's morning.
+cfcf7d	40.0 夏希：朝になったら入れるって言ったのも、桐生だよ。	You're also the one who said she'd let us in come morning.
 82359d	50.0 ［said_rule］（名前）澪（扉の向こう）	Mio (behind the door)
 8a8a9a	60.0 （夏希は、扉を見ている）	(Natsuki is looking at the door)
 9ef262	62.0 桐生：もう、いい。	That's enough.
@@ -66,14 +66,14 @@ c4ffa1	桐生：大河は地下。真琴は二階。澪は、玄関。扉は、�
 06d8c3	桐生：夏希は、放送はここじゃなかったって言ってる。車のラジオで聞いたって。	Natsuki says the broadcast wasn't about here. She heard it on the car radio.
 a22b5d	桐生：本当なら、板も、目張りも、全部、俺の段取り違いだ。	If that's true, the boards, the taping—all of it was my call, and I called it wrong.
 #【八.道.三】
-aab2f0	桐生：『ブレア・ウィッチ・プロジェクト』だと、このへんでカメラに謝るんだよ。泣きながら。	In The Blair Witch Project, this is about where you apologize to the camera. Crying.
+aab2f0	桐生：『ブレア・ウィッチ・プロジェクト』だと、このへんでカメラに謝るんだよ。泣きながら。	In The Blair Witch Project, this is where you apologize to the camera. Crying.
 7a4c46	夏希：いま、それ言う？	Seriously? Now?
 2ecaa8	桐生：言うだろ。お前の好きなやつだ。	Yes, now. It's your favorite.
 #【八.道.四】
-aa212f	桐生：謝るのは、朝でいい。朝、全員そろってから、ちゃんと段取りして。	The apologizing can wait till morning. In the morning, once everyone's together, we do it properly.
+aa212f	桐生：謝るのは、朝でいい。朝、全員そろってから、ちゃんと段取りして。	Apologies can wait till morning. Once everyone's together, we do it properly.
 58e7c1	桐生：撮れてるか、これ。	Is this even recording?
 #【八.道.五】
-5a1627	桐生：朝までに戻る。戻って、全員に言う。	I'll be back before morning. I'll go back and tell everyone.
+5a1627	桐生：朝までに戻る。戻って、全員に言う。	I'll be back before morning. Then I'll tell everyone.
 8b65ac	桐生：陽太の、	About Yota—
 7991b8	（夏希が、振り向く）	(Natsuki turns around)
 110fd7	桐生：いや。カット。	No. Cut.
