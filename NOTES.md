@@ -798,3 +798,7 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - 音ごとの出どころ・長さ・大きさ（LUFS）の表は /mnt/project-files/音/出どころと素材_2026-12-14/音の出どころ一覧.md（表を作る.py、測る.py で作り直せる）。
 
 - 2026-12-14（資料の PDF）：godot/fonts の Shippori Mincho B1 はゲームで使う字だけに絞った物（make_subset.py）。資料や発注書の PDF に使うと、無い字だけ別の書体に落ちて「条件」「報酬」などの太字が化ける。PDF には Google Fonts の全部の字の版（raw.githubusercontent.com/google/fonts/main/ofl/shipporiminchob1/）を使う。置き場：/mnt/project-files/音/声の発注_安達優菜/作り方/fullfont/。
+
+## 2026-12-15 共有フォルダ（/mnt/project-files）は1ファイル約500MBまで（入口）
+- 931MB の応募用 zip を cp したら 524,156,928 バイトで「File too large」。400MiB 台の本体 zip は置ける。500MB を超える物は2つに割るか、共有フォルダに置かずに知らせる。
+- 近写し（close.py）は重いときに1コマ落ちて、最後の1枚が黒くなることがある（71/72 枚）。CLOSE_CACHE=0 でその1枚だけ撮り直せば直る。
