@@ -96,6 +96,7 @@ for sc in $GIS; do
   fi
 done
 sed -i -E "s#RULES_proto[0-9]+/RULES.exe#RULES_proto$N/RULES.exe#" export_presets.cfg
+echo "$N" > version.txt   # 2-20: shown small in the settings corner and printed to the log (main.gd VERSION). Not committed
 D=$BUILD/RULES_proto$N; rm -rf $D; mkdir -p $D
 echo "== export $(date +%T)" >> $L
 # 配布の版（FAST なし）は pck を2つに分ける：本体（物語の場面）RULES.pck と、家まるごと RULES_house.pck（main.gd _house_pack）。
@@ -106,7 +107,11 @@ import sys, glob, re
 split = sys.argv[1] == '1'
 p = 'export_presets.cfg'; s = open(p).read()
 s = re.sub(r'\n\[preset\.[12]\].*', '', s, flags=re.S).rstrip('\n') + '\n'
-s = re.sub(r'exclude_filter="[^"]*"', 'exclude_filter="scripts/dbg*.gd' + (', assets/house/*, assets/interview/*' if split else '') + '"', s, count=1)
+# 2026-12-14（やること一覧 2-23）: the foreign station's two voices are not in the game (they cannot be given out)
+# 2026-12-14（2-20）: the name a player sees is the title; the build number goes in as version.txt (title/pause corner, log)
+s = re.sub(r'application/product_name="[^"]*"', 'application/product_name="Night of the Living Witness"', s, count=1)
+s = re.sub(r'include_filter="([^"]*)"', lambda m: 'include_filter="%s"' % (m.group(1) if 'version.txt' in m.group(1) else m.group(1) + ', version.txt'), s, count=1)
+s = re.sub(r'exclude_filter="[^"]*"', 'exclude_filter="scripts/dbg*.gd, sound/radio_foreign*' + (', assets/house/*, assets/interview/*' if split else '') + '"', s, count=1)
 if split:
     files = sorted({f[:-7] for f in glob.glob('assets/house/**/*.import', recursive=True)} | set(glob.glob('assets/house/**/*.res', recursive=True)))
     s += ('\n[preset.1]\n\nname="House"\nplatform="Windows Desktop"\nrunnable=false\ndedicated_server=false\ncustom_features=""\n'
@@ -142,7 +147,18 @@ else
   zip -qr RULES_proto$N.zip RULES_proto$N -x "RULES_proto$N/RULES_house.pck" "RULES_proto$N/RULES_iv.pck"
   [ -f $D/RULES_house.pck ] && zip -qr RULES_proto${N}_house.zip RULES_proto$N/RULES_house.pck
   [ -f $D/RULES_iv.pck ] && zip -qr RULES_proto${N}_iv.zip RULES_proto$N/RULES_iv.pck
+  # 2026-12-14（やること一覧 2-19・2-20）: the one zip for the judges (and Steam later): one folder, names in letters only,
+  # the title's name on the exe and its packs (main.gd _house_pack finds <exe name>_house.pck / _iv.pck), README.txt and
+  # LICENSES (Godot's MIT text, the fonts' OFL). The user still gets the three zips above (決定事項 2026-11-04)
+  T=NightOfTheLivingWitness; TD=$BUILD/one$N/$T; rm -rf $BUILD/one$N; mkdir -p $TD/LICENSES
+  ln $D/RULES.exe $TD/$T.exe; ln $D/RULES.pck $TD/$T.pck
+  [ -f $D/RULES_house.pck ] && ln $D/RULES_house.pck $TD/${T}_house.pck
+  [ -f $D/RULES_iv.pck ] && ln $D/RULES_iv.pck $TD/${T}_iv.pck
+  cp $KF/dist/LICENSES/* $TD/LICENSES/; [ -d $RULES/fonts/LICENSES ] && cp $RULES/fonts/LICENSES/* $TD/LICENSES/
+  if [ -f $BUILD/readme$N.txt ]; then cp $BUILD/readme$N.txt $TD/README.txt; else cp $KF/dist/README.txt $TD/README.txt; echo "README_DEFAULT (blender/dist/README.txt)" >> $L; fi
+  rm -f $BUILD/${T}_build$N.zip; (cd $BUILD/one$N && zip -qr $BUILD/${T}_build$N.zip $T)
   ls -la $D $BUILD/RULES_proto$N*.zip >> $L
+  ls -la $TD $BUILD/${T}_build$N.zip >> $L
   for z in $BUILD/RULES_proto$N.zip $BUILD/RULES_proto${N}_house.zip $BUILD/RULES_proto${N}_iv.zip; do
     [ -f $z ] || continue; S=$(stat -c %s $z); [ $S -gt 419430400 ] && echo "ZIP_OVER_400MiB $z $S" >> $L
   done

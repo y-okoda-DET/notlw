@@ -371,9 +371,10 @@ static func _kan(n: int) -> String:
 func _label(size: float, col := Color(0, 0, 0, 0), shadow := true) -> Label:
 	var lb := Label.new()
 	lb.add_theme_font_override("font", font)
-	# 2026-12-10（UI の検証「字幕（ふつう/はっきり）」）: LARGE: a fifth larger, the pool under it twice as dark
+	# 2026-12-10（UI の検証「字幕（ふつう/はっきり）」）: the pool under it twice as dark. 2026-12-14（ユーザー、やること一覧 あと10
+	# 「字は大きくしない」）: the type stays its size (it was a fifth larger)
 	var big := bool(preload("res://scripts/title.gd").pref("subs", false))
-	lb.add_theme_font_size_override("font_size", int(size * u * (1.2 if big else 1.0)))
+	lb.add_theme_font_size_override("font_size", int(size * u))
 	lb.add_theme_color_override("font_color", paper if col.a == 0.0 else col)
 	# no outline, no hard shadow: a wide thin pool of the print's darkest ink under the line (type.gd, docs/フォント設計.md)
 	if shadow:
@@ -439,9 +440,27 @@ func _note_sound(text: String):
 			var SN = preload("res://scripts/sound.gd")
 			if Time.get_ticks_msec() - int(SN.last_at.get(nm, -100000)) > 4500: SN.one(self, nm, float(e[2]), null))
 		return
+# 2026-12-14（英語の下訳）: the callers hand the line over already translated; the sound notes are told apart (and their
+# sound found) by the Japanese, so an English line is looked up back to its key first (lang/text.csv.import compress=false:
+# a compressed table cannot list its keys)
+static var _rev := {}
+static var _rev_loc := ""
+static func key_of(text: String) -> String:
+	var loc := TranslationServer.get_locale()
+	if loc.begins_with("ja"): return text
+	if _rev_loc != loc:
+		_rev = {}; _rev_loc = loc
+		var tr := TranslationServer.get_translation_object(loc)
+		if tr:
+			for k in tr.get_message_list(): _rev[String(tr.get_message(k)).strip_edges()] = String(k)
+	return String(_rev.get(text.strip_edges(), text))
+var shown_notes := []   # notes printed although they only name a sound, and their sound not played (fps.gd: 3:30)
+var said_n := 0   # lines put on the page (pause.gd: nothing is said while the game is stopped)
 func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Array:
-	if kind == "note" and note_hidden(text):
-		_note_sound(text)
+	said_n += 1
+	var jk := key_of(text) if kind == "note" else text
+	if kind == "note" and note_hidden(jk) and not jk.strip_edges() in shown_notes:
+		_note_sound(jk)
 		var orow := HBoxContainer.new(); var olb := _label(size); olb.text = text; orow.add_child(olb)
 		orow.queue_free()   # (never shown: the callers get a row that is gone, as a pushed-out line is)
 		return [orow, olb]
@@ -933,7 +952,7 @@ func _process(dt):
 		if holding_radio:
 			note_lb.text = T("［マウスで目盛りを合わせる］") if radio_up else ""
 		elif finder and holding_cam:
-			note_lb.text = T("［%sに置く｜Ｅ］") % T(finder_rest.what) if finder_rest.get("ok", false) else T("［ここには置けない］")
+			note_lb.text = T("［Ｅ　%sに置く］") % T(finder_rest.what) if finder_rest.get("ok", false) else T("［ここには置けない］")
 		elif focus != "":
 			var it = items[focus]
 			note_lb.text = "［%s］" % T(it.name)
@@ -1815,7 +1834,7 @@ const AM_LO := 531.0                      # the dial (blender/radio.py DIAL): AM
 const AM_HI := 1602.0
 const NEEDLE_X0 := -0.076
 const NEEDLE_X1 := 0.076
-const STATIONS := [[594.0, 0.62, "music"], [1017.0, 0.94, "news"], [1350.0, 0.4, "foreign"]]   # 2026-11-13: three (ユーザー「この三種で」; the late-night talk show is gone)
+const STATIONS := [[594.0, 0.62, "music"], [1017.0, 0.94, "news"]]   # 2026-12-14 (2-23): the foreign station is gone. Before:   # 2026-11-13: three (ユーザー「この三種で」; the late-night talk show is gone)
 # the bulletin, read at about eight characters a second. # is the place: whatever the signal, it never comes through
 # (story/ch2_20.txt 【放送.臨時ニュース】)
 var NEWS: Array = D.lines("放送.臨時ニュース")
@@ -3067,7 +3086,7 @@ func _ham_blow():
 				var tws := create_tween()
 				for k in [Vector3(0.012, 0.018, 0.0), Vector3(-0.009, -0.006, 0.004), Vector3(0.004, 0.003, 0.0)]: tws.tween_property(ham_cam, "global_position", c0 + k, 0.05)
 				tws.tween_property(ham_cam, "global_position", c0, 0.25))
-	S.one(self, "ch3_thud" if (last and float(nl.sunk) >= 0.72) else "hit", -6.0 if add > 0.3 else -14.0, nl.at)
+	S.one(self, "ch3_thud" if (last and float(nl.sunk) >= 0.72) else "nail%d" % (randi() % 5 + 1), -6.0 if add > 0.3 else -14.0, nl.at)   # 2026-12-14（2-33）: the nails' own strokes
 	(nl.n as Node3D).global_position = nl.at + ham_out * (0.04 * (1.0 - float(nl.sunk)))
 	var n := ham_b[ham_board] as Node3D
 	var o := 0.03 * (1.0 - 0.33 * (ham_hits + float(nl.sunk)))

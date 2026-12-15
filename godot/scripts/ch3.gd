@@ -1818,8 +1818,8 @@ func _wash_mirror_tick():
 	# the glass, two blows of his hammer land on the other side of its wall, a hand from her face: the glass jumps on the
 	# wall and its bottles rattle. Then his voice from the hall
 	var wall := at + Vector3(-0.25, 0.0, 0.0)
-	Sound.one(self, "hit", 2.0, wall)
-	get_tree().create_timer(0.32).timeout.connect(func(): Sound.one(self, "hit", 0.0, wall); Sound.one(self, "ch3_rattle", -8.0, at))
+	Sound.one(self, "wall_blow", -2.0, wall)   # 2026-12-14（2-33）: a hammer behind the wall, not the 3:30 blow (4 dB down)
+	get_tree().create_timer(0.32).timeout.connect(func(): Sound.one(self, "wall_blow", -4.0, wall); Sound.one(self, "ch3_rattle", -8.0, at))
 	if wm_quad:
 		var q0: Transform3D = wm_quad.global_transform
 		var tw := create_tween()

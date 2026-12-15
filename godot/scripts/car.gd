@@ -962,7 +962,7 @@ func _title_tick(dt: float):
 				title_cover.visible = true
 				for k in ["car_gravel", "car_drive", "car_idle"]:
 					if loops.has(k): title_vol[k] = (loops[k] as AudioStreamPlayer).volume_db; (loops[k] as AudioStreamPlayer).volume_db = -80.0
-				_one("hit", 0.0)
+				_one("title_hit", 0.0)   # 2026-12-14（2-33）: a board on its frame, not the 3:30 blow
 			else:
 				var img := get_viewport().get_texture().get_image()
 				title_freeze.texture = ImageTexture.create_from_image(img); title_freeze.visible = true

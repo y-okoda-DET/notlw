@@ -16,7 +16,7 @@ func _ready():
 		if a.begins_with("--d="): d = a.substr(4)
 	if not ProjectSettings.has_setting("ov_loaded"):
 		print("BOOT pack ", p, " ", ProjectSettings.load_resource_pack(p, false)); ProjectSettings.set_setting("ov_loaded", true)
-		for f in ["res://lang/text.ja.translation"]:
+		for f in ["res://lang/text.ja.translation", "res://lang/text.en.translation"]:
 			if ResourceLoader.exists(f): TranslationServer.add_translation(load(f))
 	var m: Node = load("res://main.tscn").instantiate()
 	m.set_script(load("res://ov_main.gd"))

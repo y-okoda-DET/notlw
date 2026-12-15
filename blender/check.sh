@@ -47,6 +47,13 @@ echo "## 0c. 字体（godot/check/glyph_check.py）：$(echo "$GC" | tail -1)"
 echo "$GC" | grep "足りない字" | sed 's/^/- [ ] ×：/'
 echo
 } >> $M
+# 0d. 音（中身が無音の音が無いか。door_close.wav は全部 0 で、内扉8か所が鳴っていなかった。2-27）
+SL=$(python3 $K/godot/check/silent_check.py 2>&1); echo "$SL" | tail -1 >> $L
+{
+echo "## 0d. 無音の音（godot/check/silent_check.py）：$(echo "$SL" | tail -1)"
+echo "$SL" | grep "^無音か" | sed 's/^/- [ ] ×：/'
+echo
+} >> $M
 # 0b. シナリオの決定が台本に入っているか（docs/シナリオの点検表.md を godot/story に照らす。× は一つずつ一覧に出す）
 SC=$(python3 $K/docs/シナリオの点検.py $K/godot/story 2>&1); echo "$SC" | tail -1 >> $L
 {

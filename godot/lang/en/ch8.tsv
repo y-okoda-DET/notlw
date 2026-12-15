@@ -1,0 +1,108 @@
+# 割り込み「監督」 2時、桐生のファインダー越し
+# id	日本語（読むためだけ。話し手→相手 ［条件］ ｜印）	下訳
+#【八.カード】
+4f0ecc	監督	The Director
+2c83ef	このテープは、ご覧になりましたか？	Have you watched this tape?
+#【八.二階】
+9e7dfa	（床の下から、大河の声）	(From under the floor, Taiga's voice)
+9c7a6b	（声が、止む）	(The voice stops)
+0b8580	桐生：止まった。	It stopped.
+a4fbd4	◇下に、下りる	Go downstairs
+#【八.地下の扉】
+38785b	（地下の扉の向こうで、重い物がずれる音）	(Behind the cellar door, the sound of something heavy shifting)
+d9c0c6	［Ｅ　止める］	[E  Stop]
+#【八.三脚】
+cd6a2d	［Ｅ　カメラを外す］	[E  Take the camera off]
+#【八.録画.案内】
+e1edcc	［Ｅ　録画］	[E  Record]
+#【八.一秒】
+268c6f	夏希：去年の夏、私と澪は——	Last summer, Mio and I—
+#【八.録画】
+217d87	◇夏希を、連れてくる	Bring Natsuki back
+#【八.玄関】
+71ab5b	［Ｅ　扉を開ける］	[E  Open the door]
+#【八.外】
+462cd8	（鍵の音）	(The sound of the lock)
+efb482	桐生：よし。	Right.
+#【八.車】
+56c6c8	桐生：夏希。	Natsuki.
+ac4ccc	夏希：桐生？　なに、びっくりした。	Kiryu? What—you scared me.
+0be129	桐生：そこで、止まってくれ。四時間、外にいただろ。	Stop right there. You were outside for four hours.
+abda62	夏希：車の中だよ。え、なに。撮ってんの？	In the car. Wait, what? Are you filming?
+ade4e9	桐生：記録だ。具合は。熱とか、頭とか。	It's for the record. How do you feel? Fever? Headache?
+fee517	夏希：寒いだけ。ねえ、それより。放送、ここじゃなかったよ。	Just cold. Listen, forget that. The broadcast wasn't about here.
+e8e978	夏希：零時のニュースで、地名、言ってた。全然、別のとこ。	On the midnight news, they said where. Somewhere totally different.
+074362	桐生：聞き間違いじゃないのか。この雨で。	Are you sure you didn't mishear? In this rain?
+aa95c3	夏希：聞き間違えてたのは、私たちのほう。	We're the ones who misheard.
+9eaa6b	桐生：大河が、おかしいんだ。零時から、地下に入れてる。うめいて、言葉になってない。	Something's wrong with Taiga. We've kept him in the cellar since midnight. Groaning, no words.
+7f773c	夏希：入れてるって、なに。大河のそれ、病気だよ。救急車。	What do you mean, "kept him"? Taiga's sick. He needs an ambulance.
+a89be8	桐生：電波がない。	There's no signal.
+5d6261	夏希：下の道なら、一本立つかも。車は無理。路肩、落ちてた。十時に見た。	Down on the road, you might get a bar. Not by car. The shoulder's collapsed. I saw it at ten.
+cad694	夏希：澪は？	Where's Mio?
+1e2e7e	桐生：玄関。扉の番だ。朝まで誰も入れるなって、言ってきた。	At the front door. On door duty. I told her not to let anyone in till morning.
+6ae145	夏希：それ、私も入ってる？	Does that include me?
+f359ee	桐生：俺もだ。	Me too.
+8cc7eb	夏希：ばかじゃないの。	Are you an idiot?
+d15fae	桐生：開く。俺が言ったんだ。俺が言えば、開く。	She'll open up. I'm the one who said it. If I tell her to, she'll open up.
+d97b05	◇扉を、叩く	Knock on the door
+#【八.扉】
+8f6df1	［Ｅ　叩く］	[E  Knock]
+#【八.扉.流れ】
+f289d5	16.0 夏希：澪！　ここじゃ、なかった！　放送、ここじゃなかったの！	Mio! It wasn't here! The broadcast wasn't about here!
+28539c	34.0 夏希：聞こえてるよ、たぶん。	She can hear us. Probably.
+f52df5	36.0 桐生：聞こえてる。俺が、そう言ったんだ。誰も入れるな、って。	She can hear us. I'm the one who told her. Don't let anyone in.
+cfcf7d	40.0 夏希：朝になったら入れるって言ったのも、桐生だよ。	You're also the one who said she'd let us in come morning.
+82359d	50.0 ［said_rule］（名前）澪（扉の向こう）	Mio (behind the door)
+8a8a9a	60.0 （夏希は、扉を見ている）	(Natsuki is looking at the door)
+9ef262	62.0 桐生：もう、いい。	That's enough.
+c5adaa	64.0 夏希：行こう。下の道。	Let's go. Down to the road.
+2f5c5f	◇下の道まで、歩く	Walk down to the road
+#【八.扉.問い】
+4ac57f	（夏希が咳きこむ）	(Natsuki has a coughing fit)
+#【八.道.一】
+f17171	桐生：二時、三十四分。記録しておく。	2:34 a.m. I'm putting it on record.
+c4ffa1	桐生：大河は地下。真琴は二階。澪は、玄関。扉は、開かなかった。	Taiga's in the cellar. Makoto's upstairs. Mio's at the front door. The door didn't open.
+#【八.道.二】
+06d8c3	桐生：夏希は、放送はここじゃなかったって言ってる。車のラジオで聞いたって。	Natsuki says the broadcast wasn't about here. She heard it on the car radio.
+a22b5d	桐生：本当なら、板も、目張りも、全部、俺の段取り違いだ。	If that's true, the boards, the taping—all of it was my call, and I called it wrong.
+#【八.道.三】
+aab2f0	桐生：『ブレア・ウィッチ・プロジェクト』だと、このへんでカメラに謝るんだよ。泣きながら。	In The Blair Witch Project, this is where you apologize to the camera. Crying.
+7a4c46	夏希：いま、それ言う？	Seriously? Now?
+2ecaa8	桐生：言うだろ。お前の好きなやつだ。	Yes, now. It's your favorite.
+#【八.道.四】
+aa212f	桐生：謝るのは、朝でいい。朝、全員そろってから、ちゃんと段取りして。	Apologies can wait till morning. Once everyone's together, we do it properly.
+58e7c1	桐生：撮れてるか、これ。	Is this even recording?
+#【八.道.五】
+5a1627	桐生：朝までに戻る。戻って、全員に言う。	I'll be back before morning. Then I'll tell everyone.
+8b65ac	桐生：陽太の、	About Yota—
+7991b8	（夏希が、振り向く）	(Natsuki turns around)
+110fd7	桐生：いや。カット。	No. Cut.
+#【八.角】
+56b2a6	夏希：ここ。十時には、もう落ちてた。	Here. It had already collapsed by ten.
+7f6917	桐生：撮っとく。あとで、要る。	I'll get it on tape. We'll need it later.
+dc17bc	◇崩れた所を、撮る	Film the collapsed spot
+#【八.角.寄る】
+6566fc	夏希：桐生、寄りすぎ。	Kiryu, you're too close.
+#【八.空】
+a4d443	4.0 （雨の音）	(The sound of rain)
+20ce81	11.0 夏希：……桐生？	...Kiryu?
+dfbda1	16.0 夏希：桐生！　……返事して！	Kiryu! ...Answer me!
+3f7dee	23.0 （斜面を、下りてくる音）	(The sound of someone coming down the slope)
+36252d	27.0 夏希：いま行くから。動かないで。	I'm coming. Don't move.
+ab1154	31.5 （土の滑る音）	(The sound of earth sliding)
+828bb3	33.0 （鈍い音）	(A dull thud)
+94d77b	52.0 （足音が、斜面を上がっていく）	(Footsteps going back up the slope)
+#【_press_rec】
+a8d6ef	SAY 夏希：%s｜開発用	SAY 夏希：%s
+#【_road_progress】
+8f07f5	五	五
+#【_road_tick】
+e1311a	八.道.	八.道.
+#【_edge_tick】
+3c8de8	寄る	寄る
+#【_sky_tick】
+1ee3eb	下りてくる	下りてくる
+31ae3f	滑る	滑る
+d5dea8	鈍い	鈍い
+372d06	上がっていく	上がっていく
+c29e1f	いま行く	いま行く

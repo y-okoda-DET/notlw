@@ -154,6 +154,9 @@ func _ready():
 	_stage()
 	if tape: return
 	LINES = _flow("四.流れ")
+	# 2026-12-14（ユーザー、やること一覧 2-28）: the man's moan (ch3_moan) is not played at 3:30 any more; her five（うめき声）are put
+	# on the page as words, and stay so when Natsuki's actor's voice is in
+	shown_notes = ["（うめき声）"]
 	_finder()
 	_hud()
 	var c: Array = D.lines("四.カード")
@@ -570,12 +573,20 @@ func _tape_cut():
 	tape_cam.make_current()
 	print("STORY ch4 tape cut")
 
+var drag_t := 0.0
+var drag_i := 0
 func _night(dt: float):
 	if door_t >= 0.0:
 		if door_t == 0.0:
 			var dn = main.get_node_or_null("Doors")
 			if dn: dn.open_force("door_back", 4.5)   # the back door, its tape torn (ch4.txt): out of sight, in the kitchen
 			_tape_cut()
+			# 2026-12-14（やること一覧 2-29。素材は「音の出どころと素材」のスレッド）: what her testimony says she heard (ch4.txt 1.5
+			# 「扉がゆっくり開く音がしたんです」): the tape on its edge tears, the door opens slowly
+			if not tape:
+				var at := door_light.global_position
+				Sound.one(self, "ch4_rip", -8.0, at)
+				get_tree().create_timer(0.3).timeout.connect(func(): Sound.one(self, "ch4_backdoor_open", -6.0, at))
 		door_t += dt
 		if tape_cam and door_t > TAPE_CUT and tape_cam.current:
 			player.get_node("Head/Camera").make_current(); print("STORY ch4 tape cut end")
@@ -599,6 +610,12 @@ func _night(dt: float):
 		"walk":
 			if not nwalk:
 				nwalk = true; nap.play("walk/walk", 0.4); nap.speed_scale = NSPEED / nwalk_speed   # the feet a little quicker than the ground: she does not stride
+			# 2026-12-14（2-29）: her wet feet drag, a step every 1.3-1.6 s, 1 → 2 → 3
+			if not tape:
+				drag_t -= dt
+				if drag_t <= 0.0:
+					drag_t = randf_range(1.3, 1.6); drag_i = drag_i % 3 + 1
+					Sound.one(self, "ch4_drag%d" % drag_i, -9.0, nrig.global_position + Vector3(0, 0.1, 0))
 			var to := _npoint(ni)
 			var p := nrig.global_position
 			var seg := to - p
