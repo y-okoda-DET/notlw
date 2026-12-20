@@ -120,6 +120,9 @@ def study(M):
 def tripo_lantern(M, pre, glow, x, y, z, rz=0.0, shadow=True):
     o = F.tripo_prop('lantern', (X(x), Y(y), z), rz, .3, name=f'{pre}_body')
     if not o: return False
+    # 試作336: its shade is an opaque shell, and the lantern's light (times.py, inside it) lit only the inside: the living
+    # room went dark at 23:00. The body casts no shadow (here for the bake, main.gd for the live light)
+    o.visible_shadow = False
     g = cyl(glow, x, y, z + .086, z + .202, .0492, M['lanternglow'], 20)
     if not shadow: g.visible_shadow = False
     return True
