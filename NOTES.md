@@ -807,3 +807,8 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - main.gd のノックの揺れ（`S.has("knocks")` のあいだ毎コマ `door_pivot.rotation.y = S.door_rot + …`）は、23時の場面でなくても家の玄関に効いている。場面のトゥイーンはそのあとで書くので開いて見えるが、トゥイーンが終わった次のコマで door_rot（閉じた角度）に戻り、扉が一瞬で閉まる。手で動かす間は `main.set_meta("door_by_hand", "door_front")`（story.gd _front_open_by）を立て、main.gd のノックと doors.gd の _npc_doors はそれを見て触らない。
 - ch2_21.gd の _turn_to_speaker は、歩いていない（main.walkers に無い）人を毎コマ話し手か澪へ向ける。歩きの合間（扉が開くのを待つ間）に、出ていく人が澪へ振り返る（turn180）。出ていく人は door_by_hand のあいだ外す。
 - 調べ方：headless で `--fixed-fps 8 --quit-after N` を回し、場面の _process に扉の角度と人の位置を print すると、動画を撮るより早い（書き出しと並ぶと動画は 1 分に 13 コマ）。
+
+## 2026-12-20 家の物に付けた visible_shadow は、まとめると消える（試作337）
+- export_house.py の join_static は、DYN（と NO_LM）の名前で始まらないメッシュを全部 env_static の一つにまとめてから焼く。一つにした物の visible_shadow はまとめた先の値（True）になり、物ごとに付けた False は消える。
+- 居間の Tripo のランタンの体（lantern_body）に visible_shadow = False を付けても、まとめられて灯りを囲む殻のまま焼かれ、23時の居間が暗いままだった（337）。DYN に 'lantern_body'・'clantern_body' を足して、まとめる物から外した（338）。
+- 灯りを囲む物（笠・殻）を足したら、名前を DYN か NO_LM に入れる。Godot の生きた光の影は main.gd の影を落とさない名前の一覧（prefix）で切る。
