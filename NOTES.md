@@ -802,3 +802,8 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 ## 2026-12-15 共有フォルダ（/mnt/project-files）は1ファイル約500MBまで（入口）
 - 931MB の応募用 zip を cp したら 524,156,928 バイトで「File too large」。400MiB 台の本体 zip は置ける。500MB を超える物は2つに割るか、共有フォルダに置かずに知らせる。
 - 近写し（close.py）は重いときに1コマ落ちて、最後の1枚が黒くなることがある（71/72 枚）。CLOSE_CACHE=0 でその1枚だけ撮り直せば直る。
+
+## 2026-12-20 玄関の扉を場面が手で動かすとき（入口、22時の夏希）
+- main.gd のノックの揺れ（`S.has("knocks")` のあいだ毎コマ `door_pivot.rotation.y = S.door_rot + …`）は、23時の場面でなくても家の玄関に効いている。場面のトゥイーンはそのあとで書くので開いて見えるが、トゥイーンが終わった次のコマで door_rot（閉じた角度）に戻り、扉が一瞬で閉まる。手で動かす間は `main.set_meta("door_by_hand", "door_front")`（story.gd _front_open_by）を立て、main.gd のノックと doors.gd の _npc_doors はそれを見て触らない。
+- ch2_21.gd の _turn_to_speaker は、歩いていない（main.walkers に無い）人を毎コマ話し手か澪へ向ける。歩きの合間（扉が開くのを待つ間）に、出ていく人が澪へ振り返る（turn180）。出ていく人は door_by_hand のあいだ外す。
+- 調べ方：headless で `--fixed-fps 8 --quit-after N` を回し、場面の _process に扉の角度と人の位置を print すると、動画を撮るより早い（書き出しと並ぶと動画は 1 分に 13 コマ）。
