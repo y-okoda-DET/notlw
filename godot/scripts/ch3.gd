@@ -1013,6 +1013,9 @@ func _mk_seal_looked() -> bool:
 	return _looking_at(r.global_position + Vector3(0, 1.3, 0), 2.4, 20.0)
 
 func _makoto_near(p: Vector3) -> bool:
+	# 試作334: she stays at the dining room's gap (「こっちは、私が。澪さん、台所の奥、お願いします。」): the kitchen's Mio tapes
+	# without her candle, by the kitchen's lantern and the seam's own light (it waited for her there for ever)
+	if mk_at == "g2" and _next_gap() == "g3": return true
 	return candle and mk_at != "" and mk_at == _next_gap() and candle.global_position.distance_to(p) < 2.2
 
 # 試作127（ユーザー「真琴、主人公にぶつかったり、壁を通り抜けたりする」「「風の音とろうそくの炎が隙間の方へ傾く」が機能していない。
@@ -2657,7 +2660,9 @@ func _demo_script():
 	# way past the lamp stand at x 4.3, the dining table, the open kitchen door)
 	steps.append(["walk", [[4.6, 4.2], [4.1, 3.7], [3.6, 3.7], [2.7, 2.8], [2.7, 0.7], [2.6, 0.6]]]); steps.append(["gap", "g1"])
 	steps.append(["walk", [[2.6, 3.5], [0.7, 5.4], [0.7, 6.0], [0.5, 6.2]]])   # g2: Makoto tapes it
-	steps.append(["walk", [[0.5, 5.6], [0.9, 5.2], [1.6, 5.2], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 5.9], [5.8, 6.2], [6.5, 6.2], [7.4, 7.1]]]); steps.append(["gap", "g3"])
+	# 試作334: Makoto now stays at the dining room's gap (her own) while Mio goes on to the kitchen: round her, not through
+	# where she stands (plan 1.25, 5.1): down the west side and through the opening into the living room
+	steps.append(["walk", [[0.45, 5.6], [0.5, 5.0], [0.95, 4.3], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 5.9], [5.8, 6.2], [6.5, 6.2], [7.4, 7.1]]]); steps.append(["gap", "g3"])
 	steps.append(["walk", [[7.4, 6.8], [7.9, 6.3], [9.4, 6.3], [9.5, 6.2]]])   # g4: Makoto tapes it
 	steps.append(["walk", [[9.5, 4.9]]]); steps.append(["gap", "g5"])
 	steps.append(["walk", [[8.2, 4.9], [6.9, 6.2], [5.7, 6.2], [5.5, 6.3]]]); steps.append(["aim", gp(5.5, 5.62, 1.0)]); steps.append(["press"]); steps.append(["wait_free"])
