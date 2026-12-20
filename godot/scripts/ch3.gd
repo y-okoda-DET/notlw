@@ -2157,6 +2157,7 @@ func _kiryu_out():
 			tw2.tween_property(main.door_pivot, "rotation:y", rest, 1.1).set_trans(Tween.TRANS_SINE)
 			tw2.tween_callback(func():
 				Sound.one(self, "knock1", -10.0, gp(5.0, 0.0, 1.0))
+				if main.has_meta("door_by_hand"): main.remove_meta("door_by_hand")
 				stage = "lock"; t_stage = 0.0
 				_start(B("二時.鍵"))))) 
 

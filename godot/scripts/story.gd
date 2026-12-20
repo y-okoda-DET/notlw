@@ -2488,12 +2488,13 @@ func _reach(k: String, to: Node3D, fallback: Vector3) -> Node:
 	sk.add_child(rc)
 	return rc
 
-func _front_open_by(k: String, then: Callable, zb := -0.18, wide := 85.0):
+func _front_open_by(k: String, then: Callable, zb := -0.18, wide := 85.0, via := [], face = atan2(0.0, -1.0)):
 	if main.door_pivot == null: then.call(0.0); return
 	var rest: float = main.door_pivot.rotation.y
 	_porch_light(rest)
+	main.set_meta("door_by_hand", "door_front")   # (doors.gd leaves it alone while it is swung by hand; the scene takes the meta off)
 	var at := [5.3, 0.62, zb]
-	main.walk_to(k, [at], func():
+	main.walk_to(k, via + [at], func():
 		var rig: Node3D = main._rig_of(k)
 		var rc := _reach(k, _front_knob(rig.global_position + Vector3.UP), gp(5.4, 0.05, 1.0))
 		var tw := create_tween()
@@ -2520,7 +2521,7 @@ func _front_open_by(k: String, then: Callable, zb := -0.18, wide := 85.0):
 			rc.queue_free()
 			create_tween().tween_property(main.door_pivot, "rotation:y", rest + deg_to_rad(wide), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 			then.call(rest)),
-		atan2(0.0, -1.0))
+		face)
 # 2026-11-28（ユーザー試作298 #20「扉が閉まっている状態で夏希が外に出ていく」、#28 桐生も）: the door did open, but at night the
 # opening was as dark as the leaf, and she went out into black that read as the shut door. The storm's grey night comes in
 # through the opening as far as the door is open (the porch side; none while it is shut), and the one going out is a shape

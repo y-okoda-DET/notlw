@@ -861,7 +861,7 @@ func _clock(dt: float) -> bool:
 
 # 試作333 の感想（ユーザー「この一連、よりドラマチックに、ハイクオリティに見せれるかな？？？」）: one way, chosen: from when Natsuki
 # comes to the camera until she is down, Mio's eyes close in on the glass, slowly, toward where Natsuki's face is in the picture
-# (the room's lens 34° → 19°), and the tracking slips further as it does; after she is down they ease back. Her own look still
+# (the room's lens 34° → 23°), and the tracking slips further as it does; after she is down they ease back. Her own look still
 # moves within it (the push is a pull on the view, not a lock). --d11nopush: as it was
 var pin_k := 0.0
 func _push_in(dt: float):
@@ -869,15 +869,22 @@ func _push_in(dt: float):
 	var want := 0.0
 	if tape_t >= 0.0:
 		want = smoothstep(TAPE_TAKE - 9.0, TAPE_TAKE + 4.0, clock) * (1.0 - smoothstep(0.0, 4.0, drop_t))
+	var was_k := pin_k
 	pin_k = move_toward(pin_k, want, dt * 0.12)
-	if pin_k <= 0.001: return
+	if pin_k <= 0.001:
+		if was_k > 0.001: (player.get_node("Head/Camera") as Camera3D).fov = 34.0
+		return
+	if want < pin_k:   # easing back: the eyes return to the middle of the glass with the lens
+		var kb := 1.0 - exp(-dt * 1.5)
+		player.yaw = lerp_angle(player.yaw, 0.0, kb); player.pitch = lerp(player.pitch, deg_to_rad(-7.0), kb)
 	var cam: Camera3D = player.get_node("Head/Camera")
-	cam.fov = lerpf(34.0, 19.0, pin_k * pin_k * (3.0 - 2.0 * pin_k))
+	cam.fov = lerpf(34.0, 23.0, pin_k * pin_k * (3.0 - 2.0 * pin_k))
 	# where her face is in the tape's picture, on the glass
-	if nrig and is_instance_valid(nrig) and tcam and not tcam.is_position_behind(_nhead()):
+	if want >= pin_k and nrig and is_instance_valid(nrig) and tcam and not tcam.is_position_behind(_nhead()):
 		var uv: Vector2 = tcam.unproject_position(_nhead()) / Vector2(vp.size)
-		uv = uv.clamp(Vector2(0.15, 0.15), Vector2(0.85, 0.85))
-		var on_glass := ROOM + TV_C + Vector3((uv.x - 0.5) * SCR.x, (0.5 - uv.y) * SCR.y, 0.0)
+		uv = Vector2(0.5, 0.5).lerp(uv.clamp(Vector2(0.2, 0.2), Vector2(0.8, 0.8)), 0.45)   # toward her, the glass kept in the picture
+		# (seen on 334's first run: the glass's picture is turned to her eyes, so the tape's right is the room's -x, its top -y here)
+		var on_glass := ROOM + TV_C + Vector3((0.5 - uv.x) * SCR.x, (uv.y - 0.5) * SCR.y, 0.0)
 		var to := on_glass - cam.global_position
 		var yw := atan2(-to.x, -to.z); var pt := asin(clampf(to.normalized().y, -1.0, 1.0))
 		var kk := 1.0 - exp(-dt * 1.2 * pin_k)
@@ -1245,7 +1252,7 @@ func _tape_jump(t: float):
 
 # the unattended run: her hand goes to the knob when the picture tears, and finds the place
 func _demo11(dt: float):
-	demo_ff = (night_n < N230 - 3.0) or (night_n > N230 + 72.0 and night_n < N330 - 4.0) or (post and night_n < N400 - 3.0) or (post and night_n > N400 + 12.0)
+	demo_ff = (night_n < N230 - 30.0) or (night_n > N230 + 72.0 and night_n < N330 - 4.0) or (post and night_n < N400 - 3.0) or (post and night_n > N400 + 12.0)
 	var want := _target_trk(tape_t)
 	var off := absf(trk - want)
 	if off > 0.05 and held_since < 0.0 and room_t - play_room_t > 3.0: held_since = room_t
