@@ -244,8 +244,9 @@ func note() -> String:
 	match phase:
 		"walk": return ""
 		"pick":
+			# 2026-12-20（ユーザー試作333「［足もとの板を取る］はなしでOK。［E　板を取る］だけ残す」）
 			if pile_hi >= 0: return st.T("［Ｅ　板を取る］")
-			return st.T("［足もとの板を取る］")
+			return ""
 		"place": return st.T("［マウスで動かす　ホイールで傾ける　Ｅ　ここに当てる］")
 		"nail":
 			if nails.is_empty() and float(nail_cur.get("sunk", 0.0)) <= 0.0: return st.T("［マウスで釘の場所　Ｅ を押したまま振り上げて、離して打つ］")
@@ -544,9 +545,13 @@ func _board_done():
 	#変える」）: what is left open is counted in boards (_boards_open). Under one board's room the window is done, its slivers
 	# kept (the partner's 隙間 line); one board's room or more and her pile gone, the partner hands her that many
 	var need := _boards_open(cov)
-	if need == 0 or cov.open < 0.02: get_tree().create_timer(0.5).timeout.connect(_end_window)
+	# 2026-12-20（ユーザー試作333「ここ、もう一枚木の板が打てるようにしたほうがいいかな」）: a gap under one board's room no
+	# longer ends the window at once. Once per window there is one more board for it (from her pile, or handed to her)
+	var spare_ok: bool = need == 0 and cov.open >= 0.02 and not W.get("spare", false)
+	if spare_ok: W["spare"] = true
+	if cov.open < 0.02 or (need == 0 and not spare_ok): get_tree().create_timer(0.5).timeout.connect(_end_window)
 	else:
-		if left == 0: _one_more(need)
+		if left == 0: _one_more(maxi(need, 1))
 		phase = "pick"; player.look_enabled = true
 		create_tween().tween_property(player, "pitch", deg_to_rad(-42.0), 0.5).set_trans(Tween.TRANS_SINE)
 		if placed.size() == 1: _bark("次")

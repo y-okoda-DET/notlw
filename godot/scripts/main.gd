@@ -2295,7 +2295,11 @@ func _tripod_clear():
 	for mi in legs: keep[mi] = (mi as Node3D).global_transform
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.015; q.shape = sp
-	for a in [0.0, 60.0, -60.0, 30.0, -30.0, 90.0, -90.0, 120.0, 180.0]:
+	# 2026-12-20（ユーザー試作333 23時「三脚の足の位置がおかしい」）: no angle was clear (TRIPOD no clear angle) and the legs went
+	# back as they were, one into the step. Every 15°; the one with the fewest feet in the house is kept
+	var best_a := 0.0; var best_h := 99
+	for ai in 24:
+		var a := ai * 15.0
 		var rot := Basis(Vector3.UP, deg_to_rad(a))
 		var hits := 0
 		for mi in legs:
@@ -2315,8 +2319,13 @@ func _tripod_clear():
 			hits += space.intersect_shape(q, 1).size()
 		if hits == 0:
 			print("TRIPOD legs turned %d" % int(a)); return
-	for mi in legs: (mi as Node3D).global_transform = keep[mi]
-	print("TRIPOD no clear angle")
+		if hits < best_h: best_h = hits; best_a = a
+	var rb := Basis(Vector3.UP, deg_to_rad(best_a))
+	for mi in legs:
+		var t1: Transform3D = keep[mi]
+		var r1 := t1.origin - axis; r1.y = 0.0
+		(mi as Node3D).global_transform = Transform3D(rb * t1.basis, axis + rb * r1 + Vector3(0, t1.origin.y - axis.y, 0))
+	print("TRIPOD no clear angle: %d (%d feet in)" % [int(best_a), best_h])
 
 func _door_set():
 	_bring("res://assets/", ["rain", "cable"])

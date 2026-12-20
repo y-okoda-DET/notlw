@@ -79,6 +79,8 @@ const SOUNDS := {
 var stage := "card"     # card | t0 | tape | seal | up | back | watch | t2 | lock | flow | end
 var card: Control
 var card_t := 0.0
+var card_mute := false
+var card_vol := 0.0   # (the player's VOLUME, title.gd _apply_vol)
 var card_next := ""
 var t_stage := 0.0
 var flow: Array = []
@@ -174,7 +176,7 @@ func _ready():
 		if a.begins_with("--ch3at="): start = a.substr(8); start_at = start     # check stills and the playthrough of one part: t0 | seal | up | watch | t2 | t230 | t3
 	var c: Array = D.lines("三.カード")
 	card = main.make_card(self, [[c[0], 46, 40], [c[1], 150, 90], [c[2], 36, 0]], Type.card())
-	card_t = 2.75; card_next = start
+	card_t = 2.75; card_next = start; card_mute = true
 	if start != "t0": card_t = 0.3
 	_place_for(start)
 	print("STORY ch3 start=", start)
@@ -537,8 +539,14 @@ func _process(dt):
 	if card_t > 0.0:
 		card_t -= dt
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
+		# 2026-12-20（ユーザー試作333「扉を開けなかったのはなぜですか？→第三章のカード表示の間に入る雨音なくす」）: the chapter's
+		# card (its question) is silent; the house's sound comes back as the card goes
+		if card_mute and AudioServer.get_bus_volume_db(0) > -79.0: card_vol = AudioServer.get_bus_volume_db(0); AudioServer.set_bus_volume_db(0, -80.0)
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
+			if card_mute:
+				card_mute = false
+				create_tween().tween_method(func(v: float): AudioServer.set_bus_volume_db(0, v), card_vol - 40.0, card_vol, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 			_begin(card_next)
 		return
 	if mode == TALK: _talk_tick(dt)
@@ -667,7 +675,8 @@ func _do(what: String):
 		"silence":
 			_silence_open()
 		"silence_nail":   # 2026-11-20 12時31分④: the silence, and the one line she could say in it (E)
-			_silence_open(); silence_len = 12.0
+			# 2026-12-20（ユーザー試作333「ここの沈黙表記なくす」）: the silence stays and is still counted, unwritten
+			_silence_open(false); silence_len = 12.0
 			var nr = _line_row("", String(D.lines("零時.釘")[0]), SAY_SIZE, "choose")
 			nail_lb = nr[1]; cur["nail"] = true
 			for c in lines_box.get_children(): (c as Control).modulate.a = 1.0
@@ -746,9 +755,8 @@ func _bar_shut():
 	get_tree().create_timer(0.8).timeout.connect(func(): Sound.one(self, "ch3_bar", -6.0, gp(5.5, 2.5, ZBASE + 1.0)))
 
 # the silence where she could have said it: counted, as at the door at eleven (one only in this chapter)
-func _silence_open():
-	var r = _line_row("澪", "（沈黙）")
-	silence_lb = r[1]; silence_t = 0.0
+func _silence_open(shown := true):
+	silence_lb = _line_row("澪", "（沈黙）")[1] if shown else null; silence_t = 0.0
 	script_q.push_front({"do": "next"})
 	cur = {"silence": true}
 
@@ -950,7 +958,8 @@ func _swap_tick(dt: float):
 	swap.t = float(swap.t) + dt
 	swap.cool = maxf(0.0, float(swap.cool) - dt)
 	# the hand shakes: the view with it (small, uneven; more after each miss)
-	var t := float(swap.t); var a := float(swap.shake) * 0.0012   # 試作281（ユーザー「震えが極端」）: .0035 → .0012
+	# 2026-12-20（ユーザー試作333「ここ震えなくす」）: no shake at all (試作281 had made it .0035 → .0012)
+	var t := float(swap.t); var a := 0.0
 	var cam: Camera3D = player.get_node("Head/Camera")
 	cam.rotation = Vector3(a * (sin(t * 23.0) + 0.6 * sin(t * 37.0 + 1.3)), a * (sin(t * 19.0 + 0.4) + 0.5 * sin(t * 41.0)), 0.0)
 	if swap.hand: (swap.hand as Node3D).position.y = -0.11 + a * 2.0 * sin(t * 29.0)
@@ -1038,13 +1047,20 @@ func _gap_at(k: String) -> Array:
 		if gd.key == k: return [gd.at[0], gd.at[1]]
 	return [FRONT_DOOR[0], FRONT_DOOR[1]]
 
+var mk_wind := ""
 func _makoto_follow(_dt: float):
 	if mode != FREE or main.walking("makoto"): return
 	var k := _next_gap()
 	if mk_at == k or mk_going == k: return
+	# 2026-12-20（ユーザー試作333「「こっちは私が」って言った真琴が台所まで着いてくる。変。」）: after her own (the dining room's)
+	# she stays at it while Mio does the kitchen's; then she comes through for the vent, hers too
+	if k == "g3" and mk_at == "g2":
+		if mk_wind != k: mk_wind = k; _wind_for(k)
+		return
+	var from_g2 := mk_at == "g2" and k == "g4"
 	mk_going = k; mk_at = ""
 	_wind_for(k)
-	var way: Array = MK_WAY[k]
+	var way: Array = (MK_WAY["g3"] + MK_WAY["g4"]) if from_g2 else MK_WAY[k]
 	var pts := []
 	for w in way: pts.append([w[0], w[1], 0.0])
 	var last: Array = way[way.size() - 1]
@@ -1170,6 +1186,12 @@ func _trace_end():
 			else: (gl[bi] as MeshInstance3D).set_instance_shader_parameter("glow", 0.3)
 	trace = {}
 	if not strips.is_empty():   # her own strips stay (the neat one _seal lays is hidden under them)
+		# 2026-12-20（ユーザー試作333 3時半「テープ、貼ったときと同じ形にしよう」）: 第5章 lays the very strips she laid here
+		var rec := []
+		for st in strips:
+			if st is MeshInstance3D and is_instance_valid(st) and (st as MeshInstance3D).mesh:
+				rec.append([(st as MeshInstance3D).global_transform, (st as MeshInstance3D).mesh, (st as MeshInstance3D).material_override])
+		SEAL_STRIPS[String(gq.key)] = rec
 		gq["leak"] = "しわ" if wr >= miss and wr > 0 else ("ずれ" if miss > 0 else "")
 		_seal_done(gq)
 		if gq.tape is Node3D: (gq.tape as Node3D).visible = false
@@ -1625,9 +1647,13 @@ func _front_try_start():
 	cc.look_at_from_position(mid + Vector3(-0.15, 0.42, 0.72), mid + Vector3(0, 0.06, 0), Vector3.UP)
 	cc.make_current()
 	player.look_enabled = false; player.move_enabled = false
-	ftry = {"s0": s0, "s1": s1, "at": 0.0, "n": 0, "cur": null, "cc": cc, "roll": roll, "snd": 0.0, "wait": 0.0, "fallen": []}
+	ftry = {"s0": s0, "s1": s1, "at": 0.0, "n": 0, "cur": null, "cc": cc, "roll": roll, "snd": 0.0, "wait": 0.0, "fallen": [], "mv": 0.0}
 	Sound.one(self, "ch3_tape", -10.0, mid)
-	note_lb.text = T("［Ｅ（押したまま）　貼る］")
+	# 2026-12-20（ユーザー試作333「ここも他のテープ張りと同じ動作に。あと、扉の下が開いていることがわかるようにしたい。そこにテープを
+	# 貼ろうとする」）: the same hands as at the windows (the mouse moves the roll along, E held pulls it out, let go cuts), and
+	# under the door a slit of the night: the strips go across it
+	note_lb.text = T("［マウス　ずらす　　Ｅ（押したまま）　引き出す、離して　切る］")
+	_front_slit(s0, s1)
 
 func _front_try_tick(dt: float):
 	var s0: Vector3 = ftry.s0; var s1: Vector3 = ftry.s1
@@ -1637,7 +1663,10 @@ func _front_try_tick(dt: float):
 		if float(ftry.wait) <= 0.0 and int(ftry.n) >= FTRY_N: _front_try_end()
 		return
 	var held: bool = Input.is_key_pressed(KEY_E) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
-	if demo_on: held = float(ftry.at) < 0.24 + 0.08 * int(ftry.n)   # (the playthrough: three pulls, each a little longer)
+	if demo_on: held = float(ftry.at) < 0.32 + 0.08 * int(ftry.n)   # (the playthrough: three pulls, each a little longer)
+	if ftry.cur == null:   # (the mouse moves the roll along the door's foot, as at the window seams)
+		ftry.at = clampf(float(ftry.at) + float(ftry.mv) * 0.0012, 0.0, L - 0.06); ftry.mv = 0.0
+		if demo_on and int(ftry.n) == 0 and float(ftry.at) == 0.0: ftry.at = 0.08
 	var p := s0 + dir * float(ftry.at)
 	(ftry.roll as Node3D).global_position = p + Vector3(0, 0.03, 0.035)
 	if held and ftry.cur == null:
@@ -1669,7 +1698,7 @@ func _front_try_tick(dt: float):
 			tw.tween_property(st, "global_transform", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).rotated(Vector3.UP, randf_range(-0.3, 0.3)) * Basis.from_scale(Vector3(maxf(0.004, ln * 0.8), 1, 1)), t0.origin + Vector3(0, -0.03, 0.07)), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_callback(func(): (st.material_override as StandardMaterial3D).albedo_color = Color(0.16, 0.16, 0.17); Sound.one(self, "ch3_gapfront", -14.0, t0.origin))
 			(ftry.fallen as Array).append(st)
-			ftry.at = 0.0   # (the next try from the start again: nothing of it held)
+			ftry.at = a0   # (the next try from where this one began: nothing of it held)
 			ftry.wait = 1.4 if int(ftry.n) < FTRY_N else 2.0
 
 func _front_try_end():
@@ -2034,7 +2063,9 @@ func _flow_event(e: Dictionary):
 	if e.has("note"):
 		_line_row("", String(e.note), 22, "note"); cur = {}
 		var n := String(e.note)
-		if n.contains("うめき"): Sound.one(self, "ch3_moan", -8.0, gp(5.5, 2.6, ZBASE + 1.0)); _hear("cellar")
+		# 2026-12-20（ユーザー試作333「ここで鳴る音、必ず差し替える」＝うめき声）: two moans of their own (音の素材のスレッド、
+		# 音/うめき声_2026-12-20), 6 dB under the old one in the file: played 6 dB up
+		if n.contains("うめき"): Sound.one(self, "ch3_moan1" if n.contains("地下から") else "ch3_moan2", -2.0, gp(5.5, 2.6, ZBASE + 1.0)); _hear("cellar")
 		if n.contains("大河くんの声"): _hear("cellar")
 		return
 	cur = {"who": e.who, "text": _wrap_row(Tw(String(e.text))), "who_key": WHO_KEY.get(e.who, ""), "testimony": e.get("testimony", false)}
@@ -2449,6 +2480,22 @@ func _mk_sleeper3():
 	if mat == null:
 		var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.36, 0.3, 0.26); sm.roughness = 0.95; mat = sm
 	mk_sleep = Node3D.new(); main.add_child(mk_sleep); mk_sleep.global_position = gp(8.7, 0.7, F2 + 0.6)
+	# 2026-12-20（ユーザー試作333「もう少し人間が寝ているように見せたい」）: Makoto herself lies in the bed on her side, facing the
+	# wall, her head on the pillow end (by the phone), and one long blanket over her from the neck down (--mklumps: the four lumps)
+	var rig := _rig("makoto") if main.S.has("makoto_node") else null
+	if rig and not "--mklumps" in OS.get_cmdline_user_args():
+		rig.visible = true
+		var ap := rig.find_children("*", "AnimationPlayer", true, false)
+		if ap.is_empty(): ap = (main.S.makoto_node as Node).find_children("*", "AnimationPlayer", true, false)
+		if not ap.is_empty(): (ap[0] as AnimationPlayer).pause()
+		rig.global_transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)), gp(7.95, 0.74, F2 + 0.66))
+		var bk := MeshInstance3D.new(); var bs := SphereMesh.new(); bs.radius = 1.0; bs.height = 2.0; bs.radial_segments = 32; bs.rings = 16
+		bk.mesh = bs; bk.material_override = mat; bk.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mk_sleep.add_child(bk); bk.global_position = gp(8.62, 0.74, F2 + 0.62); bk.scale = Vector3(0.74, 0.21, 0.34)
+		var bf := MeshInstance3D.new(); bf.mesh = bs; bf.material_override = mat; bf.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mk_sleep.add_child(bf); bf.global_position = gp(9.2, 0.72, F2 + 0.64); bf.scale = Vector3(0.16, 0.2, 0.3)   # (over her shoulder)
+		print("CH3 makoto lies in bed3")
+		return
 	for L in MK_LUMPS:
 		var mi := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 1.0; sp.height = 2.0; sp.radial_segments = 24; sp.rings = 12
 		mi.mesh = sp; mi.material_override = mat; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -2485,6 +2532,8 @@ func _doze():
 	tw.tween_property(doze_rect, "color:a", 0.55, 1.4).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(doze_rect, "color:a", 0.25, 0.5).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(doze_rect, "color:a", 0.86, 2.0).set_trans(Tween.TRANS_SINE)
+	# 2026-12-20（ユーザー試作333「真っ暗になるまでフェードアウトして」）: on down to black before the chapter's question
+	tw.tween_property(doze_rect, "color:a", 1.0, 2.4).set_trans(Tween.TRANS_SINE)
 	doze_rect.set_meta("tw", tw)
 	var p0: float = player.pitch
 	create_tween().tween_property(player, "pitch", p0 - 0.08, 3.9).set_trans(Tween.TRANS_SINE)
@@ -2514,6 +2563,7 @@ func _end():
 		SEAL_ORDER = seal_order.duplicate()
 		main.to_chapter("ch4"))
 static var SEAL_ORDER: Array = []   # 第5章 peels the tape in the order she put it on
+static var SEAL_STRIPS := {}   # gap key -> [[global transform, mesh, material]] of her own strips (第5章 lays them again)
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(e):
@@ -2523,6 +2573,9 @@ func _unhandled_input(e):
 		if trace.has("seam") and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			trace.mv = (trace.mv as Vector2) + (e as InputEventMouseMotion).relative
 		return   # 試作283: held keys are read in _trace_tick
+	if not ftry.is_empty():
+		if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: ftry.mv = float(ftry.mv) + (e as InputEventMouseMotion).relative.x
+		return
 	if stage == "flow" and flow_key == "扉の番.二時半" and _t230_input(e): return
 	var press: bool = (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E) or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if mode == TALK:
@@ -2822,3 +2875,22 @@ func _vary(k: String, a: String, b: String):
 		get_tree().create_timer(randf_range(4.0, 7.0)).timeout.connect(func():
 			if main.stand_anim.get(k, "") != a or main.walkers.has(k): return
 			main.set_stand(k, a, 0.6); _vary(k, a, b)))
+
+# the slit under the front door: the porch's night light on the wet stone, seen through the 1.5 cm under the leaf
+var front_slit: MeshInstance3D
+func _front_slit(s0: Vector3, s1: Vector3):
+	if is_instance_valid(front_slit): return
+	front_slit = MeshInstance3D.new(); var bm := BoxMesh.new()
+	bm.size = Vector3(s0.distance_to(s1) + 0.3, 0.014, 0.004); front_slit.mesh = bm
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.55, 0.66, 0.9); front_slit.material_override = m
+	front_slit.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; front_slit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(front_slit)
+	front_slit.global_position = s0.lerp(s1, 0.5) + Vector3(0, -0.026, -0.008)
+	# a little of it on the tiles inside: the band the gap lets in
+	var band := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(s0.distance_to(s1) + 0.2, 0.12); band.mesh = pm
+	var bmat := StandardMaterial3D.new(); bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; bmat.albedo_color = Color(0.22, 0.28, 0.42, 0.6); band.material_override = bmat
+	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; front_slit.add_child(band)
+	band.position = Vector3(0, -0.006, 0.065)
+

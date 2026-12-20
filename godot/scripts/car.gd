@@ -139,7 +139,11 @@ func _line_of(e: Dictionary, arr: Array, ifs: Array):
 	ifs.append(String(e.get("if", "")))
 	# 試作276 の感想（ユーザー「4はこちらで返答も選べるようにしたいな。より参加してる感、その場にいる感を出したい」）: her
 	# answers to Natsuki are choices (？ in ch1.txt, no time of their own: 4 s after the line before)
-	if e.has("choose"): arr.append([(float(arr.back()[0]) + 4.0) if not arr.is_empty() else 0.0, "choose", e.choose, e.then]); return
+	# 2026-12-20（ユーザー試作333「言い終わりからこちらの返答までの間を詰める」）: the answers come as her line is read, not 4 s on
+	if e.has("choose"):
+		var after := 4.0
+		if not arr.is_empty() and arr.back().size() > 2: after = String(arr.back()[2]).length() / 15.0 + 0.9
+		arr.append([(float(arr.back()[0]) + after) if not arr.is_empty() else 0.0, "choose", e.choose, e.then]); return
 	if e.has("do"): arr.append([e.t, e.do])
 	elif e.has("note"): arr.append([e.t, "note", e.note])
 	else: arr.append([e.t, e.who, e.text, "testimony" if e.get("testimony", false) else ""])
@@ -857,6 +861,8 @@ func _process(dt: float):
 	_title_tick(dt)
 	_update_looks()
 
+const STOP_TALK_M := 5.0
+var pre_t := -1.0
 func _drive(dt: float):
 	match stage:
 		"drive":
@@ -866,8 +872,11 @@ func _drive(dt: float):
 			var to_stop := d_stop - d
 			if to_stop < 22.0: want = minf(want, maxf(0.0, sqrt(maxf(to_stop, 0.0) * 2.0 * 0.62)))
 			v = move_toward(v, want, dt * (1.2 if want > v else 1.8))
+			# 2026-12-20（ユーザー試作333「車を停めながら話し始めて」）: her stop lines start as she brakes, the last few metres
+			if to_stop < STOP_TALK_M and pre_t < 0.0: pre_t = 0.0
+			if pre_t >= 0.0: pre_t += dt
 			if to_stop < 0.05 or (to_stop < 0.6 and v < 0.12):
-				v = 0.0; stage = "parked"; t_stage = 0.0
+				v = 0.0; stage = "parked"; t_stage = maxf(pre_t, 0.0)
 				_loop_to("car_drive", -60.0, 1.2); _loop_to("car_idle", -15.0, 0.8)
 				print("CAR parked t=%.1f d=%.1f" % [t_now, d])
 		"parked":
@@ -902,9 +911,17 @@ func _drive(dt: float):
 		"title":
 			v = move_toward(v, 0.0 if (d > d_end - 1.0 or title_mode == "stop") else 0.6, dt * 0.5)
 			if title_mode == "stop" and t_stage > TITLE_LOOK + 4.6:   # the name has gone: on the teal, straight to the chapter's card
-				stage = "done"; black.color.a = 1.0
+				stage = "done"
 				if demo_car: print("DEMO car done t=%.1f fails=%d" % [t_now, demo_fails])
-				get_tree().create_timer(0.6).timeout.connect(_to_dusk)
+				# 2026-12-20（ユーザー試作333「タイトルバック→黒味、BGMがぱすっと切れるのが不自然。なんかいい感じに」）: the music
+				# and the car's sounds were cut by the scene's change 0.6 s after the black. The picture goes to black over 0.8 s and
+				# every sound here fades out over 2 s under it; then the dusk
+				create_tween().tween_property(black, "color:a", 1.0, 0.8).set_trans(Tween.TRANS_SINE)
+				for ap in find_children("*", "AudioStreamPlayer", true, false):
+					create_tween().tween_property(ap, "volume_db", -60.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+				for ap in find_children("*", "AudioStreamPlayer3D", true, false):
+					create_tween().tween_property(ap, "volume_db", -60.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+				get_tree().create_timer(2.3).timeout.connect(_to_dusk)
 			elif title_mode != "stop" and t_stage > (12.5 if title_mode == "full" else 9.5):   # (full: the house held, the name, then the house again)
 				stage = "out"; t_stage = 0.0
 				var tw := create_tween(); tw.tween_property(black, "color:a", 1.0, 1.6)
@@ -994,6 +1011,10 @@ func _lines(dt: float):
 		while li < LINES.size() and t_now >= float(LINES[li][0]):
 			if LIF[li] == "" or has_flag(LIF[li]): _event(LINES[li])
 			li += 1
+	if stage == "drive" and pre_t >= 0.0:   # (braking: the first stop lines, before the car is still)
+		while si < STOP_LINES.size() and STOP_LINES[si][1] != "choose" and pre_t >= float(STOP_LINES[si][0]):
+			if SIF[si] == "" or has_flag(SIF[si]): _event(STOP_LINES[si])
+			si += 1
 	if stage == "parked":
 		# 試作276 の感想（相談2「夏希は澪がよそを見ると話を止める」）: she waits for Mio's eyes between her lines, and for her answer
 		var cam: Camera3D = player.get_node("Head/Camera")

@@ -721,8 +721,9 @@ class RecGlow extends Control:
 		if not get_viewport_rect().has_point(p): return
 		var k := get_viewport_rect().size.y / 1080.0
 		# ユーザー 2026-12-09「白い縁はなし、前のデザインで」：1回目の橙の点に戻す
-		draw_circle(p, 14.0 * k, Color(1.0, 0.424, 0.184, 0.18 * fa))
-		draw_circle(p, 6.0 * k, Color(1.0, 0.424, 0.184, fa))
+		# 2026-12-20（ユーザー試作333「カメラの赤い光、もう少しぼやっと」）: no hard edge: rings that fade out from a small core
+		for ring in [[26.0, 0.035], [20.0, 0.05], [15.0, 0.08], [11.0, 0.13], [8.0, 0.22], [5.5, 0.4], [3.5, 0.75]]:
+			draw_circle(p, float(ring[0]) * k, Color(1.0, 0.424, 0.184, float(ring[1]) * fa))
 	func _process(_dt): queue_redraw()
 var rec_glow: RecGlow
 func _rec_glow():
@@ -1565,6 +1566,8 @@ func _do(what: String):
 			# 試作232（ユーザー「第一章の最後、カメラの赤いランプ消す」）: the dot that stayed lit in the dark (2026-11-14) goes out
 			# a beat after the power, with the camera
 			get_tree().create_timer(1.2).timeout.connect(func(): if fixed_cam: _set_rec(false))
+		"natsuki_phone_down":   # 2026-12-20（ユーザー試作333「夏希、外のラジオを見に行こうとするとき、携帯を下ろした方が自然か」）
+			_phone_down("natsuki")
 		"shutter_slam":   # 2026-11-20 14時8分（ジャンプスケア①）: the next window's storm shutter, not fastened, slams in the wind
 			if ham_slammed_said: return   # (レビュー③) it slammed in the hammering already: the transcript only notes it
 			if ham_slammed: ham_slammed_said = true
@@ -2435,12 +2438,14 @@ func _helpers_to_windows():
 	if wins.is_empty(): return
 	# 2026-12-11（ユーザー、試作321 #8「旧版のセリフと立ち位置が残っている」）: with one window to board (#7) the others had
 	# still gone off each to a window of their own with a phone's light, from when every window was boarded. They stay
-	if BOARD_WINS == 1 and not "--helpers" in OS.get_cmdline_user_args(): return
+	# 2026-12-20（ユーザー試作333「板打ちを始める場面、夏希と真琴はそれぞれの持ち場にいるように」）: with one window, Natsuki and
+	# Makoto go each to a window of their own again (Kiryu stays by the radio, as since 試作321 #8)
+	var who_go := ["makoto", "natsuki", "kiryu"] if BOARD_WINS > 1 or "--helpers" in OS.get_cmdline_user_args() else ["makoto", "natsuki"]
 	var mid := Vector3.ZERO
 	for w in wins: mid += w.c
 	mid /= wins.size()
 	var taken := {0: true, 4: true, 5: true}   # the windows the demo (the playthrough) boards: keep Mio's way to them clear
-	for k in ["makoto", "natsuki", "kiryu"]:
+	for k in who_go:
 		var rig: Node3D = main._rig_of(k)
 		if rig == null: continue
 		var best := -1; var bd := 1e9
@@ -2805,7 +2810,7 @@ func _ham_out(i: int) -> Vector3:   # the way out of the wall, toward her
 	return o.normalized()
 
 func _ham_show(i: int):
-	ham_nails = []
+	ham_nails = []; ham_hits = 0
 	if i >= ham_b.size(): return
 	var n := ham_b[i] as Node3D
 	# 試作281: the camera goes to each board in turn (the hammer and her hand in the lower right of the frame)
@@ -3054,7 +3059,7 @@ func _ham_press():
 	pass   # 試作281: the blow is on letting go (_ham_tick)
 
 func _ham_blow():
-	if ham_board >= cellar_boards.size() or ham_nails.is_empty(): return
+	if ham_board >= cellar_boards.size() or ham_nails.is_empty() or ham_hits >= 3: return
 	var held := ham_hold
 	var nl: Dictionary = ham_nails[mini(ham_hits, 2)]
 	var last := ham_board == cellar_boards.size() - 1 and ham_hits == 2
@@ -3064,8 +3069,12 @@ func _ham_blow():
 		S.one(self, "tripod_bump", -8.0, nl.at)
 		var nn := nl.n as Node3D
 		nn.rotate_object_local(Vector3.RIGHT, deg_to_rad(randf_range(38.0, 55.0)))
-		nl.at = nl.at + ham_side * 0.03   # a new nail beside it
-		_ham_new_nail(nl)
+		# 2026-12-20（ユーザー試作333「打ちミスったとき、釘が2本見えるのは不自然」）: the bent one is pulled and the new nail goes in
+		# where it was (it was set beside it, and both stood there)
+		var tb := create_tween(); tb.tween_interval(0.35); tb.tween_property(nn, "scale", Vector3.ONE * 0.01, 0.12); tb.tween_callback(nn.queue_free)
+		_ham_new_nail(nl, nn)
+		var fresh := nl.n as Node3D; fresh.visible = false
+		get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(fresh): fresh.visible = true)
 		return
 	var add := 0.17 if held < HAM_GOOD[0] else 0.5
 	# 2026-12-05（決定事項、レビュー③「地下の四枚、特に四枚目の小さな音を際立たせる」）: the last nail of the fourth board will
@@ -3077,15 +3086,8 @@ func _ham_blow():
 	if last: nl.sunk = minf(float(nl.sunk), 0.72)   # the last one does not go home
 	if last and sunk0 < 0.5 and float(nl.sunk) >= 0.5:
 		get_tree().create_timer(0.18).timeout.connect(func(): S.one(self, "c7_slip", -17.0, ham_hose_at if is_instance_valid(ham_hose) else nl.at))
-	if last and float(nl.sunk) >= 0.72 and not ham_slammed:
-		ham_slammed = true
-		get_tree().create_timer(0.12).timeout.connect(func():
-			_do("shutter_slam")
-			if is_instance_valid(ham_cam):   # she starts: the picture jumps with her
-				var c0 := ham_cam.global_position
-				var tws := create_tween()
-				for k in [Vector3(0.012, 0.018, 0.0), Vector3(-0.009, -0.006, 0.004), Vector3(0.004, 0.003, 0.0)]: tws.tween_property(ham_cam, "global_position", c0 + k, 0.05)
-				tws.tween_property(ham_cam, "global_position", c0, 0.25))
+	# 2026-12-20（ユーザー試作333「雨戸の流れまるっとなくす」）: no shutter slams on the last nail any more
+	if last and float(nl.sunk) >= 0.72 and not ham_slammed: ham_slammed = true
 	S.one(self, "ch3_thud" if (last and float(nl.sunk) >= 0.72) else "nail%d" % (randi() % 5 + 1), -6.0 if add > 0.3 else -14.0, nl.at)   # 2026-12-14（2-33）: the nails' own strokes
 	(nl.n as Node3D).global_position = nl.at + ham_out * (0.04 * (1.0 - float(nl.sunk)))
 	var n := ham_b[ham_board] as Node3D
@@ -3102,13 +3104,17 @@ func _ham_blow():
 		ham_miss = 0; ham_hits += 1
 		if not ham_any: ham_any = true; note_lb.text = ""
 		if ham_hits >= 3:
-			ham_hits = 0; ham_board += 1
+			# 2026-12-20（ユーザー試作333「3本目を打ち終わった後、その段の左の釘にいくのなしに」）: the count went back to 0 here, and
+			# for the 0.45 s before the next board the hammer went to this board's first nail. It stays on the last until _ham_show
+			ham_board += 1
 			if ham_board < cellar_boards.size(): get_tree().create_timer(0.45).timeout.connect(_ham_show.bind(ham_board))
 			else: get_tree().create_timer(0.8).timeout.connect(_hammer_end)
 
-func _ham_new_nail(nl: Dictionary):
-	var old := nl.n as Node3D
+func _ham_new_nail(nl: Dictionary, old: Node3D = null):
+	if old == null: old = nl.n as Node3D
+	if not is_instance_valid(old): return
 	var nail := old.duplicate() as Node3D; ham_set.add_child(nail)
+	nail.rotation = Vector3.ZERO; nail.scale = Vector3.ONE
 	nail.global_transform = Transform3D(Basis(), Vector3.ZERO)
 	nail.global_position = nl.at + ham_out * 0.04
 	nail.look_at(nail.global_position - ham_out, Vector3.UP)
@@ -3369,3 +3375,22 @@ static func _spoken_pick(w: String) -> bool:
 	for e in ["にする", "に戻す", "棚に戻す"]:
 		if w.ends_with(e): return false
 	return true
+
+# her phone hand comes down to her side (over the clip's raised arm), and stays there: a hand on the outside of the thigh,
+# a little forward of it (seated, it lies on her lap)
+var phone_down := {}
+func _phone_down(k: String):
+	if phone_down.has(k) or not main.S.has(k + "_node"): return
+	var sk: Skeleton3D = main.S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+	var pv := sk.find_bone("pelvis"); var th := sk.find_bone("thigh_r"); var cf := sk.find_bone("calf_r")
+	if pv < 0 or th < 0 or cf < 0: return
+	var P: Vector3 = sk.global_transform * sk.get_bone_global_pose(pv).origin
+	var T0: Vector3 = sk.global_transform * sk.get_bone_global_pose(th).origin
+	var C0: Vector3 = sk.global_transform * sk.get_bone_global_pose(cf).origin
+	var side := T0 - P; side.y = 0.0; side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+	var at := T0.lerp(C0, 0.4) + side * 0.12 + Vector3.UP * 0.06
+	var rc := _reach(k, null, at)
+	phone_down[k] = rc
+	create_tween().tween_property(rc, "w", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
+	print("STORY phone_down %s at %s" % [k, at])
+

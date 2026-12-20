@@ -765,7 +765,9 @@ func _do(what: String):
 					var tm := create_tween()
 					tm.tween_interval(0.5)
 					tm.tween_property(rig, "global_position", out, 0.9).set_trans(Tween.TRANS_SINE)
-					tm.parallel().tween_property(rig, "rotation:y", _face([DOOR[0], 0.18], SIDE_AT), 0.9).set_delay(0.3))
+					# 2026-12-20（ユーザー試作333「ここ、澪一回転するのは変。もっとシンプルに驚いている姿を見せたい」）: the turn to him was
+					# tweened to the angle as written, the long way round (a whole turn); now the short way
+					tm.parallel().tween_property(rig, "rotation:y", rig.rotation.y + wrapf(_face([DOOR[0], 0.18], SIDE_AT) - rig.rotation.y, -PI, PI), 0.9).set_delay(0.3))
 			talk_with = "mio"
 		"lunge":
 			_lunge()
@@ -1387,7 +1389,7 @@ func _process(dt):
 			"door2":
 				if _near_door(): note = String(D.lines("七.扉二")[0])
 				knock_idle += dt
-				if knocks > 0 and knock_idle > 9.0 and laugh_due < 0.0: laugh_due = 0.0; knock_idle = 0.0; _do("inside_laugh"); laugh_due = -1.0
+				pass   # 2026-12-20（ユーザー試作333「このあとの笑い声なくす」）: no laugh inside between her knocks any more
 			"to_back":
 				var p3 := _plan()
 				if Vector2(p3[0] - CUT_AT[0], p3[1] - CUT_AT[1]).length() < 1.3 or p3[1] > 2.0 and p3[0] > 10.0: stage = "cut"; _start(B("七.裏"))

@@ -29,7 +29,7 @@ const LOOKS := [
 	["radio", "", [4.30, 2.42, 0.27], "ラジオ", "見る.ラジオ"],
 	["screen", "furn_screen", [0.42, 2.0, 1.3], "スクリーン", "見る.スクリーン"],
 	["back", "", [9.87, 4.88, 1.0], "勝手口", "見る.勝手口"],
-	["peeled", "", [6.6, 7.55, 0.93], "テープ", "見る.はがしたテープ"],
+	# 2026-12-20（ユーザー試作333 4時半「テープをオブジェクトにするのやめる」）: the peeled tape is no longer a thing to look at
 	["lantern", "", [5.10, 3.50, 1.42], "ランタン", "見る.ランタン"],
 	["hoodie", "natsuki_hoodie", [1.25, 0.6, F2 + 0.66], "上着", "見る.上着"],
 	["bag_n", "bag_natsuki", [2.75, 0.55, F2 + 0.15], "鞄", "見る.夏希の鞄"],
@@ -435,6 +435,9 @@ func _ret_tick(dt: float):
 	# 2026-12-01（ユーザー、試作303「左上テキスト、表示位置が違う？」）: the page's rows began at 150 under a mission line that was
 	# often not there, so her words stood lower than everywhere else (92). With the line away they take its place
 	ret_box.offset_top = (150.0 if mission_box and mission_box.visible else 92.0) * u
+	# 2026-12-20（ユーザー試作333 4時半「左上の字幕被っている」）: a testimony line from the script (the tape ending, 12.5 s) came
+	# over her looking at Natsuki in the same place. The page steps aside while the testimony is up
+	ret_box.visible = tes_box == null or tes_box.get_child_count() == 0
 
 func _ret_busy() -> bool:
 	return not ret_q.is_empty() or not type_q.is_empty()
@@ -1549,14 +1552,16 @@ func _props6():
 	_phone6()
 	_case6()
 	_sink6()
-	# the tape she took off downstairs: five grey balls on the kitchen's counter
-	peeled_balls = Node3D.new(); main.add_child(peeled_balls)
+	# the tape she took off downstairs: five grey balls on the kitchen's counter (2026-12-20: not any more, --peeled: as before)
+	if "--peeled" in OS.get_cmdline_user_args(): peeled_balls = Node3D.new(); main.add_child(peeled_balls)
+	else: peeled_balls = Node3D.new()
 	var rng := RandomNumberGenerator.new(); rng.seed = 6
 	for i in 5:
 		var b := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.022 + rng.randf() * 0.008; sp.height = sp.radius * 1.5; b.mesh = sp
 		b.material_override = _tape_mat(); b.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		peeled_balls.add_child(b); b.position = Vector3(-0.12 + 0.06 * i + rng.randf_range(-0.006, 0.006), 0.0, rng.randf_range(-0.008, 0.008)); b.rotation = Vector3(rng.randf(), rng.randf(), rng.randf())   # 2026-12-10: in a row, five (「五つです。」), for the close look
-	peeled_balls.global_position = _target("peeled").pos if not _target("peeled").is_empty() else gp(6.6, 7.55, 0.93)
+	if peeled_balls.is_inside_tree(): peeled_balls.global_position = _target("peeled").pos if not _target("peeled").is_empty() else gp(6.6, 7.55, 0.93)
+	else: peeled_balls.queue_free(); peeled_balls = null
 	# Kiryu's tape on the bedroom window upstairs: still on
 	up_tape = MeshInstance3D.new(); var tb := BoxMesh.new(); tb.size = Vector3(0.9, 0.05, 0.004); up_tape.mesh = tb
 	up_tape.material_override = _tape_mat(); up_tape.gi_mode = GeometryInstance3D.GI_MODE_DISABLED

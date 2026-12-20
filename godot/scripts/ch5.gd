@@ -516,6 +516,16 @@ func _tape(gq: Dictionary):
 		gq.tape = mi
 		gq["tape3"] = lo
 		return
+	# 2026-12-20（ユーザー試作333「テープ、貼ったときと同じ形にしよう」）: her own strips from 0時半, where they were
+	var c3 = load("res://scripts/ch3.gd")
+	var rec: Array = (c3.SEAL_STRIPS as Dictionary).get(String(gq.key), []) if c3 else []
+	if not rec.is_empty():
+		var hold_n := Node3D.new(); add_child(hold_n)
+		for r in rec:
+			var sm := MeshInstance3D.new(); sm.mesh = r[1]; sm.material_override = r[2] if r[2] != null else _tape_mat()
+			sm.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; hold_n.add_child(sm); sm.global_transform = r[0]
+		gq.tape = hold_n
+		return
 	mi.mesh = bm; mi.material_override = _tape_mat(); mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(mi)
 	mi.global_position = gq.at + off
@@ -976,6 +986,10 @@ func _voice(who: String, text: String):
 func _voice_on() -> bool:
 	return is_instance_valid(voice_p) and voice_p.call("is_playing")
 
+func _at_cellar_top() -> bool:
+	var pm := _plan_of(player)
+	return pm[0] > 5.0 and pm[0] < 6.1 and pm[1] > 5.75 and pm[1] < 7.0
+
 func _release():
 	hold = false
 	if mode == TALK: _next()
@@ -1132,9 +1146,19 @@ func _do(what: String):
 			# 試作291: the candle Mio holds, at the top of the cellar stairs, on Makoto's face as she turns.
 			# She is two steps down the stairwell: only the little lobby at the cellar door sees her (from the kitchen
 			# the stairwell's wall and the open door stand between). If Mio is not there, a blink and she is.
-			var pm := _plan_of(player)
-			if not (pm[0] > 5.0 and pm[0] < 6.1 and pm[1] > 5.75 and pm[1] < 7.0):
-				await _blink_to([5.45, 6.45], [5.5, 5.3])
+			# 2026-12-20（ユーザー試作333「この絵は澪が階段を降りようとしたときにだけ見せる」）: Mio was blinked to the top of the
+			# cellar stair for this. Now she is free; only if she comes to it (to go down after Makoto) does Makoto turn and say
+			# 来ないで. If she does not come within 10 s, Makoto says only what is to be done, from below
+			if demo_on and not _at_cellar_top(): await _blink_to([5.45, 6.45], [5.5, 5.3])   # (the playthrough: she goes to it)
+			if not _at_cellar_top():
+				var rest := script_q.duplicate(); script_q.clear(); mode = FREE
+				var t0 := t_now
+				while not _at_cellar_top() and t_now - t0 < 10.0:
+					await get_tree().process_frame
+				if not _at_cellar_top():
+					if not rest.is_empty() and String(rest[0].get("text", "")).begins_with("来ないで"): rest.pop_front()
+					_start(rest); return
+				_start(rest)
 			if looks.has("makoto"): (looks.makoto as Look).max_pitch = 0.4   # she looks up the stair to Mio, not at the step
 			_line_face("makoto", candle, Color(1.0, 0.68, 0.36), 1.1, 3.0)
 		"makoto_step":
@@ -1659,7 +1683,8 @@ func _peel_mission():
 	var left := []
 	for gq in gaps: if not gq.peeled: left.append(String(gq.name))
 	if left.is_empty(): _set_mission("地下の扉から、真琴ちゃんに、声をかけました。"); return
-	_set_mission("一階のテープを、はがしました。残りは、%s。" % "と、".join(left))
+	# 2026-12-20（ユーザー試作333「左上の字幕「残りは、～～～」トル」）: the places left are not listed
+	_set_mission("一階のテープを、はがしました。")
 
 func _call_down():
 	var k := "地下.まだ"

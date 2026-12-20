@@ -390,6 +390,10 @@ func _strike_walk():
 func _kiryu_to_mio():
 	var r: Node3D = main._rig_of("kiryu")
 	if r == null: return
+	# 2026-12-20（ユーザー試作333「桐生ももう少しカメラから離れて」）: a step (35 cm) away from the tripod's column, on the level
+	var ax: Vector3 = main.b2g([-0.45, 4.70, 0.0])
+	var off := r.global_position - ax; off.y = 0.0
+	if off.length() > 0.01 and off.length() < 1.2: r.global_position += off.normalized() * 0.35
 	var d: Vector3 = player.global_position - r.global_position
 	if Vector2(d.x, d.z).length() < 0.2: return
 	var yaw := atan2(d.x, d.z)
