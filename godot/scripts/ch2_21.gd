@@ -160,6 +160,8 @@ func _turn_to_speaker(dt: float):
 	for k in at:
 		if main.walkers.has(k): continue
 		if part == 21 and SIT21.has(k): continue
+		# 試作334: going out of the front door by hand she is not turned back to Mio between her steps (the about-faces of 試作333)
+		if k == "natsuki" and main.has_meta("door_by_hand"): continue
 		var rig: Node3D = main._rig_of(k)
 		if rig == null or not rig.visible: continue
 		# 試作125 (ユーザー「同じモーションが繰り返されて気持ち悪い」、22時の廊下): standing in the hall, the speaker's gesture

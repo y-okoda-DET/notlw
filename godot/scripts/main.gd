@@ -1339,7 +1339,9 @@ func _process(dt):
 		shown_start = true
 		if record == "" or ARGS.has("status"): _status("scene" if SET.has("cam") else "")
 	# each knock moves the whole door a few millimetres in its frame (there is no sound yet, so it has to be seen)
-	if door_pivot and S.has("knocks"):
+	# 試作334: not while a scene swings the front door by hand (story.gd _front_open_by): this held it at door_rot under the
+	# tween every frame, and when the tween ended it snapped shut in one frame (22時, 夏希 going out)
+	if door_pivot and S.has("knocks") and not has_meta("door_by_hand"):
 		var j := 0.0
 		for k in S.knocks:
 			var dtk: float = lt - float(k)
