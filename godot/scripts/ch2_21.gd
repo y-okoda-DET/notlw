@@ -393,7 +393,9 @@ func _do(what: String):
 			# the knob, the step back, the turn and the pull have not made a body that goes through a door as one does. It is not
 			# shown: Mio looks down at the step (as one does at a goodbye) and hears it — the latch, the storm in the open door,
 			# the shut — and looks up at the shut door (--oldnatout: the walk out, as it was)
-			if not "--oldnatout" in OS.get_cmdline_user_args():
+			# 試作333 の感想（ユーザー「玄関出るところ見せないようにするのは違うかな……。夏希が振り返ってドアに向く→扉を開く→外に出る→
+			# 扉を閉めるを自然なアニメーション、動きで見せて」）: shown again (--natunseen: the unseen way of 2026-12-11)
+			if "--natunseen" in OS.get_cmdline_user_args():
 				_nat_out_unseen(); return
 			var at := [4.97, 0.42, 0.0]
 			# 2026-11-17 夜（ユーザー「扉に手をかけて扉を開けるアニメーション入れられるか？」）: her hand on the knob, the door comes

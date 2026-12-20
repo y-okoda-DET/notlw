@@ -795,7 +795,9 @@ func _do(what: String):
 				var to: Vector3 = player.global_position - p0; to.y = 0.0
 				var y0 := rig.rotation.y
 				var y1 := y0 + wrapf(atan2(to.x, to.z) - y0, -PI, PI)
-				var step: Vector3 = to.normalized() * 0.42 if to.length() > 0.5 else Vector3(-0.42, 0, 0)
+				# 試作333 の感想（ユーザー「大河の足がソファにめり込んでる」）: 0.42 m toward Yota left his shins in the seat's front. He
+				# comes off the sofa the way it faces (west), clear of its front (0.65 m), and turns on Yota there
+				var step := Vector3(-0.65, 0, 0)
 				var tw := create_tween()
 				tw.tween_property(rig, "global_position", p0 + step, 0.45).set_trans(Tween.TRANS_SINE)
 				tw.parallel().tween_property(rig, "rotation:y", y1, 0.45).set_trans(Tween.TRANS_SINE)

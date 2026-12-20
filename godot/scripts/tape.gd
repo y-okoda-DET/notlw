@@ -245,18 +245,37 @@ class HeadScale extends SkeletonModifier3D:
 		var bi := sk.find_bone("head")
 		if bi >= 0: sk.set_bone_pose_scale(bi, Vector3.ONE * k)
 
+var mio_tw: Tween
 func _hall_mio_pose(p: String):
 	if mio_h == null or p == mio_pose: return
+	var was := mio_pose
 	mio_pose = p
 	var rig: Node3D = main._rig_of("mio")
+	if mio_tw and mio_tw.is_valid(): mio_tw.kill()
+	rig.rotation.x = 0.0
 	rig.visible = p != "gone"
 	if mio_h.blanket: mio_h.blanket.visible = p == "sit"
 	if p == "gone": return
 	var at: Array = SIT_AT if p == "sit" else T230_POS.get(p, SIT_AT)
 	var yaw := atan2(5.0 - float(at[0]), 0.0 - float(at[1]))   # to the door (plan 5.0, 0.0)
+	var from: Vector3 = rig.global_position
 	main.place_person("mio", [float(at[0]) - 4.8, 6.3 - float(at[1]), -0.36 if p == "sit" else 0.0], yaw)
 	main.set_stand("mio", "talk/sit_idle" if p == "sit" else "talk/idle", 0.3)
 	if p == "ear": rig.rotate_object_local(Vector3.RIGHT, 0.22); rig.global_position += Vector3(0, -0.12, 0)
+	# 試作333 の感想（ユーザー「人の動きが残されていない（その場に突然現れたり消えたりする）のが違和感」）: at the tape's own speed she
+	# goes from one place to the next as a body does (up out of the blanket, a step or two, down to the door's gap), not at once.
+	# Running fast (400 times) the jumps are the fast run's own
+	if ff_on or was in ["", "gone", "edge"]: return
+	var to: Vector3 = rig.global_position
+	var ap: AnimationPlayer = (main.S.mio_node as Node).find_children("*", "AnimationPlayer", true, false)[0]
+	rig.global_position = from
+	var dur := clampf(from.distance_to(to) / 0.7, 0.8, 2.2) + (0.6 if was == "sit" or p == "sit" else 0.0)
+	if p != "sit" and ap.has_animation("walk/walk"): ap.play("walk/walk", 0.3)
+	mio_tw = create_tween()
+	if was == "sit":   # up out of the blanket first
+		mio_tw.tween_property(rig, "global_position", Vector3(from.x, to.y if p != "ear" else to.y + 0.12, from.z), 0.6).set_trans(Tween.TRANS_SINE)
+	mio_tw.tween_property(rig, "global_position", to, dur - (0.6 if was == "sit" else 0.0)).set_trans(Tween.TRANS_SINE)
+	mio_tw.tween_callback(func(): main.set_stand("mio", "talk/sit_idle" if p == "sit" else "talk/idle", 0.3))
 
 func _init():
 	tape = true
@@ -269,6 +288,11 @@ func _ready():
 			for w in a.substr(9).split(","): r.append([float(w.split(":")[0]), w.split(":")[1]])
 			set_flag("swing_0330", r)
 	load_story("ch11")
+	if "--d11deckcam" in OS.get_cmdline_user_args():   # check stills: the deck's face, close
+		get_tree().create_timer(1.0).timeout.connect(func():
+			var dc := Camera3D.new(); dc.fov = 40.0; main.add_child(dc)
+			dc.global_transform = Transform3D(Basis(), ROOM + Vector3(0.03, 0.27, 0.42)).looking_at(ROOM + Vector3(0.03, 0.19, 0.11), Vector3.UP)
+			dc.current = true)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--d11refl="): refl = a.substr(10)
 		if a == "--d11pan": pan = true
@@ -419,13 +443,16 @@ func _room():
 	# 2026-12-06 16時（ユーザー「デッキの表示を変更。再生、巻き戻し、早送り、録画、取り出し。記号もそれに合わせて配置」）: five keys,
 	# each with its mark on its face and its name over it; the deck model's own row of marks over them painted out
 	_box(Vector3(0.124, 0.211, 0.1095), Vector3(0.172, 0.011, 0.003), Color(0.10, 0.10, 0.11), 0.5)
+	_box(Vector3(0.124, 0.1975, 0.1095), Vector3(0.172, 0.016, 0.003), Color(0.10, 0.10, 0.11), 0.5)   # (試作333 の感想) the rest of the model's printed marks
 	var keys := [[0.056, "再生", "play"], [RW_KEY.x, "巻戻し", "rew"], [0.124, "早送り", "ff"], [REC_X, "録画", "rec"], [0.192, "取出し", "eject"]]
 	for k in keys:
 		_box(Vector3(k[0], 0.178, 0.112), Vector3(0.030, 0.016, 0.006), Color(0.30, 0.30, 0.31), 0.5)
 		_key_mark(k[2], ROOM + Vector3(k[0], 0.178, 0.1153))
-		var lb := Label3D.new(); lb.text = k[1]; lb.font = Type.cam(); lb.font_size = 32; lb.pixel_size = 0.00028
-		lb.modulate = Color(0.82, 0.82, 0.78); lb.outline_size = 0; lb.shaded = false
-		main.add_child(lb); lb.global_position = ROOM + Vector3(k[0], 0.198, 0.1115)
+		# 試作333 の感想（ユーザー「ここ、表示をきれいにしたい（情報の配置）」）: the names were over the keys, on the counter's row and
+		# touching each other; now small, under each key, on the plain strip below the row (the counter alone sits above)
+		var lb := Label3D.new(); lb.text = k[1]; lb.font = Type.cam(); lb.font_size = 32; lb.pixel_size = 0.00022
+		lb.modulate = Color(0.78, 0.78, 0.74); lb.outline_size = 0; lb.shaded = false
+		main.add_child(lb); lb.global_position = ROOM + Vector3(k[0], 0.1625, 0.1155)
 	# the tracking knob, at the left
 	knob = MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.016; cy.bottom_radius = 0.016; cy.height = 0.012
 	knob.mesh = cy; var km := StandardMaterial3D.new(); km.albedo_color = Color(0.32, 0.32, 0.33); km.roughness = 0.4; knob.material_override = km
@@ -814,7 +841,8 @@ func _clock(dt: float) -> bool:
 	var ff := Input.is_key_pressed(KEY_F) or demo_ff
 	# 2026-12-05（決定事項、点検の提案1）: at 3:00 the fast run stops by itself and the two minutes she is gone (up to Makoto)
 	# run at the tape's own speed, the empty 土間 and the far door. Running fast they went by in 0.3 s
-	if ff and not post and night_n < N300 - 2.0 and night_n + dt * FF_RATE >= N300 - 2.0:
+	# (試作333 の感想「3:00から早送りできない」: the stop at 3:00 is gone; --ch11hold300 for it as it was)
+	if ff and not post and night_n < N300 - 2.0 and night_n + dt * FF_RATE >= N300 - 2.0 and "--ch11hold300" in OS.get_cmdline_user_args():
 		night_n = N300 - 2.0; ff_hold_to = N300 + 126.0; print("STORY ch11 ff stops at 3:00")
 	if night_n < ff_hold_to: ff = false
 	ff_on = ff and not (night_n >= N330 - 1.0 and not post)
@@ -830,6 +858,32 @@ func _clock(dt: float) -> bool:
 	night_n = N330 + tape_t
 	clock = tape_t + NIGHT_AT; t_now = clock
 	return true
+
+# 試作333 の感想（ユーザー「この一連、よりドラマチックに、ハイクオリティに見せれるかな？？？」）: one way, chosen: from when Natsuki
+# comes to the camera until she is down, Mio's eyes close in on the glass, slowly, toward where Natsuki's face is in the picture
+# (the room's lens 34° → 19°), and the tracking slips further as it does; after she is down they ease back. Her own look still
+# moves within it (the push is a pull on the view, not a lock). --d11nopush: as it was
+var pin_k := 0.0
+func _push_in(dt: float):
+	if "--d11nopush" in OS.get_cmdline_user_args() or post: return
+	var want := 0.0
+	if tape_t >= 0.0:
+		want = smoothstep(TAPE_TAKE - 9.0, TAPE_TAKE + 4.0, clock) * (1.0 - smoothstep(0.0, 4.0, drop_t))
+	pin_k = move_toward(pin_k, want, dt * 0.12)
+	if pin_k <= 0.001: return
+	var cam: Camera3D = player.get_node("Head/Camera")
+	cam.fov = lerpf(34.0, 19.0, pin_k * pin_k * (3.0 - 2.0 * pin_k))
+	# where her face is in the tape's picture, on the glass
+	if nrig and is_instance_valid(nrig) and tcam and not tcam.is_position_behind(_nhead()):
+		var uv: Vector2 = tcam.unproject_position(_nhead()) / Vector2(vp.size)
+		uv = uv.clamp(Vector2(0.15, 0.15), Vector2(0.85, 0.85))
+		var on_glass := ROOM + TV_C + Vector3((uv.x - 0.5) * SCR.x, (0.5 - uv.y) * SCR.y, 0.0)
+		var to := on_glass - cam.global_position
+		var yw := atan2(-to.x, -to.z); var pt := asin(clampf(to.normalized().y, -1.0, 1.0))
+		var kk := 1.0 - exp(-dt * 1.2 * pin_k)
+		player.yaw = lerp_angle(player.yaw, yw, kk); player.pitch = lerp(player.pitch, pt, kk)
+	# the picture comes apart a little more the closer she gets
+	scr_mat.set_shader_parameter("err", maxf(_err(), 0.35 * pin_k))
 
 func _room_tick(dt: float):
 	var cam: Camera3D = player.get_node("Head/Camera")
@@ -867,6 +921,7 @@ func _room_tick(dt: float):
 			if tape_t < 1.6:                     # the key pressed, her eyes go back up to the picture
 				var ku := 1.0 - exp(-dt * 4.0)
 				player.yaw = lerp_angle(player.yaw, 0.0, ku); player.pitch = lerp(player.pitch, deg_to_rad(-7.0), ku)
+			_push_in(dt)
 			osd_trk.text = ("トラッキング " + "-".repeat(int(trk * 16.0)) + "|" + "-".repeat(16 - int(trk * 16.0))) if on_knob else ""
 			var ns := N0 + int(night_n)
 			stamp.text = "AM %d:%02d:%02d" % [ns / 3600, (ns / 60) % 60, ns % 60]
@@ -940,7 +995,9 @@ func _room_tick(dt: float):
 
 func _play():
 	st = PLAYING; tape_t = 0.0; play_room_t = room_t
-	if not jumped: night_n = 0.0; tape_t = -1.0; _pre_build()
+	# 試作333 の感想（ユーザー「3:00から早送りできない」「いっそのこと、早く3:30にたどり着く設計にしたほうがいいんじゃないかな？」）:
+	# the cassette is in at 2:29:50 (where it was stopped), a breath before the door's half hour; from there to 3:30 is Ｆ
+	if not jumped: night_n = N230 - 8.0 if not "--ch11from0" in OS.get_cmdline_user_args() else 0.0; tape_t = -1.0; _pre_build()
 	for a in OS.get_cmdline_user_args():   # check stills: the tape from this count on (N230 = 2:30)
 		if a.begins_with("--ch11n="): night_n = float(a.substr(8))
 	note_lb.text = ""
@@ -1016,6 +1073,13 @@ func _tape_swing(dt: float):
 		weapon.get_parent().remove_child(weapon); main.add_child(weapon)
 	var hands := gp(TAPE_MIO[0] + 0.12, TAPE_MIO[1] - 0.25, 1.18)
 	var tgt := gp(NPATH[-1][0], NPATH[-1][1], 1.5) if nstate == "out" else _nhead()
+	# 試作333 の感想（ユーザー「澪が三脚を持っているように見せる（今は澪の頭の上に三脚が浮いてるだけ）」）: the tripod was held at
+	# a fixed point a step off where her body stood. She is placed first, and the grip is at her right shoulder, before her;
+	# both her hands go to it (reach.gd), the left lower down the legs
+	_tape_mio_edge(tgt)
+	if mio_edge_on:
+		var mr: Node3D = main._rig_of("mio")
+		hands = mr.global_transform * Vector3(-0.10, 1.12, 0.30)
 	var dir := tgt - hands; dir.y = 0.0; dir = dir.normalized()
 	var ang := -0.22                       # held upright against her shoulder
 	if tswing >= 0.0:
@@ -1038,7 +1102,19 @@ func _tape_swing(dt: float):
 		weapon.visible = dk < 0.999
 	var axis := Vector3.UP.cross(dir).normalized()
 	weapon.global_transform = Transform3D(Basis(axis, ang) * Basis(Vector3.UP, atan2(dir.x, dir.z)), hands) * Transform3D(Basis(), Vector3(0, -0.42, 0))
-	_tape_mio_edge(tgt)
+	_tape_hands(hands, Basis(axis, ang) * Basis(Vector3.UP, atan2(dir.x, dir.z)))
+
+var hand_r: Node
+var hand_l: Node
+func _tape_hands(grip: Vector3, b: Basis):
+	if not mio_edge_on or not weapon.visible:
+		for h in [hand_r, hand_l]:
+			if h != null and is_instance_valid(h): h.w = 0.0
+		return
+	if hand_r == null or not is_instance_valid(hand_r):
+		hand_r = _reach("mio", null, grip); hand_l = _reach("mio", null, grip); hand_l.side = "l"
+	hand_r.target = grip; hand_l.target = grip + b * Vector3(0, -0.24, 0)
+	hand_r.w = 1.0; hand_l.w = 1.0
 
 # 2026-12-05（ユーザー、試作315 #31「澪の姿も写っているのがカメラの構図的には自然。ただ…振り下ろしている姿を見せると…安っぽく
 # 見えるかな？」）: her back and her shoulder come into the bottom edge of the frame, under the camera, from when she takes the
@@ -1272,9 +1348,13 @@ func _b_deck_light():
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(0.55, 0.95, 0.85, 0.08)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	q.material_override = m; q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(q)
-	q.global_position = ROOM + Vector3(float(_arg("d11dispx", "0.005")), float(_arg("d11dispy", "0.200")), 0.1135)
+	# (試作333 の感想「表示をきれいに」) the counter in a window of its own, a dark glass over the deck model's printed display,
+	# left of the keys and above their row; nothing else on its line
+	_box(Vector3(0.0125, 0.2065, 0.1126), Vector3(0.056, 0.024, 0.002), Color(0.015, 0.03, 0.028), 0.15)
+	qm.size = Vector2(0.050, 0.018)
+	q.global_position = ROOM + Vector3(float(_arg("d11dispx", "0.0125")), float(_arg("d11dispy", "0.2065")), 0.1139)
 	# 2026-12-06: the counter in it (the tape's own clock: 4:20:00 when it has run out; back near 3:29 when rewound)
-	counter = Label3D.new(); counter.font = Type.cam(); counter.font_size = 32; counter.pixel_size = 0.00034; counter.shaded = false
+	counter = Label3D.new(); counter.font = Type.cam(); counter.font_size = 32; counter.pixel_size = 0.00026; counter.shaded = false
 	counter.modulate = Color(0.80, 1.0, 0.94); counter.render_priority = 20; counter.no_depth_test = true; counter.font_size = 40
 	counter.outline_size = 8; counter.outline_modulate = Color(0.0, 0.05, 0.04)   # bright figures with a dark edge: read over the panel's glow
 	counter.text = _clock_txt(N_END)

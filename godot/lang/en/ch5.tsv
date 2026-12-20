@@ -16,15 +16,15 @@ f2e834	真琴：澪さん？　さっき、すごい音が。	Mio-san? I heard a
 10e542	真琴：……風。どこから。	...A draft. From where?
 41760f	◇真琴ちゃんについて、台所へ行きました。	I followed Makoto-chan to the kitchen.
 #【四時.勝手口】
-b9da94	真琴：テープ、はがれてる。外から、押されて。	The tape's come off. Pushed in from outside.
+c122a0	真琴：テープ、はがれてる。外から、思いっきり引かれて。	The tape's come off. Yanked hard from outside.
 0f53db	？三時に、裏で、音がした。	At three, I heard a noise at the back.
 b05f03	？勝手口、誰も、鍵を見てない。	Nobody checked the lock on the back door.
 0c0aec	真琴：頭、一時半から、ずっと痛いんです。澪さんは？	My head's been hurting since one-thirty. What about you, Mio-san?
 7de3c5	真琴：ずっと、玄関にいたから。テープの、付かなかったところ。	Because you were at the front door the whole time. Where the tape wouldn't stick.
 9d31aa	澪＊：板に手を当てると、床の下から、発電機の音が響いてきました。	When I put my hand on the boards, I could hear the generator rumbling up through the floor.
-36978e	澪＊：台所の真下が、発電機の部屋でした。その窓にも、八時に、板を打っていました。	Right under the kitchen was the generator room. We'd boarded up that window too, at eight.
+738b42	澪＊：台所の真下が、発電機の部屋でした。その窓にも、二〇時に、板を打っていました。	Right under the kitchen was the generator room. We'd boarded up that window too, at eight in the evening.
 9a1869	？地下の窓も、外から、打った。四枚。	We boarded up the cellar window too. From outside. Four boards.
-d7c0f6	？八時に、私が、地下の窓を打った。	At eight, I boarded up the cellar window.
+30ff7a	？二〇時に、私が、地下の窓を打った。	At eight in the evening, I boarded up the cellar window.
 add616	真琴：発電機の、部屋の窓。	The window of the generator room.
 5dd9dc	真琴：それから、隙間も、全部ふさいだ。	And then we sealed every gap.
 ca05d5	？……私たちが。	...We did.
@@ -139,6 +139,7 @@ d55476	下から	from below
 #【_peel_mission】
 58b3a4	地下の扉から、真琴ちゃんに、声をかけました。	From the cellar door, I called down to Makoto-chan.
 b5bcbb	一階のテープを、はがしました。残りは、%s。	I took the tape off downstairs. Still to go: %s.
+38e8c2	一階のテープを、はがしました。	I took the tape off downstairs.
 a991fa	と、	, 
 #【_call_down】
 5a1cd1	まだ	まだ
@@ -151,3 +152,4 @@ afb4c6	止まる	止まる
 2b5a1b	一階のテープを、はがしにいきました。	I went to take the tape off downstairs.
 848963	真琴ちゃん。大河くんは？	Makoto-chan. What about Taiga-kun?
 23bf4b	大河くんは？	What about Taiga-kun?
+7a191e	来ないで	Don't come

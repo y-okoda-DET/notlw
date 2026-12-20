@@ -949,7 +949,9 @@ func _natsuki_out():
 		tw.tween_callback(func(): _car_door_swing(false, 0.35))
 		tw.tween_interval(0.45)
 	# 試作232（全体レビュー6「約50秒の会話の間、腕を下ろした棒立ち」）: where she stops she talks with her hands (talk_a), not idle
-	tw.tween_callback(func(): main.walk_to("natsuki", _way([pl.call(p1), pl.call(p2)]), func(): main.set_stand("natsuki", "talk/talk_a", 0.5), _face(pl.call(p2), _plan())))
+	# 試作333 の感想（ユーザー「夏希のモデル、アニメーション、全体的におかしい。スクショは人間の体の動きになっていない」）: talk_a's
+	# hands-at-the-hips read as a doll's bent arms in the viewfinder. She stands (idle), cold, as she says she is
+	tw.tween_callback(func(): main.walk_to("natsuki", _way([pl.call(p1), pl.call(p2)]), func(): main.set_stand("natsuki", "talk/idle", 0.5), _face(pl.call(p2), _plan())))
 	talk_with = "natsuki"
 
 # #30 the door. The Tripo car (tripo/car_prop.glb, 0.446 x 0.383 x 0.982 before its scale of 4; Blender's front -Y is the
@@ -1639,14 +1641,14 @@ func _zoom_tick(dt: float):
 
 func _light_tick(dt: float):
 	var out := _outside() and fin_on
-	if stage in ["to_car", "car", "to_knock", "door", "road", "corner", "edge", "out", "leaving"] and out: light_want = 1.0 if "--oldground" in OS.get_cmdline_user_args() else 1.9   # (#25) the gain up outside (1.3 did not show in the viewfinder)
+	if stage in ["to_car", "car", "to_knock", "door", "road", "corner", "edge", "out", "leaving"] and out: light_want = 1.0 if "--oldground" in OS.get_cmdline_user_args() else 2.6   # (#25; 試作333 の感想「もう少し明るく」1.9 → 2.6) the gain up outside (1.3 did not show in the viewfinder)
 	elif stage == "top": light_want = 0.0
 	elif stage in ["taking", "hall", "rec_wait", "flash", "rec", "to_door", "opening"]: light_want = 0.4
 	cam_light.light_energy = move_toward(cam_light.light_energy, 0.55 * light_want, dt * 2.0)
 	# (#25) and the night itself a little less black outside: the ambient up by half while he is out
 	if main.env and not "--oldground" in OS.get_cmdline_user_args():
 		if amb0 < 0.0: amb0 = main.env.ambient_light_energy
-		main.env.ambient_light_energy = move_toward(main.env.ambient_light_energy, amb0 * (1.6 if out else 1.0), dt * amb0)
+		main.env.ambient_light_energy = move_toward(main.env.ambient_light_energy, amb0 * (2.2 if out else 1.0), dt * amb0)
 		# the print too: the night sheet's dark parts are lifted further outside (main.NIGHT_PRINT t02: dodge .45, its gain up to 1.8)
 		if main.riso:
 			out_k = move_toward(out_k, 1.0 if out else 0.0, dt * 0.8)
