@@ -15,7 +15,7 @@
 ## It rides on fps.gd's stage (her, the trail, the blood, the small camera on the handrail, the lantern), as tape.gd does.
 extends "res://scripts/fps.gd"
 
-const SIT_AT := [4.22, 2.15]          # plan x, y: on the floor by the west boarding, a step back toward the door from where she stood at 3:30 (2026-11-17 夜: Natsuki lies where 第4章 played puts her, between Mio and the kitchen)
+const SIT_AT := [4.62, 2.15]          # plan x, y: on the floor of the hall (試作334: 4.22 → 4.62, out from behind the stair: she now lies a metre further up, where 第4章 leaves her), a step back toward the door from where she stood at 3:30 (2026-11-17 夜: Natsuki lies where 第4章 played puts her, between Mio and the kitchen)
 const SIT_EYE := 0.86
 const STAND_EYE := 1.52
 const FRONT_DOOR := [5.0, 0.02, 1.05] # plan x, y, z: the middle of the front door's leaf (what she looks at to open it)

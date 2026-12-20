@@ -489,7 +489,11 @@ def upstairs(M):
     for sx in (8.905, 9.175):
         o = box('bath_stool_leg', sx - .012, 5.64, sx + .012, 5.86, z, z + .2, M['stool']); apply_bevel(o, .006, 2)
         o.rotation_euler[1] = (.12 if sx < 9 else -.12)
-    cyl('bath_shower', 9.9, 6.0, z + 1.0, z + 1.9, .012, M['steel'], 8)
+    # 2026-12-20（ユーザー「バスタブだけあるのも違和感。つまり蛇口とかがないってのが」、「浴槽は現在のままでOK」）: the user's Tripo
+    # wall mixer with its hand shower (tripo_12/bath_faucet.glb; its taps face +Y as prepped) on the north wall over the tub,
+    # the hose's loop just over the rim. The old pipe on the east wall goes when it is there
+    if not F.tripo_prop('bath_faucet', (X(9.26), Y(7.83), z + .62), 0.0, .62, name='bath_faucet'):
+        cyl('bath_shower', 9.9, 6.0, z + 1.0, z + 1.9, .012, M['steel'], 8)
     # 2026-11-28（試作298の感想12「箱にしか見えない。洗面台の色が変」）: an old vanity: a cream cabinet on a dark plinth, two doors
     # with a gap and pulls, a rounded white counter with the basin sunk in it, the tap, the mirror in a frame
     # 2026-12-20（ユーザー、試作333 の感想「あまりにもチープ」、23時の二階の洗面台）: the user's Tripo washstand (cabinet, bowl, tap,
