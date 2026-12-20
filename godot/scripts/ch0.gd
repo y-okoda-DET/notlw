@@ -173,9 +173,10 @@ func _lay_her_down():
 	nstate = "stand"
 	_blow(true)
 	for i in 24: _night(0.05)
+	set_meta("silent_fall", true)   # no sound of her going down: it was an hour and a half ago
 	_blow(true)
-	for i in 44: _night(0.05)
-	if not "--c0fall" in OS.get_cmdline_user_args(): _settle()   # --c0fall: as 試作99 had her (to compare)
+	fall_t = 9.0; _night(0.0)       # the fall run to its end (fps.gd _fall_pose)
+	_settle()
 	_clear_page(); cur = {}
 	set_meta("freeze", true)
 	_pool()
@@ -198,50 +199,14 @@ func _lay_her_down():
 # under her and the feet in the air. An hour and a half later her weight has taken her down flat: face down, a little onto
 # her right side, the legs out and loose, the head turned. Where her head was stays (the pool, the trail end there).
 func _settle():
-	if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
-	var h0 := _nhead()
-	# the legs from her rest pose, not from the walk's stride the blow caught her in (that stride is what left one leg up)
-	for nm in ["thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]:
-		var bi := nsk.find_bone(nm)
-		if bi >= 0 and pose0.has(nm): pose0[nm][0] = nsk.get_bone_rest(bi).basis.get_rotation_quaternion()
-	var hy := 1.0; var hp := -0.15   # 2026-12-11（ユーザー、試作321 #1「頭がなくなっている？」）: face down, only the dark hair showed. Turned the other way: her cheek to Mio
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--c0head="): var hv := a.substr(9).split(","); hp = float(hv[0]); hy = float(hv[1])
-	_pose({"head": [hp, hy, 0.0], "neck_01": [0.0, hy * 0.35, 0.0],
-		"spine_03": [-0.04, 0.0, 0.0], "spine_02": [0.0, 0.0, 0.0], "spine_01": [0.0, 0.0, 0.0],
-		"thigh_l": [0.05, 0.0, 0.0], "calf_l": [0.20, 0.0, 0.0], "foot_l": [0.75, 0.0, 0.0],
-		"thigh_r": [-0.10, 0.0, 0.0], "calf_r": [0.15, 0.0, 0.0], "foot_r": [0.85, 0.0, 0.0],
-		"upperarm_l": [-0.75, 0.0, 0.35], "lowerarm_l": [-0.30, 0.0, 0.0],
-		"upperarm_r": [0.25, 0.0, -0.35], "lowerarm_r": [-0.35, 0.0, 0.0]})
-	var b0 := nbase.basis
-	var rb := b0 * Basis(Vector3.BACK, 0.30) * Basis(Vector3.RIGHT, PI / 2.0)
-	nrig.global_transform = Transform3D(rb, nrig.global_position)
-	if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
-	var h1 := _nhead()
-	var o := nrig.global_position + Vector3(h0.x - h1.x, 0.0, h0.z - h1.z); o.y = 0.16
-	nrig.global_transform = Transform3D(rb, o)
-	head_to_floor(nsk, 0.0)   # 2026-11-29（試作300「夏希の頭が浮いている」）: fps.gd
-	# 試作313 #1（ユーザー「夏希が壁にめり込んでいる」）: 試作310 #28 slid her out of the house's walls in 第5章・第6章 only
-	# (ch5.gd); at five she lay where the fall left her, half in the hall's wall. The same here
-	clear_of_house(nsk, nrig)
-	if "--c0lift" in OS.get_cmdline_user_args(): _clear_of_stair()
-	# 2026-12-10（件 4）: where the fall left her, the stair stands over her: she lay in the space under its steps, behind the
-	# stair's side panel, and the first picture showed the stair. She is moved out into the open hall (west, 1.2 m), in front of Mio
-	# 2026-12-10（ユーザー、試作320 04「これ、実際に倒れる場面と場所合わせてね」）: not a fixed 1.2 m but onto the place 第4章
-	# leaves her and 第5章 shows her (measured from the demo: 第5章's head after the fall, FALL_HEAD). Her head is put there; the
-	# body lies as this chapter's settle has it (an hour later, flatter)
-	if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
-	var hn := _nhead()
-	var sh := Vector3(FALL_HEAD.x - hn.x, 0.0, FALL_HEAD.z - hn.z)
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--c0shift="): var v := a.substr(10).split(","); sh = Vector3(float(v[0]), 0.0, float(v[1]))
-	nrig.global_position += sh
-	if not "--c0shift" in " ".join(OS.get_cmdline_user_args()):
-		# and turned about her head so the body lies along the same line as 第5章's (head to hips)
-		var hh := _nhead(); var r0 := nrig.global_position - hh; var r1 := FALL_RIG - FALL_HEAD
-		var da := atan2(r1.x, r1.z) - atan2(r0.x, r0.z)
-		var xf := nrig.global_transform
-		nrig.global_transform = Transform3D(Basis(Vector3.UP, da) * xf.basis, hh + (xf.origin - hh).rotated(Vector3.UP, da))
+	# 2026-12-20（ユーザー、試作333「その後のシーンでも夏希のかたちや置かれる場所が狂いまくっている」）: this chapter had a
+	# settle of its own (flat on her face, the legs out) and moved her onto a head position measured from one run of 第5章.
+	# Now she lies as fps.gd lie() lays her, where 第4章 as written leaves her: the same call 第4章's fall ends in and
+	# 第5章・第6章 make. (The fall above has already ended there; this makes it so whatever the walk's last metre did.)
+	lie(nsk, nrig, gp(LIE_AT[0], LIE_AT[1], 0.0), LIE_YAW)
+	lie_xf = nrig.global_transform
+	for i in nsk.get_bone_count(): lie_rot[i] = [nsk.get_bone_pose_position(i), nsk.get_bone_pose_rotation(i)]
+	var sh := Vector3.ZERO
 	if "--c0dbg" in OS.get_cmdline_user_args(): print("C0LIE head=%s rig=%s shift=%s" % [_nhead(), nrig.global_position, sh])
 	if "--c0white" in OS.get_cmdline_user_args():
 		var wm := StandardMaterial3D.new(); wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; wm.albedo_color = Color(1, 0.2, 0.2); wm.no_depth_test = true

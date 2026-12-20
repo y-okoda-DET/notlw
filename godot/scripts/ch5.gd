@@ -312,49 +312,32 @@ func _natsuki():
 	nap.play("walk/walk"); nap.seek(0.35, true); nap.pause()
 	await get_tree().process_frame
 	nap.stop(false)
-	# fps.gd _pose with the night's numbers: the first blow's reel at 1.2 s (when the second came), the fall at its end
-	var rec := 0.569; var kn := 0.38 * rec
-	var reel := {"head": [0.30 * rec, 0.0, 0.42 * rec], "neck_01": [0.20 * rec, 0.0, 0.26 * rec], "spine_03": [0.20 * rec, 0.0, 0.12], "spine_02": [0.14 * rec, 0.0, 0.08],
-		"spine_01": [0.08, 0.0, 0.0], "thigh_l": [-kn, 0.0, 0.0], "calf_l": [2.0 * kn, 0.0, 0.0], "foot_l": [-kn, 0.0, 0.0],
-		"thigh_r": [-kn * 0.8, 0.0, 0.0], "calf_r": [1.6 * kn, 0.0, 0.0], "foot_r": [-kn * 0.8, 0.0, 0.0], "upperarm_r": [0.0, 0.0, -0.22]}
-	var down := {"head": [-0.25, -0.75, 0.0], "neck_01": [0.0, -0.3, 0.0], "spine_03": [-0.06, 0.0, 0.10], "spine_02": [0.0, 0.0, 0.06], "spine_01": [0.0, 0.0, 0.0],
-		"thigh_l": [-0.05, 0.0, 0.0], "calf_l": [0.65, 0.0, 0.0], "foot_l": [0.7, 0.0, 0.0], "thigh_r": [0.07, 0.0, 0.0], "calf_r": [0.9, 0.0, 0.0], "foot_r": [0.7, 0.0, 0.0],
-		"upperarm_l": [-0.75, 0.0, 0.25], "lowerarm_l": [-0.3, 0.0, 0.0], "upperarm_r": [0.2, 0.0, -0.30], "lowerarm_r": [-0.35, 0.0, 0.0]}
-	var pose0 := {}
-	for i in nsk.get_bone_count():
-		var par := nsk.get_bone_parent(i)
-		pose0[nsk.get_bone_name(i)] = [nsk.get_bone_pose_rotation(i), nsk.get_bone_global_pose(par).basis.orthonormalized() if par >= 0 else Basis()]
-	for nm in pose0:
-		if not (down.has(nm) or reel.has(nm)): continue
-		var e: Array = down.get(nm, [0.0, 0.0, 0.0]).duplicate()
-		if reel.has(nm): e = [e[0] + reel[nm][0] * 0.4, e[1] + reel[nm][1] * 0.4, e[2] + reel[nm][2] * 0.4]
-		var bi := nsk.find_bone(nm)
-		var pg: Basis = pose0[nm][1]
-		var r := Basis(Vector3.UP, e[1]) * Basis(Vector3.BACK, e[2]) * Basis(Vector3.RIGHT, e[0])
-		nsk.set_bone_pose_rotation(bi, (pg.inverse() * r * pg).get_rotation_quaternion() * (pose0[nm][0] as Quaternion))
-	var b0 := Basis(Vector3.UP, PI)   # facing Mio, toward the door (she came down the hall from the kitchen)
-	var base := gp(NAT_AT[0], NAT_AT[1], 0.0)
-	var thk := 0.05 + kn * 0.4; var cfk := 0.65 + 2.0 * kn * 0.4
-	var feet := base + b0 * Vector3(0, 0, -1) * 0.24 + b0 * Vector3(-1, 0, 0) * 0.10
-	var rb := b0 * Basis(Vector3.BACK, 0.26) * Basis(Vector3.RIGHT, 1.43)
-	var knee_l := Vector3(0.0, 0.74 - 0.33 * cos(thk), 0.33 * sin(thk))
-	var knee_w := feet + b0 * Vector3(0.0, 0.0, 0.33 * sin(0.45)) + Vector3(0, 0.045, 0)
-	nrig.global_transform = Transform3D(rb, knee_w - rb * knee_l)
-	# 試作127（ユーザー「倒れ込む場所、倒れた場所と揃える」）: after 第4章 she lies where and as she came to rest there
-	if not FPS.LAST_FALL.is_empty():
-		var rot: Dictionary = FPS.LAST_FALL.rot
-		for nm in rot:
-			var bi := nsk.find_bone(nm)
-			if bi >= 0: nsk.set_bone_pose_rotation(bi, rot[nm])
-		nrig.global_transform = FPS.LAST_FALL.xf
-		var mio: Vector3 = FPS.LAST_FALL.mio
-		var away := Vector3(mio.x - nrig.global_position.x, 0.0, mio.z - nrig.global_position.z)
-		if away.length() > 0.01: mio += away.normalized() * 0.55   # a step back from her (as _place_for "t4")
-		fall_mio = mio
-	FPS.head_to_floor(nsk, 0.0)
-	# 試作127（ユーザー「このめり込み、どうにかしたいな」）: nothing of her under the boards
-	nrig.global_position.y += FPS.floor_lift(nsk, 0.0)
-	FPS.clear_of_house(nsk, nrig)   # 試作310 #28
+	# 2026-12-20（ユーザー、試作333「倒れたかたち、不自然」「その後のシーンでも夏希のかたちや置かれる場所が狂いまくっている」）:
+	# she lay as 第4章's fall had stopped (folded over her knees, her hips in the air), or, started here, in a hand-set pose
+	# of this file's own, pushed about by the walls. Now one pose and one place, fps.gd lie(): where 第4章 as written leaves
+	# her (FPS.LIE_AT), or where this night's 第4章 did (LAST_FALL; on the night's record too, for a game taken up again here)
+	var at := gp(FPS.LIE_AT[0], FPS.LIE_AT[1], 0.0); var yaw: float = FPS.LIE_YAW
+	var rec = get_flag("fall_0330")
+	if not FPS.LAST_FALL.is_empty() and FPS.LAST_FALL.has("at"):
+		at = FPS.LAST_FALL.at; yaw = FPS.LAST_FALL.yaw
+		fall_mio = FPS.LAST_FALL.mio
+	elif rec is Array and (rec as Array).size() >= 5:
+		at = Vector3(float(rec[0]), 0.0, float(rec[1])); yaw = float(rec[2])
+		fall_mio = Vector3(float(rec[3]), 0.0, float(rec[4]))
+	FPS.lie(nsk, nrig, at, yaw)
+	if fall_mio != Vector3.INF:
+		var hd := _nat_head()
+		var away := Vector3(fall_mio.x - hd.x, 0.0, fall_mio.z - hd.z)
+		# a step back from her (as _place_for "t4"), as far as the hall lets her (the hall is a metre wide: not into its wall)
+		var down_hall := Vector3(sin(yaw), 0.0, cos(yaw))   # from her hips past her head: the way Mio backs off, along the hall and not into its wall
+		if away.dot(down_hall) > 0.0: away = down_hall
+		if away.length() > 0.01:
+			var ss := get_viewport().world_3d.direct_space_state
+			var q := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.2; q.shape = sp; q.exclude = [player.get_rid()]
+			for back in [0.55, 0.45, 0.35, 0.25, 0.15, 0.0]:
+				var to: Vector3 = fall_mio + away.normalized() * float(back)
+				q.transform = Transform3D(Basis(), Vector3(to.x, 0.6, to.z))
+				if back == 0.0 or ss.intersect_shape(q, 1).is_empty(): fall_mio = to; break
 	for mi in nat.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).extra_cull_margin = 3.0
 	nat.visible = true
 	print("CH5 natsuki head %s chest %s rig %s" % [_nat_head(), _nat_chest(), nrig.global_position])
@@ -696,152 +679,11 @@ func _gen_loud():
 # lies (her skinned vertices, posed), the cloth taken down from it at a cloth's slope, to the boards on either side; folds where
 # it hangs, a few soft ridges where it lies on the floor, the hem curled. Built once (_nat_heights at the start), then only the
 # loose edge moves in the draught from the back door.
-const BL_W := 1.1        # across her (m): the hall is narrow (wider, it ran into the wall and over the step)
-const BL_L := 1.0        # from her shoulders toward her feet (m)
-const BL_NU := 36
-const BL_NV := 32
-var bl_frame := Transform3D()      # the blanket's own frame: x across her, z from her shoulders down, y up; origin its top middle
-var bl_h := PackedFloat32Array()   # the cloth's height above the boards, per grid point
-var bl_free := PackedFloat32Array() # 0 where it rests on her or on the boards' middle, 1 at the loose hem
-var bl_body := PackedFloat32Array() # her height under it (−1: nothing)
-var bl_t := 0.0
-var bl_lim_p := PackedFloat32Array()   # per row: how far across (+x) before a wall
-var bl_lim_n := PackedFloat32Array()
+# 2026-12-20（ユーザー、試作333「毛布がはみ出てきている」「ブランケットのかたちが変」）: the sheet itself is scripts/blanket.gd
+# now (it was written out twice, here and there for the prologue): see there for how it lies.
+var bl_frame := Transform3D()      # the blanket's own frame (第6章 puts it back exactly so after the fold)
 
-func _nat_heights():
-	var c := _nat_chest(); var h := _nat_head()
-	var along := Vector3(c.x - h.x, 0.0, c.z - h.z).normalized()   # head to feet
-	var across := along.cross(Vector3.UP).normalized()
-	var top := c - along * 0.08                                      # the top edge just over her shoulders: her face stays bare
-	var fy := 0.003   # the hall's boards (her pool of blood lies at this height too)
-	bl_frame = Transform3D(Basis(across, Vector3.UP, along), Vector3(top.x, fy, top.z))
-	var inv := bl_frame.affine_inverse()
-	var nu := BL_NU + 1; var nv := BL_NV + 1
-	bl_body = PackedFloat32Array(); bl_body.resize(nu * nv); bl_body.fill(-1.0)
-	var sk_t := nsk.global_transform
-	var n_v := 0
-	for mi in nat.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		if m.mesh == null or m.skin == null or not m.visible: continue
-		var nm := String(m.name)
-		if nm.contains("phone") or nm.contains("_scr"): continue
-		var binds := []
-		for j in m.skin.get_bind_count():
-			var bn := m.skin.get_bind_name(j)
-			var bi := nsk.find_bone(bn) if bn != "" else m.skin.get_bind_bone(j)
-			binds.append(sk_t * nsk.get_bone_global_pose(bi) * m.skin.get_bind_pose(j))
-		for si in m.mesh.get_surface_count():
-			var arr: Array = m.mesh.surface_get_arrays(si)
-			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var bs = arr[Mesh.ARRAY_BONES]; var ws = arr[Mesh.ARRAY_WEIGHTS]
-			if bs == null or ws == null or (bs as Array).is_empty(): continue
-			var per: int = (bs as Array).size() / vs.size()
-			for vi in range(0, vs.size(), 2):   # every other vertex is plenty for a 3 cm grid
-				var p := Vector3.ZERO
-				for q in per:
-					var w: float = ws[vi * per + q]
-					if w <= 0.0: continue
-					p += (binds[bs[vi * per + q]] as Transform3D) * vs[vi] * w
-				var l := inv * p
-				var iu := int(round((l.x / BL_W + 0.5) * BL_NU)); var iv := int(round(l.z / BL_L * BL_NV))
-				if iu < 0 or iv < 0 or iu >= nu or iv >= nv: continue
-				var k := iv * nu + iu
-				if l.y > bl_body[k]: bl_body[k] = l.y
-				n_v += 1
-	# the cloth: under a sheet laid over her, each point is as high as the highest of her nearby less a cloth's fall
-	# (steep near her, flattening as it reaches the boards), smoothed, and never into her or into the floor
-	var du := BL_W / BL_NU; var dv := BL_L / BL_NV
-	bl_h = PackedFloat32Array(); bl_h.resize(nu * nv); bl_free = PackedFloat32Array(); bl_free.resize(nu * nv)
-	var R := 9
-	for iv in nv:
-		for iu in nu:
-			var best := 0.004
-			for jv in range(maxi(0, iv - R), mini(nv, iv + R + 1)):
-				for ju in range(maxi(0, iu - R), mini(nu, iu + R + 1)):
-					var hb: float = bl_body[jv * nu + ju]
-					if hb <= 0.0: continue
-					var d := Vector2((ju - iu) * du, (jv - iv) * dv).length()
-					var drop := 1.9 * d + 2.2 * d * d   # the hang: steep off her, out to the boards
-					best = maxf(best, hb + 0.025 - drop)
-			bl_h[iv * nu + iu] = best
-	for it in 3:   # soften the tent's ridges into a cloth's roundness
-		var sm := bl_h.duplicate()
-		for iv in range(1, nv - 1):
-			for iu in range(1, nu - 1):
-				var k := iv * nu + iu
-				sm[k] = 0.4 * bl_h[k] + 0.15 * (bl_h[k - 1] + bl_h[k + 1] + bl_h[k - nu] + bl_h[k + nu])
-		bl_h = sm
-	var rng := RandomNumberGenerator.new(); rng.seed = 1704
-	var ph := [rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU]
-	for iv in nv:
-		for iu in nu:
-			var k := iv * nu + iu
-			var x := (float(iu) / BL_NU - 0.5) * BL_W; var z := float(iv) / BL_NV * BL_L
-			var hb: float = bl_body[k]
-			var on_her := hb > 0.0 and bl_h[k] < hb + 0.06
-			var hang := clampf((bl_h[k] - 0.01) / 0.12, 0.0, 1.0) * (0.0 if on_her else 1.0)
-			var flat := 1.0 - clampf(bl_h[k] / 0.02, 0.0, 1.0)
-			# folds that run down off her (along the slope: across her, they run from her toward the boards)
-			var fold := sin(z * 23.0 + ph[0] + 2.0 * sin(x * 3.0)) * 0.6 + sin(z * 41.0 + ph[1]) * 0.25
-			var ridge := sin(x * 17.0 + z * 9.0 + ph[2]) * sin(z * 13.0 - x * 5.0)   # soft heaps where it lies on the boards
-			var e := 0.022 * hang * fold + 0.012 * flat * maxf(ridge, 0.0)
-			# the hem: the last few centimetres turn up a little; the top edge folded back once over her shoulders
-			var edge := minf(minf(iu, BL_NU - iu), minf(iv, BL_NV - iv))
-			if edge <= 1: e += 0.006
-			if iv <= 2: e += 0.012 * (1.0 - iv / 2.0)
-			bl_h[k] = maxf(bl_h[k] + e, (hb + 0.012) if hb > 0.0 else 0.003)
-			bl_free[k] = clampf(1.0 - edge / 6.0, 0.0, 1.0) * (1.0 if not on_her else 0.15)
-	# 2026-11-17 夜（ユーザー「毛布が壁を通り抜けてしまっている」）: where she lies by a wall (the cellar stair's side, the
-	# hall's boarding) the sheet stops at the wall and goes up it a little, not through it. Per row, how far it can go each side
-	bl_lim_p = PackedFloat32Array(); bl_lim_n = PackedFloat32Array(); bl_lim_p.resize(nv); bl_lim_n.resize(nv)
-	var ss := get_viewport().world_3d.direct_space_state
-	for iv in nv:
-		var zc := float(iv) / BL_NV * BL_L
-		for sd in [1.0, -1.0]:
-			var lim := BL_W * 0.5
-			for hh in [0.06, 0.25]:
-				var a0: Vector3 = bl_frame * Vector3(0.0, hh, zc)
-				var a1: Vector3 = bl_frame * Vector3(sd * BL_W * 0.5, hh, zc)
-				var q := PhysicsRayQueryParameters3D.create(a0, a1)
-				q.exclude = [player.get_rid()]
-				var hit := ss.intersect_ray(q)
-				if not hit.is_empty(): lim = minf(lim, maxf(0.05, a0.distance_to(hit.position) - 0.025))
-			if sd > 0.0: bl_lim_p[iv] = lim
-			else: bl_lim_n[iv] = lim
-	print("CH5 blanket body verts %d floor %.3f" % [n_v, fy])
-
-func _blanket_mesh() -> ArrayMesh:
-	var nu := BL_NU + 1; var nv := BL_NV + 1
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# the draught comes up the hall from the kitchen end: the loose hem on that side lifts and settles
-	var gust := 0.5 + 0.5 * sin(bl_t * 1.3) * sin(bl_t * 0.47 + 1.0)
-	var ys := PackedFloat32Array(); ys.resize(nu * nv)
-	for iv in nv:
-		for iu in nu:
-			var k := iv * nu + iu
-			var x := (float(iu) / BL_NU - 0.5) * BL_W; var z := float(iv) / BL_NV * BL_L
-			ys[k] = bl_h[k] + bl_free[k] * gust * (0.012 + 0.006 * sin(bl_t * 4.1 + x * 6.0 + z * 4.0))
-	var du := BL_W / BL_NU; var dv := BL_L / BL_NV
-	for iv in nv:
-		for iu in nu:
-			var k := iv * nu + iu
-			var x := (float(iu) / BL_NU - 0.5) * BL_W; var z := float(iv) / BL_NV * BL_L
-			var y: float = ys[k]
-			if bl_lim_p.size() == nv:   # against a wall: it stops there and goes up it by what was left over
-				var lim: float = bl_lim_p[iv] if x > 0.0 else bl_lim_n[iv]
-				if absf(x) > lim: y = maxf(y, 0.003) + minf(absf(x) - lim, 0.12); x = signf(x) * lim
-			# the normal from the heights around (SurfaceTool.generate_normals left it unlit: black)
-			var dx: float = (ys[iv * nu + mini(iu + 1, BL_NU)] - ys[iv * nu + maxi(iu - 1, 0)]) / (du * float(mini(iu + 1, BL_NU) - maxi(iu - 1, 0)))
-			var dz: float = (ys[mini(iv + 1, BL_NV) * nu + iu] - ys[maxi(iv - 1, 0) * nu + iu]) / (dv * float(mini(iv + 1, BL_NV) - maxi(iv - 1, 0)))
-			st.set_normal(Vector3(-dx, 1.0, -dz).normalized())
-			st.set_uv(Vector2(float(iu) / BL_NU * 3.7, float(iv) / BL_NV * 3.3))   # a check about 15 cm
-			st.add_vertex(Vector3(x, y, z))
-	for iv in BL_NV:
-		for iu in BL_NU:
-			var a := iv * nu + iu
-			st.add_index(a); st.add_index(a + nu); st.add_index(a + 1)   # wound so its normals face up (the other way it was lit from below: black)
-			st.add_index(a + 1); st.add_index(a + nu); st.add_index(a + nu + 1)
-	return st.commit()
+func _nat_heights(): pass          # (what the blanket lies over is read when it is laid: blanket.gd setup)
 
 var nat_ready := false
 var want_blanket := false
@@ -849,43 +691,14 @@ var blanket_gi := GeometryInstance3D.GI_MODE_DISABLED   # ch6 (dawn): DYNAMIC, o
 func _blanket_on():
 	if blanket: return
 	if not nat_ready: want_blanket = true; return   # she is not laid down yet (a start part-way): after _natsuki
-	blanket = MeshInstance3D.new()
-	blanket.mesh = _blanket_mesh()
-	# Mio's own blanket: a worn wool plaid (the bedroom blanket's material is the house's atlas, wood where this grid's
-	# UVs fall). The checks follow the folds, which is most of what makes it read as cloth in the print
-	var dm := StandardMaterial3D.new()
-	dm.albedo_texture = ImageTexture.create_from_image(_plaid())
-	dm.roughness = 1.0; dm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	dm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	blanket.material_override = dm
-	blanket.gi_mode = blanket_gi
-	main.add_child(blanket)
-	blanket.global_transform = bl_frame
+	var bl = preload("res://scripts/blanket.gd").new()
+	main.add_child(bl)
+	bl.gi_mode = blanket_gi
+	bl.setup(nat, nsk, _nat_chest(), _nat_head(), [player.get_rid()])
+	bl.show_now()
+	blanket = bl; bl_frame = bl.bl_frame
 
-func _plaid() -> Image:
-	var n := 256
-	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
-	var base := Color(0.50, 0.30, 0.17)    # a faded rust
-	var band := Color(0.20, 0.17, 0.14)    # dark brown bands
-	var thin := Color(0.72, 0.62, 0.42)    # a pale thin line
-	var rng := RandomNumberGenerator.new(); rng.seed = 77
-	for y in n:
-		for x in n:
-			var bx := (x % 128) < 34; var by := (y % 128) < 34
-			var tx := absi(x % 128 - 80) < 3; var ty := absi(y % 128 - 80) < 3
-			var c := base
-			if bx and by: c = band.darkened(0.25)
-			elif bx or by: c = base.lerp(band, 0.7)   # a woven check: half where one band crosses the ground
-			if tx or ty: c = c.lerp(thin, 0.6)
-			c = c.darkened(rng.randf_range(0.0, 0.12) + (0.06 if (x + y) % 4 < 2 else 0.0))   # the twill and the wool
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	return img
-
-func _blanket_tick(dt: float):
-	if blanket == null: return
-	bl_t += dt
-	if Engine.get_process_frames() % 2 == 0: blanket.mesh = _blanket_mesh()
+func _blanket_tick(_dt: float): pass   # (blanket.gd moves its own hem)
 
 # ---------------------------------------------------------------- cards and the clock
 func _card(text: String, next: String, t := 1.5):

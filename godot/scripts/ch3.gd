@@ -2065,7 +2065,7 @@ func _flow_event(e: Dictionary):
 		var n := String(e.note)
 		# 2026-12-20（ユーザー試作333「ここで鳴る音、必ず差し替える」＝うめき声）: two moans of their own (音の素材のスレッド、
 		# 音/うめき声_2026-12-20), 6 dB under the old one in the file: played 6 dB up
-		if n.contains("うめき"): Sound.one(self, "ch3_moan1" if n.contains("地下から") else "ch3_moan2", -2.0, gp(5.5, 2.6, ZBASE + 1.0)); _hear("cellar")
+		if n.contains("うめき"): Sound.one(self, "ch3_moan1" if n.contains("地下から") else "ch3_moan2", -6.0 if n.contains("地下から") else 0.0, gp(5.5, 2.6, ZBASE + 1.0)); _hear("cellar")
 		if n.contains("大河くんの声"): _hear("cellar")
 		return
 	cur = {"who": e.who, "text": _wrap_row(Tw(String(e.text))), "who_key": WHO_KEY.get(e.who, ""), "testimony": e.get("testimony", false)}
