@@ -840,3 +840,7 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - テープの中の音（tape_bed・tape_room は sound.gd のデッキ、tapein_rip・tape_backdoor_open・tape_drag・tape_fall は fps.gd、tape_knock0230 は tape.gd）。--tapesndold で前の音。
 - 章の目次（やること一覧 2-11）：main.gd INDEX。exe の名前が NightOfTheLivingWitness（build.sh の応募の1つの zip）か --chapters のときだけ F5 で出る。題名画面の左上に「F5: chapters」。目次から入ると title.gd INDEX_RUN で「続きから」を書き換えず、その夜の記録（night_flags）は空から始まる。2時半の扉は main.CH3_AT で第3章を t230 から。発売の版で外すときは index_build() を変える。
 - 画面だけの確かめ（家を読まない）：SceneTree の台本で _process の2コマ目に CanvasLayer を足して描き、6コマ目に root.get_texture() を保存。`xvfb-run -a -s "-screen 0 1920x1080x24" godot --path godot --rendering-driver opengl3 --resolution 1920x1080 -s <台本>`。_initialize で足すと get_viewport() が null。
+
+## 2026-12-21 作業環境は、ターンが終わると数分で止まる
+- setsid nohup で切り離した書き出しも、返事を送ってターンを終えると数分で作業環境ごと再起動され（uptime が 0 分）、止まった（339 で2回）。send_later で起きても、書き出しは途中で消えている。長い処理（書き出し、check.sh、通し）は、ターンの中で sleep と tail で見張りながら終わらせる（前景のコマンドは1回10分まで。何回かに分ける）。
+- 人の立つ位置を少し動かしただけでも、プレイヤーの通り道をふさぐことがある（第3章 0時半の真琴を 15cm 西へ → 玄関へ行けず、通しが第3章で止まった）。人の位置を変えたら、その章だけの通し（`godot --path $WORK/overlay --headless --fixed-fps 24 -- --basepack=<pck> --scene=house --time=t23 --nocard --play=ch3 --demo --ch3only --frameclock`、約7分）を回す。
