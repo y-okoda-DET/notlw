@@ -304,7 +304,9 @@ func _weapon_rest():
 	weapon.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(35.0)), gp(WEAPON_AT[0], WEAPON_AT[1], 0.0))
 	# 試作339（docs/仕上げに回す物.md 2026-11-14 120「三脚の脚が壁にめり込む（第四章）」）: 11 cm off the hall's west wall
 	# (plan x 4.05), its spread feet went into the wall. It is moved east just as far as its feet need. --tpdwall: as it was
-	if "--tpdwall" in OS.get_cmdline_user_args(): return
+	# (試作339 で撮って確かめた：東へずらすと前の脚が箱を突き抜けた。いまの置き場所では脚は床にあり、壁に入って見えない。
+	# ずらす形は --tpdshift で残す)
+	if not "--tpdshift" in OS.get_cmdline_user_args(): return
 	var bb := AABB(); var first := true
 	for mi in weapon.get_children():
 		if not mi is MeshInstance3D: continue
