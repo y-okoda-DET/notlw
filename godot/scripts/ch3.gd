@@ -454,7 +454,9 @@ func _candle_tick(dt: float):
 		candle_hands[0].flat_dir = b * Vector3(0.15, 0.0, 1.0)
 		candle_hands[0].palm_up = not "--nopalmup" in OS.get_cmdline_user_args()
 		candle_hands[0].palm_sign = _arg_f("--palmsign=", -1.0)   # (flat_dir: checked on a still, 試作304)
-		candle_hands[1].offset = b * Vector3(0.06, 0.03, -0.02)     # left: cupped at its side
+		# 試作339（洗い出し 第3章 1時半「ろうそくが左の手首を突き抜けて見える」）: the left wrist 6 cm off the stick's middle put
+		# the hand on the flame's side through the stick. 8.5 cm out and 3 cm nearer her: the hand curves round the flame outside it
+		candle_hands[1].offset = b * Vector3(0.085, 0.03, -0.05)     # left: cupped at its side
 		candle_hands[0].pole = b * Vector3(-1.0, -1.0, -0.3); candle_hands[1].pole = b * Vector3(1.0, -1.0, -0.3)
 	# 試作127（ユーザー「ろうそくの炎が傾くってのは目に見えない＆重くなる原因になるのではないかと懸念」）: no lean to the
 	# gaps any more (Makoto stands by the gap instead): the flame only shivers
