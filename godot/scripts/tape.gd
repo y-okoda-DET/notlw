@@ -1169,6 +1169,8 @@ func _event(e: Array):
 			_tape_close()
 			if demo11: print("SAY %.1f %s" % [tape_t, e[2]])
 			_line_row("", T(e[2]) if _err() < 0.45 else T("（雑音）"), 26, "note")
+			# 試作339（ユーザー 2026-12-16「03後」）: the knocks at 2:30 as the camcorder's mic heard them (the user's own knock)
+			if String(e[2]).contains("ノック") and not "--tapesndold" in OS.get_cmdline_user_args(): Sound.one(self, "tape_knock0230", -6.0)
 		"say":
 			_tape_close()
 			named.erase(e[2]); last_who = ""          # every line of a tape's transcript carries who says it

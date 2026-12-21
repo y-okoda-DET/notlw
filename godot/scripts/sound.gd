@@ -21,6 +21,7 @@ var loops := {}            # name -> AudioStreamPlayer(3D)
 var door_was := 0.0
 var knock_cool := 0.0
 var gen_was := true
+var tape_bed_now := ""
 var tape_was := -1
 var thunder_t := 20.0
 var storm := false
@@ -267,9 +268,16 @@ func _process(dt):
 			var bed := not "--tapesndold" in OS.get_cmdline_user_args()
 			if s == 1:
 				one(self, "tape_clunk", -6.0); _loop("tape_hiss", -19.0)        # PLAYING（2026-11-14 ユーザー「ノイズの音、少し抑える」：-16 から）
-				if bed: _loop("tape_bed", -8.0)
 			elif tape_was == 1:
 				_stop("tape_hiss"); one(self, "tape_clunk", -8.0)     # ENDED
-				if bed: _stop("tape_bed")
+				if bed: _stop("tape_bed"); _stop("tape_room")
 			tape_was = s
+		# (03後) after 4:20 on the tape the storm has passed: the room's own quiet (-2 dB) in place of the rain and generator
+		if s == 1 and not "--tapesndold" in OS.get_cmdline_user_args():
+			var late: bool = "night_n" in st and float(st.night_n) >= 13200.0 + 1200.0
+			var want := "tape_room" if late else "tape_bed"
+			if tape_bed_now != want:
+				if tape_bed_now != "": _stop(tape_bed_now)
+				_loop(want, -2.0 if late else -8.0); tape_bed_now = want
+		elif tape_bed_now != "" and s != 1: tape_bed_now = ""
 
