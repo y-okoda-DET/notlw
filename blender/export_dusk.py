@@ -93,6 +93,11 @@ def build():
             hm = (C.bone_head(t, 'hand_l') + C.bone_head(t, 'hand_r')) / 2; side = t.matrix_world.to_3x3().normalized() @ Vector((1, 0, 0))
             off = side.dot(hm - ob.location); ob.location = ob.location + side * off
             print('carrybox moved across by', round(off, 3))
+            # 試作339（docs/仕上げに回す物.md「手前の大河の手が木箱に埋まる」）: the box's bottom (half-height .1) sits on his
+            # wrists plus a palm (2.5 cm), wherever the pose put the hands, so the hands are under it, not in it
+            dz = (hm.z + .1 + .025) - ob.location.z
+            if dz > 0: ob.location.z += dz
+            print('carrybox raised by', round(max(dz, 0), 3))
         bpy.context.view_layer.update()
         mw = ob.matrix_world.copy(); ob.parent = rig; ob.parent_type = 'BONE'; ob.parent_bone = bone
         bpy.context.view_layer.update(); ob.matrix_world = mw
