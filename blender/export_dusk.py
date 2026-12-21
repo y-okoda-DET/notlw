@@ -75,7 +75,10 @@ def build():
     # the board faces Natsuki along its local -Y (scale .006 -> 1 unit = 6 mm); Makoto stands on the +Y (back) side.
     # Board local +X points away from her (toward -x world), so her LEFT hand takes the board's +X edge.
     # Wrists 2 cm outside each edge and 8 cm behind the board, a little below centre; palms face the board's centre
-    S['rf_l'] = rf.matrix_world @ Vector((1.07, 6, -.45)); S['rf_r'] = rf.matrix_world @ Vector((-1.07, 6, -.45))
+    # 試作339（docs/仕上げに回す物.md 134「レフ板が胸から腕に重なり、持つ手が見えない」）: the wrists were 1.4 cm outside the
+    # edges and 3.6 cm behind the board: from Natsuki's side the board hid them. 3 cm outside and 1.8 cm behind: the hands
+    # show at the edges, the fingers round onto the face
+    S['rf_l'] = rf.matrix_world @ Vector((1.15, 3, -.45)); S['rf_r'] = rf.matrix_world @ Vector((-1.15, 3, -.45))
     S['rf_lf'] = rf.matrix_world @ Vector((0, 0, -.45)); S['rf_rf'] = S['rf_lf']; S['rf'] = rf; S['rf_M'] = rf.matrix_world.copy()
     S.update(n=n, k=k, t=t, m=m)
     bpy.context.view_layer.update()
