@@ -166,7 +166,13 @@ func _turn_to_speaker(dt: float):
 		if rig == null or not rig.visible: continue
 		# 試作125 (ユーザー「同じモーションが繰り返されて気持ち悪い」、22時の廊下): standing in the hall, the speaker's gesture
 		# came round again every few seconds. At 22:00 they only stand and turn
-		main.set_stand(k, SPEAK[k] if who == k and part == 21 else LISTEN[k])
+		var lc: String = LISTEN[k]
+		# 2026-12-21（ユーザー、試作338「人が写っているところは…つぶさに見て」; 21時 Natsuki and Makoto stood two minutes in one
+		# pose while the others talked）: a listener on her feet shifts between the idle and the thinking stand now and then (each
+		# about 14 s, on her own beat; not a gesture that comes round every few seconds: 試作125). --nofidget: as before
+		if part == 21 and k in ["natsuki", "makoto"] and not "--nofidget" in OS.get_cmdline_user_args():
+			if int(float(Engine.get_process_frames()) / 24.0 / 14.0 + float(k.length()) * 0.37) % 2 == 1: lc = "talk/think" if lc == "talk/idle" else "talk/idle"
+		main.set_stand(k, SPEAK[k] if who == k and part == 21 else lc)
 		var me := [rig.global_position.x + 4.8, rig.global_position.z + 6.3]
 		var target: Array
 		# 試作304（#12「ここの会話シーン、夏希の顔を見せたい」）: at 22:00 she turned to each speaker and showed Mio her back.
