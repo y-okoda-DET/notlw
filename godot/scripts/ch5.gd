@@ -867,9 +867,12 @@ func _do(what: String):
 			# (x 4.3, y 3.0〜3.2 on the --ch3map) that Makoto goes through. She steps back out of it, west, as Makoto gets up
 			var mp: Vector3 = player.global_position
 			if Vector2(mp.x + 4.8 - MIO_AT[0], mp.z + 6.3 - MIO_AT[1]).length() < 0.7:
-				var aside := gp(3.75, 3.55, 0.0); aside.y = mp.y
+				var aside := gp(3.62, 3.62, 0.0); aside.y = mp.y   # (試作338: a step further west, so Makoto can pass between her and Natsuki's arm)
 				create_tween().tween_property(player, "global_position", aside, 1.3).set_trans(Tween.TRANS_SINE)
-			_stand_up(func(): main.walk_to("makoto", [[5.2, 2.3, 0.0], [4.45, 2.95, 0.0], [4.3, 3.1, 0.0], [4.2, 3.3, 0.0], [4.2, 3.8, 0.0], [4.3, 3.9, 0.0], [4.3, 5.2, 0.0], [5.0, 5.9, 0.0], [5.5, 5.9, 0.0], [5.8, 6.2, 0.0], [8.1, 6.2, 0.0], [MK_BACK[0], MK_BACK[1], 0.0]],
+			# 試作338（ユーザー「歩き方が不自然…」; 620 she walked over Natsuki's left arm and hip): Natsuki lies as the photos have
+			# her (fps.gd LIE_*: --lieprobe her left hand at plan (4.19, 3.25), her hip 4.58, 3.84, her feet y 4.5), so the way
+			# back keeps west of her arm and comes round her feet
+			_stand_up(func(): main.walk_to("makoto", [[5.2, 2.3, 0.0], [4.45, 2.95, 0.0], [4.05, 3.05, 0.0], [3.98, 3.5, 0.0], [4.05, 4.15, 0.0], [4.3, 4.8, 0.0], [4.3, 5.2, 0.0], [5.0, 5.9, 0.0], [5.5, 5.9, 0.0], [5.8, 6.2, 0.0], [8.1, 6.2, 0.0], [MK_BACK[0], MK_BACK[1], 0.0]],
 				Callable(), _face(MK_BACK, [BACK_DOOR[0], BACK_DOOR[1]])))
 		"makoto_light":
 			# the light goes low, onto the torn tape and the hand under it, and Mio's eyes go with it (2026-11-17: the first

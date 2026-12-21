@@ -851,6 +851,10 @@ static func lie_as(sk: Skeleton3D, rig: Node3D, at: Vector3, yaw: float, roll: f
 	for nm in FLESH: if not trunk.has(nm) and not nm in ["thigh_l", "upperarm_l"]: limbs[nm] = FLESH[nm]
 	rig.global_position.y += maxf(floor_rest(sk, at.y, limbs), 0.0)
 	if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
+	if "--lieprobe" in OS.get_cmdline_user_args():   # where she lies, part by part (plan metres), to route others around her
+		for bn in ["head", "pelvis", "hand_l", "hand_r", "lowerarm_l", "lowerarm_r", "foot_l", "foot_r"]:
+			var bp: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bn)).origin
+			print("LIEPROBE %s plan(%.2f, %.2f)" % [bn, bp.x + 4.8, bp.z + 6.3])
 
 # a limb's end brought to rest on the boards: its joint turns, in the upright plane the limb lies in, until the end is
 # its flesh's depth above them
