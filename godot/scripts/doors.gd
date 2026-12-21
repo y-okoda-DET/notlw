@@ -195,6 +195,7 @@ func _npc_doors():
 					npc_open[mi] = String(doors[mi].locked)   # (the lock comes back when it shuts)
 					open_force(String(doors[mi].key), 0.6); Sound.one(self, "door_open", -12.0, m)
 	for mi in npc_open.keys():
+		if not doors.has(mi): npc_open.erase(mi); continue   # (試作339: 第5章 takes the cellar door out of the list while it stood opened for Makoto)
 		if near.has(mi) or not doors[mi].is_open: continue
 		var m := _doorway(mi); var clear := true
 		for k in main.CHARS:
