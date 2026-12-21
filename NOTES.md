@@ -831,3 +831,12 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - 歩きの曲がり角（main.gd _round_corners）：walk_to の道の平らな角（25度より曲がる所）を、角の前後 35cm（区間の 45% まで）の2次曲線 6 点にする。角まで真っすぐ行ってから 5/s で向きを変えていたので、足が横に滑り、片足立ちや脚の交差に見える一コマが出ていた。階段の上の角はそのまま。--cornerold で元に戻す。
 - 第4章の夏希が待つ間（fps.gd stand）：ゾンビの歩きを途中で止めていたので、大股の形のまま数秒止まっていた。止める前に、両足の前後の差が 14cm を切るまで（最大 0.8 秒）歩きを流してから止める。--nosettle で元に戻す。
 - 大河の絆創膏（main.gd _plaster）：21時（play h21）と 23時より後の家で、左の前腕（手首から 4 割の所）の上面に、肌より明るい 4.2×6.4cm の板を付ける。上面は休みの姿勢の「上」を骨の軸に直して取る。--noplaster で外す。--plr= で腕からの高さ。
+
+## 2026-12-21 フラグ、骨に付けた物、英語の字、章の目次（入口、試作339）
+- main.gd の ARGS は、パースの一覧に書いた旗しか入らない（`if a in ["--cornerold", …]`）。新しく `main.ARGS.has("x")` で見る旗を足したら一覧にも足す。足さないと、その旗は黙って無視される（--notaiganeck がそうだった）。ほかの台本では `"--x" in OS.get_cmdline_user_args()` で見る。
+- 桐生の電話（kphone・kphone_scr）は骨で、BoneAttachment3D が骨の姿勢で毎コマ上書きする。付けた物を回しても効かない。向きを変えるなら骨そのものか、子に足した物を回す。上から撮ると、画面はもう桐生の方を向いていたので、直さなかった。
+- 大河の neck_01 は首の肉より前にある。neck_01 に沿わせた物（首の穴のふた）は顎の前に板のように出た。首に何か足すなら neck_01→head の線ではなく、メッシュの首の輪から位置を取る。
+- 英語の字幕：type.gd say() は BIZ UDPMincho Bold（ラテンだけの部分集合、OFL）を先に、BIZ UDMincho Bold を後ろに。新しいフォントは godot/ で `godot --headless --path . --import` を回して .import を作ってから（無いと黙って古い字のまま）。interview.gd wrap_ja は半角が主の行を空白で折る。pad.gd SWAP_EN が英語の操作の字をパッドの字に替える。
+- テープの中の音（tape_bed・tape_room は sound.gd のデッキ、tapein_rip・tape_backdoor_open・tape_drag・tape_fall は fps.gd、tape_knock0230 は tape.gd）。--tapesndold で前の音。
+- 章の目次（やること一覧 2-11）：main.gd INDEX。exe の名前が NightOfTheLivingWitness（build.sh の応募の1つの zip）か --chapters のときだけ F5 で出る。題名画面の左上に「F5: chapters」。目次から入ると title.gd INDEX_RUN で「続きから」を書き換えず、その夜の記録（night_flags）は空から始まる。2時半の扉は main.CH3_AT で第3章を t230 から。発売の版で外すときは index_build() を変える。
+- 画面だけの確かめ（家を読まない）：SceneTree の台本で _process の2コマ目に CanvasLayer を足して描き、6コマ目に root.get_texture() を保存。`xvfb-run -a -s "-screen 0 1920x1080x24" godot --path godot --rendering-driver opengl3 --resolution 1920x1080 -s <台本>`。_initialize で足すと get_viewport() が null。
