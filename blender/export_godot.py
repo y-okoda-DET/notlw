@@ -260,8 +260,12 @@ def pose_taiga(tg, t):
     j = jolts(t, .25)
     C.rot_world(tg, 'spine_01', axis_local(tg, (1, 0, 0)), -3 * press + 3 * j)
     C.rot_world(tg, 'spine_03', axis_local(tg, (1, 0, 0)), -3 * press)
-    C.rot_world(tg, 'neck_01', (0, 0, 1), 26 + 6 * press + 2 * j)
-    C.rot_world(tg, 'head', (0, 0, 1), 36 + 8 * press + 4 * j)
+    # 試作339（docs/仕上げに回す物.md 132「大河の顔と胸の向きのずれ」; check の v4_taiga で、耳の下の皮膚が帯のように伸びていた）:
+    # 62-80 degrees over the neck and the head alone twisted the skin under the jaw. The chest takes 12 of it, the
+    # neck and the head the rest, the head no more than the neck
+    C.rot_world(tg, 'spine_03', (0, 0, 1), 12 + 2 * press)
+    C.rot_world(tg, 'neck_01', (0, 0, 1), 25 + 5 * press + 2 * j)
+    C.rot_world(tg, 'head', (0, 0, 1), 25 + 5 * press + 3 * j)
     C.rot_world(tg, 'neck_01', axis_local(tg, (1, 0, 0)), 6 * press)
     idle(tg, t, 2.0, breath=.31 + .2 * press, amp=1 + .8 * press, rate=1.25)
     o = tg.matrix_world.translation
