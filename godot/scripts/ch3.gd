@@ -316,6 +316,24 @@ func _place_one():
 	# 2026-11-27（ユーザー赤字 #200「壁に向かって何をしているのかが謎。最初から正面向いているでいいかな？」）: he faces the stair
 	# head, where Mio comes up (it was the window wall)
 	_put("kiryu", KR_ONE, _face(KR_ONE, [5.5, 5.7]), F2); main.set_stand("kiryu", "talk/idle", 0.0)
+	_fidget("kiryu", KR_ONE)
+
+# 2026-12-21（ユーザー、試作338「人が写っているところはその動きも含めて…つぶさに見て」; 1時 Kiryu waited on the landing for
+# three minutes in one pose, arms straight down, fingers spread）: while he waits there with nothing in his hands, now and then
+# he shifts into the thinking stand (a hand up to his face) and back, at uneven times. Stops once he has been moved on
+func _fidget(k: String, at: Array):
+	if "--nofidget" in OS.get_cmdline_user_args(): return
+	var wait := randf_range(9.0, 16.0)
+	get_tree().create_timer(wait).timeout.connect(func():
+		if not main.S.has(k + "_node") or main.walkers.has(k): return
+		var rig: Node3D = main._rig_of(k)
+		if rig == null or not rig.is_visible_in_tree(): return
+		if Vector2(rig.global_position.x + 4.8 - float(at[0]), rig.global_position.z + 6.3 - float(at[1])).length() > 0.3: return
+		var cur := String(main.stand_anim.get(k, ""))
+		if cur == "talk/idle": main.set_stand(k, "talk/think", 0.8)
+		elif cur == "talk/think": main.set_stand(k, "talk/idle", 0.8)
+		else: return
+		_fidget(k, at))
 
 # the small camera on the handrail, recording (2026-11-15: always there by 20:00)
 func _night_cam():
