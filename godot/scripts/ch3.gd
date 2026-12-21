@@ -174,6 +174,7 @@ func _ready():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ch3pose="): pose_dbg = Array(a.substr(10).split(",")).map(func(x): return float(x))   # check stills: upstairs, she stands here (plan x, y, yaw°)
 		if a.begins_with("--ch3at="): start = a.substr(8); start_at = start     # check stills and the playthrough of one part: t0 | seal | up | watch | t2 | t230 | t3
+	if main.CH3_AT != "": start = main.CH3_AT; start_at = start; main.CH3_AT = ""   # the index's 2時半の扉 (main.gd INDEX)
 	var c: Array = D.lines("三.カード")
 	card = main.make_card(self, [[c[0], 46, 40], [c[1], 150, 90], [c[2], 36, 0]], Type.card())
 	card_t = 2.75; card_next = start; card_mute = true

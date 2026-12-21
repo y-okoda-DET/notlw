@@ -114,8 +114,16 @@ func _ver(on: bool):   # 2-20: the build number, small in the settings' corner
 	verlb.add_theme_font_size_override("font_size", int(15 * u)); verlb.add_theme_color_override("font_color", Color(PAPER, 0.45))
 	verlb.position = Vector2(24, 18) * u; layer.add_child(verlb); layer.move_child(verlb, layer.get_child_count() - 2)
 
+var f5lb: Label = null
 func _page_top():
 	page = "top"; _ver(false)
+	# やること一覧 2-11（決定 11-28 の例外）: the judges' build only, one small line in the corner for the chapter index (main.gd INDEX)
+	if f5lb == null and main.index_build():
+		f5lb = Label.new(); f5lb.text = "F5: chapters"; f5lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		f5lb.add_theme_font_override("font", Type.say())
+		f5lb.add_theme_font_size_override("font_size", int(18 * u)); f5lb.add_theme_color_override("font_color", Color(PAPER, 0.72))
+		f5lb.position = Vector2(24, 18) * u; layer.add_child(f5lb); layer.move_child(f5lb, layer.get_child_count() - 2)
+	if f5lb: f5lb.visible = true
 	var items := []
 	if _progress() != "": items.append(["cont", "CONTINUE"])
 	items.append_array([["new", "NEW GAME"], ["opt", "OPTIONS"], ["quit", "QUIT"]])
@@ -123,6 +131,7 @@ func _page_top():
 
 func _page_opt():
 	page = "opt"; _ver(true)
+	if f5lb: f5lb.visible = false
 	var q: bool = bool(_prefs().get("q", true)); var v: int = int(_prefs().get("vol", 2))
 	# 2026-12-10（UI の検証「設定が QUALITY と VOLUME だけ」）: the mouse's speed, looking up and down the other way, the lines
 	# larger and darker underneath, and the lines held until E
@@ -253,6 +262,7 @@ func _loop(k: String, db: float):
 
 # ---------------------------------------------------------------- what is kept between plays (user://progress.json)
 static var _cache = null
+static var INDEX_RUN := false   # begun from the chapter index (main.gd INDEX): nothing is kept until the title screen again
 static func _prefs() -> Dictionary:
 	if _cache is Dictionary: return (_cache as Dictionary).duplicate(true)
 	if not FileAccess.file_exists("user://progress.json"): _cache = {}; return {}
@@ -269,6 +279,7 @@ static func _progress() -> String: return String(_prefs().get("play", ""))
 # half past two, the swing at half past three, whether she went out, the boards) lived only in Engine's meta. It is kept with the
 # chapter now, and CONTINUE puts it back, so the testimonies and 第11章 do not run as a night in which she did nothing
 static func save_progress(play: String):
+	if INDEX_RUN: return   # (やること一覧 2-11: a chapter begun from the index keeps CONTINUE as it was)
 	var p := _prefs(); p["play"] = play
 	p["night_flags"] = Engine.get_meta("night_flags", {})
 	p["ch2_left"] = Engine.get_meta("ch2_left", null)
