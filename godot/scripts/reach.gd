@@ -10,6 +10,7 @@ var w := 0.0
 var pole := Vector3(0.0, -1.0, -0.4)   # where the elbow hangs (world): down and a little back
 var palm_up := false
 var palm_sign := 1.0            # which way the palm's normal comes out of the knuckles' cross (checked on a still)
+var palm_dir := Vector3.UP      # which way the palm faces with palm_up (world): UP, or a wall's side (backdoor.gd)
 var flat_dir := Vector3.ZERO    # with palm_up: the fingers point this way (world, level), the hand laid flat under a thing
 
 func _process_modification():
@@ -51,7 +52,7 @@ func _process_modification():
 		var along := sk.get_bone_global_pose(m1).origin - gh.origin
 		var nrm := along.cross(across).normalized() * (1.0 if side == "r" else -1.0) * palm_sign
 		var axis := along.normalized()
-		var up_l: Vector3 = (inv.basis * Vector3.UP).normalized()
+		var up_l: Vector3 = (inv.basis * palm_dir).normalized()
 		# 試作304（#22「ロウソクの皿を掌で支える」）: the twist alone left a hand that hung from the wrist palm down; with flat_dir
 		# the whole hand turns, its fingers level along flat_dir and the palm up, so the saucer sits on it
 		if flat_dir != Vector3.ZERO:

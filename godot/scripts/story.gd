@@ -2647,7 +2647,7 @@ var board_hand: Node = null   # 手の遊び②（boarding.gd）: the window she
 const BOARDS_BY_HAND := true   # false: 前の板打ち（窓に Ｅ ひとつで板が付く）に戻す
 # 2026-12-22（改善点の提案 9、boarding.gd prepare）: one window, begun by Taiga; she goes down for the other box of nails, and
 # comes back to him with four boards up
-const NAILS_AT := [7.95, 1.42, 0.0]   # plan, on the second rack's third shelf (rooms2.py crack_1)
+const NAILS_AT := [8.14, 1.5, 0.0]   # plan, on the second rack's third shelf (rooms2.py crack_1)
 var nails_have := false
 var nails_box: Node3D
 func _taiga_starts():

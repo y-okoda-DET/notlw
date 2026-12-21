@@ -441,15 +441,26 @@ func _party_tick(dt: float):
 # Natsuki shoots hand-held (七.夏希「手持ちで撮れてた」): the small camcorder (props/minicam.glb, story.gd _fixed_cam's model) where
 # her phone is in 2026, in the hand that the 20:00 stand holds up. At the party it lies on the low table
 var nat_cam: Node3D
+var nat_do: Node = null
 func _natsuki_cam():
 	if not _has("natsuki") or not ResourceLoader.exists("res://props/minicam.glb"): return
-	var np := (main.S.natsuki_node as Node3D).find_child("nphone", true, false) as Node3D
-	if np == null: return
+	# 2026-12-22: it was hung from a node named nphone, which the 20:00 rig does not have (its phone is natsuki_t20phone): there
+	# was no camera at all, and she stood with an empty hand before her face. It goes in the hand that held the phone, and
+	# natcam.gd does what she does with it
+	var ba: BoneAttachment3D = null
+	for b in (main.S.natsuki_node as Node3D).find_children("*", "BoneAttachment3D", true, false):
+		if b.find_child("torch", true, false): ba = b
+	if ba == null: print("STORY ch7 natsuki: no phone hand"); return
 	nat_cam = (load("res://props/minicam.glb") as PackedScene).instantiate()
 	for mi in nat_cam.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	np.get_parent().add_child(nat_cam)
-	nat_cam.transform = np.transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.02))
-	nat_cam.visible = false
+	nat_cam.visible = false; main.add_child(nat_cam)
+	var sk := ba.get_parent() as Skeleton3D
+	nat_do = load("res://scripts/natcam.gd").new(); nat_do.name = "natcam"
+	nat_do.side = "l" if ba.bone_name.ends_with("_l") else "r"
+	var rc: Node = load("res://scripts/reach.gd").new(); rc.name = "natcam_arm"; rc.side = nat_do.side; rc.w = 0.0
+	nat_do.arm = rc; nat_do.cam = nat_cam; sk.add_child(nat_do); sk.add_child(rc)
+	nat_do.friend = gp(SEATS.kiryu[0], SEATS.kiryu[1], 1.15)
+	print("STORY ch7 natsuki camera in hand_", nat_do.side)
 
 func _nat_cam_up(on: bool):
 	if nat_cam: nat_cam.visible = on
@@ -578,6 +589,7 @@ func _begin(st: String):
 			_look_hands(false)
 			_set_mission(String(D.lines("七.夕方")[-1]).substr(1))
 		"to_door":
+			if nat_do: nat_do.low = false
 			if _has("natsuki"): main.walk_to("natsuki", [[2.9, 3.2, 0.0], [3.55, 3.75, 0.0], [HALL_NAT[0], HALL_NAT[1], 0.0]], Callable(), _face(HALL_NAT, DOOR))
 			# (the one who was told goes for her: she comes from the kitchen, round by the hall, knowing nothing)
 			if _has("mio"): main.walk_to("mio", [[6.5, 6.45, 0.0], [5.0, 6.35, 0.0], [4.6, 5.4, 0.0], [4.6, 2.6, 0.0], [HALL_MIO[0], HALL_MIO[1], -0.18]], Callable(), _face(HALL_MIO, DOOR))
@@ -738,6 +750,7 @@ func _do(what: String):
 				tw.tween_interval(0.9)
 				tw.tween_property(rig, "global_position", p0, 0.8).set_trans(Tween.TRANS_SINE)
 				tw.parallel().tween_property(rig, "rotation:x", 0.0, 0.8)
+			if nat_do: nat_do.low = true   # 「撮ってない！」: the camera is down at her chest as she turns to the window
 			if _has("natsuki"):
 				var nr: Node3D = main._rig_of("natsuki")
 				var me := _plan(); var at := [nr.global_position.x + 4.8, nr.global_position.z + 6.3]
@@ -1338,6 +1351,7 @@ func _process(dt):
 	main.talk_now = wk if mode == TALK and cur.has("who") and typed < float(String(cur.get("text", "")).length()) else ""
 	main.story_talking = (mode == TALK)
 	player.move_enabled = mode == FREE and stage in ["to_window", "to_door", "party", "outside", "climb", "door2", "to_back"]
+	if nat_do: nat_do.doing = nat_cam.visible and (nat_do.low or stage in ["hands", "to_window"]) and not main.walkers.has("natsuki")
 	_ravine_tick(dt)
 	_gait_tick(dt)
 	_party_tick(dt)

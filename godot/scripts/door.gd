@@ -59,6 +59,7 @@ func _ready():
 	if main.S.has("natsuki_node"):
 		for gi in (main.S.natsuki_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).visible = false
 	get_tree().create_timer(0.5).timeout.connect(func(): _face_light("taiga", 0.3, "kiryu"))   # 点検3: Kiryu holds his phone up to him: his face against the door
+	if not "--taigapush" in OS.get_cmdline_user_args(): call_deferred("_taiga_ready")
 	# 2026-11-28（ユーザー試作298 #21「桐生はこちらを向いているように」）: he stood behind the tripod with his back to her and spoke
 	# to her over his shoulder. The camera runs on its own; he stands beside it turned to her
 	if not "--kiryuback" in OS.get_cmdline_user_args(): get_tree().create_timer(0.3).timeout.connect(_kiryu_to_mio)
@@ -143,6 +144,8 @@ func _process(dt):
 	slip = want if want.length() > slip.length() else slip.move_toward(want, dt * 40.0)
 	if main.PRINT_V == 2 and main.riso: main.riso.set_shader_parameter("slip", slip)
 	_update_looks()
+	if t_now >= TB_TURN: _taiga_back(t_now > TB_TURN + 1.5)
+	if tb: tb.bow = move_toward(tb.bow, 1.0 if gap_left >= 0.0 and t_now > gap_left + 2.0 else 0.0, dt * 0.35)
 	_gap_tick(dt)
 
 # ---------------------------------------------------------------- 2026-11-20 12時28分（ユーザー「もう一つの形にする」）: the lock
@@ -217,6 +220,56 @@ func _unlock_tick(dt: float):
 	var r = _line_row(String(e.who), "", SAY_SIZE, "say")
 	cur_lb = r[1]
 	unlock_hold = 0.8 + String(e.text).length() * 0.05
+
+# 2026-12-22: Taiga pushes with his face to the door; as he says 「開けんなよ」 he swings round and puts his back to it (backdoor.gd)
+const BackDoor := preload("res://scripts/backdoor.gd")
+const ReachB := preload("res://scripts/reach.gd")
+const TB_TURN := 13.1                  # s: he starts round just before the words
+const TB_AT := [0.24, 6.30 - 0.36]     # his heels (Blender x, y): a foot's length from the wood
+const TB_LEAN := 8.0                   # degrees back onto it
+var tb: BackDoor
+var tb_done := false
+var tb_hands: Array = []
+
+func _taiga_ready():
+	var r: Node3D = main._rig_of("taiga") if main.S.has("taiga_node") else null
+	if r == null: return
+	main._talk_anims("taiga", main.S.taiga_node)
+	var sk: Skeleton3D = r.find_children("*", "Skeleton3D", true, false)[0]
+	tb = BackDoor.new(); tb.name = "backdoor"; tb.main = main; sk.add_child(tb)
+	for s in ["l", "r"]:
+		var h := ReachB.new(); h.name = "door_" + s; h.side = s; h.w = 0.0; sk.add_child(h); tb_hands.append(h)
+
+func _taiga_back(now := false):
+	if tb == null or tb_done: return
+	tb_done = true
+	var r: Node3D = main._rig_of("taiga")
+	var ap: AnimationPlayer = main.S.taiga_node.find_children("*", "AnimationPlayer", true, false)[0]
+	var at := g([TB_AT[0], TB_AT[1], 0.0]); at.y = r.global_position.y
+	tb.look = player.global_position + Vector3(0, 1.5, 0)
+	var yaw := atan2(tb.look.x - at.x, tb.look.z - at.z) * 0.45     # square to the door, a little of him toward her
+	var goal := (Basis(Vector3.RIGHT, deg_to_rad(-TB_LEAN)) * Basis(Vector3.UP, yaw)).scaled(r.global_basis.get_scale())
+	for i in 2:   # palms flat on the wood behind him, a hand's width out from the hips
+		var h = tb_hands[i]
+		h.target = g([TB_AT[0] + (0.33 if i == 0 else -0.33), 6.30 - 0.045, 0.98])
+		h.palm_up = true; h.palm_sign = -1.0; h.palm_dir = Vector3(0, 0, -1); h.flat_dir = Vector3(0.35 if i == 0 else -0.35, -1.0, 0.0)   # the fingers down and a little out
+		h.pole = Vector3(0.5 if i == 0 else -0.5, -0.3, 0.8)
+	ap.play("talk/idle", 0.0 if now else 0.8)
+	if now:
+		r.global_transform = Transform3D(goal, at); tb.back = 1.0
+		for h in tb_hands: h.w = 1.0
+		return
+	var from := r.global_transform; var q0 := from.basis.get_rotation_quaternion(); var sc := from.basis.get_scale()
+	var y0 := q0.get_euler(EULER_ORDER_YXZ); var y1 := goal.get_rotation_quaternion().get_euler(EULER_ORDER_YXZ)
+	var dy := wrapf(y1.y - y0.y, -PI, PI)
+	var tw := create_tween()
+	tw.tween_method(func(k: float):
+		# upright through the middle of the turn, then he drops back onto the door
+		var e := Vector3(lerpf(y0.x, 0.0, smoothstep(0.0, 0.45, k)) + y1.x * smoothstep(0.6, 1.0, k), y0.y + dy * smoothstep(0.05, 0.85, k), 0.0)
+		r.global_transform = Transform3D(Basis.from_euler(e, EULER_ORDER_YXZ).scaled(sc), from.origin.lerp(at, smoothstep(0.1, 1.0, k)))
+		tb.back = smoothstep(0.1, 0.9, k)
+		for h in tb_hands: h.w = smoothstep(0.6, 1.0, k), 0.0, 1.0, 1.5)
+	tw.tween_callback(func(): Sound.one(self, "body_fall", -14.0, g(DOOR_AT)))
 
 func _event(e: Array):
 	if e.size() == 2 and _flag_do(String(e[1])): return

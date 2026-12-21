@@ -14,16 +14,18 @@ const Sound = preload("res://scripts/sound.gd")
 const F2 := 2.75                       # the upstairs floor (house4: H1 2.45 + .3)
 const ZBASE := -2.45                   # the cellar's floor
 # where they stand at midnight (plan metres), and whom they face
-# 試作339（洗い出し 第3章 0時「手前の人が黒い塊」）: Makoto stood 45 cm before Mio's eyes for 25 s, a black shape over the whole
-# talk, and Taiga half behind the door's jamb. Now three abreast from where Mio stands, a step further back: Taiga out of
-# the doorway on the left, Makoto by his arm, Kiryu on the right with the phone
-const AT0 := {"taiga": [5.0, 5.9], "makoto": [4.64, 5.62], "kiryu": [4.28, 6.4]}   # 2026-11-17 夜（ユーザー「大河の姿を見せたい。真琴と向かい合う感じで」）: he was in the cellar doorway, out of sight; now a step out of it, Makoto before him
+# 試作340（中断した直しの見直し 12-22「横並びは集合写真に見える。傷を調べる手元を画の中心にする」）: from where Mio stands the
+# cut arm is in the middle: Makoto side on at the left, Taiga at the right, three quarters to Mio, the arm held out
+# between them in the light of Makoto's phone; that light, coming back off the arm, is what their faces are seen by.
+# Kiryu stands in the dark at the back of the hall, between the two, and comes half a step out when he speaks
+const AT0 := {"taiga": [5.02, 5.98], "makoto": [4.36, 5.84], "kiryu": [4.62, 7.25]}
+const KR0_NEAR := [4.66, 6.72]
 # 試作278（ユーザー点検2「零時・23時・3時半の構図を、一点透視の廊下から外す」2026-11-23）: she stood in the hall's middle
 # (4.55, 4.25) and looked up it: the walls ran to a point behind Taiga. Now at the west wall, a step from Makoto, turned to
 # the cellar doorway at 45°: the doorway and the two in it side on, the hall only a sliver at the right
 const MIO0 := [4.4, 4.5]
 var face_lights := []
-const MIO0_LOOK := [4.72, 5.9]
+const MIO0_LOOK := [4.7, 5.9]
 const TAIGA_DOWN := [[5.5, 5.75, 0.0], [5.5, 5.55, 0.0], [5.5, 2.65, ZBASE], [5.5, 2.1, ZBASE]]
 const CAM_Y := 2.85                    # the small camera on the handrail (story.gd _house_ready)
 # the gaps (plan x, y, z of the tape; the sound comes from there) and what the transcript calls them
@@ -271,29 +273,19 @@ func _place_for(st: String):
 		"t0", "tape":
 			for k in AT0:
 				var to: Array = MIO0
-				# 試作278（独立レビュー「大河の顔は暗い塊」）: he faced Makoto square, his face away from Mio and from Kiryu's
-				# light; half toward the hall (Mio, the light), he still talks to Makoto
 				if k == "taiga": to = [(AT0.makoto[0] + MIO0[0]) * 0.5, (AT0.makoto[1] + MIO0[1]) * 0.5]
 				elif k == "makoto": to = AT0.taiga
 				_put(k, AT0[k], _face(AT0[k], to))
-				main.set_stand(k, "talk/idle" if k != "makoto" else "talk/think", 0.0)
-			player.global_position = gp(MIO0[0], MIO0[1], 0.0); _look_from(MIO0, MIO0_LOOK)
-			# 点検3: Kiryu holds his phone's light up to the bite (their own phones are in their pockets at 0時: a light from
-			# them lit nothing, snap 試作278); it falls on Taiga's face and on Makoto's at his arm. Gone at 零時半 (the candle)
+				main.set_stand(k, "talk/idle", 0.0)
+			player.global_position = gp(MIO0[0], MIO0[1], 0.0); _look_from(MIO0, MIO0_LOOK, 1.52, 1.22)
 			if face_lights.is_empty():
-				main.phones(true, ["kiryu"])
-				for k in [["taiga", 1.4], ["makoto", 0.7]]:
-					var fl = _face_light(k[0], k[1], "kiryu")
-					if fl: face_lights.append(fl)
-				# the fresnel's spill off the hall's walls: it burns behind Mio, 1 m back, and left the three of them black
-				var sp0 := OmniLight3D.new(); sp0.light_color = Color(1.0, 0.86, 0.68); sp0.light_energy = _arg_f("--spill0=", 0.4)
-				sp0.omni_range = 3.2; sp0.omni_attenuation = 1.1; sp0.shadow_enabled = false; sp0.light_specular = 0.1
-				add_child(sp0); sp0.global_position = gp(4.35, 4.3, 2.0); face_lights.append(sp0)
+				main.phones(true, ["makoto"]); main.phones(false, ["kiryu", "taiga"])
+				var wl := WoundLight.new(); wl.ch = self; add_child(wl); face_lights.append(wl)
 		"seal":
 			for fl in face_lights:
 				if is_instance_valid(fl): fl.queue_free()
 			face_lights.clear()
-			main.phones(false, ["kiryu"])
+			main.phones(false, ["kiryu", "makoto"])
 			_hide("taiga"); _put("kiryu", [1.6, 1.2], _face([1.6, 1.2], [1.9, 1.85]))   # in the living room by the lantern
 			main.set_stand("kiryu", "talk/sit_b", 0.0)
 			_put("makoto", [4.75, 6.1], _face([4.75, 6.1], [4.6, 5.0])); main.set_stand("makoto", "talk/idle", 0.0)
@@ -314,13 +306,17 @@ func _place_for(st: String):
 # 一時 (2026-11-18 レビュー5): where they are while the clock stands: Makoto in the kitchen with the candle, Kiryu on the
 # landing upstairs taping its window, Taiga behind the barred door (a voice only)
 const KR_HALL := [4.35, 3.7]           # 試作176 A14: Kiryu in the hall at 0:30, a step off Mio (4.6, 5.1), before he goes up
-const MK_ONE := [6.9, 6.2]
+# 試作340（中断した直しの見直し「長く立つ所では、ろうそくを台に置く。持つのは歩くときと手渡すときだけ」）: at one her candle
+# stands on the kitchen's counter and she by it, her hands her own (minutes with it held before her froze her whole pose)
+const MK_ONE := [6.72, 6.86]
+const CANDLE_ONE := [6.30, 7.42, 0.885]   # (the west end of the counter: from the door the flame stands beside her, half her face in it)
 const KR_ONE := [4.9, 7.5]
 const CELLAR_DOOR := [5.5, 5.62]
 func _place_one():
 	_hide("taiga")
 	_put("makoto", MK_ONE, _face(MK_ONE, [5.7, 6.2])); main.set_stand("makoto", "talk/idle", 0.0)
 	mk_at = "one"; mk_going = ""
+	_candle_put(gp(CANDLE_ONE[0], CANDLE_ONE[1], CANDLE_ONE[2]), true)
 	# 2026-11-27（ユーザー赤字 #200「壁に向かって何をしているのかが謎。最初から正面向いているでいいかな？」）: he faces the stair
 	# head, where Mio comes up (it was the window wall)
 	_put("kiryu", KR_ONE, _face(KR_ONE, [5.5, 5.7]), F2); main.set_stand("kiryu", "talk/idle", 0.0)
@@ -418,6 +414,11 @@ func _seal(gq: Dictionary, quiet := false):
 # ---------------------------------------------------------------- Makoto's candle
 func _candle():
 	if not main.S.has("makoto_node"): return
+	for kap in main.S.makoto_node.find_children("*", "AnimationPlayer", true, false):   # the kneel goes down and stays (ch5.gd _borrow_clips)
+		if (kap as AnimationPlayer).has_animation_library("talk"):
+			for nm in ["kneel", "kneel_up"]:
+				var lib: AnimationLibrary = (kap as AnimationPlayer).get_animation_library("talk")
+				if lib.has_animation(nm): lib.get_animation(nm).loop_mode = Animation.LOOP_NONE
 	candle = Node3D.new(); candle.name = "ch3_candle"
 	var stick := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.011; cm.bottom_radius = 0.012; cm.height = 0.12
 	stick.mesh = cm; var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.92, 0.9, 0.84); wm.roughness = 0.6
@@ -441,11 +442,14 @@ func _candle():
 # 2026-11-17 夜（ユーザー「ロウソク、持っているように見せたい」）: both her hands go to it (reach.gd): the right under the
 # saucer, the left cupped beside the flame's side
 var candle_hands := []
+var head_rc: Node
 func _candle_tick(dt: float):
-	for rc in candle_hands: rc.w = move_toward(rc.w, 1.0 if (candle and candle.visible) else 0.0, dt * 3.0)
+	candle_k = move_toward(candle_k, 1.0 if candle_at != Vector3.INF else 0.0, dt / 0.9)
+	for rc in candle_hands: rc.w = move_toward(rc.w, 1.0 if (candle and candle.visible and candle_k < 0.98) else 0.0, dt * 3.0)
 	if candle == null or not candle.visible: return
 	var r := _rig("makoto")
-	candle.global_position = r.global_transform * Vector3(0.0, 0.88, 0.27)   # 試作304（#22「ロウソクの皿を掌で支える」）: lower, before her chest, not at her chin
+	if candle_at != Vector3.INF: candle_set = candle_at
+	candle.global_position = (r.global_transform * Vector3(0.0, 0.88, 0.27)).lerp(candle_set, smoothstep(0.0, 1.0, candle_k))   # 試作304（#22「ロウソクの皿を掌で支える」）: lower, before her chest, not at her chin
 	if candle_hands.is_empty() and main.S.has("makoto_node"):
 		var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
 		for sd in ["r", "l"]:
@@ -484,7 +488,17 @@ func _candle_tick(dt: float):
 			var k := clampf((best.volume_db + 32.0) / 26.0, 0.0, 1.0) * (1.0 - bd / 1.6)
 			var lean := (0.25 + 0.35 * k) * (1.0 + 0.15 * sin(t_now * 9.0))
 			flame.basis = Basis(Vector3.UP.cross(to.normalized()).normalized(), lean) * flame.basis
-	candle_light.light_energy = 0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)
+	candle_light.light_energy = (0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)) * candle_far
+	candle_light.omni_range = 2.6 * lerpf(1.0, 1.7, clampf((candle_far - 1.0) / 1.6, 0.0, 1.0))
+
+# set down on a thing (a world place), or, with INF, taken up in her hands again
+var candle_at := Vector3.INF
+var candle_set := Vector3.ZERO
+var candle_k := 0.0
+var candle_far := 1.0          # how far its light carries (its glow goes ahead of her round a corner)
+func _candle_put(at: Vector3, now := false):
+	candle_at = at
+	if now: candle_k = 1.0 if at != Vector3.INF else 0.0
 
 # ---------------------------------------------------------------- upstairs
 func _up_items():
@@ -609,7 +623,7 @@ func _begin(st: String):
 		"tape":
 			stage = "tape"; _set_mission("桐生さんに言われて、定点のカメラのテープを替えました。")
 		"seal":
-			stage = "seal"; candle.visible = true
+			stage = "seal"; candle.visible = true; _candle_put(Vector3.INF, true)
 			_start(B("零時半.会話"))
 		"up":
 			stage = "up"; candle.visible = true
@@ -652,21 +666,25 @@ func _do(what: String):
 			# 2026-11-28（ユーザー試作298 #22「大河が壁をすり抜けてくる。桐生の方に一歩踏み出して、桐生も大河の方を向く」）: the step to
 			# 5.0, 5.4 crossed the cellar wall's line (y 5.6) left of its door. A step toward Kiryu now, on his own side of it,
 			# and Kiryu turns to him
-			main.walk_to("taiga", [[4.9, 6.08, 0.0]], func(): pass, _face([4.9, 6.08], AT0.kiryu))
+			main.walk_to("taiga", [[4.9, 6.08, 0.0]], func(): pass, _face([4.9, 6.08], KR0_NEAR))
 			_turn_plan("kiryu", [4.9, 6.08])
 			# 2026-12-01（ユーザー、試作303「真琴が虚空に向かって語りかけているようなアニメーションが続く。しかも腕が大河の体を突き抜け
 			# ながら」）: she stayed where she had held his arm, her talking hands going on at the place he had left, and through him
 			# as he stepped past her. She steps back out of his way, turns to him, and only stands
 			main.set_stand("makoto", "talk/idle")
-			main.walk_to("makoto", [[4.6, 5.62, 0.0]], func(): pass, _face([4.6, 5.62], [4.9, 6.08]))
+			main.walk_to("makoto", [[4.34, 5.7, 0.0]], func(): pass, _face([4.34, 5.7], [4.9, 6.08]))
 			_line_face("taiga", ph, Color(0.82, 0.88, 1.0), 1.6, 3.0)
 		"face_makoto": _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 0.9)
 		"taiga_arm":
 			talk_with = "makoto"
+			for fl in face_lights: if fl is WoundLight: fl.to_arm = true
 		"makoto_press":
 			# 試作127（ユーザー「カメラ位置のせいで、真琴が何をやっているかわからない」）: she stood between Mio and Taiga, her
 			# back to Mio. She goes round to his west side: from Mio's place she is seen side on, her hands on his arm
-			main.walk_to("makoto", [[4.56, 5.78, 0.0]], _pulse_on, _face([4.56, 5.78], AT0.taiga))   # (2026-11-17 夜: his new place, a step out of the cellar door)
+			# (試作340: she stands side on to Mio from the start; she only takes the arm)
+			_pulse_on()
+		"kiryu_near":   # out of the dark as he speaks, half a step
+			main.walk_to("kiryu", [[KR0_NEAR[0], KR0_NEAR[1], 0.0]], func(): pass, _face(KR0_NEAR, AT0.makoto))
 		"makoto_wipe":
 			_pulse_off()
 			main.set_stand("makoto", "talk/think")
@@ -832,6 +850,44 @@ func _say_nail():
 	print("STORY ch3 said_nail t=%.1f" % t_now)
 	_next()
 
+# 0時's one light (試作340): Makoto's phone, held in her left hand, on his face as she says he is sweating, then down onto the
+# cut arm; what comes back off the arm (a small warm light there, no shadow) is on both their faces and on her hands
+class WoundLight extends Node3D:
+	var ch: Node
+	var to_arm := false
+	var k := 0.0
+	var beam: SpotLight3D
+	var back: OmniLight3D
+	var phone: Node3D
+	func _ready():
+		beam = SpotLight3D.new(); beam.light_color = Color(0.93, 0.95, 1.0); beam.light_energy = ch._arg_f("--wbeam=", 1.5); beam.spot_range = 2.2
+		beam.spot_angle = 24.0; beam.spot_attenuation = 0.9; beam.spot_angle_attenuation = 1.4; beam.shadow_enabled = true; beam.shadow_bias = 0.02
+		beam.light_volumetric_fog_energy = 0.4; beam.light_specular = 0.25; add_child(beam)
+		back = OmniLight3D.new(); back.name = "wound_back"; back.light_color = Color(1.0, 0.86, 0.74); back.light_energy = ch._arg_f("--wback=", 1.5); back.omni_range = 2.0
+		back.omni_attenuation = 1.1; back.shadow_enabled = false; back.light_specular = 0.05; back.light_volumetric_fog_energy = 0.0; add_child(back)
+		# what comes back off his arm, on the three of them only (so close to the wall it would burn the panelling out)
+		back.light_cull_mask = 1 << 9
+		for w in ["taiga", "makoto", "kiryu"]:
+			if ch.main.S.has(w + "_node"):
+				for gi in (ch.main.S[w + "_node"] as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 9
+		for ba in ch.main.S.makoto_node.find_children("*", "BoneAttachment3D", true, false):
+			var t := ba.find_child("torch", true, false) as SpotLight3D
+			if t: phone = t; print("STORY wound light: phone on ", (ba as BoneAttachment3D).bone_name)
+	func _bone(who: String, b: String) -> Vector3:
+		var sk: Skeleton3D = ch.main.S[who + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+		var i := sk.find_bone(b)
+		return sk.global_transform * sk.get_bone_global_pose(i).origin
+	func _process(dt):
+		if ch.main.S.has("taiga_node") == false: return
+		k = move_toward(k, 1.0 if to_arm else 0.0, dt / 0.7)
+		var arm := _bone("taiga", "hand_" + ch.arm_side).lerp(_bone("taiga", "lowerarm_" + ch.arm_side), 0.4)
+		var at := (_bone("taiga", "head") + Vector3.DOWN * 0.12).lerp(arm, smoothstep(0.0, 1.0, k))
+		var from: Vector3 = phone.global_position if phone and phone.is_visible_in_tree() else _bone("makoto", "hand_l") + Vector3.UP * 0.1
+		if phone: phone.visible = true; (phone as SpotLight3D).light_energy = 0.0
+		if from.distance_to(at) > 0.05: beam.look_at_from_position(from, at, Vector3.UP if absf((at - from).normalized().y) < 0.95 else Vector3.RIGHT)
+		back.global_position = at + (ch.player.global_position + Vector3.UP * 1.4 - at).normalized() * 0.3 + Vector3.UP * 0.1
+var arm_side := "r"
+
 # 試作281（ユーザー「ここ、脈取っているように見せたい」）: she takes his wrist, the one on her side: her left hand under it,
 # two fingers of her right on the inside of it, a little above the hand (reach.gd, both arms)
 var pulse_rc := []
@@ -845,6 +901,7 @@ func _pulse_on():
 		if bi < 0: continue
 		var d := (tsk.global_transform * tsk.get_bone_global_pose(bi).origin).distance_to(mk.global_position)
 		if d < bd: bd = d; best = b
+	arm_side = best.substr(5, 1)
 	# 試作281（レビュー「手首を取っていない」）: his wrist hung at his hip, and her hands stopped short of it. He holds the cut
 	# arm out a little, at her chest's height between them, and she takes it there
 	var trig: Node3D = main._rig_of("taiga")
@@ -868,7 +925,7 @@ func _pulse_on():
 	# 試作339（洗い出し 第3章 0時「押さえる手が腕に触れず宙に浮く」）: a whole hand short (13/11 cm) left a gap in the air
 	# between her fingers and his arm. 8.5/7.5 cm: her fingers lie on his wrist, her palm still short of it. --pulseold: the old gap
 	var g := 1.0 if "--pulseold" in OS.get_cmdline_user_args() else 0.0
-	for pr in [["l", under, back * lerpf(0.085, 0.13, g) - Vector3.UP * lerpf(0.04, 0.05, g)], ["r", fingers, back * lerpf(0.075, 0.11, g) + Vector3.UP * lerpf(0.03, 0.035, g)]]:
+	for pr in [["l", under, back * 0.2 + Vector3.UP * 0.2], ["r", fingers, back * lerpf(0.075, 0.11, g) + Vector3.UP * lerpf(0.03, 0.035, g)]]:
 		var rc = _reach("makoto", pr[1], mk.global_position + Vector3.UP)
 		rc.side = pr[0]; rc.offset = pr[2]
 		# 試作313 #20: her elbows, too, down and out to their own sides (not reach.gd's world -z)
@@ -2058,13 +2115,34 @@ func _flow_event(e: Dictionary):
 				_put("makoto", [6.6, 6.4], -PI / 2.0); main.set_stand("makoto", "talk/idle", 0.0); candle.visible = true
 				# 2026-12-11（ユーザー、試作321 #15「真琴が廊下に置かれたスタンドを通り抜けてくる」）: straight down the hall's middle
 				# went through the fresnel's stand (plan 4.7, 3.4, its feet .25 out). Round it as MK_WAY.front does
-				main.walk_to("makoto", [[5.6, 6.4, 0.0], [5.1, 6.0, 0.0], [4.8, 5.7, 0.0], [4.8, 4.2, 0.0], [4.3, 3.7, 0.0], [4.2, 3.4, 0.0], [4.3, 3.2, 0.0], [4.4, 2.9, 0.0], [4.7, 2.6, 0.0]], Callable(), _face([4.7, 2.6], SIT_AT))
+				main.walk_to("makoto", [[5.6, 6.4, 0.0], [5.1, 6.0, 0.0], [4.8, 5.7, 0.0], [4.8, 4.2, 0.0], [4.3, 3.7, 0.0], [4.2, 3.4, 0.0], [4.3, 3.2, 0.0], [4.4, 2.9, 0.0], [4.6, 2.32, 0.0]], func():
+					# 試作340: she gets down on one knee by Mio, who sits, and sets the candle on the boards between them: her face in its
+					# light, level with Mio's, for the forty seconds of the talk
+					main.set_stand("makoto", "talk/kneel", 0.3)
+					create_tween().tween_property(self, "candle_far", 1.0, 1.5)
+					get_tree().create_timer(0.7).timeout.connect(func(): _candle_put(gp(4.98, 2.3, 0.005)); Sound.one(self, "tripod_bump", -26.0, gp(4.98, 2.3, 0.0))), _face([4.6, 2.32], SIT_AT))
+				# the light first: her candle's glow swings up the wall at the hall's end before she is round the corner
+				_candle_put(Vector3.INF, true); candle_far = 2.6
 				talk_with = "makoto"
 			"makoto_head":
-				main.set_stand("makoto", "talk/think"); _vary("makoto", "talk/think", "talk/idle")
+				# (on her knee: a hand to her brow, her head down a little)
+				var hsk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
+				var brow := BoneAttachment3D.new(); brow.bone_name = "head"; hsk.add_child(brow)
+				var bp := Node3D.new(); brow.add_child(bp)
+				head_rc = _reach("makoto", bp, Vector3.ZERO); head_rc.side = "r"
+				head_rc.offset = _rig("makoto").global_basis * Vector3(-0.05, 0.06, 0.15)
+				head_rc.pole = _rig("makoto").global_basis * Vector3(-0.6, -1.0, 0.2)
+				create_tween().tween_property(head_rc, "w", 1.0, 0.8).set_trans(Tween.TRANS_SINE)
+				create_tween().tween_property(head_rc, "w", 0.0, 0.8).set_delay(6.5).set_trans(Tween.TRANS_SINE)
 			"makoto_up":
 				talk_with = ""
-				main.walk_to("makoto", [[4.7, 2.4, 0.0], [5.5, 2.45, 0.0], [5.5, 5.7, F2], [5.0, 6.3, F2], [5.0, 7.3, F2]], func(): _hide_unseen("makoto", func(): candle.visible = false))
+				_candle_put(Vector3.INF)
+				var kap: AnimationPlayer = main.S.makoto_node.find_children("*", "AnimationPlayer", true, false)[0]
+				var up_s := 0.3
+				if kap.has_animation("talk/kneel_up"):
+					main.set_stand("makoto", "talk/kneel_up", 0.2); main.stand_anim["makoto"] = "talk/idle"
+					up_s = kap.get_animation("talk/kneel_up").length - 0.2
+				get_tree().create_timer(up_s).timeout.connect(func(): main.walk_to("makoto", [[4.7, 2.4, 0.0], [5.5, 2.45, 0.0], [5.5, 5.7, F2], [5.0, 6.3, F2], [5.0, 7.3, F2]], func(): _hide_unseen("makoto", func(): candle.visible = false)))
 				get_tree().create_timer(7.0).timeout.connect(func(): Sound.one(self, "ch3_cough", -8.0, gp(8.5, 1.5, F2 + 0.8)); _hear("cough"))
 				get_tree().create_timer(13.0).timeout.connect(func(): Sound.one(self, "ch3_steps", -10.0, gp(2.5, 5.5, F2 + 0.2)); _hear("steps"))
 			"knock":

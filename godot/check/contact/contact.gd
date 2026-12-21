@@ -15,6 +15,7 @@ var due := -1.0; var due_why := ""; var rec := -1; var n := 0; var f := 0
 var tsv: FileAccess
 var warm := 4   # --cwarm=4: frames drawn before the one saved (the fog and the exposure settle over a few frames)
 var still := 12.0; var last_xf := Transform3D(); var last_shot := -99.0   # --cstill=12: a camera that has not moved is shot again only after this many seconds
+var c_from := -1.0; var c_to := 1e9   # --cfrom=, --cto= (2026-12-22)
 var fast := 1.0   # --cfast=2: the game runs twice as fast per frame (half the frames to go through; contact.sh makes main.gd's frame clock follow)
 var layers: Array = []
 # --cwho (2026-12-21、ユーザー「人が写っているところはその動きも含めて不自然でないかを一つずつつぶさに見て」): after each shot, each
@@ -32,6 +33,8 @@ func _ready():
 		if x.begins_with("--cdelay="): delay = float(x.substr(9))
 		if x.begins_with("--cfast="): fast = float(x.substr(8))
 		if x.begins_with("--cwarm="): warm = int(x.substr(8))
+		if x.begins_with("--cfrom="): c_from = float(x.substr(8))
+		if x.begins_with("--cto="): c_to = float(x.substr(6))
 		if x.begins_with("--cstill="): still = float(x.substr(9))
 		if x == "--cwho": who_on = true
 		if x.begins_with("--cwhoevery="): who_every = maxi(1, int(x.substr(12)))
@@ -126,10 +129,13 @@ func _process(dt: float):
 		prev_card = card
 	prev_scene = scene; prev_cam = cam
 	if cam: prev_xf = cam.global_transform
+	if t < c_from: why = ""   # --cfrom=<s>: nothing is shot before this clock
+	if t > c_to: get_tree().quit(); return
 	if why != "" and due < 0.0 and rec < 0: due = t + delay; due_why = why
 	# shooting: grow the window and draw, save the third frame (the first ones can still be the small window's)
 	if rec >= 0:
 		rec += 1
+		if rec == 1 and OS.get_cmdline_user_args().has("--crim"): _rim()
 		if OS.get_cmdline_user_args().has("--cwarmtest") and rec in [2, 3, 6, 12]:
 			get_viewport().get_texture().get_image().save_png("%s/%04d_w%d.png" % [dir, n, rec])
 		if rec >= warm:
@@ -148,7 +154,7 @@ func _process(dt: float):
 			n += 1; rec = -1; due = -1.0
 			if who_q.is_empty(): _small(true)
 		return
-	if due < 0.0 and t >= next_periodic:
+	if due < 0.0 and t >= maxf(next_periodic, c_from):
 		# 止まって喋る所：カメラが前に撮ったときから動いていなければ、still 秒たつまで撮らない（描くのが一番重いので、撮る前に間引く）
 		var moved := cam == null or cam.global_transform.origin.distance_to(last_xf.origin) > 0.08 \
 			or cam.global_transform.basis.get_rotation_quaternion().angle_to(last_xf.basis.get_rotation_quaternion()) > deg_to_rad(3.0)
@@ -214,3 +220,37 @@ func _who_step():
 
 func _exit_tree():
 	if tsv: tsv.flush()
+
+# --crim (2026-12-22、改善点の提案 8「夜の人物に紙の色の細い縁」。試しの画だけで、ゲームには入れない): a thin edge of paper on the
+# people, on the side their light comes from (a shell behind the body, drawn bright: the print leaves it as paper)
+const RIM := """shader_type spatial;
+render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
+uniform vec3 lamp; uniform float px = 3.0; uniform float low = -0.15;
+varying vec3 wn; varying vec3 wp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	vec4 c = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec2 n = normalize((PROJECTION_MATRIX * vec4(mat3(MODELVIEW_MATRIX) * NORMAL, 0.0)).xy + vec2(1e-5));
+	c.xy += n * px / VIEWPORT_SIZE * 2.0 * c.w;
+	vec4 far = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) + vec4(0.0, 0.0, -0.18, 0.0));   // its depth 18 cm behind: the hair's cards and folds do not show it inside the outline
+	c.z = far.z / far.w * c.w;
+	POSITION = c;
+}
+void fragment() { if (dot(normalize(wn), normalize(lamp - wp)) < low) discard; ALBEDO = vec3(2.5); }
+"""
+var rim_m: ShaderMaterial
+func _rim():
+	var root := get_tree().root
+	var lamp := root.find_child("wound_back", true, false) as Node3D
+	if lamp == null: return
+	if rim_m == null:
+		rim_m = ShaderMaterial.new(); var sh := Shader.new(); sh.code = RIM; rim_m.shader = sh
+		rim_m.set_shader_parameter("px", 4.0 * get_viewport().get_visible_rect().size.y / 1080.0)
+	rim_m.set_shader_parameter("lamp", lamp.global_position)
+	for sk in root.find_children("*", "Skeleton3D", true, false):
+		for mi in sk.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).skin == null or not (mi as Node3D).is_visible_in_tree(): continue
+			for i in (mi as MeshInstance3D).mesh.get_surface_count():
+				var m: Material = (mi as MeshInstance3D).get_active_material(i)
+				if m == null or m.next_pass == rim_m: continue
+				m = m.duplicate(); m.next_pass = rim_m; (mi as MeshInstance3D).set_surface_override_material(i, m)

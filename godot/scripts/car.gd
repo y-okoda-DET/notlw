@@ -658,7 +658,7 @@ func _neck_mio(inst: Node3D):
 	var len := (sk.get_bone_global_rest(hi).origin - sk.get_bone_global_rest(ni).origin).length()
 	var ba := BoneAttachment3D.new(); ba.bone_name = "neck_01"; sk.add_child(ba)
 	var mi := MeshInstance3D.new(); var cy := CylinderMesh.new()
-	cy.top_radius = 0.048; cy.bottom_radius = 0.056; cy.height = len + 0.03; cy.radial_segments = 16; cy.rings = 1; cy.cap_top = true; cy.cap_bottom = false
+	cy.top_radius = 0.048; cy.bottom_radius = 0.056; cy.height = 0.05; cy.radial_segments = 16; cy.rings = 1; cy.cap_top = true; cy.cap_bottom = false
 	mi.mesh = cy; mi.layers |= 16
 	# (a plain skin: the head's own material maps its face texture by UV, and a cylinder's UV would put the face on it)
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.72, 0.56, 0.47); m.roughness = 0.75; mi.material_override = m
@@ -667,7 +667,7 @@ func _neck_mio(inst: Node3D):
 	var Bn := sk.get_bone_global_rest(ni)
 	var d := (Bn.basis.inverse() * (sk.get_bone_global_rest(hi).origin - Bn.origin)).normalized()
 	var x := d.cross(Vector3.FORWARD if absf(d.z) < 0.9 else Vector3.RIGHT).normalized()
-	mi.transform = Transform3D(Basis(x, d, x.cross(d)), d * ((len + 0.03) * 0.5 - 0.02))
+	mi.transform = Transform3D(Basis(x, d, x.cross(d)), d * (len * float(_carg("neckup", "0.18")) - 0.025))   # 2026-12-22: only a floor inside the collar. The whole neck stood out of it as a pale tube when she looked round at the back seat
 
 func _seat(k: String, at: Vector3, lib_path: String, clip: String):
 	if not main.S.has(k + "_node"): return
@@ -1173,6 +1173,7 @@ func _nat_glance():
 
 var mirror_next := 6.0
 var mirror_on := 0.0
+var park_t := 0.0
 func _nat_look_tick(dt: float):
 	if nat_ik == null: return
 	glance_t -= dt
@@ -1180,6 +1181,16 @@ func _nat_look_tick(dt: float):
 	# Mio (a fifth of the way) and nods with the words (ReachIK talk_w)
 	var talking: bool = main.talk_now == "natsuki"
 	var want := 1.0 if glance_t > 0.0 else (0.1 if talking else 0.0)
+	# 2026-12-22（中断した直しの見直し「車を停めて話す所では、手をハンドルから離し、体ごと澪へ向ける」）: stopped, she turns to Mio from the
+	# waist, once, and stays turned: the near hand down on her thigh, the other left at the bottom of the wheel. While the car
+	# moves it is as before (298 #5: her back against the seat, the road). --noparkturn: before
+	var parked: bool = stage == "parked" and not "--noparkturn" in OS.get_cmdline_user_args()
+	nat_ik.park_w = move_toward(nat_ik.park_w, 1.0 if parked else 0.0, dt / (1.5 if parked else 0.9))
+	if parked:
+		park_t += dt
+		if glance_t <= 0.0: glance_at = "mio"
+		# her eyes on Mio while she speaks and while she waits for an answer; in a pause they drop away a moment
+		want = maxf(want, 0.95 if talking or choice_wait or fmod(park_t, 7.0) < 5.2 else 0.35)
 	nat_ik.point_w = move_toward(nat_ik.point_w, 1.0 if (glance_at == "tape" and glance_t > 0.0) else 0.0, dt * 2.2)
 	nat_ik.point_at = tape_node.global_position if tape_node else Vector3.ZERO
 	if talking and glance_t <= 0.0: glance_at = "mio"
@@ -1304,6 +1315,7 @@ func _demo_car(dt: float):
 # Two bones each arm (upper, fore): the hand goes to its place on the ring (ten and two), the elbow down and out.
 class ReachIK extends SkeletonModifier3D:
 	const WHEEL_R := 0.185
+	const PARK_TURN := 15.0
 	var wheel: Node3D
 	var arms := []      # [upper, lower, hand, side]
 	# her eyes: on the road ahead; a glance (look_w) at Mio or at the tape
@@ -1332,6 +1344,7 @@ class ReachIK extends SkeletonModifier3D:
 	# 2026-11-28（ユーザー試作298 #6「テープを『それ撮ってきた』と示すとき、指で指すとかのモーション」）: her left hand (Mio's side)
 	# leaves the wheel and points at the tape on the dash: point_w 0..1, point_at in the world
 	var point_w := 0.0
+	var park_w := 0.0     # 0..1: stopped, turned to Mio (_nat_look_tick)
 	var point_at := Vector3.ZERO
 	var spine0 := -1
 	var clav_k := 0.3 if "--clav" in OS.get_cmdline_user_args() else 0.0   # the collarbone's share of the reach (#7, tried: the dark mark under her arm is in the sweater's texture, not the bend. Off)
@@ -1375,6 +1388,11 @@ class ReachIK extends SkeletonModifier3D:
 		if spine0 >= 0 and lean != 0.0:   # back against the seat: her upper body turned back about her hips
 			var g0 := sk.get_bone_global_pose(spine0)
 			sk.set_bone_global_pose(spine0, Transform3D(Basis(ax_r, lean) * g0.basis, g0.origin))
+		var pe := park_w * park_w * (3.0 - 2.0 * park_w)
+		if spine0 >= 0 and pe > 0.0:   # her upper body to the passenger seat, off the back rest a little
+			var g1 := sk.get_bone_global_pose(spine0)
+			var up_s: Vector3 = (inv.basis * car_basis.y).normalized()
+			sk.set_bone_global_pose(spine0, Transform3D(Basis(up_s, deg_to_rad(PARK_TURN) * pe) * Basis(ax_r, deg_to_rad(-6.0) * pe) * g1.basis, g1.origin))
 		# a quarter of the turn in her chest first (before the hands are put on the wheel), so the neck does not twist alone
 		if head >= 0 and look_road != Vector3.ZERO:
 			for k in spines.size():   # each takes its share of what is still left, low to high
@@ -1384,7 +1402,7 @@ class ReachIK extends SkeletonModifier3D:
 		for arm in arms:
 			var side: float = arm[3]
 			# the rig's left is the car's... the hands at ten (left) and two (right) of the ring, a little in front of it
-			var ang := deg_to_rad(hand_deg) * side
+			var ang := deg_to_rad(lerpf(hand_deg, 128.0, pe) if side > 0.0 else hand_deg) * side
 			var rim_w: Vector3 = wheel.global_transform * Vector3(sin(ang) * WHEEL_R * rim_k, cos(ang) * WHEEL_R * 0.92 * rim_k, 0.0)
 			var ctr_w: Vector3 = wheel.global_transform * Vector3.ZERO
 			# 2026-11-28（ユーザー試作298 #7「服の脇の部分の変なの」）: the upper arm alone lifted to the wheel pulled the sweater's
@@ -1406,6 +1424,12 @@ class ReachIK extends SkeletonModifier3D:
 			# the arm turned out: the pole (the elbow's side) swung down about the shoulder-to-hand line
 			var axis_w := (tgt_w - sh_w).normalized()
 			pole_w = tgt_w + Basis(axis_w, -side * arm_out) * (pole_w - tgt_w)
+			if pe > 0.0:
+				var hip_w: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("thigh_" + ("l" if side < 0.0 else "r"))).origin
+				if side < 0.0:   # the near hand on her thigh
+					var lap: Vector3 = hip_w + car_basis * Vector3(0.03, 0.115, -0.24)
+					tgt_w = tgt_w.lerp(lap, pe) + car_basis * Vector3(0.0, 0.10 * sin(pe * PI), 0.0)
+					pole_w = pole_w.lerp(lap + car_basis * Vector3(-0.30, 0.0, 0.35), pe)
 			var pw := point_w if side < 0.0 and point_at != Vector3.ZERO else 0.0
 			if pw > 0.0:
 				var e := pw * pw * (3.0 - 2.0 * pw)
@@ -1414,7 +1438,7 @@ class ReachIK extends SkeletonModifier3D:
 				pole_w = pole_w.lerp(pt_w + car_basis * Vector3(0.05, -0.5, 0.15), e)
 			_two_bone(sk, arm[0], arm[1], arm[2], inv * tgt_w, inv * pole_w)
 			if pw > 0.5: _point(sk, arm, inv * point_at, (pw - 0.5) * 2.0)
-			elif grip > 0.0: _grip(sk, arm, inv * rim_w, inv * ctr_w, (inv.basis * (-out_w * palm_in - wheel.global_basis.z)).normalized())
+			elif grip > 0.0 and not (side < 0.0 and pe > 0.35): _grip(sk, arm, inv * rim_w, inv * ctr_w, (inv.basis * (-out_w * palm_in - wheel.global_basis.z)).normalized())
 		if head >= 0 and look_road != Vector3.ZERO:
 			var q := _look_q(sk, inv)
 			if neck >= 0:
