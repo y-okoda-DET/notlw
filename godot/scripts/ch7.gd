@@ -19,7 +19,9 @@ const WIN_X1 := 3.6
 const WIN_AT := [2.95, -0.55]                    # where the unattended run stands to slap it
 const WIN_Z := 1.25                             # where the palm lands (above the hall's floor)
 const TABLE := [1.9, 1.85]                      # the living room's low table
-const SEATS := {"kiryu": [3.1, 2.25], "taiga": [3.1, 1.3]}          # the sofa, facing west (ch2_21.gd)
+# 試作339（洗い出し 去年の夏 21時半「大河は浅く腰かけ、ソファの縁に腰がのっているだけ」）: his sitting clip (c7/sit_*) puts the
+# hips further forward of the rig than Kiryu's: he is set 12 cm further back into the sofa (east)
+const SEATS := {"kiryu": [3.1, 2.25], "taiga": [3.22, 1.3]}          # the sofa, facing west (ch2_21.gd)
 const SIT := {"kiryu": "talk/sit_b", "taiga": "talk/sit_a"}
 const STAND7 := {"natsuki": [1.95, 2.85], "mio": [0.95, 1.25]}
 const CHAIRS7 := {"natsuki": [1.15, 2.6], "mio": [0.8, 1.45]}       # 21時半: two of the dining chairs carried in, at the low table's west
