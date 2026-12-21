@@ -608,7 +608,13 @@ func _night(dt: float):
 	match nstate:
 		"grab": _grab_nat(dt)
 		"stand":
-			if nwalk: nwalk = false; nap.pause()
+			# 試作339（洗い出し 第4章 3時半「脚を大きく開いた一コマ」「10秒同じ形」）: the clip was paused wherever the step was,
+			# so she stood the whole wait in a wide stride. It now plays on (up to 0.8 s, the body still) to where the feet
+			# are closest together, then stops. --nosettle: the old pause at once
+			if nwalk:
+				settle_t += dt
+				if "--nosettle" in OS.get_cmdline_user_args() or settle_t > 0.8 or _feet_apart() < 0.14:
+					nwalk = false; nap.pause(); settle_t = 0.0
 			if ni < _np().size() and clock >= float(_np()[ni - 1][3]): nstate = "walk"
 			elif ni >= _np().size() and not tape and (_mio_eye() - nrig.global_position).length() > 2.1: ni = _np().size() - 1; nstate = "walk"   # Mio backs away: she comes on
 			_sway(dt)
@@ -973,6 +979,14 @@ func _pose(d: Dictionary, under := {}, uw := 1.0):
 		nsk.set_bone_pose_rotation(bi, (pg.inverse() * r * pg).get_rotation_quaternion() * (pose0[nm][0] as Quaternion))
 
 var sway_t := 0.0
+var settle_t := 0.0
+func _feet_apart() -> float:
+	if nsk == null: return 0.0
+	var a := nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("foot_l")).origin
+	var b := nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("foot_r")).origin
+	var f := nrig.global_transform.basis.z; f.y = 0.0
+	return absf((a - b).dot(f.normalized()))   # along the way only (a zombie's feet are wide apart sideways)
+
 func _sway(dt: float):
 	sway_t += dt
 	var p := nrig.global_position; var y := nrig.global_rotation.y
