@@ -1171,6 +1171,8 @@ func _nat_glance():
 	# she calls Mio by name, and at the tape; the other lines she says to the road (the nod and a tenth of a turn)
 	elif glance_t <= 0.0 and "--natglance" in OS.get_cmdline_user_args(): glance_at = "mio"; glance_t = 1.3
 
+var mirror_next := 6.0
+var mirror_on := 0.0
 func _nat_look_tick(dt: float):
 	if nat_ik == null: return
 	glance_t -= dt
@@ -1188,6 +1190,18 @@ func _nat_look_tick(dt: float):
 	else: nat_ik.look_alt = cam.global_position
 	# the road: 12 m ahead, a little up from the dash
 	nat_ik.look_road = car.global_transform * Vector3(0.37, 1.2, -12.0)
+	# 試作339（ユーザー 2026-12-21「人間らしい動き」; 洗い出し 第1章 車「話す間も首と目がほとんど動かない」）: a driver's eyes
+	# leave the road now and then for the mirror. Every 9-15 s, when she is not talking or looking at Mio, she looks at the
+	# rear-view mirror for about a second (not at Mio: 試作298 #5). --nomirrorlook: the road only
+	if "--nomirrorlook" in OS.get_cmdline_user_args(): return
+	mirror_next -= dt
+	if mirror_next <= 0.0 and not talking and glance_t <= 0.0:
+		mirror_next = randf_range(9.0, 15.0); mirror_on = 1.0
+	if mirror_on > 0.0:
+		mirror_on -= dt
+		var mp: Vector3 = car.get_node("inside/mirror").global_position if car.has_node("inside/mirror") else car.global_transform * MIRROR
+		var k := clampf(minf(1.0 - mirror_on, mirror_on) * 4.0, 0.0, 1.0)   # eased in and out over a quarter second
+		nat_ik.look_road = nat_ik.look_road.lerp(mp, k)
 
 # ---------------------------------------------------------------- what she can look at (E)
 const ITEMS := {"tape": ["テープ", "一.車.テープ", 9.0], "phone": ["スマホ", "一.車.スマホ", 9.0], "makoto": ["真琴", "一.車.真琴", 14.0], "window": ["窓の外", "一.車.窓", 30.0]}
