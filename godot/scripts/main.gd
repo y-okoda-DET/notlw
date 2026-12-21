@@ -464,6 +464,28 @@ func _load_scene(path: String, key: String):
 						d.backlight = Color(0.7, 0.7, 0.7)
 					m3.set_surface_override_material(i, d)
 			if key == "taiga" and not String(mi.name).begins_with("carrybox"): m3.layers = 1 | 2   # layer 2: the dusk fill and rim that only he gets (taiga_fill/_rim); the box he holds keeps its sunlit wood
+		if key == "taiga" and SCENE == "house" and (TIME in ["t23", "t0", "t0030", "t01", "t02", "t0330", "t0430"] or play == "h21") and not ARGS.has("noplaster"): _plaster(inst)
+
+# 試作339（docs/仕上げに回す物.md 2026-11-14 115「地下の窓で大河の腕に貼った絆創膏を、そのあとの章にも見せる」; ch2_20.txt
+# 「板を押さえていた大河くんの腕を、飛び出した釘が引っかきました」）: the arm that held the board (his left, the hammer in his
+# right) carries her plaster from 21時 on. A pale patch on the top of the forearm, a little above the wrist. --noplaster: none
+func _plaster(inst: Node):
+	var sk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+	var bi := sk.find_bone("lowerarm_l"); var hi := sk.find_bone("hand_l")
+	if bi < 0 or hi < 0: return
+	var r0 := sk.get_bone_global_rest(bi); var r1 := sk.get_bone_global_rest(hi)
+	var L := r0.origin.distance_to(r1.origin)
+	# the top of the forearm in the rest pose (arms out, palms down) is the world's up, in the bone's own axes
+	var up_l := (r0.basis.inverse() * Vector3.UP).normalized()
+	var along := Vector3(0, 1, 0)
+	up_l = (up_l - along * up_l.dot(along)).normalized()
+	var side := along.cross(up_l).normalized()
+	var ba := BoneAttachment3D.new(); ba.name = "plaster"; ba.bone_name = "lowerarm_l"; sk.add_child(ba)
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.042, 0.064, 0.003); mi.mesh = bm
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.86, 0.72, 0.58); m.roughness = 0.75
+	mi.material_override = m
+	ba.add_child(mi)
+	mi.transform = Transform3D(Basis(side, along, up_l), along * L * 0.62 + up_l * float(ARGS.get("plr", "0.036")))
 
 const CHARS := ["kiryu", "taiga", "natsuki", "makoto"]
 var faces := {}   # key -> {mat, tex:{open,closed,talk}, next_blink, blink_until}
