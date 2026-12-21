@@ -14,13 +14,16 @@ const Sound = preload("res://scripts/sound.gd")
 const F2 := 2.75                       # the upstairs floor (house4: H1 2.45 + .3)
 const ZBASE := -2.45                   # the cellar's floor
 # where they stand at midnight (plan metres), and whom they face
-const AT0 := {"taiga": [5.2, 5.7], "makoto": [4.6, 5.15], "kiryu": [4.4, 6.5]}   # 2026-11-17 夜（ユーザー「大河の姿を見せたい。真琴と向かい合う感じで」）: he was in the cellar doorway, out of sight; now a step out of it, Makoto before him
+# 試作339（洗い出し 第3章 0時「手前の人が黒い塊」）: Makoto stood 45 cm before Mio's eyes for 25 s, a black shape over the whole
+# talk, and Taiga half behind the door's jamb. Now three abreast from where Mio stands, a step further back: Taiga out of
+# the doorway on the left, Makoto by his arm, Kiryu on the right with the phone
+const AT0 := {"taiga": [5.0, 5.9], "makoto": [4.64, 5.62], "kiryu": [4.28, 6.4]}   # 2026-11-17 夜（ユーザー「大河の姿を見せたい。真琴と向かい合う感じで」）: he was in the cellar doorway, out of sight; now a step out of it, Makoto before him
 # 試作278（ユーザー点検2「零時・23時・3時半の構図を、一点透視の廊下から外す」2026-11-23）: she stood in the hall's middle
 # (4.55, 4.25) and looked up it: the walls ran to a point behind Taiga. Now at the west wall, a step from Makoto, turned to
 # the cellar doorway at 45°: the doorway and the two in it side on, the hall only a sliver at the right
-const MIO0 := [4.4, 4.75]
+const MIO0 := [4.4, 4.5]
 var face_lights := []
-const MIO0_LOOK := [4.95, 5.6]
+const MIO0_LOOK := [4.72, 5.9]
 const TAIGA_DOWN := [[5.5, 5.75, 0.0], [5.5, 5.55, 0.0], [5.5, 2.65, ZBASE], [5.5, 2.1, ZBASE]]
 const CAM_Y := 2.85                    # the small camera on the handrail (story.gd _house_ready)
 # the gaps (plan x, y, z of the tape; the sound comes from there) and what the transcript calls them
@@ -282,6 +285,10 @@ func _place_for(st: String):
 				for k in [["taiga", 1.4], ["makoto", 0.7]]:
 					var fl = _face_light(k[0], k[1], "kiryu")
 					if fl: face_lights.append(fl)
+				# the fresnel's spill off the hall's walls: it burns behind Mio, 1 m back, and left the three of them black
+				var sp0 := OmniLight3D.new(); sp0.light_color = Color(1.0, 0.86, 0.68); sp0.light_energy = _arg_f("--spill0=", 0.4)
+				sp0.omni_range = 3.2; sp0.omni_attenuation = 1.1; sp0.shadow_enabled = false; sp0.light_specular = 0.1
+				add_child(sp0); sp0.global_position = gp(4.35, 4.3, 2.0); face_lights.append(sp0)
 		"seal":
 			for fl in face_lights:
 				if is_instance_valid(fl): fl.queue_free()
@@ -645,13 +652,13 @@ func _do(what: String):
 			# 2026-11-28（ユーザー試作298 #22「大河が壁をすり抜けてくる。桐生の方に一歩踏み出して、桐生も大河の方を向く」）: the step to
 			# 5.0, 5.4 crossed the cellar wall's line (y 5.6) left of its door. A step toward Kiryu now, on his own side of it,
 			# and Kiryu turns to him
-			main.walk_to("taiga", [[4.99, 5.91, 0.0]], func(): pass, _face([4.99, 5.91], AT0.kiryu))
-			_turn_plan("kiryu", [4.99, 5.91])
+			main.walk_to("taiga", [[4.9, 6.08, 0.0]], func(): pass, _face([4.9, 6.08], AT0.kiryu))
+			_turn_plan("kiryu", [4.9, 6.08])
 			# 2026-12-01（ユーザー、試作303「真琴が虚空に向かって語りかけているようなアニメーションが続く。しかも腕が大河の体を突き抜け
 			# ながら」）: she stayed where she had held his arm, her talking hands going on at the place he had left, and through him
 			# as he stepped past her. She steps back out of his way, turns to him, and only stands
 			main.set_stand("makoto", "talk/idle")
-			main.walk_to("makoto", [[4.55, 5.42, 0.0]], func(): pass, _face([4.55, 5.42], [4.99, 5.91]))
+			main.walk_to("makoto", [[4.6, 5.62, 0.0]], func(): pass, _face([4.6, 5.62], [4.9, 6.08]))
 			_line_face("taiga", ph, Color(0.82, 0.88, 1.0), 1.6, 3.0)
 		"face_makoto": _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 0.9)
 		"taiga_arm":
@@ -659,7 +666,7 @@ func _do(what: String):
 		"makoto_press":
 			# 試作127（ユーザー「カメラ位置のせいで、真琴が何をやっているかわからない」）: she stood between Mio and Taiga, her
 			# back to Mio. She goes round to his west side: from Mio's place she is seen side on, her hands on his arm
-			main.walk_to("makoto", [[4.66, 5.55, 0.0], [4.72, 5.82, 0.0]], _pulse_on, _face([4.72, 5.82], AT0.taiga))   # (2026-11-17 夜: his new place, a step out of the cellar door)
+			main.walk_to("makoto", [[4.56, 5.78, 0.0]], _pulse_on, _face([4.56, 5.78], AT0.taiga))   # (2026-11-17 夜: his new place, a step out of the cellar door)
 		"makoto_wipe":
 			_pulse_off()
 			main.set_stand("makoto", "talk/think")
