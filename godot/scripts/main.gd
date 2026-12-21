@@ -1166,7 +1166,10 @@ static func make_card(parent: Node, rows: Array, font: Font, centred := true) ->
 		var x := 0.0
 		if not centred:
 			x = 420.0 / 1920.0 * vs.x
-			if String(r[0]).begins_with("「"): x -= fs * 0.45          # the bracket hangs into the margin
+			# the bracket hangs into the margin (試作339: looked for in the line as shown, so an English quote hangs too)
+			var shown := String(TranslationServer.translate(String(r[0])))
+			if shown.begins_with("「"): x -= fs * 0.45
+			elif shown.begins_with("“") or shown.begins_with("\""): x -= fs * 0.28
 			if r.size() > 3 and r[3] != "":
 				var sp := _card_label(String(TranslationServer.translate(String(r[3]))).replace("\u200b", ""), int(34 * u), font, CARD_INK * Color(1, 1, 1, 0.85))
 				sp.position = Vector2(300.0 / 1920.0 * vs.x, y + h - font.get_height(int(34 * u)) - 6 * u)

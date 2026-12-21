@@ -2039,7 +2039,7 @@ func _radio_write():
 	if kind == "foreign": _radio_note("（外国語の放送）"); return
 	var sp := _spoken(Tl(NEWS))   # a translation keeps # where the place is
 	var text: String = sp[2]
-	if text.begins_with("（"): _radio_note(text); return
+	if text.begins_with("（") or text.begins_with("("): _radio_note(text); return   # (試作339: the translated line has a half-width bracket)
 	if rrow.get("station", "") != kind or rrow.get("sent", -1) != sp[0]:
 		_radio_close()
 		var r = _line_row("ラジオ", "")
