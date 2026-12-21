@@ -189,6 +189,8 @@ func _stage():
 	nhead = nsk.find_bone("head")
 	nap.stop(); nsk.reset_bone_poses()
 	_zombie_walk()
+	if not "--noupright" in OS.get_cmdline_user_args():
+		var up: Node = load("res://scripts/upright.gd").new(); up.name = "upright"; up.set("host", self); nsk.add_child(up)
 	# (#16「手がでかすぎる」) the Tripo body's hands are a size too big for her, and near Mio's eye they filled the picture (--bighands: as they were)
 	if not "--bighands" in OS.get_cmdline_user_args():
 		var hs := HandSize.new(); hs.name = "hand_size"; nsk.add_child(hs)
