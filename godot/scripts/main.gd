@@ -171,6 +171,9 @@ func _ready():
 		if a.begins_with("--refl="): ARGS["refl"] = a.substr(7)   # 試作125: the reflector bounce scale (check shots)
 		if a == "--stairold": ARGS["stairold"] = true   # 試作176: the stair pace as before (to compare)
 		if a == "--turnold": ARGS["turnold"] = true   # 2026-12-02: people turn on the spot as before (the spin)
+		# 試作339: the old forms, to compare (main.gd _round_corners, _flip_phone, _plaster, _neck_plug)
+		if a in ["--cornerold", "--kpflip", "--noplaster", "--taiganeck"]: ARGS[a.substr(2)] = true
+		if a.begins_with("--plr="): ARGS["plr"] = a.substr(6)
 		if a == "--nolock": ARGS["nolock"] = true   # checks only: the stepped turn without the planted foot held
 		if a == "--turnprobe": ARGS["turnprobe"] = true   # checks only: the planted foot's slide over each stepped turn
 		if a.begins_with("--beam="): ARGS["beam"] = a.substr(7)   # 試作304: the phone beam's haze (0.04)
@@ -464,7 +467,30 @@ func _load_scene(path: String, key: String):
 						d.backlight = Color(0.7, 0.7, 0.7)
 					m3.set_surface_override_material(i, d)
 			if key == "taiga" and not String(mi.name).begins_with("carrybox"): m3.layers = 1 | 2   # layer 2: the dusk fill and rim that only he gets (taiga_fill/_rim); the box he holds keeps its sunlit wood
+		# (試作339 で撮って確かめた：大河の neck_01 の骨は首の肉より前にあり、ふたが顎の前に板のように出た。--taiganeck の試しだけに残す)
+		if key == "taiga" and ARGS.has("taiganeck"): _neck_plug(inst, Color(0.62, 0.45, 0.34), 0.052, 0.060)
 		if key == "taiga" and SCENE == "house" and (TIME in ["t23", "t0", "t0030", "t01", "t02", "t0330", "t0430"] or play == "h21") and not ARGS.has("noplaster"): _plaster(inst)
+
+# 試作339（docs/仕上げに回す物.md 132「襟と首の黒いすき間」; 去年の夏 21時半・第3章 0時の画で、首と頭の合わせ目に後ろの光が
+# 点々と抜け、下から見ると顎の下に白いくさびが出た）: the head and the body are two meshes and their seam opens as the head
+# turns. A skin-coloured cylinder inside the neck (neck_01 to the head) closes it; it is under the skin, seen only through
+# the seam. --notaiganeck: none (car.gd _neck_mio is the same for Mio's own body)
+func _neck_plug(inst: Node, col: Color, r_top: float, r_bot: float):
+	var sk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+	var ni := sk.find_bone("neck_01"); var hi := sk.find_bone("head")
+	if ni < 0 or hi < 0: return
+	var L := (sk.get_bone_global_rest(hi).origin - sk.get_bone_global_rest(ni).origin).length()
+	var ba := BoneAttachment3D.new(); ba.name = "neckplug"; ba.bone_name = "neck_01"; sk.add_child(ba)
+	var mi := MeshInstance3D.new(); var cy := CylinderMesh.new()
+	cy.top_radius = r_top; cy.bottom_radius = r_bot; cy.height = L + 0.04; cy.radial_segments = 16; cy.rings = 1; cy.cap_top = true; cy.cap_bottom = false
+	mi.mesh = cy
+	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.75; mi.material_override = m
+	ba.add_child(mi)
+	# the bone's own Y is not along the neck in these rigs: the cylinder is laid along neck_01 -> head, in neck_01's frame
+	var Bn := sk.get_bone_global_rest(ni)
+	var d := (Bn.basis.inverse() * (sk.get_bone_global_rest(hi).origin - Bn.origin)).normalized()
+	var x := d.cross(Vector3.FORWARD if absf(d.z) < 0.9 else Vector3.RIGHT).normalized()
+	mi.transform = Transform3D(Basis(x, d, x.cross(d)), d * ((L + 0.04) * 0.5 - 0.02))
 
 # 試作339（docs/仕上げに回す物.md 2026-11-14 115「地下の窓で大河の腕に貼った絆創膏を、そのあとの章にも見せる」; ch2_20.txt
 # 「板を押さえていた大河くんの腕を、飛び出した釘が引っかきました」）: the arm that held the board (his left, the hammer in his
