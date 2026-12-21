@@ -812,3 +812,9 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - export_house.py の join_static は、DYN（と NO_LM）の名前で始まらないメッシュを全部 env_static の一つにまとめてから焼く。一つにした物の visible_shadow はまとめた先の値（True）になり、物ごとに付けた False は消える。
 - 居間の Tripo のランタンの体（lantern_body）に visible_shadow = False を付けても、まとめられて灯りを囲む殻のまま焼かれ、23時の居間が暗いままだった（337）。DYN に 'lantern_body'・'clantern_body' を足して、まとめる物から外した（338）。
 - 灯りを囲む物（笠・殻）を足したら、名前を DYN か NO_LM に入れる。Godot の生きた光の影は main.gd の影を落とさない名前の一覧（prefix）で切る。
+
+## 2026-12-21 人を一人ずつ追う contact（--cwho）とメモリ
+- contact.sh に --cwho（5人それぞれを追うカメラで NNNN_<名前>.png も撮る）と --cwhoevery=N を足した（作業ブランチ）。1枚ごとに画を5つ描くので、夕方の明かりの場面（第1章の夕方、去年の夏の夕方）は 2秒ぶん進むのに1分近くかかる。第1章の夕方は CEVERY 3〜4・CFAST=2 にしても遅い。
+- --cwho の contact は監督の章の終わりで 8.7GB（共有メモリ 4GB を含む）まで増えた。15GB では、これと snap を並べただけで contact が OOM で落ちた（3回）。--cwho の contact は1本だけで走らせる。snap は contact が軽い章の頭のうちだけにする。
+- snap の look=<名前>@角度 は、狭い廊下では壁の中から撮ってしまう。廊下の人の前後は contact の --cwho で撮る。
+- 第5章の真琴の「do」（makoto_back など）は story.stage ではない。snap で待つときは @s.t_now>秒（その章の t_now。真琴が戻るのは 45 秒ごろ、地下は 158 秒ごろ）。
