@@ -746,6 +746,10 @@ func _lights():
 func _phone_lights():
 	if not S.has("kiryu_node") or not S.has("natsuki_node"): return
 	var kp := S.kiryu_node.find_child("kphone", true, false) as Node3D
+	# 試作339（docs/仕上げに回す物.md 134「夜の桐生のスマホの光る面が本人でなく後ろを向いて見える」; check の v4_kiryu で、
+	# 光る白い面が下と外を向いていた）: the phone is turned over in his hand, the screen (and its light) toward his face.
+	# --kpold: as it was
+	if kp and not ARGS.has("kpold"): kp.rotate_object_local(Vector3.RIGHT, PI)
 	if kp:
 		var l := SpotLight3D.new()
 		l.light_color = Color(0.82, 0.88, 1.0); l.light_energy = 0.32; l.spot_angle = 55; l.spot_range = 0.9
