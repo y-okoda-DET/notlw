@@ -76,7 +76,7 @@ func setup(nat: Node3D, nsk: Skeleton3D, c: Vector3, h: Vector3, exclude: Array)
 				pts.append(p)
 	# the top edge just over her shoulders (her face stays bare); the middle of the sheet over the middle of her, not over
 	# her spine (her knees and arms are before her); its foot past her feet
-	var top := c - along * 0.10
+	var top := c - along * 0.18   # (2026-12-21, the user's photographs: up to her neck)
 	var x0 := 1e9; var x1 := -1e9; var z1 := 0.0
 	for p in pts:
 		var d := p - top
@@ -86,7 +86,8 @@ func setup(nat: Node3D, nsk: Skeleton3D, c: Vector3, h: Vector3, exclude: Array)
 		x0 = minf(x0, x); x1 = maxf(x1, x); z1 = maxf(z1, z)
 	if x0 > x1: x0 = 0.0; x1 = 0.0
 	top += across * ((x0 + x1) * 0.5)
-	bl_len = clampf(z1 + 0.10, 0.9, BL_L)
+	# 2026-12-21（ユーザーの写真 docs/参考写真/うつ伏せに倒れた人_毛布あり_なし_6枚）: from her shoulders to the middle of her calves; her feet out
+	bl_len = clampf(z1 * 0.78, 0.9, BL_L)
 	bl_frame = Transform3D(Basis(across, Vector3.UP, along), Vector3(top.x, fy, top.z))
 	var inv := bl_frame.affine_inverse()
 	var nu := BL_NU + 1; var nv := BL_NV + 1

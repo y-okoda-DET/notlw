@@ -1706,6 +1706,10 @@ func _t20_people():
 		_talk_anims(k, inst)
 		if k == "makoto" and not sk.has_node("damp"):   # 試作313 #17・#21（ユーザー「真琴のモーション量1/5に」）: scripts/damp.gd
 			var dm: SkeletonModifier3D = load("res://scripts/damp.gd").new(); dm.name = "damp"; dm.set("main", self); sk.add_child(dm)
+		if not sk.has_node("life") and not "--nolife" in OS.get_cmdline_user_args():   # 2026-12-21: breath, weight, the head, nods with the words (scripts/life.gd; --nolife: before)
+			var lf: SkeletonModifier3D = load("res://scripts/life.gd").new(); lf.name = "life"; lf.set("who", k); lf.set("main", self)
+			if k == "makoto": lf.set("amount", 0.6)
+			sk.add_child(lf)
 		for ap in inst.find_children("*", "AnimationPlayer", true, false):
 			ap.stop(); sk.reset_bone_poses()
 			var lib := AnimationLibrary.new(); lib.add_animation("loop", an); lib_set(ap, "t20", lib); ap.play("t20/loop")

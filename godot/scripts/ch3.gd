@@ -2481,6 +2481,14 @@ func _mk_sleeper3():
 	var mat: Material = null
 	var bl = main.S.env_node.find_child("bed3_blanket*", true, false)
 	if bl is MeshInstance3D and (bl as MeshInstance3D).mesh: mat = (bl as MeshInstance3D).get_active_material(0)
+	if mat == null:   # (the beds' blankets are joined into the house's static mesh: its cloth is found by the material's name)
+		for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):
+			var ms: Mesh = (mi as MeshInstance3D).mesh
+			if ms == null: continue
+			for si in ms.get_surface_count():
+				var sm0: Material = ms.surface_get_material(si)
+				if sm0 and String(sm0.resource_name).to_lower().contains("blanket2"): mat = sm0; break
+			if mat: break
 	if mat == null:
 		var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.36, 0.3, 0.26); sm.roughness = 0.95; mat = sm
 	mk_sleep = Node3D.new(); main.add_child(mk_sleep); mk_sleep.global_position = gp(8.7, 0.7, F2 + 0.6)
@@ -2491,19 +2499,123 @@ func _mk_sleeper3():
 		rig.visible = true
 		var ap := rig.find_children("*", "AnimationPlayer", true, false)
 		if ap.is_empty(): ap = (main.S.makoto_node as Node).find_children("*", "AnimationPlayer", true, false)
-		if not ap.is_empty(): (ap[0] as AnimationPlayer).pause()
-		rig.global_transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)), gp(7.95, 0.74, F2 + 0.66))
-		var bk := MeshInstance3D.new(); var bs := SphereMesh.new(); bs.radius = 1.0; bs.height = 2.0; bs.radial_segments = 32; bs.rings = 16
-		bk.mesh = bs; bk.material_override = mat; bk.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		mk_sleep.add_child(bk); bk.global_position = gp(8.62, 0.74, F2 + 0.62); bk.scale = Vector3(0.74, 0.21, 0.34)
-		var bf := MeshInstance3D.new(); bf.mesh = bs; bf.material_override = mat; bf.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		mk_sleep.add_child(bf); bf.global_position = gp(9.2, 0.72, F2 + 0.64); bf.scale = Vector3(0.16, 0.2, 0.3)   # (over her shoulder)
+		if not ap.is_empty(): (ap[0] as AnimationPlayer).stop()
+		var sk: Skeleton3D = rig.find_children("*", "Skeleton3D", true, false)[0]
+		if "--mkold" in OS.get_cmdline_user_args():
+			_mk_sleeper3_old(rig, mat); return
+		# 2026-12-21（ユーザー、試作338「人間が人間らしい…かたち」; the who-camera: a black capsule body and a round black head
+		# on top of a blanket, a bag, not a sleeper): she lay in her standing pose, turned flat, under two stretched spheres.
+		# Now she sleeps as people do: on her side toward the wall, knees drawn up, the lower arm under the pillow's edge, the
+		# upper one before her; and the bed's own blanket (put away) is laid over her from the shoulders, its height everywhere
+		# her body's under it, hanging down at the bed's sides
+		var fps_s = load("res://scripts/fps.gd")
+		fps_s.lie_as(sk, rig, gp(8.95, 0.70, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
+		var dm := sk.get_node_or_null("damp")
+		if dm: dm.set("avg", {})   # damp.gd would ease her into this from her standing pose over seconds: start its average here
+		for b in main.S.env_node.find_children("bed3_blanket*", "", true, false): if b is Node3D: (b as Node3D).visible = false
+		_mk_cover(sk, mat)
 		print("CH3 makoto lies in bed3")
 		return
 	for L in MK_LUMPS:
 		var mi := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 1.0; sp.height = 2.0; sp.radial_segments = 24; sp.rings = 12
 		mi.mesh = sp; mi.material_override = mat; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		mk_sleep.add_child(mi); mi.global_position = gp(L[0], L[1], F2 + L[2]); mi.scale = Vector3(L[3], L[4], L[5])
+
+# her pose asleep, in her own frame as she stood (x her left, y toward her head, z before her): see fps.gd lie_as
+const MK_ROLL := 1.45     # on her right side, a little back from it
+const MK_SPINE := {"spine_01": [0.10, 0.0, 0.0], "spine_02": [0.12, 0.0, 0.0], "spine_03": [0.10, 0.0, 0.0], "neck_01": [0.12, 0.0, 0.0], "head": [0.08, 0.0, 0.0]}
+const MK_LIMBS := [
+	["upperarm_r", "lowerarm_r", Vector3(0.0, 0.35, 0.94)], ["lowerarm_r", "hand_r", Vector3(0.05, 0.92, 0.30)],   # the lower arm up by her face
+	["upperarm_l", "lowerarm_l", Vector3(0.15, -0.45, 0.88)], ["lowerarm_l", "hand_l", Vector3(-0.05, 0.25, 0.96)],   # the upper one before her
+	["thigh_r", "calf_r", Vector3(0.0, -0.55, 0.83)], ["calf_r", "foot_r", Vector3(0.0, -0.92, -0.38)],
+	["thigh_l", "calf_l", Vector3(0.05, -0.50, 0.86)], ["calf_l", "foot_l", Vector3(0.0, -0.88, -0.45)],
+	["foot_r", "ball_r", Vector3(0.0, -0.75, 0.66)], ["foot_l", "ball_l", Vector3(0.0, -0.75, 0.66)]]
+const MK_MAT := [7.96, 0.30, 9.84, 1.14, 0.64]   # rooms2.py bed(): bed3's mattress, plan x0 y0 x1 y1 and its top over F2
+
+# the blanket over her: a sheet on a grid over the mattress, at each point as high as her body under it (her bones as
+# capsules, fps.gd FLESH their thickness) plus the cloth, eased so it falls between her and the mattress as cloth does;
+# past the mattress's long sides it hangs down. It starts at her shoulders: her head is out on the pillow
+func _mk_cover(sk: Skeleton3D, mat: Material):
+	if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
+	var FL: Dictionary = load("res://scripts/fps.gd").FLESH
+	var segs := [["pelvis", "spine_02"], ["spine_02", "spine_03"], ["spine_03", "neck_01"], ["thigh_l", "calf_l"], ["calf_l", "foot_l"],
+		["thigh_r", "calf_r"], ["calf_r", "foot_r"], ["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"], ["upperarm_r", "lowerarm_r"], ["pelvis", "thigh_l"], ["pelvis", "thigh_r"]]
+	var caps := []
+	for sg in segs:
+		var i0 := sk.find_bone(sg[0]); var i1 := sk.find_bone(sg[1])
+		if i0 < 0 or i1 < 0: continue
+		var r := maxf(float(FL.get(sg[0], 0.06)), 0.05) * 1.15
+		caps.append([sk.global_transform * sk.get_bone_global_pose(i0).origin, sk.global_transform * sk.get_bone_global_pose(i1).origin, r])
+	var sh: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
+	var top := F2 + MK_MAT[4]
+	var y_top: float = gp(0, 0, top).y
+	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) + 0.06)
+	var hang := 0.32
+	var NU := 34; var NV := 60
+	var H := []   # rows along her (u, plan x), across (v, plan y including the hanging sides)
+	for iu in NU + 1:
+		var row := []
+		for iv in NV + 1:
+			var px: float = lerpf(x0, x1, float(iu) / NU)
+			var pyy: float = lerpf(MK_MAT[1] - hang, MK_MAT[3] + hang, float(iv) / NV)
+			var w := gp(px, pyy, top)
+			var h := 0.0
+			for c in caps:
+				var a: Vector3 = c[0]; var b: Vector3 = c[1]
+				var ab := Vector3(b.x - a.x, 0.0, b.z - a.z)
+				var t := clampf(Vector3(w.x - a.x, 0.0, w.z - a.z).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+				var q := a.lerp(b, t)
+				var d := Vector2(w.x - q.x, w.z - q.z).length()
+				if d < c[2]: h = maxf(h, q.y - y_top + sqrt(c[2] * c[2] - d * d))
+			row.append(maxf(h + 0.02, 0.10))   # (and over the bed's own blanket, bunched at the foot)
+		H.append(row)
+	# cloth: it does not follow every hollow; eased across and along, never lower than the body under it
+	for it in 6:
+		var H2 := []
+		for iu in NU + 1:
+			var row := []
+			for iv in NV + 1:
+				var sm := 0.0; var n := 0
+				for du in [-1, 0, 1]:
+					for dv in [-1, 0, 1]:
+						var u := clampi(iu + du, 0, NU); var v := clampi(iv + dv, 0, NV)
+						sm += float(H[u][v]); n += 1
+				row.append(maxf(float(H[iu][iv]), sm / n * 0.98))
+			H2.append(row)
+		H = H2
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iu in NU + 1:
+		for iv in NV + 1:
+			var px: float = lerpf(x0, x1, float(iu) / NU)
+			var pyy: float = lerpf(MK_MAT[1] - hang, MK_MAT[3] + hang, float(iv) / NV)
+			var off := 0.0
+			if pyy < MK_MAT[1]: off = -(MK_MAT[1] - pyy) * 1.1; pyy = MK_MAT[1] - 0.015 - (MK_MAT[1] - pyy) * 0.06
+			elif pyy > MK_MAT[3]: off = -(pyy - MK_MAT[3]) * 1.1; pyy = MK_MAT[3] + 0.015 + (pyy - MK_MAT[3]) * 0.06
+			var p := gp(px, pyy, top + float(H[iu][iv]) + off)
+			st.set_uv(Vector2(float(iu) / NU * 1.6, float(iv) / NV * 1.4))
+			st.add_vertex(p)
+	for iu in NU:
+		for iv in NV:
+			var a := iu * (NV + 1) + iv; var b := a + NV + 1
+			st.add_index(a); st.add_index(b); st.add_index(a + 1)
+			st.add_index(a + 1); st.add_index(b); st.add_index(b + 1)
+	st.generate_normals()
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	if mat is BaseMaterial3D:
+		var m2 := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D; m2.cull_mode = BaseMaterial3D.CULL_DISABLED; mi.material_override = m2
+	mk_sleep.add_child(mi); mi.global_transform = Transform3D.IDENTITY   # (its points are where they lie in the world)
+
+func _plan_x(w: Vector3) -> float:
+	return w.x + 4.8
+
+func _mk_sleeper3_old(rig: Node3D, mat: Material):
+	rig.global_transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)), gp(7.95, 0.74, F2 + 0.66))
+	var bs := SphereMesh.new(); bs.radius = 1.0; bs.height = 2.0; bs.radial_segments = 32; bs.rings = 16
+	var bk := MeshInstance3D.new(); bk.mesh = bs; bk.material_override = mat; bk.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mk_sleep.add_child(bk); bk.global_position = gp(8.62, 0.74, F2 + 0.62); bk.scale = Vector3(0.74, 0.21, 0.34)
+	var bf := MeshInstance3D.new(); bf.mesh = bs; bf.material_override = mat; bf.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mk_sleep.add_child(bf); bf.global_position = gp(9.2, 0.72, F2 + 0.64); bf.scale = Vector3(0.16, 0.2, 0.3)
 
 var back3_said := false
 func _up3_tick(_dt: float):

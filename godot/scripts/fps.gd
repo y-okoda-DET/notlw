@@ -777,55 +777,64 @@ func _fall_pose(t: float):
 # chest, her back to the stair: the lower arm out before her, the upper arm fallen across to the boards, the knees drawn
 # up a little, the upper one forward on the floor. Built from her rest pose (not from the stride the blow caught), so it is
 # the same every time. at: her hips, on the boards; yaw: from her hips toward her head.
-const LIE_AT := [4.80, 3.84]      # plan: her hips. On the stair's side of the hall (1 m wide here, x 4.05..5.05): the tripod Mio drops lies along the other side (ch5.gd TRIPOD_AT)
+const LIE_AT := [4.58, 3.84]      # plan: her hips. On the stair's side of the hall (1 m wide here, x 4.05..5.05): the tripod Mio drops lies along the other side (ch5.gd TRIPOD_AT)
 const LIE_YAW := -3.03            # toward Mio, down the hall
-const LIE_ROLL := 0.92            # from face down (0) toward her right side (π/2)
-const LIE_SPINE := {"spine_01": [0.08, 0.0, 0.0], "spine_02": [0.10, 0.0, 0.0], "spine_03": [0.12, 0.0, 0.0], "neck_01": [0.12, 0.25, 0.0], "head": [0.10, 0.35, 0.0]}
+# 2026-12-21（ユーザー、試作338「序章の夏希は…かたちとかが変」「人間がその場に倒れているように見せたい」）: on her side with
+# the knees drawn up, from Mio's place at the head end she was the hump of a shoulder with nothing beyond it. The user's
+# photographs (docs/参考写真/うつ伏せに倒れた人_毛布あり_なし_6枚_2026-12-21.png): flat on her face, the arms out to both
+# sides and bent at the elbow, the hands on the boards by her head, the legs out straight and a little apart, the soles up.
+# The hall is 1 m wide here: the arms are drawn in to fit (the hands not past the hall's sides), and she lies in its middle
+const LIE_ROLL := 0.0             # from face down (0) toward her right side (π/2)
+const LIE_SPINE := {"spine_01": [0.0, 0.0, 0.0], "spine_02": [0.0, 0.0, 0.0], "spine_03": [0.0, 0.0, 0.0], "neck_01": [-0.05, 0.12, 0.0], "head": [0.0, 0.20, 0.0]}
 # [bone, the bone at its far end, where that end lies from it] in her own frame as if she stood: x her left (lying: up),
-# y toward her head, z before her
+# y toward her head, z before her (lying: down)
 const LIE_LIMBS := [
-	["upperarm_r", "lowerarm_r", Vector3(-0.10, -0.95, -0.20)], ["lowerarm_r", "hand_r", Vector3(0.05, -0.92, 0.35)],   # the arm under her: down her side, where it was when she went
-	["upperarm_l", "lowerarm_l", Vector3(-0.45, -0.30, 0.84)], ["lowerarm_l", "hand_l", Vector3(-0.30, 0.60, 0.74)],   # the upper arm fallen across before her
-	["thigh_r", "calf_r", Vector3(0.0, -0.95, 0.30)], ["calf_r", "foot_r", Vector3(0.0, -0.88, -0.47)],
-	["thigh_l", "calf_l", Vector3(-0.35, -0.45, 0.82)], ["calf_l", "foot_l", Vector3(-0.10, -0.85, -0.50)],
-	["foot_r", "ball_r", Vector3(0.0, -0.75, 0.66)], ["foot_l", "ball_l", Vector3(-0.1, -0.75, 0.66)]]
+	["upperarm_r", "lowerarm_r", Vector3(-0.78, 0.42, 0.15)], ["lowerarm_r", "hand_r", Vector3(-0.10, 0.98, 0.20)],   # out to her side, the forearm up by her head
+	["upperarm_l", "lowerarm_l", Vector3(0.78, 0.42, 0.15)], ["lowerarm_l", "hand_l", Vector3(0.10, 0.98, 0.20)],
+	["thigh_r", "calf_r", Vector3(-0.07, -1.0, 0.0)], ["calf_r", "foot_r", Vector3(-0.02, -1.0, -0.06)],             # out straight, a little apart
+	["thigh_l", "calf_l", Vector3(0.07, -1.0, 0.0)], ["calf_l", "foot_l", Vector3(0.02, -1.0, -0.06)],
+	["foot_r", "ball_r", Vector3(-0.05, -0.85, 0.52)], ["foot_l", "ball_l", Vector3(0.05, -0.85, 0.52)]]                 # the soles up, the toes to the boards
 const LIE_TRUNK := {"pelvis": 0.11, "spine_01": 0.10, "spine_02": 0.10, "spine_03": 0.11, "thigh_r": 0.10, "upperarm_r": 0.06}   # what her trunk rests on, lying so: the joint's depth in the flesh
 # what of her is brought down to rest on the boards once she is laid: [the joint that turns, what comes down]
 const LIE_REST := [["thigh_r", "calf_r"], ["thigh_l", "calf_l"], ["calf_l", "foot_l"], ["calf_r", "foot_r"], ["upperarm_r", "lowerarm_r"], ["lowerarm_r", "hand_r"],
 	["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"]]
 static func lie(sk: Skeleton3D, rig: Node3D, at: Vector3, yaw: float):
+	lie_as(sk, rig, at, yaw, LIE_ROLL, LIE_SPINE, LIE_LIMBS, LIE_TRUNK, LIE_REST)
+
+# the same laying-down for another body and pose (ch3.gd: Makoto asleep in her bed, on her side, on the mattress)
+static func lie_as(sk: Skeleton3D, rig: Node3D, at: Vector3, yaw: float, roll: float, spine: Dictionary, limbs_to: Array, trunk: Dictionary, rest: Array):
 	for i in sk.get_bone_count():
 		var r := sk.get_bone_rest(i)
 		sk.set_bone_pose_position(i, r.origin); sk.set_bone_pose_rotation(i, r.basis.get_rotation_quaternion())
-	for nm in LIE_SPINE:
+	for nm in spine:
 		var bi := sk.find_bone(nm)
 		if bi < 0: continue
-		var e: Array = LIE_SPINE[nm]
+		var e: Array = spine[nm]
 		var par := sk.get_bone_parent(bi)
 		var pg: Basis = sk.get_bone_global_rest(par).basis.orthonormalized() if par >= 0 else Basis()
 		var r := Basis(Vector3.UP, e[1]) * Basis(Vector3.BACK, e[2]) * Basis(Vector3.RIGHT, e[0])
 		sk.set_bone_pose_rotation(bi, (pg.inverse() * r * pg).get_rotation_quaternion() * sk.get_bone_rest(bi).basis.get_rotation_quaternion())
-	for l in LIE_LIMBS:
+	for l in limbs_to:
 		var bi := sk.find_bone(l[0]); var ci := sk.find_bone(l[1])
 		if bi < 0 or ci < 0: continue
 		if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
 		var g := sk.get_bone_global_pose(bi)
 		var cur := (sk.get_bone_global_pose(ci).origin - g.origin).normalized()
 		sk.set_bone_global_pose(bi, Transform3D(Basis(Quaternion(cur, (l[2] as Vector3).normalized())) * g.basis, g.origin))
-	var rb := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, LIE_ROLL) * Basis(Vector3.RIGHT, PI / 2.0)
+	var rb := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, PI / 2.0)
 	rig.global_transform = Transform3D(rb, Vector3.ZERO)
 	if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
 	var pel: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin
 	rig.global_position = Vector3(at.x - pel.x, at.y, at.z - pel.z)
 	# her trunk on the boards first (hip and shoulder), then each limb let down, or lifted, to rest on them
-	rig.global_position.y += floor_rest(sk, at.y, LIE_TRUNK)
+	rig.global_position.y += floor_rest(sk, at.y, trunk)
 	# hip and shoulder both down: the trunk tips, about whichever touches, until the other does
 	var hi := sk.find_bone("thigh_r"); var si := sk.find_bone("upperarm_r")
 	for it in 3:
 		if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
 		var h_w: Vector3 = sk.global_transform * sk.get_bone_global_pose(hi).origin
 		var s_w: Vector3 = sk.global_transform * sk.get_bone_global_pose(si).origin
-		var eh: float = h_w.y - at.y - float(LIE_TRUNK["thigh_r"]); var es: float = s_w.y - at.y - float(LIE_TRUNK["upperarm_r"])
+		var eh: float = h_w.y - at.y - float(trunk["thigh_r"]); var es: float = s_w.y - at.y - float(trunk["upperarm_r"])
 		if absf(eh - es) < 0.004: break
 		var piv := s_w if es < eh else h_w; var far := h_w if es < eh else s_w
 		var arm := far - piv
@@ -834,12 +843,12 @@ static func lie(sk: Skeleton3D, rig: Node3D, at: Vector3, yaw: float):
 		var tr := Transform3D(Basis(axis, ang), piv - Basis(axis, ang) * piv)
 		rig.global_transform = tr * rig.global_transform
 		if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
-		rig.global_position.y += floor_rest(sk, at.y, LIE_TRUNK)
-	for l in LIE_REST: end_to_floor(sk, l[0], l[1], at.y)
+		rig.global_position.y += floor_rest(sk, at.y, trunk)
+	for l in rest: end_to_floor(sk, l[0], l[1], at.y)
 	head_to_floor(sk, at.y)
 	if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
 	var limbs := {}
-	for nm in FLESH: if not LIE_TRUNK.has(nm) and not nm in ["thigh_l", "upperarm_l"]: limbs[nm] = FLESH[nm]
+	for nm in FLESH: if not trunk.has(nm) and not nm in ["thigh_l", "upperarm_l"]: limbs[nm] = FLESH[nm]
 	rig.global_position.y += maxf(floor_rest(sk, at.y, limbs), 0.0)
 	if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
 

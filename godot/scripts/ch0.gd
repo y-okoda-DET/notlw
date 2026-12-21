@@ -187,6 +187,7 @@ func _lay_her_down():
 	var chest: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("spine_03")).origin
 	bl.setup(nat, nsk, chest, _nhead(), [player.get_rid()])
 	bl.show_now()
+	if "--c0noblanket" in OS.get_cmdline_user_args(): bl.visible = false   # checks: her shape under it
 	blanket_at = bl.global_transform * bl.get_aabb().get_center()
 	if "--c0dbg" in OS.get_cmdline_user_args():
 		for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):

@@ -872,6 +872,13 @@ func _update_looks():
 			glance[k] = gl
 			if gl[0] and rg.is_visible_in_tree() and rg.global_position.distance_to(player.global_position) < 3.5:
 				lm.target = eye; lm.want = 0.6
+		# 2026-12-21（ユーザー、試作338「人間が人間らしい動き」）: while someone else talks, the others near them turn to the one
+		# talking (not to Mio, not into the air). --nolook covers this too
+		var tn := String(main.talk_now)
+		if lm.want < 0.5 and tn != "" and tn != k and main.S.has(tn + "_node") and not "--nolook" in OS.get_cmdline_user_args():
+			var sr: Node3D = main._rig_of(tn); var mr: Node3D = main._rig_of(k)
+			if sr.is_visible_in_tree() and mr.is_visible_in_tree() and sr.global_position.distance_to(mr.global_position) < 5.0:
+				lm.target = sr.global_position + Vector3(0, 1.5, 0); lm.want = 0.7
 		if k == "natsuki":
 			var speaking: bool = mode == TALK and WHO_KEY.get(String(cur.get("who", "")), "") == "natsuki"
 			lm.lift = 0.42 if ch2 else 0.0   # (kept while w eases out, so the head comes down smoothly; 20時 only, where she reads her phone)
