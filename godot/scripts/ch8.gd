@@ -334,6 +334,8 @@ func _load_mio():
 	main.S["mio_col"] = col
 	main.set_stand("mio", "talk/idle", 0.0)
 	mio_shake = Shake.new(); sk.add_child(mio_shake); mio_shake.setup()
+	if not "--nolife" in OS.get_cmdline_user_args():   # 2026-12-21: she breathes and moves her head while she waits (scripts/life.gd)
+		var lf: SkeletonModifier3D = load("res://scripts/life.gd").new(); lf.name = "life"; lf.set("who", "mio"); lf.set("main", main); sk.add_child(lf)
 	_blanket()
 	# 2026-11-20 練り直し：澪は框に座っていない。二時、地下の扉（地下へ下りる階段の下、閂の扉）を押そうとしている。桐生が手首を
 	# つかみ、話は廊下で、澪は地下の扉の前に立って（第3章 to_hall と同じ所）。座った形の毛布は立ち姿に合わないので出さない
