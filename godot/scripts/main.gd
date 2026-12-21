@@ -2013,7 +2013,35 @@ func walk_to(k: String, plan_pts: Array, done := Callable(), end_yaw = null):
 		return
 	var pts := []
 	for q in _on_treads(plan_pts): pts.append(b2g([q[0] - 4.8, 6.3 - q[1], q[2]]))
+	if not ARGS.has("cornerold"): pts = _round_corners(pts)
 	walkers[k] = {"pts": pts, "i": 0, "mode": "", "done": done, "ap": ap, "yaw": end_yaw}
+
+# 試作339（ユーザー 2026-12-21「歩き方が不自然だったり、モーションが変だったり」; 洗い出し 第3章 0時半 真琴の片足立ち・脚の交差）:
+# a corner of the way was a point: the body went straight on to it and then swung round over ~0.5 s (yaw eased at 5/s)
+# while already going the new way, so the feet slid sideways and one frame of the stride read as a stork's step or
+# crossed legs. A flat corner of more than ~25 degrees is now an arc (a quadratic curve through up to 35 cm either side
+# of the point), so the body turns as it goes. Corners on the stairs are left as they are (the treads). --cornerold: the old points
+func _round_corners(pts: Array) -> Array:
+	if pts.size() < 2: return pts
+	var out := [pts[0]]
+	for i in range(1, pts.size() - 1):
+		var a: Vector3 = out[-1]; var p: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]
+		var d1 := p - a; var d2 := b - p
+		var h1 := Vector2(d1.x, d1.z).length(); var h2 := Vector2(d2.x, d2.z).length()
+		var flat := h1 > 0.05 and h2 > 0.05 and absf(d1.y) / h1 < 0.1 and absf(d2.y) / h2 < 0.1
+		var ang := 0.0
+		if flat: ang = Vector2(d1.x, d1.z).angle_to(Vector2(d2.x, d2.z))
+		if not flat or absf(ang) < deg_to_rad(25.0):
+			out.append(p); continue
+		var r := minf(0.35, minf(h1, h2) * 0.45)
+		var s0 := p - d1 / h1 * r
+		var s1 := p + d2 / h2 * r
+		var n := 5
+		for j in range(n + 1):
+			var t := float(j) / n
+			out.append(s0.lerp(p, t).lerp(p.lerp(s1, t), t))
+	out.append(pts[-1])
+	return out
 
 func _walk_tick(dt: float):
 	for k in walkers.keys():

@@ -2130,7 +2130,11 @@ func _kiryu_comes():
 		# he turns to her where she is (the hall, on her way to the cellar door) and she to him
 		_kiryu_lcd()
 		var me := [5.5, 2.55]; var mio := [player.global_position.x + 4.8, player.global_position.z + 6.3]
-		var k := _rig("kiryu"); k.global_transform = Transform3D(Basis(Vector3.UP, _face(me, mio)), k.global_position)
+		# 試作339（洗い出し 第3章 2時 桐生「階段を下りきる一コマで内股・指を立てた形」）: he was spun to her in one frame at the
+		# stair's foot, mid-blend from the stair clip to the stand. Now he steps round (main.turn_person). --krsnap: the old spin
+		var k := _rig("kiryu")
+		if main.ARGS.has("krsnap"): k.global_transform = Transform3D(Basis(Vector3.UP, _face(me, mio)), k.global_position)
+		else: main.turn_person("kiryu", _face(me, mio))
 		var to: Vector3 = (k.global_position + Vector3(0, 1.45, 0)) - player.get_node("Head/Camera").global_position
 		var tw := create_tween(); tw.set_parallel(true)
 		tw.tween_property(player, "yaw", player.yaw + wrapf(atan2(-to.x, -to.z) - player.yaw, -PI, PI), 0.8).set_trans(Tween.TRANS_SINE)
