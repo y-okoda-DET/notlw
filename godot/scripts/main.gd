@@ -749,14 +749,14 @@ func _phone_lights():
 	# 試作339（docs/仕上げに回す物.md 134「夜の桐生のスマホの光る面が本人でなく後ろを向いて見える」; check の v4_kiryu で、
 	# 光る白い面が下と外を向いていた）: the phone is turned over in his hand, the screen (and its light) toward his face.
 	# --kpold: as it was
-	if kp and not ARGS.has("kpold"): kp.rotate_object_local(Vector3.RIGHT, PI)
+	var kflip := kp != null and not ARGS.has("kpold") and _flip_phone(S.kiryu_node, "kphone", "kphone_scr")
 	if kp:
 		var l := SpotLight3D.new()
 		l.light_color = Color(0.82, 0.88, 1.0); l.light_energy = 0.32; l.spot_angle = 55; l.spot_range = 0.9
 		l.spot_attenuation = 1.2; l.shadow_enabled = false; l.light_volumetric_fog_energy = 0.3
 		kp.add_child(l)
 		l.position = Vector3(0, 0, 0)
-		l.rotation_degrees = Vector3(0, 180, 0)   # the screen is the phone's +Z face (Blender -Y); a spot points down its -Z
+		l.rotation_degrees = Vector3(0, 0 if kflip else 180, 0)   # the screen is the phone's +Z face (Blender -Y); a spot points down its -Z (turned over: its -Z face)
 		lights.kphone = l
 	var np := S.natsuki_node.find_child("nphone", true, false) as Node3D
 	if np:
@@ -764,6 +764,26 @@ func _phone_lights():
 		o.light_color = Color(0.8, 0.88, 1.0); o.light_energy = 0.5; o.omni_range = 0.7; o.shadow_enabled = false
 		np.add_child(o)
 		lights.nphone = o
+
+# The phone and its screen are two bones of the rig (kphone, kphone_scr), each with its mesh on a BoneAttachment3D. Turned
+# over in the hand: the meshes under the phone's attachment turn half round about the phone bone's own long axis (Y),
+# and the screen's are carried round that same axis (from its bone's frame into the phone's and back, rest poses)
+func _flip_phone(node: Node, body: String, scr: String) -> bool:
+	var sk: Skeleton3D = node.find_children("*", "Skeleton3D", true, false)[0]
+	var bk := sk.find_bone(body); var bs := sk.find_bone(scr)
+	if bk < 0 or bs < 0: return false
+	if sk.has_meta("phone_flipped"): return true   # (_phone_lights can run twice at 23時)
+	sk.set_meta("phone_flipped", true)
+	var Bk := sk.get_bone_global_rest(bk); var Bs := sk.get_bone_global_rest(bs)
+	var R := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	var Rs := Bs.affine_inverse() * Bk * R * Bk.affine_inverse() * Bs
+	for ba in sk.find_children("*", "BoneAttachment3D", false, false):
+		var b := ba as BoneAttachment3D
+		var T := R if b.bone_name == body else (Rs if b.bone_name == scr else Transform3D())
+		if b.bone_name != body and b.bone_name != scr: continue
+		for c in b.get_children():
+			if c is Node3D and not c is Light3D: (c as Node3D).transform = T * (c as Node3D).transform
+	return true
 
 # 段階2: the whole house at one of the six times (blender/times.py). What the time changes besides the lights: the boards
 # over the windows, the generator's cord, the front door, which lampshades glow, the sky ring round the wood.
