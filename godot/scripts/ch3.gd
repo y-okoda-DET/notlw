@@ -855,7 +855,10 @@ func _pulse_on():
 	# 試作282（ユーザー「真琴の腕が大河の手をすり抜ける」）: reach.gd puts her wrist on the point, so her hand went on past it,
 	# into his. Her wrists stop a hand's length short of his wrist, on her side of it: the left a little under, the right over
 	var back: Vector3 = (mk.global_position + Vector3.UP * 1.3) - mid; back.y = 0.0; back = back.normalized()
-	for pr in [["l", under, back * 0.13 - Vector3.UP * 0.05], ["r", fingers, back * 0.11 + Vector3.UP * 0.035]]:
+	# 試作339（洗い出し 第3章 0時「押さえる手が腕に触れず宙に浮く」）: a whole hand short (13/11 cm) left a gap in the air
+	# between her fingers and his arm. 8.5/7.5 cm: her fingers lie on his wrist, her palm still short of it. --pulseold: the old gap
+	var g := 1.0 if "--pulseold" in OS.get_cmdline_user_args() else 0.0
+	for pr in [["l", under, back * lerpf(0.085, 0.13, g) - Vector3.UP * lerpf(0.04, 0.05, g)], ["r", fingers, back * lerpf(0.075, 0.11, g) + Vector3.UP * lerpf(0.03, 0.035, g)]]:
 		var rc = _reach("makoto", pr[1], mk.global_position + Vector3.UP)
 		rc.side = pr[0]; rc.offset = pr[2]
 		# 試作313 #20: her elbows, too, down and out to their own sides (not reach.gd's world -z)
