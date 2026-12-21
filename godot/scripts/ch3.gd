@@ -1052,7 +1052,7 @@ const MK_WAY := {
 	"g5": [[8.85, 4.9]],
 	# 試作176 A13（ユーザー「ここ歩くとき、真琴が三脚をすり抜けてくる」）: the genkan's tripod stands at plan (4.35, 1.6) with its legs
 	# .45 out; she ended at 4.55, 1.8, in them. Now down the hall's right side to the door's side of it, .6 m off the column
-	"front": [[8.2, 4.9], [6.9, 6.2], [5.7, 6.2], [5.1, 6.0], [4.8, 5.7], [4.8, 4.2], [4.3, 3.7], [4.2, 3.4], [4.3, 3.2], [4.4, 2.9], [4.8, 2.5], [4.95, 2.15]],
+	"front": [[8.2, 4.9], [6.9, 6.2], [5.7, 6.2], [5.1, 6.0], [4.8, 5.7], [4.8, 4.2], [4.3, 3.7], [4.2, 3.4], [4.3, 3.2], [4.4, 2.9], [4.75, 2.5], [4.80, 2.15]],   # 試作338: (4.95, 2.15) put her candle hand over the newel's top (makoto 161-169): 15 cm west, clear of it and of the tripod's legs (.7 m)
 }
 var mk_at := ""        # the gap (or "front") she stands at, "" while she walks
 var mk_going := ""
