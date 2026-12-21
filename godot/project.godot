@@ -35,3 +35,10 @@ textures/default_filters/anisotropic_filtering_level=3
 
 locale/translations=PackedStringArray("res://lang/text.ja.translation", "res://lang/text.en.translation")
 locale/fallback="ja"
+
+[shader_globals]
+
+screen_lift={
+"type": "float",
+"value": 1.0
+}

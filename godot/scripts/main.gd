@@ -211,7 +211,7 @@ func _ready():
 	# タイトル画面（2026-11-28「タイトル画面を詰める」のスレッド。ユーザー「方向性OK。打撃音は無しでいい」）：引数なしの起動と --titlescreen。
 	# 夕方の家を外から見せる（家まるごとの夕方の光、話なし）。メニューは scripts/title.gd。前の机の上のテープの箱は使わない
 	if SCENES_RUN == 1:
-		Title._apply_vol()
+		Title._apply_vol(); load("res://scripts/proof.gd").apply(load("res://scripts/proof.gd").level(Title._prefs() if OS.has_feature("template") else {}))   # (check runs: the print as made)
 		var tp := Title._prefs()
 		if tp.has("q") and not SET.has("q"): SET["q"] = bool(tp.q)
 		var ua := Array(OS.get_cmdline_user_args()).filter(func(x): return not String(x).begins_with("--basepack=") and not String(x).begins_with("--housepack="))

@@ -10,6 +10,7 @@ extends Node
 
 var main: Node
 const Type = preload("res://scripts/type.gd")
+const Proof = preload("res://scripts/proof.gd")
 const ORANGE := Color(0.91, 0.46, 0.27)
 const PAPER := Color(0.945, 0.925, 0.875)
 const INK := Color(0.03, 0.13, 0.14)
@@ -138,18 +139,39 @@ func _page_opt():
 	var sv: int = int(_prefs().get("sens", 3)); var inv: bool = bool(_prefs().get("inv", false))
 	var sub: bool = bool(_prefs().get("subs", false)); var ea: bool = bool(_prefs().get("eadv", false))
 	_set_rows([["lang", "LANGUAGE  " + ("ENGLISH" if TranslationServer.get_locale().begins_with("en") else "日本語")], ["q", "QUALITY  " + ("HIGH" if q else "LOW")], ["vol", "VOLUME  " + ["I", "II", "III"][clampi(v - 1, 0, 2)]],
+		["bright", "BRIGHTNESS  " + Proof.NAMES[Proof.level(_prefs()) - 1]],
 		["sens", "LOOK SPEED  " + ["I", "II", "III", "IV", "V"][clampi(sv - 1, 0, 4)]], ["inv", "INVERT LOOK  " + ("ON" if inv else "OFF")],
 		["subs", "SUBTITLES  " + ("CLEAR" if sub else "NORMAL")], ["eadv", "DIALOGUE  " + ("PRESS E" if ea else "AUTO")], ["back", "BACK"]], 0)
 
 func _move(d: int):
+	if proof: proof.step(d); _one("dial_tick", -8.0); return
 	if going or rows.is_empty(): return
 	sel = (sel + d + rows.size()) % rows.size(); _one("dial_tick", -8.0)
 
+# the brightness proof (proof.gd): before the first NEW GAME, once, and from OPTIONS
+var proof: Control = null
+var proof_new := false
+func _proof_open(from_new: bool):
+	proof_new = from_new
+	proof = Proof.new(); proof.u = u; proof.o = o; layer.add_child(proof); layer.move_child(proof, layer.get_child_count() - 2)
+	proof.setup(Proof.level(_prefs())); print("TITLE proof")
+func _proof_done(keep: bool):
+	var p := _prefs()
+	if keep: p["bright"] = proof.lv; _save_prefs(p)
+	Proof.apply(Proof.level(p)); print("TITLE proof done lv=", Proof.level(p))
+	if keep and proof_new: clear_night(); _go(""); return   # (the sheet stays until the card's paper is up)
+	proof.queue_free(); proof = null; _one("dial_tick", -8.0)
+	if not proof_new: _page_opt(); sel = 3
+
 func _choose():
+	if proof and not going: _proof_done(true); return
 	if going or rows.is_empty() or mk < 0.5: return
 	var k: String = rows[sel].key
 	match k:
-		"new": clear_night(); _go("")
+		"new":
+			if _prefs().has("bright"): clear_night(); _go("")
+			else: _one("dial_tick", -8.0); _proof_open(true)
+		"bright": _one("dial_tick", -8.0); _proof_open(false)
 		"cont": restore_night(); _go(_progress())
 		"opt": _one("dial_tick", -8.0); _page_opt()
 		"quit": going = true; _fade(func(): get_tree().quit())
@@ -223,6 +245,22 @@ func _process(dt: float):
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(e):
+	if proof:
+		if going: return
+		if e is InputEventKey and e.pressed and not e.echo:
+			match e.keycode:
+				KEY_A, KEY_S, KEY_LEFT, KEY_DOWN: _move(-1)
+				KEY_D, KEY_W, KEY_RIGHT, KEY_UP: _move(1)
+				KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: _proof_done(true)
+				KEY_ESCAPE: _proof_done(false)
+		elif e is InputEventMouseButton and e.pressed:
+			if e.button_index == MOUSE_BUTTON_WHEEL_UP: _move(1)
+			elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _move(-1)
+			elif e.button_index == MOUSE_BUTTON_LEFT:
+				var hit: int = proof.at(e.position)
+				if hit > 0: _move(hit - proof.lv)
+				elif hit == 0: _proof_done(true)
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_W, KEY_UP: _move(-1)

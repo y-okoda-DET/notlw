@@ -5,7 +5,7 @@ const Type = preload("res://scripts/type.gd")
 
 # やること一覧 2-11（試作339）: the judges' build (the one zip: its exe is NightOfTheLivingWitness.exe, build.sh) has the
 # list too, as a chapter index on the card's paper: rows in the player's language, 2時半の扉 as a row of its own, a mark
-# on the eight rows of the short route (序章 → 行きの車 → 23時の扉 → 2時半の扉 → 3時半 → 地下 → 証言 三 → 第11章). The user's own builds (RULES.exe)
+# on the nine rows of the short route (序章 → 行きの車 → 23時の扉 → 2時半の扉 → 3時半 → 地下 → 第6章 → 証言 三 → 第11章). The user's own builds (RULES.exe)
 # do not. A chapter begun from the index is not kept for CONTINUE, and the night it begins in has nothing done in it
 # (the optional acts: the cut hand, the charged phone and the rest, all "not done"). --chapters: the index on a dev run
 # rows: [group (ja), group (en), item (ja), item (en), play, state, "r" = on the short route, column 0 the night / 1 after]
@@ -20,7 +20,7 @@ const INDEX := [
 	["第3章", "Chapter 3", "2時半の扉", "2:30, the door", "ch3", "t230", "r", 0],
 	["第4章", "Chapter 4", "3時半", "3:30", "ch4", "", "r", 0],
 	["第5章", "Chapter 5", "地下（4時）", "The cellar, 4:00", "ch5", "", "r", 0],
-	["第6章", "Chapter 6", "片づけ（4時20分）", "Clearing up, 4:20", "ch6", "", "", 0],
+	["第6章", "Chapter 6", "片づけ（4時20分）", "Clearing up, 4:20", "ch6", "", "r", 0],
 	["証言", "Testimony", "一", "I", "i1", "", "", 1],
 	["同じ夜の2時", "The same night", "監督", "2:00, the director", "ch8", "", "", 1],
 	["証言", "Testimony", "二", "II", "i2", "", "", 1],
@@ -30,7 +30,7 @@ const INDEX := [
 # 2026-12-21（ユーザー「その場面をプレイしてもらうことで魅力は伝わるかがやや不安。前提となる体験が抜けている」）: a route
 # row begun from the index first shows one page of her account of what was skipped: her own lines (澪＊) from those scenes,
 # word for word, no new text. Keyed by play + state. After the drive comes 23:00; 2:30 → 3:30 → 4:00 follow one another
-# in the game; after 第5章 the route skips 第6章 and two testimonies
+# in the game; after 第6章 the route skips two testimonies
 const INDEX_PAGES := {
 	"door": ["八時ごろには、外はひどい雨になっていました。", "何回目かの本番の途中で、電気が消えたんです。", "窓に、板を打ちつけました。釘が、なかなか入らなくて。",
 		"九時ごろには、みんな居間に集まっていました。ラジオは、同じ放送を繰り返していました。", "放送の続きを、みんな待っていたので。夏希には、悪いことをしたと思っています。",
@@ -55,10 +55,10 @@ static func draw_index(layer: CanvasLayer):
 	var head = M._card_label("Chapters" if en else "章を選ぶ", int(40 * u), font, M.CARD_INK)
 	head.position = Vector2(200, 84) * u; bg.add_child(head)
 	var lines: Array = ["This is made to be played from the start, in order.",
-		"Short of time? The eight marked scenes, played from the top, carry the main line of the story.",
+		"Short of time? The nine marked scenes, played from the top, carry the main line of the story.",
 		"Up / Down or the mouse to choose, Enter to begin.  F5 opens this page again at any time while you play."] if en else [
 		"はじめから順に遊ぶように作っています。",
-		"時間が限られているときは、印の8つを上から順にどうぞ。物語の大筋がつながります。",
+		"時間が限られているときは、印の9つを上から順にどうぞ。物語の大筋がつながります。",
 		"上下かマウスで選び、Enter で始めます。遊んでいる途中でも、F5 でこの目次を開けます。"]
 	for i in lines.size():
 		var l = M._card_label(lines[i], int(22 * u), font, soft); l.position = Vector2(200, 146 + i * 34) * u; bg.add_child(l)

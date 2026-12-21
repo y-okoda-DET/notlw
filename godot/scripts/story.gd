@@ -103,10 +103,12 @@ func _ready():
 		if DEMO_HOUSE or "--demo" in OS.get_cmdline_user_args(): _demo_house()
 		if "--boardnow" in OS.get_cmdline_user_args():   # checks only: straight to the three windows (by hand: boarding.gd), played by the demo
 			get_tree().create_timer(_arg_f("--boardat=", 20.0)).timeout.connect(func():
-				_boards_start(); script_q.clear(); mode = FREE; _boards_take()
+				_boards_start(); script_q.clear(); mode = FREE
+				if BOARD_WINS == 1: main.set_meta("boardnow", true); _taiga_starts(); _nails_take(); script_q.clear(); mode = FREE
+				else: _boards_take()
 				player.global_position = gp(4.26, 6.0, 0.0) + Vector3.UP * player.global_position.y
 				demo_on = true; demo_i = 0; demo_t = 0.0
-				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
+				demo = [["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 2.9, 6.85], ["usewin", 2.0, 8.0], ["until_free"],
 					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
 					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", _arg_f("--boardwait=", 3.0)], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]])
 				if BOARD_WINS <= 2:   # (レビュー3) two windows: not the kitchen's east one
@@ -1061,6 +1063,9 @@ func _press():
 	var it = items[focus]
 	if house and focus.begins_with("g_"): _gen_use(focus); return
 	if house and focus.begins_with("w_"): _board_use(focus); return
+	if house and focus == "nails": _nails_take(); return
+	if house and focus == "taiga" and board_hand and board_hand.pre_on and nails_have and not taiga_moving:   # to him or to the window: the same
+		for k in items: if String(k).begins_with("w_") and k != "w_cellar": _board_use(k); return
 	match focus:
 		"placed": _pick_up_again()
 		"fixedcam": _take_cam()
@@ -1121,7 +1126,7 @@ func _judge() -> Array:
 
 # ================================================================ conversations
 func _conversation(key: String) -> Array:
-	if key == "taiga" and boards_wait and not taiga_moving: return B("板.受け取る")   # 試作282
+	if key == "taiga" and boards_wait and not taiga_moving: return B("板.受け取る" if BOARD_WINS != 1 else "板.釘は下")   # 試作282; 2026-12-22 he sends her for the nails
 	var n: int = talked.get(key, 0); talked[key] = n + 1
 	if house: return _house_conv(key, n)
 	match key:
@@ -1548,6 +1553,7 @@ func _do(what: String):
 		"taiga_reel": _taiga_reel()
 		"taiga_change": _taiga_change()
 		"boards_take": _boards_take()
+		"taiga_starts": _taiga_starts()
 		"boards_next": _boards_next()
 		"boards_start": _boards_start()
 		"boards_rest": _boards_show_rest()
@@ -2639,6 +2645,44 @@ func _boards_start():
 var boards_wait := false
 var board_hand: Node = null   # 手の遊び②（boarding.gd）: the window she is boarding by hand
 const BOARDS_BY_HAND := true   # false: 前の板打ち（窓に Ｅ ひとつで板が付く）に戻す
+# 2026-12-22（改善点の提案 9、boarding.gd prepare）: one window, begun by Taiga; she goes down for the other box of nails, and
+# comes back to him with four boards up
+const NAILS_AT := [7.95, 1.42, 0.0]   # plan, on the second rack's third shelf (rooms2.py crack_1)
+var nails_have := false
+var nails_box: Node3D
+func _taiga_starts():
+	_helpers_to_windows()
+	var best := -1; var bdd := 1e9
+	for i in wins.size():
+		var d: float = (wins[i].c as Vector3).distance_to(gp(2.0, 8.0, 1.4))
+		if d < bdd: bdd = d; best = i
+	if best < 0: return
+	board_win = best
+	if board_hand == null: board_hand = preload("res://scripts/boarding.gd").new(self); board_hand.name = "boarding"; add_child(board_hand)
+	board_hand.prepare(wins[best].c, wins[best].boards)
+	taiga_at = "door"
+	nails_box = _nail_box(); main.add_child(nails_box)
+	nails_box.global_position = gp(NAILS_AT[0], NAILS_AT[1], ZB + 0.925); nails_box.rotation.y = 0.25
+	items["nails"] = {"pos": nails_box.global_position + Vector3.UP * 0.05, "r": 0.2, "kind": "take", "name": "釘の箱"}
+var board_win := -1
+
+func _nail_box() -> Node3D:
+	var r := Node3D.new()
+	var card := StandardMaterial3D.new(); card.albedo_color = Color(0.62, 0.46, 0.29); card.roughness = 0.95
+	for q in [[Vector3(0.17, 0.075, 0.11), Vector3(0, 0.0375, 0)], [Vector3(0.174, 0.022, 0.114), Vector3(0, 0.069, 0)]]:
+		var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = q[0]; m.mesh = bm; m.position = q[1]; m.material_override = card
+		m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; r.add_child(m)
+	var lb := Label3D.new(); lb.text = "釘"; lb.font = Type.say(); lb.font_size = 96; lb.pixel_size = 0.0005; lb.modulate = Color(0.1, 0.09, 0.08); lb.outline_size = 0; lb.shaded = true
+	lb.position = Vector3(0, 0.03, -0.0565); lb.rotation.y = PI; r.add_child(lb)
+	return r
+
+func _nails_take():
+	nails_have = true; boards_wait = false; items.erase("nails")
+	preload("res://scripts/sound.gd").one(self, "tripod_bump", -14.0, nails_box.global_position)
+	nails_box.visible = false
+	items["w_%d" % board_win] = {"pos": wins[board_win].c, "r": 0.45, "kind": "look", "name": "窓"}
+	talk_with = ""; _start(B("板.釘"))
+
 func _boards_take():
 	boards_wait = false
 	_helpers_to_windows()
@@ -2664,6 +2708,9 @@ func _board_use(key: String):
 		return
 	var w: Dictionary = wins[int(key.substr(2))]
 	items.erase(key)
+	if nails_box and nails_have and board_hand and board_hand.pre_on:   # the box goes down beside the boards
+		var bw: Dictionary = board_hand.W
+		nails_box.global_position = bw.o + bw.out * 0.62 - bw.s * bw.sp * 0.42; nails_box.rotation.y = atan2(-bw.out.x, -bw.out.z) + 0.2; nails_box.visible = true
 	# 2026-12-01（決定事項 19時30分、試し）: by hand. ユーザー 20時31分「ダメだったらすぐに前のように戻せるように」: BOARDS_BY_HAND = false
 	# (or --boards=key for a check) gives back the one-key windows; the code of both stays
 	if BOARDS_BY_HAND and not "--boards=key" in OS.get_cmdline_user_args():
@@ -3244,9 +3291,12 @@ func _demo_house():
 		["tune", u.call(1040.0), 1.8], ["wait", 2.0], ["tune", u.call(1017.0), 1.2],
 		["until_talk"], ["auto", 1], ["until_free"],
 		["rup", true], ["until", "hs", 5, 120.0], ["until_free"],
-		["gop", 4.26, 5.9], ["until", "taiga_still", true, 60.0], ["until_free"], ["use", "taiga"], ["until_free"],   # 試作282: the boards from his hands first
+		["gop", 4.26, 5.9], ["until", "taiga_still", true, 60.0], ["until_free"], ] + ([["use", "taiga"], ["until_free"]] if BOARD_WINS > 1 else [
+		# 2026-12-22: down to the rack for the nails, his hammer over her head, and up again to him
+		["gop", 4.39, 6.2], ["gop", 5.14, 6.25], ["gop", 5.5, 5.8], ["gop", 5.5, 2.6, -30.0], ["gop", 5.5, 2.15], ["gop", 6.8, 2.2], ["gop", 7.85, 2.2], ["use", "nails"], ["until_free"],
+		["gop", 6.8, 2.2], ["gop", 5.5, 2.15], ["gop", 5.5, 2.6, 28.0], ["gop", 5.5, 5.8, 28.0], ["gop", 5.14, 6.25], ["gop", 4.39, 6.2]]) + [   # 試作282: the boards from his hands first
 		# three windows: the dining room's, the kitchen's two (the dining room and kitchen are reached from the hall; the living room can be walked into past Makoto’s north side since 試作96)
-		["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
+		["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 2.9, 6.85], ["usewin", 2.0, 8.0], ["until_free"],
 		["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
 		["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"],
 		# out by the back door, down the porch stair, to the cellar's little window in Taiga's light
