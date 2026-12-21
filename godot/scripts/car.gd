@@ -662,7 +662,12 @@ func _neck_mio(inst: Node3D):
 	mi.mesh = cy; mi.layers |= 16
 	# (a plain skin: the head's own material maps its face texture by UV, and a cylinder's UV would put the face on it)
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.72, 0.56, 0.47); m.roughness = 0.75; mi.material_override = m
-	ba.add_child(mi); mi.position = Vector3(0, (len + 0.03) * 0.5 - 0.02, 0)
+	ba.add_child(mi)
+	# the bone's own Y need not lie along the neck (試作339, Taiga): laid along neck_01 -> head, in neck_01's frame
+	var Bn := sk.get_bone_global_rest(ni)
+	var d := (Bn.basis.inverse() * (sk.get_bone_global_rest(hi).origin - Bn.origin)).normalized()
+	var x := d.cross(Vector3.FORWARD if absf(d.z) < 0.9 else Vector3.RIGHT).normalized()
+	mi.transform = Transform3D(Basis(x, d, x.cross(d)), d * ((len + 0.03) * 0.5 - 0.02))
 
 func _seat(k: String, at: Vector3, lib_path: String, clip: String):
 	if not main.S.has(k + "_node"): return
