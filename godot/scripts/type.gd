@@ -12,7 +12,18 @@ const TITLE_SQUEEZE := 0.85     # 長体: a chapter's name only, never the small
 const TITLE_TRACK := 0.16       # em between its letters
 const TITLE_FROM := 100.0       # a card row this large (at 1080p) is a chapter's name
 
-static func say() -> Font: return load(SAY_PATH)
+# 試作339（やること一覧 2-01③）: the Latin letters from the proportional cut of the same face (BIZ UDP Mincho Bold), the rest
+# from the even-width one: an English line is no longer set with i as wide as W. --sayold: the even-width face alone
+const SAYP_PATH := "res://fonts/BIZUDPMincho-Bold.ttf"
+static var _say: Font = null
+static func say() -> Font:
+	if _say != null: return _say
+	var ud: Font = load(SAY_PATH)
+	if "--sayold" in OS.get_cmdline_user_args() or not ResourceLoader.exists(SAYP_PATH): _say = ud; return _say
+	var p := (load(SAYP_PATH) as FontFile).duplicate() as FontFile
+	p.fallbacks = [ud]
+	_say = p
+	return _say
 static func card() -> Font: return load(CARD_PATH)
 static func cam() -> Font: return load(CAM_PATH)
 static func title(fs: int) -> Font:

@@ -1127,6 +1127,11 @@ func _page():
 
 # break a long sentence at its commas and stops, n full-width letters to a line at most
 static func wrap_ja(s: String, n: int) -> String:
+	# 試作339（やること一覧 2-01①「証言の部屋で語の途中で折れない」②「1行約40字まで」）: a translated line (mostly half-width
+	# letters) is broken between words only, about 1.4 half-width letters for each full-width one asked (30 -> 42)
+	var half := 0
+	for ch in s: if ch.unicode_at(0) < 0x2000: half += 1
+	if s.length() > 0 and half * 2 > s.length(): return wrap_words(s, int(round(n * 1.4)))
 	var out := ""; var line := ""
 	var i := 0
 	while i < s.length():
@@ -1137,6 +1142,18 @@ static func wrap_ja(s: String, n: int) -> String:
 			if (c in "、。」？" or line.length() >= n) and not (nxt in "、。」？…　"):
 				if s.length() - i >= 3: out += line + "\n"; line = ""
 	return out + line
+
+static func wrap_words(s: String, lim: int) -> String:
+	var out: Array = []; var line := ""
+	for w in s.split(" ", false):
+		if line != "" and line.length() + 1 + w.length() > lim: out.append(line); line = w
+		else: line = w if line == "" else line + " " + w
+	if line != "": out.append(line)
+	# no single word left alone on the last line: take one more down with it
+	if out.size() >= 2 and not String(out[-1]).contains(" "):
+		var prev: PackedStringArray = String(out[-2]).split(" ")
+		if prev.size() >= 3: out[-1] = prev[-1] + " " + out[-1]; prev.remove_at(prev.size() - 1); out[-2] = " ".join(prev)
+	return "\n".join(out)
 
 func _clear(b: Container):
 	for c in b.get_children(): b.remove_child(c); c.queue_free()

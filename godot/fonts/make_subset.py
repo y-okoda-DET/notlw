@@ -30,4 +30,17 @@ for name, folder in FONTS.items():
     s = subset.Subsetter(o); s.populate(text=''.join(chars)); s.subset(f); f.save(f'{G}/fonts/{name}')
     cmap = f.getBestCmap(); miss = sorted(c for c in chars if ord(c) not in cmap)
     print(name, os.path.getsize(f'{G}/fonts/{name}') // 1024, 'KB', len(cmap), 'chars', ('MISSING ' + ''.join(miss)) if miss else '')
+# 試作339（やること一覧 2-01③「字幕の英字を、同じ設計の詰まる書体（BIZ UDP明朝 Bold）に」）: the proportional cut of the same
+# face, Latin and punctuation only (no kana or kanji: those stay the even-width BIZ UD Mincho). type.gd say() puts it in
+# front, with the even-width face as its fallback, so an English line is set proportionally and a Japanese one as before
+lat = {c for c in chars if ord(c) < 0x2100 and c not in '　'}
+name, folder = 'BIZUDPMincho-Bold.ttf', 'bizudpmincho'
+p = f'{SRC}/{name}'
+if not os.path.exists(p): urllib.request.urlretrieve(RAW + folder + '/' + name, p)
+lic = f'{G}/fonts/LICENSES/OFL_{folder}.txt'
+if not os.path.exists(lic): urllib.request.urlretrieve(RAW + folder + '/OFL.txt', lic)
+assert 'with Reserved Font Name' not in open(lic, encoding='utf-8').read()[:400], name
+f = TTFont(p); o = subset.Options(); o.layout_features = ['*']; o.name_IDs = ['*']; o.notdef_outline = True
+s = subset.Subsetter(o); s.populate(text=''.join(lat)); s.subset(f); f.save(f'{G}/fonts/{name}')
+print(name, os.path.getsize(f'{G}/fonts/{name}') // 1024, 'KB', len(f.getBestCmap()), 'chars (Latin only)')
 print('font subset:', len(chars), 'chars')
