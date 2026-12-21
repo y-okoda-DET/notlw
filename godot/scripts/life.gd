@@ -17,6 +17,7 @@ var ids := {}
 var ax_up := Vector3.UP
 var ax_fwd := Vector3.BACK
 var ax_left := Vector3.RIGHT
+var hang := 0.0          # eased 0..1: walking with the free hand on the hip (the walk's arms are the 20時 pose's: see _hang_arm)
 
 func _ready():
 	ph = float(abs(hash(who)) % 1000) / 1000.0 * TAU
@@ -46,9 +47,6 @@ func _process_modification():
 	var rig := sk.get_parent() as Node3D
 	if rig and rig.global_basis.y.normalized().y < 0.8: standing = false
 	on = move_toward(on, 1.0 if standing else 0.0, dt * 0.8)
-	var speaking: bool = main != null and ("talk_now" in main) and String(main.talk_now) == who
-	talk = move_toward(talk, 1.0 if speaking else 0.0, dt * 2.5)
-	if on <= 0.001: return
 	if rig:
 		var inv := sk.global_basis.inverse()
 		ax_up = (inv * Vector3.UP).normalized()
@@ -56,6 +54,11 @@ func _process_modification():
 		f = (f - ax_up * f.dot(ax_up)).normalized()
 		if f.length() > 0.5: ax_fwd = f
 		ax_left = ax_up.cross(ax_fwd).normalized()
+	var walking: bool = main != null and ("walkers" in main) and (main.walkers as Dictionary).has(who)
+	if rig and rig.global_basis.y.normalized().y >= 0.8 and not "--nohang" in OS.get_cmdline_user_args(): _hang_arm(sk, rig, walking, dt)
+	var speaking: bool = main != null and ("talk_now" in main) and String(main.talk_now) == who
+	talk = move_toward(talk, 1.0 if speaking else 0.0, dt * 2.5)
+	if on <= 0.001: return
 	var a := amount * on * (on * (3.0 - 2.0 * on))
 	var s := t + ph * 3.0
 	# breath: about 4 s in and out, in the chest and the shoulders' line
@@ -73,3 +76,34 @@ func _process_modification():
 	_turn(sk, "spine_03", br * 0.012 * a + talk * 0.02 * a, 0.0, 0.0)
 	_turn(sk, "neck_01", hp * 0.02 * a + nod * 0.025 * talk * a, hd * 0.035 * a + nyw * 0.03 * talk * a, 0.0)
 	_turn(sk, "head", hp * 0.015 * a + nod * 0.03 * talk * a, hd * 0.03 * a + nyw * 0.025 * talk * a, sw * 0.01 * a)
+
+# 2026-12-21（ユーザー、試作338「歩き方が不自然…モーションが変」; 第5章 619・626・702 Makoto walks to the kitchen and the cellar
+# with her phone's light up and her left fist on her hip the whole way）: the walk takes its arms from the 20時 pose (export_walk.py),
+# and hers has that hand on her hip. A person searching a dark house lets the free arm hang and swing against the legs. Only
+# when the hand is at the hip (a candle, a box or a camera held is left as it is), only while walking
+func _hang_arm(sk: Skeleton3D, rig: Node3D, walking: bool, dt: float):
+	var iu := _bone(sk, "upperarm_l"); var il := _bone(sk, "lowerarm_l"); var ih := _bone(sk, "hand_l"); var ip := _bone(sk, "pelvis")
+	if iu < 0 or il < 0 or ih < 0 or ip < 0: return
+	var hand := sk.get_bone_global_pose(ih).origin; var pel := sk.get_bone_global_pose(ip).origin
+	var rel := hand - pel
+	var at_hip: bool = absf(rel.dot(ax_up)) < 0.18 and (rel - ax_up * rel.dot(ax_up)).length() < 0.26
+	hang = move_toward(hang, 1.0 if (walking and at_hip) else 0.0, dt * 3.0)
+	if hang <= 0.001: return
+	var ifr := _bone(sk, "foot_r"); var ifl := _bone(sk, "foot_l")
+	var sw := 0.0
+	if ifr >= 0 and ifl >= 0:   # the left arm forward as the right foot is
+		sw = clampf((sk.get_bone_global_pose(ifr).origin - sk.get_bone_global_pose(ifl).origin).dot(ax_fwd) / 0.35, -1.0, 1.0)
+	var e := hang * hang * (3.0 - 2.0 * hang)
+	var down := -ax_up
+	var up_dir := (Basis(ax_left, -0.28 * sw) * (down + ax_left * 0.10)).normalized()
+	var lo_dir := (Basis(ax_left, -0.28 * sw - 0.22) * (down + ax_left * 0.06)).normalized()
+	_aim(sk, iu, il, up_dir, e)
+	_aim(sk, il, ih, lo_dir, e)
+
+func _aim(sk: Skeleton3D, i: int, c: int, dir: Vector3, w: float):
+	var g := sk.get_bone_global_pose(i)
+	var cur := sk.get_bone_global_pose(c).origin - g.origin
+	if cur.length() < 0.001: return
+	var q := Quaternion(cur.normalized(), dir.normalized())
+	q = Quaternion.IDENTITY.slerp(q, w)
+	sk.set_bone_global_pose(i, Transform3D(Basis(q) * g.basis, g.origin))

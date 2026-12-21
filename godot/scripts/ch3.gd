@@ -2509,12 +2509,16 @@ func _mk_sleeper3():
 		# upper one before her; and the bed's own blanket (put away) is laid over her from the shoulders, its height everywhere
 		# her body's under it, hanging down at the bed's sides
 		var fps_s = load("res://scripts/fps.gd")
-		fps_s.lie_as(sk, rig, gp(8.95, 0.70, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
+		fps_s.lie_as(sk, rig, gp(9.17, 0.84, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
 		var dm := sk.get_node_or_null("damp")
 		if dm: dm.set("avg", {})   # damp.gd would ease her into this from her standing pose over seconds: start its average here
 		for b in main.S.env_node.find_children("bed3_blanket*", "", true, false): if b is Node3D: (b as Node3D).visible = false
 		_mk_cover(sk, mat)
 		print("CH3 makoto lies in bed3")
+		if "--mkprobe" in OS.get_cmdline_user_args():
+			for bn in ["head", "neck_01", "pelvis", "calf_l", "calf_r", "foot_l", "hand_l", "hand_r"]:
+				var bp: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bn)).origin
+				print("MKPROBE %s plan(%.2f, %.2f) h=%.2f" % [bn, _plan_x(bp), bp.z + 6.3, bp.y - gp(0, 0, F2).y])
 		return
 	for L in MK_LUMPS:
 		var mi := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 1.0; sp.height = 2.0; sp.radial_segments = 24; sp.rings = 12
@@ -2549,12 +2553,13 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	var sh: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
 	var top := F2 + MK_MAT[4]
 	var y_top: float = gp(0, 0, top).y
-	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) + 0.06)
+	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) + 0.01)
 	var hang := 0.32
 	var NU := 34; var NV := 60
 	var H := []   # rows along her (u, plan x), across (v, plan y including the hanging sides)
+	var R := []   # her body alone, no floor (the blanket's top edge lies on her and on the mattress)
 	for iu in NU + 1:
-		var row := []
+		var row := []; var rrow := []
 		for iv in NV + 1:
 			var px: float = lerpf(x0, x1, float(iu) / NU)
 			var pyy: float = lerpf(MK_MAT[1] - hang, MK_MAT[3] + hang, float(iv) / NV)
@@ -2568,21 +2573,45 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 				var d := Vector2(w.x - q.x, w.z - q.z).length()
 				if d < c[2]: h = maxf(h, q.y - y_top + sqrt(c[2] * c[2] - d * d))
 			row.append(maxf(h + 0.02, 0.10))   # (and over the bed's own blanket, bunched at the foot)
-		H.append(row)
-	# cloth: it does not follow every hollow; eased across and along, never lower than the body under it
-	for it in 6:
-		var H2 := []
+			rrow.append(h + 0.02 if h > 0.0 else 0.015)
+		H.append(row); R.append(rrow)
+	# cloth: it does not follow every hollow. From each high point it falls away at a slope, as cloth over a body does (a
+	# tent, not a skin: 試作338 the max-only easing kept every bone's ridge, the upper arm a peak); then eased, and never
+	# lower than the body under it
+	var du_m: float = (x1 - x0) / NU; var dv_m: float = (MK_MAT[3] - MK_MAT[1] + 2.0 * hang) / NV
+	var SL := 0.55; var RU := 7; var RV := int(ceil(RU * du_m / dv_m))
+	var C := []
+	for iu in NU + 1:
+		var row := []
+		for iv in NV + 1:
+			var best := float(H[iu][iv])
+			for a in range(maxi(iu - RU, 0), mini(iu + RU, NU) + 1):
+				for b in range(maxi(iv - RV, 0), mini(iv + RV, NV) + 1):
+					var hb := float(H[a][b]) - SL * Vector2((a - iu) * du_m, (b - iv) * dv_m).length()
+					if hb > best: best = hb
+			row.append(best)
+		C.append(row)
+	for it in 4:
+		var C2 := []
 		for iu in NU + 1:
 			var row := []
 			for iv in NV + 1:
 				var sm := 0.0; var n := 0
 				for du in [-1, 0, 1]:
 					for dv in [-1, 0, 1]:
-						var u := clampi(iu + du, 0, NU); var v := clampi(iv + dv, 0, NV)
-						sm += float(H[u][v]); n += 1
-				row.append(maxf(float(H[iu][iv]), sm / n * 0.98))
-			H2.append(row)
-		H = H2
+						sm += float(C[clampi(iu + du, 0, NU)][clampi(iv + dv, 0, NV)]); n += 1
+				row.append(sm / n)
+			C2.append(row)
+		C = C2
+	for iu in NU + 1:
+		# the top edge, pulled up to her neck: over the last 0.16 m it comes down onto her shoulder and the mattress, not
+		# a cut wall (試作338 mknew7: the tent stood on at full height to the edge, a box's end)
+		var k := clampf(1.0 - (x1 - lerpf(x0, x1, float(iu) / NU)) / 0.16, 0.0, 1.0)
+		k = k * k * (3.0 - 2.0 * k)
+		for iv in NV + 1:
+			var c := maxf(float(C[iu][iv]), float(H[iu][iv]) - 0.01)
+			C[iu][iv] = lerpf(c, maxf(float(R[iu][iv]), 0.015), k)
+	H = C
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for iu in NU + 1:
 		for iv in NV + 1:
