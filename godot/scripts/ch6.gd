@@ -384,6 +384,16 @@ func _ret_strike(body: String, dur := 1.2):
 	var s := Strike6.new(); s.u = u
 	s.x0 = font.get_string_size(T(String(f[1])), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if f[1] != "" else 0.0
 	s.w = font.get_string_size(T(part), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	# 試作339（やること一覧 2-04「第6章の線を引く位置（いまは日本語の字数で数えている）」）: in English the part to strike is found
+	# in the line as it is shown (its own translation, where the table has one); without one, the whole line is struck
+	if TranslationServer.get_locale().begins_with("en") and f[1] != "":
+		var shown: String = lb.text.split("\n")[0]
+		var tp := T(part); var at := shown.find(tp) if tp != part else -1
+		if at >= 0:
+			s.x0 = font.get_string_size(shown.substr(0, at), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			s.w = font.get_string_size(tp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		else:
+			s.x0 = 0.0; s.w = font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE; s.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lb.add_child(s); r.strikes[body] = s; r["s"] = s
 	if dur <= 0.0: s.k = 1.0

@@ -2074,6 +2074,13 @@ func _radio_write():
 func _garble() -> String:
 	var syl := ["ガ", "ギ", "ザ", "ズ", "ミ", "ム", "ヌ", "グ", "ジ", "キ"]
 	var rng := RandomNumberGenerator.new(); rng.seed = int(bc_t / 4.0) * 7919 + rrow.get("sent", 0)
+	# 試作339（やること一覧 2-04「ラジオの聞き取れない地名の崩れた音（いまはカタカナ固定。英語用に音節2〜3個）」）: in English
+	# the same torn syllables in Latin letters (a reader of English cannot hear katakana as sound)
+	if TranslationServer.get_locale().begins_with("en"):
+		var lat := ["ga", "gi", "za", "zu", "mi", "mu", "nu", "gu", "ji", "ki"]
+		var o := "..."
+		for k in rng.randi_range(2, 3): o += lat[rng.randi() % lat.size()] + (", " if k == 0 else "-")
+		return o.trim_suffix("-") + "..."
 	var out := "……"
 	for k in rng.randi_range(2, 3): out += syl[rng.randi() % syl.size()] + ("、" if k == 0 else "")
 	return out + "……"
