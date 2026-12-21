@@ -627,7 +627,9 @@ func _seat_mio():
 	var inst: Node3D = main.S.mio_node
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		var m3 := mi as MeshInstance3D; var nm := String(m3.name)
-		if nm.contains("head") or nm.contains("hair"): m3.visible = false; continue
+		if nm.contains("head") or nm.contains("hair"):
+			m3.visible = false
+			continue
 		m3.extra_cull_margin = 1.0; m3.layers |= 16   # (the face fill lights her as it does the others)
 		for i in range(m3.mesh.get_surface_count()):
 			var mat := m3.get_active_material(i) as BaseMaterial3D
@@ -637,10 +639,30 @@ func _seat_mio():
 	# eye a little on (it was 13 cm behind her head's bone, in the headrest: looking down, her own chest hid her lap)
 	_seat("mio", SEAT_MIO + NAT_LIFT + Vector3(0, 0, float(_carg("mioback", "0.08"))), "res://assets/dusk/mio_talk.res", "sit_idle")
 	if sitters.has("mio") and "--mioflip" in OS.get_cmdline_user_args(): (sitters.mio[1] as Node3D).rotation.y += PI
+	_neck_mio(inst)
 	if not "--miochair" in OS.get_cmdline_user_args():   # (carlegs.gd: the feet out into the footwell; --miochair: the chair's)
 		var msk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
 		var lg: SkeletonModifier3D = load("res://scripts/carlegs.gd").new(); lg.name = "carlegs"; msk.add_child(lg)
 		lg.set("reach", float(_carg("mioreach", "0.12")))
+
+# 2026-12-21（ユーザー、試作338「人間が人間らしい…かたち」; 買い出しの車 wD 74-89）: with her head not drawn, looking toward the
+# driver showed her own neck's hole and the turtleneck's white inside, a headless jumper. Her neck is there, a short column in
+# her skin's colour from the neck bone up to the head's, so what she sees of herself is a neck and shoulders (--nomioneck: as before)
+func _neck_mio(inst: Node3D):
+	if "--nomioneck" in OS.get_cmdline_user_args(): return
+	var sks: Array = inst.find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty(): return
+	var sk: Skeleton3D = sks[0]
+	var ni := sk.find_bone("neck_01"); var hi := sk.find_bone("head")
+	if ni < 0 or hi < 0: return
+	var len := (sk.get_bone_global_rest(hi).origin - sk.get_bone_global_rest(ni).origin).length()
+	var ba := BoneAttachment3D.new(); ba.bone_name = "neck_01"; sk.add_child(ba)
+	var mi := MeshInstance3D.new(); var cy := CylinderMesh.new()
+	cy.top_radius = 0.048; cy.bottom_radius = 0.056; cy.height = len + 0.03; cy.radial_segments = 16; cy.rings = 1; cy.cap_top = true; cy.cap_bottom = false
+	mi.mesh = cy; mi.layers |= 16
+	# (a plain skin: the head's own material maps its face texture by UV, and a cylinder's UV would put the face on it)
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.72, 0.56, 0.47); m.roughness = 0.75; mi.material_override = m
+	ba.add_child(mi); mi.position = Vector3(0, (len + 0.03) * 0.5 - 0.02, 0)
 
 func _seat(k: String, at: Vector3, lib_path: String, clip: String):
 	if not main.S.has(k + "_node"): return
