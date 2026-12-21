@@ -64,7 +64,13 @@ const NSPEED := 0.36                              # m/s: she drags herself in
 # through the kitchen and out of its door into the hall behind Mio; down the hall past her, dazed, toward the front door
 # she was shut out of at 23:00; there she turns. The tape's frame (the handrail camera, toward the genkan) and everything
 # from the turn on are as before. (Before: in at the front door, [5.0, -0.75] → [4.75, 2.0])
-const NPATH := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 15.0], [4.9, 5.9, 0.0, 19.0], [4.8, 4.5, 0.0, 25.0], [4.75, 3.9, 0.0, 1e9]]   # 2026-11-17 夜: the tape's walk ends where the game's does (NPATH_GAME): one place she lies, in every chapter
+# 2026-12-22（ユーザーが採った改善点 1「テープに夏希を写し、定点の赤い点を見上げさせる」）: from 2026-11-17 夜 the tape's walk ended
+# where the game's does, almost under the small camera: she was never once in the tape's picture. Now she goes past Mio to the
+# front door she was shut out of (「……ようたと、おなじ。また、おなじ」, her back to us), turns, looks up at the red dot on the
+# rail (RAIL_LOOK, 「もう、……いおう。いっしょに」), and comes to Mio at the foot of the picture. She falls out of it, toward Mio:
+# where she lies (LIE_AT) is under the camera, out of the frame, the same as in every chapter after
+const NPATH := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 12.0], [4.95, 5.7, 0.0, 14.0], [4.88, 3.3, 0.0, 14.0], [4.78, 1.72, 0.0, 34.0], [4.84, 1.95, 0.0, 42.0], [4.82, 2.28, 0.0, 1e9]]
+const RAIL_LOOK := [37.4, 41.8]                   # the night's clock: she lifts her face to the small camera's red dot (第4章 and the tape, the same seconds)
 # played, she comes at Mio from behind, wherever Mio stands (the last point is "a metre short of her", _npoint): she does
 # not go on past her as she did on the night itself (the tape). The memory and the tape part here
 const NPATH_GAME := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 15.0], [4.9, 5.9, 0.0, 19.0], [4.8, 4.5, 0.0, 25.0], [4.75, 3.9, 0.0, 1e9]]
@@ -191,6 +197,9 @@ func _stage():
 	_zombie_walk()
 	if not "--noupright" in OS.get_cmdline_user_args():
 		var up: Node = load("res://scripts/upright.gd").new(); up.name = "upright"; up.set("host", self); nsk.add_child(up)
+	if not "--nodrag" in OS.get_cmdline_user_args():
+		var dg: Node = load("res://scripts/drag.gd").new(); dg.name = "drag"; dg.set("host", self); nsk.add_child(dg)
+		nwalk_speed *= 0.62   # the step is shorter (drag.gd STEP): the clip runs quicker for the same ground
 	# (#16「手がでかすぎる」) the Tripo body's hands are a size too big for her, and near Mio's eye they filled the picture (--bighands: as they were)
 	if not "--bighands" in OS.get_cmdline_user_args():
 		var hs := HandSize.new(); hs.name = "hand_size"; nsk.add_child(hs)
@@ -277,6 +286,7 @@ func _lantern():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--d4lantern="): lantern.light_energy = float(a.substr(12))
 		if a == "--d4lnoshadow": set_meta("lnosh", true)
+	lamp_e = lantern.light_energy
 	lantern.omni_range = 5.0; lantern.omni_attenuation = 1.3; lantern.shadow_enabled = true
 	lantern.light_volumetric_fog_energy = 0.2; lantern.light_specular = 0.2
 	# 2026-11-13 (ユーザー「四章、すごいカクつく」): its shadow (Mio's, down the hall) was a soft cube shadow, six renders of the
@@ -588,6 +598,8 @@ func _tape_cut():
 	tape_cam.make_current()
 	print("STORY ch4 tape cut")
 
+var up_k := 0.0
+var lamp_e := 0.30
 var drag_t := 0.0
 var drag_i := 0
 func _night(dt: float):
@@ -619,6 +631,15 @@ func _night(dt: float):
 	if looks.has("natsuki"):
 		var lm: Look = looks.natsuki
 		lm.target = _mio_eye(); lm.want = 1.0 if nstate in ["walk", "stand", "grab"] else 0.0
+		# in 第4章 the thing in the hall lifts its head, all at once, and not to Mio; the tape has why
+		var up_now: bool = clock >= RAIL_LOOK[0] and clock < RAIL_LOOK[1] and nstate in ["walk", "stand"] and not "--norail" in OS.get_cmdline_user_args()
+		if tape and clock < RAIL_LOOK[0]: lm.want = 0.0   # on the night itself she goes past Mio without turning to her
+		up_k = move_toward(up_k, 1.0 if up_now else 0.0, dt * 1.8)
+		var uk := up_k * up_k * (3.0 - 2.0 * up_k)
+		if up_k > 0.0: lm.target = _rail_cam().origin; lm.want = 1.0
+		# the lantern under the small camera is before her face now: its flame stands up for as long as she looks (the tape has her face)
+		if lantern: lantern.light_energy = lamp_e * (1.0 + (0.9 if tape else 0.35) * uk)
+		lm.max_yaw = 0.9 if up_now else 0.56; lm.max_pitch = 1.1 * uk; lm.lift = 0.65 * uk
 	_wobble(dt)
 	if unbow and nstate in ["grab", "stand", "walk"]:
 		unbow.w = move_toward(unbow.w, 1.0 if caught else 0.0, dt * 1.1)
@@ -634,6 +655,9 @@ func _night(dt: float):
 					nwalk = false; nap.pause(); settle_t = 0.0
 			if ni < _np().size() and clock >= float(_np()[ni - 1][3]): nstate = "walk"
 			elif ni >= _np().size() and not tape and (_mio_eye() - nrig.global_position).length() > 2.1: ni = _np().size() - 1; nstate = "walk"   # Mio backs away: she comes on
+			if tape and ni == 6 and clock > 34.0:   # turned from the door: all the way round, to Mio and the stair
+				var tm := _rail_cam().origin - nrig.global_position
+				nrig.global_rotation.y = lerp_angle(nrig.global_rotation.y, atan2(tm.x, tm.z), minf(1.0, dt * 1.6))
 			_sway(dt)
 		"walk":
 			if not nwalk:
@@ -654,7 +678,7 @@ func _night(dt: float):
 				p = to; ni += 1; nstate = "stand"
 			else: p += seg * (step / hz)
 			var yaw := nrig.global_rotation.y
-			if hz > 0.05: yaw = lerp_angle(yaw, atan2(seg.x, seg.z), minf(1.0, dt * 3.0))
+			if hz > 0.05: yaw = lerp_angle(yaw, atan2(seg.x, seg.z), minf(1.0, dt * (1.6 if tape else 3.0)))
 			nrig.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
 			_drops_walk(p, yaw)
 		"reel":
@@ -710,13 +734,15 @@ func _fall_begin():
 	var can := gp(LIE_AT[0], LIE_AT[1], 0.0)
 	var canon := Vector2(at.x - can.x, at.z - can.z).length() < 0.7 and absf(angle_difference(yaw, LIE_YAW)) < 1.0 and absf(at.y) < 0.05
 	if canon: at = can; yaw = LIE_YAW
+	# on the tape she comes down past the small camera, out of the foot of its picture, along the hall
+	if tape: at = gp(4.80, fall_f.z + 6.3 + 0.95, 0.0); yaw = 0.0
 	var keep_xf := nrig.global_transform; var keep := {}
 	if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
 	var pb := nsk.find_bone("pelvis")
 	fall_pel = nsk.global_transform * nsk.get_bone_global_pose(pb).origin
 	for i in nsk.get_bone_count(): keep[i] = [nsk.get_bone_pose_position(i), nsk.get_bone_pose_rotation(i)]
 	lie(nsk, nrig, at, yaw)
-	if not canon:
+	if not canon and not tape:
 		var mv := clear_of_house(nsk, nrig); at += mv
 	lie_xf = nrig.global_transform
 	lie_pel = nsk.global_transform * nsk.get_bone_global_pose(pb).origin
@@ -921,8 +947,9 @@ static func floor_rest(sk: Skeleton3D, fy: float, flesh: Dictionary = FLESH) -> 
 class Hold extends SkeletonModifier3D:
 	var w := 1.0
 	var last := {}           # bone -> the rotation it was given this frame
-	const WRIST := Vector3(0.112, 1.385, 0.075)     # where her wrist is when the palm is on the wound (rest pose: x her left, y up, z forward)
-	const POLE := Vector3(0.75, -0.45, 0.50)        # where the elbow hangs
+	const WRIST := Vector3(0.100, 1.320, 0.075)     # where her wrist is when the palm is on the wound (rest pose: x her left, y up, z forward)
+	const POLE := Vector3(0.45, -0.95, 0.40)        # where the elbow hangs
+	const FINGERS := Vector3(-0.30, 0.80, -0.50)    # (2026-12-22) the hand lies along the side of her head, not on up past it as the forearm points (in the tape, from behind, she waved)
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null or w <= 0.001: return
@@ -941,6 +968,26 @@ class Hold extends SkeletonModifier3D:
 		var g2 := sk.get_bone_global_pose(la)
 		var q2 := Quaternion((sk.get_bone_global_pose(ha).origin - g2.origin).normalized(), (sp + n * d - g2.origin).normalized())
 		sk.set_bone_global_pose(la, Transform3D(Basis(Quaternion().slerp(q2, w)) * g2.basis, g2.origin))
+		var mf := sk.find_bone("middle_01_l"); var ix := sk.find_bone("index_01_l"); var pk := sk.find_bone("pinky_01_l")
+		if mf >= 0 and ix >= 0 and pk >= 0:
+			var hb: Basis = sk.get_bone_global_pose(hd).basis.orthonormalized() * sk.get_bone_global_rest(hd).basis.orthonormalized().inverse()
+			var g3 := sk.get_bone_global_pose(ha)
+			var fd := (sk.get_bone_global_pose(mf).origin - g3.origin).normalized()
+			var want := (hb * FINGERS).normalized()
+			var q3 := Quaternion(fd, want)
+			# then the palm (fingers × (index − pinky), on the left hand) in against her head; half of that turn is the forearm's
+			var pn := q3 * fd.cross(sk.get_bone_global_pose(ix).origin - sk.get_bone_global_pose(pk).origin)
+			var mid: Vector3 = (sk.get_bone_global_pose(hd) * sk.get_bone_global_rest(hd).affine_inverse()) * Vector3(0.0, 1.39, 0.02)
+			var inw := mid - g3.origin
+			pn = (pn - want * pn.dot(want)).normalized(); inw = (inw - want * inw.dot(want)).normalized()
+			var tw := pn.signed_angle_to(inw, want)
+			var q4 := Quaternion(want, tw)
+			var fax := (g3.origin - sk.get_bone_global_pose(la).origin).normalized()
+			var gl := sk.get_bone_global_pose(la)
+			sk.set_bone_global_pose(la, Transform3D(Basis(fax, tw * 0.5 * w * signf(fax.dot(want))) * gl.basis, gl.origin))
+			sk.set_bone_global_pose(ha, Transform3D(Basis(Quaternion().slerp(q4 * q3, w)) * g3.basis, g3.origin))
+			if "--holddbg" in OS.get_cmdline_user_args() and Engine.get_process_frames() % 120 == 0:
+				print("HOLD bend %.0f twist %.0f wrist %s mid %s" % [rad_to_deg(q3.get_angle()), rad_to_deg(pn.signed_angle_to(inw, want)), g3.origin, mid])
 		last = {"upperarm_l": sk.get_bone_pose_rotation(ua), "lowerarm_l": sk.get_bone_pose_rotation(la)}
 var hold: Hold
 
