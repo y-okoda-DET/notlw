@@ -197,7 +197,10 @@ def build():
     wet = mat_basic('wetknit', (.09, .09, .1), .3)
     nk = C.make_tripo('natsuki')   # Tripo-generated body and head (see tripo/prep_natsuki.py)
     S['n'] = nk[0]; nk[0].location = (S['slit_x'] - .12, Y + .26, Hm.ZG); nk[0].rotation_euler.z = 0   # facing the door, the knocking left hand at the slit (試作17 had her back to it, the arms reaching behind)
-    C.wet(nk[0], (.42, .44, .5), .28)   # she has been standing in the rain
+    # she has been standing in the rain. 試作339（ユーザー 2026-12-21「人間がその場に倒れているように」; 洗い出し 第4章・第11章
+    # 「体と頭が黒い光沢で一つの塊に見え、顔や服が読めない」）: the cloth was darkened to .42 and shone at .28, and in the
+    # night's low light her sweater, hair and face went one black gloss. Damp, not black: .62 and .5. --(old: .42/.28)
+    C.wet(nk[0], (.62, .64, .7), .5)
     # her phone
     S['nphone'] = C.phone('nphone', kelvin(9000), 7)
     S['nphone_l'] = lib.point('nphone_light', (0, 0, 0), 2.0, k=9000, radius=.02)
