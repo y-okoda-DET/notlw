@@ -602,6 +602,11 @@ func _night(dt: float):
 				var at := door_light.global_position
 				Sound.one(self, "ch4_rip", -8.0, at)
 				get_tree().create_timer(0.3).timeout.connect(func(): Sound.one(self, "ch4_backdoor_open", -6.0, at))
+			# 試作339（ユーザー 2026-12-16「02後 03後」, 使い方.md 2回目に入れる物 2-30・3-21）: in the tape the same two sounds
+			# as the camcorder's small mic heard them, from the set (no place). --tapesndold: the tape silent here as before
+			elif not "--tapesndold" in OS.get_cmdline_user_args():
+				Sound.one(self, "tapein_rip", -8.0)
+				get_tree().create_timer(0.3).timeout.connect(func(): Sound.one(self, "tape_backdoor_open", -6.0))
 		door_t += dt
 		if tape_cam and door_t > TAPE_CUT and tape_cam.current:
 			player.get_node("Head/Camera").make_current(); print("STORY ch4 tape cut end")
@@ -634,11 +639,12 @@ func _night(dt: float):
 			if not nwalk:
 				nwalk = true; nap.play("walk/walk", 0.4); nap.speed_scale = NSPEED / nwalk_speed   # the feet a little quicker than the ground: she does not stride
 			# 2026-12-14（2-29）: her wet feet drag, a step every 1.3-1.6 s, 1 → 2 → 3
-			if not tape:
+			if not tape or not "--tapesndold" in OS.get_cmdline_user_args():
 				drag_t -= dt
 				if drag_t <= 0.0:
 					drag_t = randf_range(1.3, 1.6); drag_i = drag_i % 3 + 1
-					Sound.one(self, "ch4_drag%d" % drag_i, -9.0, nrig.global_position + Vector3(0, 0.1, 0))
+					if tape: Sound.one(self, "tape_drag%d" % drag_i, -9.0)   # 試作339（02後）: through the camcorder's mic
+					else: Sound.one(self, "ch4_drag%d" % drag_i, -9.0, nrig.global_position + Vector3(0, 0.1, 0))
 			var to := _npoint(ni)
 			var p := nrig.global_position
 			var seg := to - p
@@ -1152,7 +1158,10 @@ func _blow(head: bool):
 		reel_pose = last_pose.duplicate(true)
 		nbase = hit_base
 		nstate = "down"; fall_t = 0.0; after_t = 0.0
-		if not has_meta("silent_fall"):
+		if not has_meta("silent_fall") and tape and not "--tapesndold" in OS.get_cmdline_user_args():
+			# 試作339（02後）: in the tape, her fall as the small mic heard it (knees and boards in one sound), from the set
+			get_tree().create_timer(FALL_KNEES).timeout.connect(func(): Sound.one(self, "tape_fall", -4.0))
+		elif not has_meta("silent_fall"):
 			get_tree().create_timer(FALL_KNEES).timeout.connect(func(): Sound.one(self, "body_fall", -13.0, nrig.global_position + Vector3(0, 0.1, 0)))   # her knees
 			get_tree().create_timer(FALL_HIT).timeout.connect(func(): Sound.one(self, "body_fall", -2.0, lie_xf.origin + Vector3(0, 0.2, 0)))   # 試作127: onto the boards
 		_clear_page(); cur = {}

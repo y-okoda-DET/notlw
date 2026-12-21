@@ -262,7 +262,14 @@ func _process(dt):
 	if st != null and is_instance_valid(st) and "st" in st and "tape_t" in st:
 		var s: int = st.st
 		if s != tape_was:
-			if s == 1: one(self, "tape_clunk", -6.0); _loop("tape_hiss", -19.0)        # PLAYING（2026-11-14 ユーザー「ノイズの音、少し抑える」：-16 から）
-			elif tape_was == 1: _stop("tape_hiss"); one(self, "tape_clunk", -8.0)     # ENDED
+			# 試作339（ユーザー 2026-12-16「02後」）: under the hiss, the room the tape heard (rain in the house, the generator
+			# through the floor, on the camcorder's small mic), -8 dB, for as long as it plays. --tapesndold: the hiss alone
+			var bed := not "--tapesndold" in OS.get_cmdline_user_args()
+			if s == 1:
+				one(self, "tape_clunk", -6.0); _loop("tape_hiss", -19.0)        # PLAYING（2026-11-14 ユーザー「ノイズの音、少し抑える」：-16 から）
+				if bed: _loop("tape_bed", -8.0)
+			elif tape_was == 1:
+				_stop("tape_hiss"); one(self, "tape_clunk", -8.0)     # ENDED
+				if bed: _stop("tape_bed")
 			tape_was = s
 
