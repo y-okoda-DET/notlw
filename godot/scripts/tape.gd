@@ -339,7 +339,7 @@ func _ready():
 		if a.begins_with("--d11endat="): card11_t = 0.0; set_meta("endat", float(a.substr(11))); call_deferred("_end_tape"); set_meta("endstill", true)   # stills: this many seconds after the tape
 
 # ================================================================ the room
-# a key's printed mark, flat on its face (the cam type has no ▶ ◀ ⏏): play ▶, rew ◀◀, ff ▶▶, rec ● (red), eject ⏏
+# a key's printed mark, flat on its face (the cam type has no play, rewind or eject marks): play, rew, ff, rec (red), eject
 func _key_mark(kind: String, c: Vector3):
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var h := 0.0035; var w := 0.0055
