@@ -118,7 +118,7 @@ var f5lb: Label = null
 func _page_top():
 	page = "top"; _ver(false)
 	# やること一覧 2-11（決定 11-28 の例外）: the judges' build only, one small line in the corner for the chapter index (main.gd INDEX)
-	if f5lb == null and main.index_build():
+	if f5lb == null and load("res://scripts/chapters.gd").build():
 		f5lb = Label.new(); f5lb.text = "F5: chapters"; f5lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		f5lb.add_theme_font_override("font", Type.say())
 		f5lb.add_theme_font_size_override("font_size", int(18 * u)); f5lb.add_theme_color_override("font_color", Color(PAPER, 0.72))

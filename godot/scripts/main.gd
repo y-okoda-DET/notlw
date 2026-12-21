@@ -6,6 +6,7 @@ extends Node3D
 const Type = preload("res://scripts/type.gd")
 const Order = preload("res://scripts/order.gd")   # 後半の並び（2026-11-19）
 const Title = preload("res://scripts/title.gd")   # タイトル画面（2026-11-28）
+const Chapters = preload("res://scripts/chapters.gd")   # 章の目次（応募の版だけ、2-11）
 const Pause = preload("res://scripts/pause.gd")   # 遊びの途中で止める（2026-12-14）
 
 var CARD_TIME := 3.2
@@ -126,6 +127,8 @@ func _ready():
 	# 2026-12-10（UI の検証「パッドで遊べない」）: the pad, turned into keys and the mouse (scripts/pad.gd); it stays across the reloads
 	if not get_tree().root.has_node("Pad"):
 		var pd: Node = preload("res://scripts/pad.gd").new(); pd.name = "Pad"; get_tree().root.add_child.call_deferred(pd)
+	if Chapters.build() and not get_tree().root.has_node("ChapterKey"):
+		var ck: Node = Chapters.Key.new(); ck.name = "ChapterKey"; get_tree().root.add_child.call_deferred(ck)
 	if SCENES_RUN > 0: f0 = Engine.get_process_frames()
 	SCENES_RUN += 1
 	_house_pack()
@@ -1633,214 +1636,35 @@ const CHAPTERS := [["序章　夜明け（5時）", "ch0", ""], ["第1章　行�
 	["第2章　21時・22時", "h21", ""], ["第2章　23時の扉", "door", ""], ["第3章　零時〜2時", "ch3", ""],
 	["第4章　3時半", "ch4", ""], ["第5章　地下（4時）", "ch5", ""], ["第6章　片づけ（4時20分）", "ch6", ""], ["証言 一", "i1", ""], ["2時　監督", "ch8", ""], ["証言 二", "i2", ""],
 	["去年の夏", "ch7", ""], ["証言 三", "i3", ""], ["第11章　再生", "ch11", ""]]   # 後半の並び：scripts/order.gd
-const CHAPTER_KEYS := "1234567890ABCDEFG"
-# やること一覧 2-11（試作339）: the judges' build (the one zip: its exe is NightOfTheLivingWitness.exe, build.sh) has the
-# list too, as a chapter index on the card's paper: rows in the player's language, 2時半の扉 as a row of its own, a mark
-# on the five rows of the short route (23時の扉 → 2時半の扉 → 3時半 → 証言 三 → 第11章). The user's own builds (RULES.exe)
-# do not. A chapter begun from the index is not kept for CONTINUE, and the night it begins in has nothing done in it
-# (the optional acts: the cut hand, the charged phone and the rest, all "not done"). --chapters: the index on a dev run
-# rows: [group (ja), group (en), item (ja), item (en), play, state, "r" = on the short route, column 0 the night / 1 after]
-const INDEX := [
-	["序章", "Prologue", "夜明け（5時）", "Dawn, 5:00", "ch0", "", "", 0],
-	["第1章", "Chapter 1", "行きの車", "The drive", "ch1car", "", "", 0],
-	["第1章", "Chapter 1", "夕方", "Evening", "ch1", "", "", 0],
-	["第2章", "Chapter 2", "20時、停電から", "20:00, the power cut", "ch1", "card2", "", 0],
-	["第2章", "Chapter 2", "21時と22時", "21:00 and 22:00", "h21", "", "", 0],
-	["第2章", "Chapter 2", "23時の扉", "23:00, the door", "door", "", "r", 0],
-	["第3章", "Chapter 3", "零時から2時", "Midnight to 2:00", "ch3", "", "", 0],
-	["第3章", "Chapter 3", "2時半の扉", "2:30, the door", "ch3", "t230", "r", 0],
-	["第4章", "Chapter 4", "3時半", "3:30", "ch4", "", "r", 0],
-	["第5章", "Chapter 5", "地下（4時）", "The cellar, 4:00", "ch5", "", "r", 0],
-	["第6章", "Chapter 6", "片づけ（4時20分）", "Clearing up, 4:20", "ch6", "", "", 0],
-	["証言", "Testimony", "一", "I", "i1", "", "", 1],
-	["同じ夜の2時", "The same night", "監督", "2:00, the director", "ch8", "", "", 1],
-	["証言", "Testimony", "二", "II", "i2", "", "", 1],
-	["一年前", "A year before", "去年の夏", "Last summer", "ch7", "", "", 1],
-	["証言", "Testimony", "三", "III", "i3", "", "r", 1],
-	["第11章", "Chapter 11", "再生", "Playback", "ch11", "", "r", 1]]
-# 2026-12-21（ユーザー「その場面をプレイしてもらうことで魅力は伝わるかがやや不安。前提となる体験が抜けている」）: a route
-# row begun from the index first shows one page of her account of what was skipped: her own lines (澪＊) from those scenes,
-# word for word, no new text. Keyed by play + state. After the drive comes 23:00; 2:30 → 3:30 → 4:00 follow one another
-# in the game; after 第5章 the route skips 第6章 and two testimonies
-const INDEX_PAGES := {
-	"door": ["八時ごろには、外はひどい雨になっていました。", "何回目かの本番の途中で、電気が消えたんです。", "窓に、板を打ちつけました。釘が、なかなか入らなくて。",
-		"九時ごろには、みんな居間に集まっていました。ラジオは、同じ放送を繰り返していました。", "放送の続きを、みんな待っていたので。夏希には、悪いことをしたと思っています。",
-		"夏希は、車へ行きました。止めなかったのは、夏希が自分で決めたことだったからです。", "細い窓から、車の中の明かりが見えました。ラジオを聞いているのか、ずっと、点いたままでした。"],
-	"ch3t230": ["零時ごろ、大河くんが地下から上がってきました。発電機に、燃料を足しに行っていたんです。", "大河くんは、自分から下りていきました。閂は、大河くんが自分でかけました。",
-		"最後の一か所をふさぐと、家が、静かになりました。玄関の下のほかは。", "二時ごろ、桐生さんが二階から下りてきていました。自分のカメラを、三脚から外して。",
-		"桐生さんは、助けを呼びに行きました。", "一緒に行けばよかったと、何度も思いました。"],
-	"i3": ["地下の扉は、開いたままでした。下からは、発電機の音しか、しませんでした。", "夏希は、毛布の下で、動きませんでした。",
-		"玄関の靴は、三人ぶんでした。そろえたままでした。", "外は、もう、明るくなりかけていました。"]}
+const CHAPTER_KEYS := "1234567890ABCDEF"
 static var CH3_AT := ""        # ch3.gd: the part of 第3章 to begin at (the index's 2時半の扉)
-static func index_build() -> bool:
-	return OS.get_executable_path().get_file().get_basename() == "NightOfTheLivingWitness" or "--chapters" in OS.get_cmdline_user_args()
 var chap_menu: CanvasLayer = null
 func _input(e):
-	if chap_menu and chap_menu.has_meta("rects"): _index_mouse(e)
-	elif chap_menu and chap_menu.has_meta("paged") and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		get_viewport().set_input_as_handled(); _chapter_go(chap_menu.get_meta("paged"), true); return
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	if DATA_MISSING != "":
 		if e.keycode == KEY_ESCAPE: get_tree().quit()
 		return
-	var idx := index_build()
-	if e.keycode == KEY_F5 and (DEV or idx):
+	if e.keycode == KEY_F5 and DEV and not Chapters.build():   # (the judges' build: chapters.gd)
 		get_viewport().set_input_as_handled()
 		if chap_menu: chap_menu.queue_free(); chap_menu = null; return
 		chap_menu = CanvasLayer.new(); chap_menu.layer = 120; add_child(chap_menu)
-		if idx: index_page(chap_menu)
-		else:
-			var bg := ColorRect.new(); bg.color = Color(0.06, 0.07, 0.07, 0.86); bg.set_anchors_preset(Control.PRESET_FULL_RECT); chap_menu.add_child(bg)
-			var lb := Label.new(); lb.add_theme_font_override("font", Type.say()); lb.add_theme_font_size_override("font_size", 26)
-			var t := "章を選んで始める（開発用）　数字キーで選ぶ／F5・Esc で閉じる\n\n"
-			for i in CHAPTERS.size(): t += "%s　%s\n" % [CHAPTER_KEYS[i], CHAPTERS[i][0]]
-			lb.text = t; lb.position = Vector2(80, 70); chap_menu.add_child(lb)
+		var bg := ColorRect.new(); bg.color = Color(0.06, 0.07, 0.07, 0.86); bg.set_anchors_preset(Control.PRESET_FULL_RECT); chap_menu.add_child(bg)
+		var lb := Label.new(); lb.add_theme_font_override("font", Type.say()); lb.add_theme_font_size_override("font_size", 26)
+		var t := "章を選んで始める（開発用）　数字キーで選ぶ／F5・Esc で閉じる\n\n"
+		for i in CHAPTERS.size(): t += "%s　%s\n" % [CHAPTER_KEYS[i], CHAPTERS[i][0]]
+		lb.text = t; lb.position = Vector2(80, 70); chap_menu.add_child(lb)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		return
 	if chap_menu == null: return
 	get_viewport().set_input_as_handled()
 	if e.keycode == KEY_ESCAPE: chap_menu.queue_free(); chap_menu = null; return
-	var c: Array
-	if idx and chap_menu.has_meta("paged"):
-		if e.keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]: _chapter_go(chap_menu.get_meta("paged"), true)
-		return
-	if idx:
-		var go := -1
-		match e.keycode:
-			KEY_W, KEY_UP: index_select(chap_menu, int(chap_menu.get_meta("sel")) - 1)
-			KEY_S, KEY_DOWN: index_select(chap_menu, int(chap_menu.get_meta("sel")) + 1)
-			KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT: index_select(chap_menu, _index_across(int(chap_menu.get_meta("sel"))))
-			KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: go = int(chap_menu.get_meta("sel"))
-		if go < 0: return
-		c = INDEX[go]
-	else:
-		var n: int = CHAPTER_KEYS.find(OS.get_keycode_string(e.keycode))
-		if n < 0 or n >= CHAPTERS.size(): return
-		c = CHAPTERS[n]
-	_chapter_go(c, idx)
-
-# the mouse on the index: the row under it is chosen, a click begins it
-func _index_mouse(e: InputEvent):
-	if not (e is InputEventMouseMotion or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT)): return
-	var i := -1
-	var rects: Array = chap_menu.get_meta("rects")
-	for k in rects.size():
-		if (rects[k] as Rect2).has_point(e.position): i = k
-	if i < 0: return
-	get_viewport().set_input_as_handled()
-	if i != int(chap_menu.get_meta("sel")): index_select(chap_menu, i)
-	if e is InputEventMouseButton: _chapter_go(INDEX[i], true)
-
-static func _index_across(i: int) -> int:   # the row of the other column at about the same height
-	var col: int = INDEX[i][7]
-	var mine := INDEX.filter(func(r): return r[7] == col)
-	var other := range(INDEX.size()).filter(func(k): return INDEX[k][7] != col)
-	return other[clampi(mine.find(INDEX[i]), 0, other.size() - 1)]
-
-func _chapter_go(c: Array, idx: bool):
-	var play: String = c[4] if idx else c[1]
-	var st: String = c[5] if idx else c[2]
-	if idx and INDEX_PAGES.has(play + st) and chap_menu and not chap_menu.has_meta("paged"):
-		for n in chap_menu.get_children(): n.queue_free()
-		chap_menu.remove_meta("rects"); chap_menu.set_meta("paged", c)
-		index_account(chap_menu, INDEX_PAGES[play + st]); return
-	if idx:
-		Title.clear_night(); Title.INDEX_RUN = true
-		if play == "ch3": CH3_AT = st; st = ""
-	DEV_STATE = st
-	if play == "door": to_night(true)
-	elif play in Order.LATE_ORDER and play != "ch6": Order.start(self, play)   # 証言・まだ無い章は仮のカード（order.gd）
-	else: to_chapter(play)
-
-# the index's page, on the card's paper: two columns, the night (played in order) and what comes after it; in each, a
-# chapter's name once, and its parts under it. The short route's five rows in full ink with a diamond; the others a
-# little lighter, still plainly to be chosen. Up/Down (or the mouse) to choose, Enter to begin; the title's orange dash
-# marks the chosen row
-static func index_page(layer: CanvasLayer):
-	var vs: Vector2 = layer.get_viewport().get_visible_rect().size
-	var u: float = vs.y / 1080.0
-	var en := TranslationServer.get_locale().begins_with("en")
-	var bg := ColorRect.new(); bg.color = CARD_BG; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(bg)
-	var font: Font = Type.say()
-	var soft := CARD_INK * Color(1, 1, 1, 0.72)
-	var head := _card_label("Chapters" if en else "章を選ぶ", int(40 * u), font, CARD_INK)
-	head.position = Vector2(200, 84) * u; bg.add_child(head)
-	var lines: Array = ["This is made to be played from the start, in order.",
-		"Short of time? Play from the start until the title appears, then the six marked scenes from the top: they are where the story turns.",
-		"Up / Down or the mouse to choose, Enter to begin.  F5 or Esc closes this.  A chapter begun here does not change CONTINUE."] if en else [
-		"はじめから順に遊ぶように作っています。",
-		"時間が限られているときは、題名が出るまで遊んでから、印の6つを上から順にどうぞ。物語が大きく動く場面です。",
-		"上下またはマウスで選び、Enter で始めます。F5・Esc で閉じます。ここから始めても「続きから」は変わりません。"]
-	for i in lines.size():
-		var l := _card_label(lines[i], int(22 * u), font, soft); l.position = Vector2(200, 146 + i * 34) * u; bg.add_child(l)
-	var cols := [["The night", "その夜"], ["After", "そのあと"]]
-	var colx := [200.0, 1060.0]
-	var rects := []
-	var rows := []
-	var y := [352.0, 352.0]
-	var last := ["", ""]
-	for c in 2:
-		var ch := _card_label(cols[c][0] if en else cols[c][1], int(24 * u), font, soft); ch.position = Vector2(colx[c], 296) * u; bg.add_child(ch)
-		var rule := ColorRect.new(); rule.color = CARD_INK * Color(1, 1, 1, 0.35); rule.size = Vector2(700, 1.5) * u; rule.position = Vector2(colx[c], 332) * u; bg.add_child(rule)
-	for i in INDEX.size():
-		var r: Array = INDEX[i]
-		var c: int = r[7]
-		var grp: String = r[1] if en else r[0]
-		if grp != last[c] and last[c] != "": y[c] += 14.0
-		var route: bool = r[6] == "r"
-		var ink := CARD_INK if route else CARD_INK * Color(1, 1, 1, 0.84)
-		if grp != last[c]:
-			var g := _card_label(grp, int(26 * u), font, ink); g.position = Vector2(colx[c] + 30, y[c]) * u; bg.add_child(g)
-		last[c] = grp
-		if route:
-			var mk := ColorRect.new(); mk.color = CARD_INK; mk.size = Vector2(10, 10) * u; mk.pivot_offset = mk.size / 2.0
-			mk.rotation = PI / 4.0; mk.position = Vector2(colx[c] + 268, y[c] + 13) * u; bg.add_child(mk)
-		var lb := _card_label(String(r[3] if en else r[2]), int(28 * u), font, ink); lb.position = Vector2(colx[c] + 300, y[c]) * u; bg.add_child(lb)
-		var dash := ColorRect.new(); dash.color = Color(0.91, 0.46, 0.27); dash.size = Vector2(22, 5) * u; dash.position = Vector2(colx[c] - 8, y[c] + 17) * u
-		dash.visible = false; bg.add_child(dash)
-		rects.append(Rect2(Vector2(colx[c] - 20, y[c] - 6) * u, Vector2(760, 46) * u))
-		rows.append(dash)
-		y[c] += 46.0
-	var grain := ColorRect.new(); grain.set_anchors_preset(Control.PRESET_FULL_RECT); grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sh := Shader.new(); sh.code = CARD_GRAIN
-	var gm := ShaderMaterial.new(); gm.shader = sh; grain.material = gm
-	bg.add_child(grain)
-	layer.set_meta("rects", rects); layer.set_meta("dashes", rows)
-	index_select(layer, 5)   # (23:00, the door: the first of the short route)
-
-# her account of the skipped scenes, on the card's paper: a small head, her lines as the testimony is set elsewhere
-# (left, one under another), and how to go on
-static func index_account(layer: CanvasLayer, lines: Array):
-	var vs: Vector2 = layer.get_viewport().get_visible_rect().size
-	var u: float = vs.y / 1080.0
-	var en := TranslationServer.get_locale().begins_with("en")
-	var bg := ColorRect.new(); bg.color = CARD_BG; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(bg)
-	var font: Font = Type.say()
-	var soft := CARD_INK * Color(1, 1, 1, 0.72)
-	var fs := int(30 * u)
-	var step := 58.0
-	var y: float = (1080.0 - 70.0 - lines.size() * step * 1.4 - 90.0) / 2.0
-	var head := _card_label("Mio's account of what came before" if en else "ここまでのことを、澪はこう話している", int(24 * u), font, soft)
-	head.position = Vector2(420, y) * u; bg.add_child(head)
-	y += 70.0
-	var I: Script = load("res://scripts/interview.gd")
-	for l in lines:
-		var t: String = I.wrap_ja(String(TranslationServer.translate(String(l))), 38)   # (the testimony's own line breaking)
-		var lb := _card_label(t, fs, font, CARD_INK)
-		lb.position = Vector2(420, y) * u; bg.add_child(lb)
-		y += step + (t.count("\n")) * font.get_height(fs) / u
-	var go := _card_label("Enter to begin" if en else "Enter で始める", int(22 * u), font, soft)
-	go.position = Vector2(420, y + 40) * u; bg.add_child(go)
-	var grain := ColorRect.new(); grain.set_anchors_preset(Control.PRESET_FULL_RECT); grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sh := Shader.new(); sh.code = CARD_GRAIN
-	var gm := ShaderMaterial.new(); gm.shader = sh; grain.material = gm
-	bg.add_child(grain)
-
-static func index_select(layer: CanvasLayer, i: int):
-	var d: Array = layer.get_meta("dashes")
-	i = wrapi(i, 0, d.size())
-	for k in d.size(): (d[k] as ColorRect).visible = k == i
-	layer.set_meta("sel", i)
+	var n: int = CHAPTER_KEYS.find(OS.get_keycode_string(e.keycode))
+	if n < 0 or n >= CHAPTERS.size(): return
+	var c: Array = CHAPTERS[n]
+	DEV_STATE = c[2]
+	if c[1] == "door": to_night(true)
+	elif c[1] in Order.LATE_ORDER and c[1] != "ch6": Order.start(self, c[1])   # 証言・まだ無い章は仮のカード（order.gd）
+	else: to_chapter(c[1])
 
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
