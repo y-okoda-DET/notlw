@@ -108,7 +108,7 @@ func _ready():
 				else: _boards_take()
 				player.global_position = gp(4.26, 6.0, 0.0) + Vector3.UP * player.global_position.y
 				demo_on = true; demo_i = 0; demo_t = 0.0
-				demo = [["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 2.9, 6.85], ["usewin", 2.0, 8.0], ["until_free"],
+				demo = [["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 3.25, 6.85], ["usewin", 2.0, 8.0], ["until_free"],
 					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
 					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", _arg_f("--boardwait=", 3.0)], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]])
 				if BOARD_WINS <= 2:   # (レビュー3) two windows: not the kitchen's east one
@@ -1548,8 +1548,8 @@ func _advance():
 		typed = String(cur.text).length(); _type(cur_lb, String(cur.text), int(typed)); return
 	_next()
 
-# 2026-12-22（改善点 2）: the take that goes wrong and Mio's two swings (take.gd). Its words wait for the user's OK: off till then
-const TAKE_ON := false
+# 2026-12-22（改善点 2）: the take that goes wrong and Mio's two swings (take.gd). Its words: the user's OK of 2026-12-22 9:06
+const TAKE_ON := true
 var take: Node = null
 func _do(what: String):
 	if _flag_do(what): return   # 2026-11-20 the night's record (story.gd FLAG_DOS)
@@ -3307,7 +3307,7 @@ func _demo_house():
 		["gop", 4.39, 6.2], ["gop", 5.14, 6.25], ["gop", 5.5, 5.8], ["gop", 5.5, 2.6, -30.0], ["gop", 5.5, 2.15], ["gop", 6.8, 2.2], ["gop", 7.85, 2.2], ["use", "nails"], ["until_free"],
 		["gop", 6.8, 2.2], ["gop", 5.5, 2.15], ["gop", 5.5, 2.6, 28.0], ["gop", 5.5, 5.8, 28.0], ["gop", 5.14, 6.25], ["gop", 4.39, 6.2]]) + [   # 試作282: the boards from his hands first
 		# three windows: the dining room's, the kitchen's two (the dining room and kitchen are reached from the hall; the living room can be walked into past Makoto’s north side since 試作96)
-		["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 2.9, 6.85], ["usewin", 2.0, 8.0], ["until_free"],
+		["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 3.25, 6.85], ["usewin", 2.0, 8.0], ["until_free"],
 		["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
 		["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"],
 		# out by the back door, down the porch stair, to the cellar's little window in Taiga's light
