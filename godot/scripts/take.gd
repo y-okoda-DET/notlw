@@ -122,9 +122,11 @@ func _laugh(sec: float):
 	var sk: Skeleton3D = main.S.natsuki_node.find_children("*", "Skeleton3D", true, false)[0]
 	var l := Laugh.new(); sk.add_child(l)
 	var hd := BoneAttachment3D.new(); hd.bone_name = "head"; sk.add_child(hd)
-	var h := ReachT.new(); h.side = "r"; h.target_node = hd
+	var h := ReachT.new(); h.side = "l"; h.target_node = hd   # (the left: the roll of tape is in her right, and it hid her face)
 	var r: Node3D = main._rig_of("natsuki")
-	h.offset = r.global_basis * Vector3(-0.03, -0.05, 0.13); h.pole = r.global_basis * Vector3(-0.5, -1.0, 0.1); sk.add_child(h)
+	h.offset = r.global_basis * Vector3(0.045, -0.055, 0.12); h.pole = r.global_basis * Vector3(0.5, -1.0, 0.1)
+	h.palm_up = true; h.palm_dir = r.global_basis * Vector3(0.0, 0.0, -1.0); h.flat_dir = r.global_basis * Vector3(-1.0, 0.3, 0.0)   # (laid over her mouth, the fingers across)
+	sk.add_child(h)
 	create_tween().tween_property(h, "w", 1.0, 0.45).set_trans(Tween.TRANS_SINE)
 	get_tree().create_timer(sec).timeout.connect(func():
 		l.on = false; create_tween().tween_property(h, "w", 0.0, 0.7).set_trans(Tween.TRANS_SINE))
