@@ -885,3 +885,5 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - check.sh の4方向の画（v4_*.png）の服に出る白い欠片や黒い点は、Blender の描画だけの物。ゲームに入る .glb を tear_view.gd で見ると無い（2026-12-22 に夏希で比べた）。4方向の画は姿勢と向きを見る物で、服の傷の判定には使わない。
 - 取っ手に置く手（reach.gd）は palm_dir=DOWN のとき palm_sign=-1。1 だと手のひらが上を向く。
 - tear_view.gd に `res://` の .glb を渡すと、前に取り込んだ .scn が出る。直した .glb は絶対パスで渡して見る。
+- 2026-12-22 第11章のテープで画の外の澪を伝えるには、三脚（画の左端）が使える：fps.gd の `_wobble`、`HEARD_AT`（勝手口が開き始めてからの秒）。前の形は `--tapenobump`。
+- 2026-12-22 真琴の襟ぐりは blender/mend_cloth.py `collar()`：肌の面を張り直し、丸い帯を足す。破れた縁を削るだけだと肌に穴とトゲが残る。
