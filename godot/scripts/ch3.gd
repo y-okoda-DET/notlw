@@ -880,6 +880,8 @@ class WoundLight extends Node3D:
 	func _process(dt):
 		if ch.main.S.has("taiga_node") == false: return
 		k = move_toward(k, 1.0 if to_arm else 0.0, dt / 0.7)
+		# (on his face both are a hand from it: at the arm's strength his head was a white shape with no face for the first lines)
+		beam.light_energy = ch._arg_f("--wbeam=", 1.5) * lerpf(0.3, 1.0, k); back.light_energy = ch._arg_f("--wback=", 1.5) * lerpf(0.08, 1.0, k)
 		var arm := _bone("taiga", "hand_" + ch.arm_side).lerp(_bone("taiga", "lowerarm_" + ch.arm_side), 0.4)
 		var at := (_bone("taiga", "head") + Vector3.DOWN * 0.12).lerp(arm, smoothstep(0.0, 1.0, k))
 		var from: Vector3 = phone.global_position if phone and phone.is_visible_in_tree() else _bone("makoto", "hand_l") + Vector3.UP * 0.1

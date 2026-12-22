@@ -1058,7 +1058,10 @@ func _print_layer():
 	# (ユーザー OK 2026-11-10). [dodge, dodge_max]: 20時 is the blackout, so its darks are lifted less. --look=0 shoots the old print.
 	if PRINT_V == 2 and SCENE == "house" and NIGHT_PRINT.has(TIME) and float(ARGS.get("look", 1.0)) > 0.5:
 		riso.set_shader_parameter("look", 1.0)
-		riso.set_shader_parameter("dodge", NIGHT_PRINT[TIME][0]); riso.set_shader_parameter("dodge_max", NIGHT_PRINT[TIME][1])
+		# 試作340: 21時 has 20:00's bake but not its blackout (the lamp is on the table): dodged like the rest of the night, or the
+		# five of them were black shapes for the whole of the talk
+		var np: Array = NIGHT_PRINT["t23" if play == "h21" else TIME]
+		riso.set_shader_parameter("dodge", np[0]); riso.set_shader_parameter("dodge_max", np[1])
 	if ARGS.has("print"): print_on = ARGS["print"] > 0.5; riso.set_shader_parameter("enabled", ARGS["print"])
 	r.material = riso
 	layer.add_child(r)

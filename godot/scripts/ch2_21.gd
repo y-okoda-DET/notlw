@@ -129,8 +129,28 @@ func _face(from: Array, to: Array) -> float:
 func _put(k: String, at: Array, yaw: float):
 	if main.S.has(k + "_node"): main.place_person(k, [at[0] - 4.8, 6.3 - at[1], 0.0], yaw)
 
+# 試作340: the lantern on the low table is in the room's baked light, not on the people round it: they were black shapes for the
+# whole of the talk. Its light on the four of them only (their own layer; no shadow)
+var faces21: OmniLight3D
+func _faces21(on: bool):
+	if faces21 == null:
+		if not on: return
+		faces21 = OmniLight3D.new(); faces21.name = "lantern_faces"; faces21.light_color = Color(1.0, 0.76, 0.48)
+		faces21.light_energy = _farg("--faces21=", 0.6); faces21.omni_range = 3.2; faces21.omni_attenuation = 1.0
+		faces21.shadow_enabled = false; faces21.light_specular = 0.08; faces21.light_volumetric_fog_energy = 0.0; faces21.light_cull_mask = 1 << 10
+		add_child(faces21); faces21.global_position = gp(FACE21[0], FACE21[1], 0.72)
+		for k in AT21:
+			if main.S.has(k + "_node"):
+				for gi in (main.S[k + "_node"] as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 10
+	faces21.visible = on
+func _farg(n: String, d: float) -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(n): return float(a.substr(n.length()))
+	return d
+
 func _set_part(p: int):
 	part = p
+	_faces21(p == 21)
 	main.clock_at(21 if p == 21 else 22, 0)
 	_clear_page(); _set_mission("")
 	if p == 21:
