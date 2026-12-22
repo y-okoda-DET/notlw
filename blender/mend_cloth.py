@@ -5,7 +5,7 @@
   2 夏希と桐生の脇：袖の下側が脇から肘の近くまで胴の骨に付いていて、腕を上げると袖の一部が胴に残り、板になって背中へ突き出た。袖は腕の骨だけ、
     胴は胴の骨だけにして、脇の下の 7cm をなめらかにつなぐ（armpit）
   3 真琴の首：頭の側にセーターの襟の切れ端が付いていて、振り向くと襟から青い刃のように飛び出した。その面を消す（shards）
-  4 真琴の襟ぐり：襟の内側の肌が、首から離れて紙の切れ端のように立っていた。首の面に沿わせる（collar）
+  4 真琴の襟ぐり：襟の内側の肌が、首から離れて紙の切れ端のように立っていた。きれいな一枚の面に作り直す（collar）
 直した .glb には印（asset.extras.cloth）を付け、二度は直さない。"""
 import sys,os,io,struct,json,numpy as np
 import scipy.sparse as sp, scipy.sparse.linalg as sl
@@ -111,6 +111,12 @@ def shards(src,dst):
     y=P[I][:,:,1].min(1)-nk[1]; r=np.linalg.norm((P[I].mean(1)-nk)[:,[0,2]],axis=1)
     kill=(y<.02)&(q[:,2]>q[:,0]+6)&(q.sum(1)>150); kill|=(y<-.02)&(r>.075); print('  head: blades',kill.sum(),'of',(y<.02).sum())
     X=I.copy(); X[kill]=X[kill][:,:1]; a=g.j['accessors'][g.pr['indices']]; bv=g.j['bufferViews'][a['bufferView']]; o=bv.get('byteOffset',0)+a.get('byteOffset',0); b=X.reshape(-1).astype(CT[a['componentType']]).tobytes(); g.b[o:o+len(b)]=b; g.save(dst)
+def texel(g,uv):
+    from PIL import Image
+    if not hasattr(g,'pic'):
+        m=g.j['materials'][g.pr['material']]; im=g.j['images'][g.j['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]; bv=g.j['bufferViews'][im['bufferView']]; o=bv.get('byteOffset',0)
+        g.pic=np.asarray(Image.open(io.BytesIO(bytes(g.b[o:o+bv['byteLength']]))).convert('RGB')).astype(int)
+    h,w=g.pic.shape[:2]; c=uv%1; return g.pic[np.minimum((c[:,1]*h).astype(int),h-1),np.minimum((c[:,0]*w).astype(int),w-1)]
 def skin_of(g,suf):
     """faces of a part and the colour each one shows"""
     from PIL import Image
@@ -118,31 +124,62 @@ def skin_of(g,suf):
     m=g.j['materials'][g.pr['material']]; im=g.j['images'][g.j['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]; bv=g.j['bufferViews'][im['bufferView']]; o=bv.get('byteOffset',0)
     A=np.asarray(Image.open(io.BytesIO(bytes(g.b[o:o+bv['byteLength']]))).convert('RGB')).astype(int); h,w=A.shape[:2]; c=uv[I].mean(1)%1
     return P,I,nm,IB,A[np.minimum((c[:,1]*h).astype(int),h-1),np.minimum((c[:,0]*w).astype(int),w-1)]
-def collar(src,dst):
-    """the skin inside the sweater's neck stood off the neck with a torn edge, like paper: it is laid on the neck"""
-    g=G(src)
-    P,I,nm,IB,q=skin_of(g,'_body'); pr=g.pr; nk=np.linalg.inv(IB)[nm.index('neck_01')][:3,3]
-    C=P[I].mean(1)-nk; r=np.hypot(C[:,0],C[:,2]); skin=(q[:,0]>q[:,2]+15)&(abs(C[:,1])<.12)&(r<.16)
-    Ph,Ih,_,_,qh=skin_of(g,'_head'); Ch=Ph[Ih].mean(1)-nk; hs=(qh[:,0]>qh[:,2]+15)&(qh.sum(1)>330)&(Ch[:,1]<.02)&(np.hypot(Ch[:,0],Ch[:,2])<.09)
-    H=np.unique(Ih[hs]); fi,inv=weld(P); p=P[fi].copy(); T=inv[I]
-    sv=np.unique(T[skin]); y=p[sv][:,1]-nk[1]; w=np.clip((y+.046)/.020,0,1); w=w*w*(3-2*w)
-    d,i=cKDTree(Ph[H]).query(p[sv]); t=Ph[H][i]
-    cen=Ph[H].mean(0); inn=np.c_[cen[0]-t[:,0],0*y,cen[2]-t[:,2]]; inn/=np.linalg.norm(inn,axis=1)[:,None]
-    t=t+inn*.002; print('  collar: flap verts',len(sv),'moved',(w>.01).sum(),'mean mm',(d*w).mean()*1000,'max',d.max()*1000)
-    p[sv]+=(t-p[sv])*w[:,None]
-    # keep the flap smooth
-    E,_=edges(T[skin]); idx=-np.ones(len(p),int); idx[sv]=np.arange(len(sv)); e=idx[E]
-    A=sp.coo_matrix((np.ones(2*len(e)),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),(len(sv),)*2).tocsr(); A=sp.diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1))@A
-    free=(w>.05)&(w<.95)
-    for _ in range(12): x=A@p[sv]; p[sv[free]]=x[free]
-    tn=np.cross(p[T[:,1]]-p[T[:,0]],p[T[:,2]]-p[T[:,0]]); N=np.zeros_like(p)
-    for k in range(3): np.add.at(N,T[:,k],tn)
-    N/=np.maximum(np.linalg.norm(N,axis=1)[:,None],1e-12)
-    g.body('_body'); at=g.pr['attributes']; NN=g.acc(at['NORMAL']).astype(float).copy(); mv=np.zeros(len(p),bool); mv[sv[w>.01]]=1; NN[mv[inv]]=N[inv][mv[inv]]
-    def put(i,x):
-        a=g.j['accessors'][i]; bv=g.j['bufferViews'][a['bufferView']]; b=x.astype(CT[a['componentType']]).tobytes(); o=bv.get('byteOffset',0)+a.get('byteOffset',0); g.b[o:o+len(b)]=b
-        if 'min' in a: a['min']=x.astype('f4').min(0).tolist(); a['max']=x.astype('f4').max(0).tolist()
-    put(at['POSITION'],p[inv]); put(at['NORMAL'],NN)
+def collar(src,dst,NA=54,NR=9):
+    """the skin inside the sweater's neck stood off the neck like torn paper, with holes in it: its faces are used again for one
+    clean surface, from the neck down to under the edge of the sweater's neck, and for a round band over that ragged edge"""
+    g=G(src); P,I,nm,IB,q=skin_of(g,'_body'); pr=g.pr; at=pr['attributes']; nk=np.linalg.inv(IB)[nm.index('neck_01')][:3,3]
+    C=P[I].mean(1)-nk; r=np.hypot(C[:,0],C[:,2]); near=(abs(C[:,1])<.12)&(r<.16); skin=(q[:,0]>q[:,2]+15)&near
+    Ph,Ih,_,_,qh=skin_of(g,'_head'); g.body('_body'); Ch=Ph[Ih].mean(1)-nk
+    hs=(qh[:,0]>qh[:,2]+15)&(qh.sum(1)>330)&(Ch[:,1]<.02)&(np.hypot(Ch[:,0],Ch[:,2])<.09); H=np.unique(Ih[hs])
+    h=Ph[H]-nk; cen=np.array([h[:,0].mean(),h[:,2].mean()])
+    def polar(v): d=v[:,[0,2]]-cen; return np.arctan2(d[:,1],d[:,0]),np.hypot(d[:,0],d[:,1])
+    th=np.arange(NA)*2*np.pi/NA; turn=lambda a,b:abs((a-b+np.pi)%(2*np.pi)-np.pi)
+    b=h[(h[:,1]>-.036)&(h[:,1]<-.012)]; ta,ra=polar(b); cl=P[np.unique(I[near&~skin])]-nk; cl=cl[cl[:,1]>-.09]; tc,rc=polar(cl)
+    ri=np.full(NA,np.nan); yi=ri.copy(); ro=ri.copy(); yo=ri.copy()
+    for k,t in enumerate(th):
+        m=turn(ta,t)<.14
+        if m.sum()>2: ri[k]=np.percentile(ra[m],60); yi[k]=-.024
+        m=turn(tc,t)<.10
+        if m.any(): e=np.argsort(rc[m])[:3]; ro[k]=np.median(rc[m][e]); yo[k]=np.median(cl[m][e,1])
+    def ring(x):   # fill what is missing, and smooth round
+        o=np.isfinite(x); x=np.interp(th,np.r_[th[o]-2*np.pi,th[o],th[o]+2*np.pi],np.tile(x[o],3))
+        for _ in range(3): x=(np.roll(x,1)+2*x+np.roll(x,-1))/4
+        return x
+    ri,yi,ro,yo=map(ring,(ri,yi,ro,yo)); print('  collar: neck r',ri.min().round(3),ri.max().round(3),'cloth r',ro.min().round(3),ro.max().round(3),'y',yo.min().round(3),yo.max().round(3))
+    yc=np.full(NA,np.nan); wide=.010
+    for k,t in enumerate(th):
+        m=(turn(tc,t)<.10)&(abs(rc-ro[k]-wide)<.006)&(cl[:,1]>yo[k]-.03)
+        if m.any(): yc[k]=np.percentile(cl[m][:,1],75)
+    yc=ring(yc); br=np.stack([ro+wide,ro+wide*.62,ro+.0015,ro-.0025]); by=np.stack([yc-.0015,np.maximum(yc,yo*.4+yc*.6)+.004,yo+.0045,yo-.008])
+    BV=np.stack([cen[0]+br*np.cos(th),by,cen[1]+br*np.sin(th)],2).reshape(-1,3)+nk
+    ri=ri-.002; ro=np.maximum(ro+.001,ri+.004); yo=np.minimum(yo-.013,yi-.002); s=np.linspace(0,1,NR)[:,None]
+    R=ri+(ro-ri)*s; Y=yi+(yo-yi)*(.25*s+.75*s**2)*1.0
+    V=np.stack([cen[0]+R*np.cos(th),Y,cen[1]+R*np.sin(th)],2).reshape(-1,3)+nk
+    f=np.where(skin)[0]; own=np.unique(I[f]); oth=np.unique(I[~skin]); own=np.setdiff1d(own,oth); nv=len(V); nf=2*NA*(NR-1); bf=2*NA*3; V=np.r_[V,BV]; print('  collar: verts',len(own),'of',len(V),'faces',len(f),'of',nf+bf)
+    assert len(own)>=len(V) and len(f)>=nf+bf
+    a=np.arange(NA*(NR-1)); n=(a//NA)*NA+(a+1)%NA; grid=lambda a,n:np.r_[np.c_[a,a+NA,n],np.c_[n,a+NA,n+NA]]; F=grid(a,n); a=np.arange(NA*3); n=(a//NA)*NA+(a+1)%NA; F=np.r_[F,grid(a,n)+nv]
+    tn=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); N=np.zeros_like(V)
+    for k in range(3): np.add.at(N,F[:,k],tn)
+    N/=np.linalg.norm(N,axis=1)[:,None]
+    for q0,q1,g0,g1 in ((0,nv,0,nf),(nv,len(V),nf,nf+bf)):   # both facing up and out
+        if N[q0:q1,1].mean()<0: F[g0:g1]=F[g0:g1,::-1].copy(); N[q0:q1]*=-1
+    use=own[:len(V)]; X=I.copy(); X[f]=X[f][:,:1]; X[f[:len(F)]]=use[F]
+    # one place of the skin's own picture, the most ordinary colour of it; the weights of the body under it
+    uv=g.acc(at['TEXCOORD_0']); c=q[f]; best=f[np.abs(c-np.median(c,0)).sum(1).argmin()]; u0=uv[I[best]].mean(0)
+    j=cKDTree(P[own]).query(V)[1]; J=g.acc(at['JOINTS_0'])[own][j].copy(); W=g.acc(at['WEIGHTS_0'])[own][j].copy()
+    def put(i,x,rows=None):
+        ac=g.j['accessors'][i]; y=g.acc(i).copy()
+        if rows is None: y=x.reshape(y.shape).astype(y.dtype)
+        else: y[rows]=x
+        bv=g.j['bufferViews'][ac['bufferView']]; o=bv.get('byteOffset',0)+ac.get('byteOffset',0); d=y.tobytes(); g.b[o:o+len(d)]=d
+        if 'min' in ac: ac['min']=y.min(0).tolist(); ac['max']=y.max(0).tolist()
+    # the band's faces that reach over into the skin's picture showed as pale teeth along it: they go
+    kf=np.where(near&~skin)[0]; bary=np.array([[1,0,0],[0,1,0],[0,0,1],[.5,.5,0],[0,.5,.5],[.5,0,.5],[.7,.15,.15],[.15,.7,.15],[.15,.15,.7]])
+    pale=np.zeros(len(kf),bool)
+    for w in bary: z=texel(g,np.einsum('k,nkc->nc',w,uv[I[kf]])); pale|=(z[:,0]>z[:,2]+15)
+    dk=near&(q.sum(1)<np.percentile(q[near&~skin].sum(1),12)); d0=np.where(dk)[0][np.abs(q[dk]-np.median(q[dk],0)).sum(1).argmin()]
+    X[kf[pale]]=X[kf[pale]][:,:1]; print('  collar: teeth',pale.sum(),'band colour',q[d0])
+    put(at['POSITION'],V,use); put(at['NORMAL'],N,use); put(at['TEXCOORD_0'],np.r_[np.tile(u0,(nv,1)),np.tile(uv[I[d0]].mean(0),(len(V)-nv,1))],use); put(at['JOINTS_0'],J,use); put(at['WEIGHTS_0'],W,use); put(pr['indices'],X.reshape(-1,1))
     g.save(dst)
 WHO=[('natsuki',.0035),('taiga',.0035),('kiryu',.0035),('dusk/natsuki',.0035),('dusk/taiga',.0035),('dusk/kiryu',.0035),('dusk/makoto',.012),('dusk/mio',.0035)]
 if __name__=='__main__':
