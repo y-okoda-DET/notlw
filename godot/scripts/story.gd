@@ -143,6 +143,10 @@ func _ready():
 	_card2()
 	for a2 in OS.get_cmdline_user_args():
 		if a2 == "--demo": _demo_script()
+		if a2 == "--honbanat":   # (check: straight to the take, the small camera already on the rail)
+			get_tree().create_timer(1.0).timeout.connect(func():
+				_set_rec(false); fixed_cam.global_position = g([TARGET_POS[0], TARGET_POS[1], _rail_z(TARGET_POS[1]) + 0.065]); cam_placed = true
+				player.global_position = Vector3(-0.1, 0.0, -3.3); demo = []; mode = TALK; script_q = [{"do": "rec"}]; _next())
 		if a2.begins_with("--storystate="): call_deferred("_state", a2.substr(13))
 	if main.DEV_STATE != "": call_deferred("_state", main.DEV_STATE); main.DEV_STATE = ""   # 開発用の章選び（main.gd F5）
 
@@ -1028,6 +1032,7 @@ func _focus(eye: Vector3, dir: Vector3) -> String:
 func _unhandled_input(e):
 	if main.card.visible or mode == END: return
 	if board_hand and board_hand.on and mode == FREE and board_hand.input(e): return
+	if take and mode == FREE and take.input(e): return
 	if e is InputEventMouseMotion and radio_up and mode == FREE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		tune = clamp(tune + e.relative.x * 0.00035, 0.0, 1.0)   # the whole band is about 2900 px of the mouse
 		return
@@ -1543,9 +1548,15 @@ func _advance():
 		typed = String(cur.text).length(); _type(cur_lb, String(cur.text), int(typed)); return
 	_next()
 
+# 2026-12-22（改善点 2）: the take that goes wrong and Mio's two swings (take.gd). Its words wait for the user's OK: off till then
+const TAKE_ON := false
+var take: Node = null
 func _do(what: String):
 	if _flag_do(what): return   # 2026-11-20 the night's record (story.gd FLAG_DOS)
 	print("STORY do ", what, " t=%.1f" % t_now)
+	if what in ["zom_ready", "zom_in", "nat_laugh", "zom_off", "cam_off", "tripod_give", "zom_again", "tripod_down"]:
+		if take == null: take = load("res://scripts/take.gd").new(); take.name = "take"; add_child(take)
+		take.does(what); return
 	match what:
 		"face_off": _line_face_off()
 		"house_lights": main.generator(true); _gen_flicker()
@@ -1570,7 +1581,7 @@ func _do(what: String):
 			player.auto_path = [[0.0, p.x, p.z, y0, rad_to_deg(player.pitch)], [2.2, p.x, p.z, y1, rad_to_deg(asin(to.normalized().y))]]
 			player.auto_t = 0.0
 			get_tree().create_timer(2.4).timeout.connect(func(): if demo.is_empty(): player.auto_path = [])
-			script_q.append_array(B("録画.本番"))
+			script_q.append_array(B("本番.一回目" if TAKE_ON or "--honban" in OS.get_cmdline_user_args() else "録画.本番"))
 		"blackout":
 			mode = END; end_t = 0.0; script_q.clear()
 			if cam_placed: PLACED = {"pos": fixed_cam.global_position, "basis": fixed_cam.global_basis}

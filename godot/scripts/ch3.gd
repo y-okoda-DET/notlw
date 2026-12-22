@@ -308,8 +308,8 @@ func _place_for(st: String):
 const KR_HALL := [4.35, 3.7]           # 試作176 A14: Kiryu in the hall at 0:30, a step off Mio (4.6, 5.1), before he goes up
 # 試作340（中断した直しの見直し「長く立つ所では、ろうそくを台に置く。持つのは歩くときと手渡すときだけ」）: at one her candle
 # stands on the kitchen's counter and she by it, her hands her own (minutes with it held before her froze her whole pose)
-const MK_ONE := [6.72, 6.86]
-const CANDLE_ONE := [6.30, 7.42, 0.885]   # (the west end of the counter: from the door the flame stands beside her, half her face in it)
+const MK_ONE := [6.98, 6.98]
+const CANDLE_ONE := [6.55, 7.37, 0.885]   # (the counter's front edge, clear of the kettle: before her and to her right, half her face in it)
 const KR_ONE := [4.9, 7.5]
 const CELLAR_DOOR := [5.5, 5.62]
 func _place_one():
@@ -2120,7 +2120,7 @@ func _flow_event(e: Dictionary):
 					# light, level with Mio's, for the forty seconds of the talk
 					main.set_stand("makoto", "talk/kneel", 0.3)
 					create_tween().tween_property(self, "candle_far", 1.0, 1.5)
-					get_tree().create_timer(0.7).timeout.connect(func(): _candle_put(gp(4.98, 2.3, 0.005)); Sound.one(self, "tripod_bump", -26.0, gp(4.98, 2.3, 0.0))), _face([4.6, 2.32], SIT_AT))
+					get_tree().create_timer(0.7).timeout.connect(func(): _candle_put(gp(4.98, 2.3, 0.005)); Sound.one(self, "tripod_bump", -26.0, gp(4.98, 2.3, 0.0)); _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 1.3, 3.0)), _face([4.6, 2.32], SIT_AT))
 				# the light first: her candle's glow swings up the wall at the hall's end before she is round the corner
 				_candle_put(Vector3.INF, true); candle_far = 2.6
 				talk_with = "makoto"
@@ -2135,7 +2135,7 @@ func _flow_event(e: Dictionary):
 				create_tween().tween_property(head_rc, "w", 1.0, 0.8).set_trans(Tween.TRANS_SINE)
 				create_tween().tween_property(head_rc, "w", 0.0, 0.8).set_delay(6.5).set_trans(Tween.TRANS_SINE)
 			"makoto_up":
-				talk_with = ""
+				talk_with = ""; _line_face_off()
 				_candle_put(Vector3.INF)
 				var kap: AnimationPlayer = main.S.makoto_node.find_children("*", "AnimationPlayer", true, false)[0]
 				var up_s := 0.3

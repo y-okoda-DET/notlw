@@ -658,7 +658,7 @@ func _neck_mio(inst: Node3D):
 	var len := (sk.get_bone_global_rest(hi).origin - sk.get_bone_global_rest(ni).origin).length()
 	var ba := BoneAttachment3D.new(); ba.bone_name = "neck_01"; sk.add_child(ba)
 	var mi := MeshInstance3D.new(); var cy := CylinderMesh.new()
-	cy.top_radius = 0.048; cy.bottom_radius = 0.056; cy.height = 0.05; cy.radial_segments = 16; cy.rings = 1; cy.cap_top = true; cy.cap_bottom = false
+	cy.top_radius = 0.048; cy.bottom_radius = 0.056; cy.height = len + 0.03; cy.radial_segments = 16; cy.rings = 1; cy.cap_top = true; cy.cap_bottom = false
 	mi.mesh = cy; mi.layers |= 16
 	# (a plain skin: the head's own material maps its face texture by UV, and a cylinder's UV would put the face on it)
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.72, 0.56, 0.47); m.roughness = 0.75; mi.material_override = m
@@ -667,7 +667,7 @@ func _neck_mio(inst: Node3D):
 	var Bn := sk.get_bone_global_rest(ni)
 	var d := (Bn.basis.inverse() * (sk.get_bone_global_rest(hi).origin - Bn.origin)).normalized()
 	var x := d.cross(Vector3.FORWARD if absf(d.z) < 0.9 else Vector3.RIGHT).normalized()
-	mi.transform = Transform3D(Basis(x, d, x.cross(d)), d * (len * float(_carg("neckup", "0.18")) - 0.025))   # 2026-12-22: only a floor inside the collar. The whole neck stood out of it as a pale tube when she looked round at the back seat
+	mi.transform = Transform3D(Basis(x, d, x.cross(d)), d * ((len + 0.03) * 0.5 - 0.02))
 
 func _seat(k: String, at: Vector3, lib_path: String, clip: String):
 	if not main.S.has(k + "_node"): return
@@ -804,6 +804,9 @@ func _follow():
 	# she turns in her seat, not round: to her window and back over her shoulder, a little toward Natsuki
 	if carlook != Vector2.ZERO: player.yaw = deg_to_rad(carlook.x); player.pitch = deg_to_rad(carlook.y)   # check stills: --carlook=yaw,pitch
 	player.yaw = clampf(player.yaw, -2.9, 2.9)
+	# 2026-12-22: past her own shoulder, round at the back seat, the headless neck stood up in the view as a pale tube (seen on the
+	# stills of the back seat at -138 degrees). No one sees their own neck from there: the body is not drawn while she looks behind
+	if main.S.has("mio_node"): (main.S.mio_node as Node3D).visible = absf(player.yaw) < deg_to_rad(104.0)
 	player.pitch = clampf(player.pitch, -0.95, 0.55)
 
 # ---------------------------------------------------------------- the title (the gap in the cedars)

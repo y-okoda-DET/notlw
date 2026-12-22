@@ -117,7 +117,7 @@ var credits_y0 := 0.0
 # 「音楽の冗談」をエンドロールで加工なしで流す。sound/credits_joke.ogg = the user's Menuetto, its first minute)
 # 2026-11-27（ユーザー赤字 #599「タイトルは『NIGHT OF THE LIVING WITNESS』で。あと、入れられるクレジット入れておいて」）: the credits
 # docs/素材とアドオン.md asks for or allows (the staff names are left out until the user gives them)
-const CREDITS_TEXT := "NIGHT OF THE LIVING WITNESS\n\n\n\n澪\n\n夏希\n\n桐生\n\n真琴\n\n大河\n\n陽太\n\n\n\n\nMUSIC\nW. A. Mozart\nEin musikalischer Spass K.522\nII. Menuetto\n\n\n\nSOUND EFFECTS\nOtoLogic\nPixabay\nKrotos\nParallel Minds\nOpenTracks\n\n\n\nVOICE\nVOICEVOX:青山龍星\nVOICEVOX:冥鳴ひまり\n\n\n\nTEXTURES & MODELS\nPoly Haven\nambientCG\n\nMOTION\nMixamo\n\n\n\nFONTS\nShippori Mincho B1\nBIZ UDMincho\nDotGothic16\nYomogi\nNoto CJK\nAnton\nSIL Open Font License 1.1\n\n\n\nMADE WITH\nGodot Engine\nBlender"
+const CREDITS_TEXT := "NIGHT OF THE LIVING WITNESS\n\n\n\n中田中\nATARU NAKATA\n\n\n\n澪\n\n夏希\n\n桐生\n\n真琴\n\n大河\n\n陽太\n\n\n\n\nMUSIC\nW. A. Mozart\nEin musikalischer Spass K.522\nII. Menuetto\n\n\n\nSOUND EFFECTS\nOtoLogic\nPixabay\nKrotos\nParallel Minds\nOpenTracks\n\n\n\nTEXTURES & MODELS\nPoly Haven\nambientCG\n\nMOTION\nMixamo\n\n\n\nFONTS\nShippori Mincho B1\nBIZ UDMincho\nDotGothic16\nYomogi\nNoto CJK\nAnton\nSIL Open Font License 1.1\n\n\n\nMADE WITH\nGodot Engine\nBlender"
 # 2026-12-10（ユーザーが採った「押さなかった人にも結果を残す」）: one line before the title, in the transcript's voice, no strike:
 # not rewound, the tape went back to the families; rewound, it was never found. The two ends say different things the same way
 const LINE_HOLD := 5.0
