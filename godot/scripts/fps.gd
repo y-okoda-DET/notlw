@@ -628,7 +628,9 @@ func _night(dt: float):
 		var k := clampf(door_t / 4.5, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k)
 		door_light.light_energy = 2.2 * k
 		door_light.shadow_enabled = k > 0.01   # its shadow costs a render of the house: only once the door opens
-	if nstate == "out": return
+	if nstate == "out":
+		_wobble(dt)   # the tripod, bumped while she is still in the kitchen
+		return
 	if has_meta("freeze"): dt = 0.0
 	_blood_tick()
 	if looks.has("natsuki"):
@@ -1366,7 +1368,7 @@ var grab_yaw := 0.0
 var reach: Reach
 var mio_g := {}                 # 第4章: Mio's side of it {t, pull, to, hit, yaw0, pitch0}
 var wob_t := -1.0
-var wob_amp := 0.09
+var wob_side := false                            # rocked across the small camera's picture (off the wall and back), not along it
 var heard_door := false                          # the tape: Mio has started at the back door's sound
 const HEARD_AT := 1.9                            # seconds after it begins to open
 
@@ -1485,15 +1487,19 @@ func _wobble(dt: float):
 	if tape and not heard_door and door_t >= HEARD_AT:
 		heard_door = true
 		if not "--tapenobump" in OS.get_cmdline_user_args():
-			wob_t = 0.0; wob_amp = 0.12
+			wob_t = 0.0; wob_side = true
 			Sound.one(self, "tapein_tripod", -8.0)
 			print("STORY ch11 tripod bumped t=%.1f" % clock)
-	if tape and clock >= GRAB_AT + 1.0 and clock < GRAB_AT + 1.1 and wob_t < 0.0: wob_t = 0.0; wob_amp = 0.09   # on the tape: her hand, out of the frame
+	if tape and clock >= GRAB_AT + 1.0 and clock < GRAB_AT + 1.1 and wob_t < 0.0: wob_t = 0.0; wob_side = false   # on the tape: her hand, out of the frame
 	if wob_t < 0.0 or weapon.get_parent() != main or (tape and clock >= TAPE_TAKE): return
 	wob_t += dt
-	var a := wob_amp * exp(-wob_t * 3.2) * sin(wob_t * 17.0)
+	var a := 0.09 * exp(-wob_t * 3.2) * sin(wob_t * 17.0)
 	_weapon_rest()
-	weapon.global_transform = weapon.global_transform * Transform3D(Basis(Vector3(1, 0, 0.4).normalized(), a), Vector3.ZERO)
+	if wob_side:   # tipped off the wall's side feet, and down on them again, twice or three times less
+		a = 0.17 * exp(-wob_t * 1.9) * absf(sin(wob_t * 6.0))
+		weapon.global_basis = Basis(Vector3(0, 0, 1), -a) * weapon.global_basis
+	else:
+		weapon.global_transform = weapon.global_transform * Transform3D(Basis(Vector3(1, 0, 0.4).normalized(), a), Vector3.ZERO)
 	if wob_t > 2.0: wob_t = -1.0; _weapon_rest()
 
 class HandSize extends SkeletonModifier3D:
