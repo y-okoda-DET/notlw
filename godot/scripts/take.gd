@@ -82,7 +82,7 @@ func does(what: String) -> bool:
 			trig.global_transform = Transform3D(Basis(Vector3.UP, _yaw(START, MARK)), _at(START)); main.stand_anim["taiga"] = "talk/idle"; _stand()
 			return true
 		"zom_in":         # the take: he comes in, and the next line waits till he is nearly on her
-			_lamp()
+			_lamp(); _bounce(true)
 			_come(START, NG_AT); st.nod_hold = true
 			arrived = func(): st.nod_hold = false; st._next()
 			return true
@@ -101,7 +101,7 @@ func does(what: String) -> bool:
 		"tripod_down":
 			can_swing = false; holding = false
 			if weapon: weapon.visible = false
-			_stand(); st._line_face_off(); return true
+			_stand(); st._line_face_off(); _bounce(false); return true
 	return false
 
 class Laugh extends SkeletonModifier3D:
@@ -132,11 +132,25 @@ func _laugh(sec: float):
 	get_tree().create_timer(1.9).timeout.connect(func(): create_tween().tween_property(h, "w", 0.0, 0.6).set_trans(Tween.TRANS_SINE))
 	get_tree().create_timer(sec).timeout.connect(func(): l.on = false)
 
+# for the takes the board gives back the evening sky in the doorway, not the lamp: under the lamp's orange the white
+# sweater printed as skin (light the same strength, less of it: 0.35, only sank her in the dark)
+var bounce0 := -1.0; var bounce_c := Color.WHITE
+func _bounce(take: bool):
+	var l: Variant = main.lights.get("refl")
+	if not l is Light3D: return
+	if bounce0 < 0.0: bounce0 = l.light_energy; bounce_c = l.light_color
+	var tw := create_tween().set_parallel()
+	tw.tween_property(l, "light_energy", bounce0 * (0.8 if take else 1.0), 1.2)
+	tw.tween_property(l, "light_color", Color(0.7, 0.85, 1.0) if take else bounce_c, 1.2)
+
 # the film's lamp (the fresnel in the hall, plan 4.7, 3.4) is on him as he comes: against the open door he was a shape with no face
 var lamp_at: Node3D = null
 func _lamp():
 	if lamp_at == null: lamp_at = Node3D.new(); add_child(lamp_at); lamp_at.global_position = main.b2g([-0.1, 2.9, 1.95])
 	st._line_face("taiga", lamp_at, Color(1.0, 0.72, 0.42), 2.6, 4.5)
+	# on him alone: Natsuki on the mark stands in its way, and it burnt her sweater's knit out
+	for gi in (main.S.taiga_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 11
+	if st.line_light: st.line_light.light_cull_mask = 1 << 11
 
 func _come(from: Array, to: Array):
 	trig.global_transform = Transform3D(Basis(Vector3.UP, _yaw(from, to)), _at(from))
