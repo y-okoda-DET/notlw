@@ -5,6 +5,7 @@
   2 夏希と桐生の脇：袖の下側が脇から肘の近くまで胴の骨に付いていて、腕を上げると袖の一部が胴に残り、板になって背中へ突き出た。袖は腕の骨だけ、
     胴は胴の骨だけにして、脇の下の 7cm をなめらかにつなぐ（armpit）
   3 真琴の首：頭の側にセーターの襟の切れ端が付いていて、振り向くと襟から青い刃のように飛び出した。その面を消す（shards）
+  4 真琴の襟ぐり：襟の内側の肌が、首から離れて紙の切れ端のように立っていた。首の面に沿わせる（collar）
 直した .glb には印（asset.extras.cloth）を付け、二度は直さない。"""
 import sys,os,io,struct,json,numpy as np
 import scipy.sparse as sp, scipy.sparse.linalg as sl
@@ -110,6 +111,39 @@ def shards(src,dst):
     y=P[I][:,:,1].min(1)-nk[1]; r=np.linalg.norm((P[I].mean(1)-nk)[:,[0,2]],axis=1)
     kill=(y<.02)&(q[:,2]>q[:,0]+6)&(q.sum(1)>150); kill|=(y<-.02)&(r>.075); print('  head: blades',kill.sum(),'of',(y<.02).sum())
     X=I.copy(); X[kill]=X[kill][:,:1]; a=g.j['accessors'][g.pr['indices']]; bv=g.j['bufferViews'][a['bufferView']]; o=bv.get('byteOffset',0)+a.get('byteOffset',0); b=X.reshape(-1).astype(CT[a['componentType']]).tobytes(); g.b[o:o+len(b)]=b; g.save(dst)
+def skin_of(g,suf):
+    """faces of a part and the colour each one shows"""
+    from PIL import Image
+    P,J,W,I,nm,IB,jo=g.body(suf); uv=g.acc(g.pr['attributes']['TEXCOORD_0'])
+    m=g.j['materials'][g.pr['material']]; im=g.j['images'][g.j['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]; bv=g.j['bufferViews'][im['bufferView']]; o=bv.get('byteOffset',0)
+    A=np.asarray(Image.open(io.BytesIO(bytes(g.b[o:o+bv['byteLength']]))).convert('RGB')).astype(int); h,w=A.shape[:2]; c=uv[I].mean(1)%1
+    return P,I,nm,IB,A[np.minimum((c[:,1]*h).astype(int),h-1),np.minimum((c[:,0]*w).astype(int),w-1)]
+def collar(src,dst):
+    """the skin inside the sweater's neck stood off the neck with a torn edge, like paper: it is laid on the neck"""
+    g=G(src)
+    P,I,nm,IB,q=skin_of(g,'_body'); pr=g.pr; nk=np.linalg.inv(IB)[nm.index('neck_01')][:3,3]
+    C=P[I].mean(1)-nk; r=np.hypot(C[:,0],C[:,2]); skin=(q[:,0]>q[:,2]+15)&(abs(C[:,1])<.12)&(r<.16)
+    Ph,Ih,_,_,qh=skin_of(g,'_head'); Ch=Ph[Ih].mean(1)-nk; hs=(qh[:,0]>qh[:,2]+15)&(qh.sum(1)>330)&(Ch[:,1]<.02)&(np.hypot(Ch[:,0],Ch[:,2])<.09)
+    H=np.unique(Ih[hs]); fi,inv=weld(P); p=P[fi].copy(); T=inv[I]
+    sv=np.unique(T[skin]); y=p[sv][:,1]-nk[1]; w=np.clip((y+.046)/.020,0,1); w=w*w*(3-2*w)
+    d,i=cKDTree(Ph[H]).query(p[sv]); t=Ph[H][i]
+    cen=Ph[H].mean(0); inn=np.c_[cen[0]-t[:,0],0*y,cen[2]-t[:,2]]; inn/=np.linalg.norm(inn,axis=1)[:,None]
+    t=t+inn*.002; print('  collar: flap verts',len(sv),'moved',(w>.01).sum(),'mean mm',(d*w).mean()*1000,'max',d.max()*1000)
+    p[sv]+=(t-p[sv])*w[:,None]
+    # keep the flap smooth
+    E,_=edges(T[skin]); idx=-np.ones(len(p),int); idx[sv]=np.arange(len(sv)); e=idx[E]
+    A=sp.coo_matrix((np.ones(2*len(e)),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),(len(sv),)*2).tocsr(); A=sp.diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1))@A
+    free=(w>.05)&(w<.95)
+    for _ in range(12): x=A@p[sv]; p[sv[free]]=x[free]
+    tn=np.cross(p[T[:,1]]-p[T[:,0]],p[T[:,2]]-p[T[:,0]]); N=np.zeros_like(p)
+    for k in range(3): np.add.at(N,T[:,k],tn)
+    N/=np.maximum(np.linalg.norm(N,axis=1)[:,None],1e-12)
+    g.body('_body'); at=g.pr['attributes']; NN=g.acc(at['NORMAL']).astype(float).copy(); mv=np.zeros(len(p),bool); mv[sv[w>.01]]=1; NN[mv[inv]]=N[inv][mv[inv]]
+    def put(i,x):
+        a=g.j['accessors'][i]; bv=g.j['bufferViews'][a['bufferView']]; b=x.astype(CT[a['componentType']]).tobytes(); o=bv.get('byteOffset',0)+a.get('byteOffset',0); g.b[o:o+len(b)]=b
+        if 'min' in a: a['min']=x.astype('f4').min(0).tolist(); a['max']=x.astype('f4').max(0).tolist()
+    put(at['POSITION'],p[inv]); put(at['NORMAL'],NN)
+    g.save(dst)
 WHO=[('natsuki',.0035),('taiga',.0035),('kiryu',.0035),('dusk/natsuki',.0035),('dusk/taiga',.0035),('dusk/kiryu',.0035),('dusk/makoto',.012),('dusk/mio',.0035)]
 if __name__=='__main__':
     A=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','godot','assets')
@@ -117,8 +151,11 @@ if __name__=='__main__':
         d=os.path.join(A,f+'.glb')
         if not os.path.exists(d): print(f,'なし'); continue
         g=G(d)
-        if g.j['asset'].get('extras',{}).get('cloth'): print(f,'直し済み'); continue
-        mend(d,d,pit='natsuki' in f or 'kiryu' in f,reach=r)
-        if 'makoto' in f: shards(d,d)
-        g=G(d); g.j['asset'].setdefault('extras',{})['cloth']=1; g.save(d)
+        done=g.j['asset'].get('extras',{}).get('cloth',0)
+        if done>=(2 if 'makoto' in f else 1): print(f,'直し済み'); continue
+        if not done:
+            mend(d,d,pit='natsuki' in f or 'kiryu' in f,reach=r)
+            if 'makoto' in f: shards(d,d)
+        if 'makoto' in f: collar(d,d)
+        g=G(d); g.j['asset'].setdefault('extras',{})['cloth']=2 if 'makoto' in f else 1; g.save(d)
     print('CLOTH_OK')

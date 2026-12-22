@@ -17,7 +17,7 @@ const OUT := [[5.38, -0.20, Z], [5.36, -0.78, Z], [5.20, -1.20, Z]]   # out by t
 const SHUT := [5.36, -0.46, Z]           # where she stands when it is shut
 const PUSH := 22.0
 const WIDE := 74.0
-const DRAWN := 36.0                       # the arm alone brings it so far; the rest she walks with it
+const DRAWN := 54.0                       # the arm alone brings it so far; the rest she walks with it
 var st: Node; var main: Node; var k := ""; var done := Callable()
 var rig: Node3D; var ap: AnimationPlayer; var sk: Skeleton3D; var piv: Node3D
 var rest := 0.0; var th := 0.0
@@ -55,7 +55,7 @@ func _knob(inner: bool) -> Vector3:
 	return piv.global_transform * (kl[inner] as Vector3)
 
 func _hand(side: String) -> Node:
-	var rc: Node = load("res://scripts/reach.gd").new(); rc.side = side; rc.palm_up = true; rc.palm_dir = Vector3.DOWN; rc.close = 1.0; rc.pole = Vector3(0.35 if side == "r" else -0.35, -1.0, 0.2)
+	var rc: Node = load("res://scripts/reach.gd").new(); rc.side = side; rc.palm_up = true; rc.palm_dir = Vector3.DOWN; rc.palm_sign = -1.0; rc.close = 1.0; rc.pole = Vector3(0.35 if side == "r" else -0.35, -1.0, 0.2)
 	sk.add_child(rc); return rc
 # the wrist goes to a hand's length short of the knob
 func _wrist(side: String, kn: Vector3) -> Vector3:
@@ -101,8 +101,8 @@ func _process(dt: float):
 		4:
 			lh.w = move_toward(lh.w, 0.0, dt / 0.3)
 			rh.target = _wrist("r", _knob(false)); rh.w = smoothstep(0.0, 0.4, t)
-			th = lerpf(WIDE, DRAWN, smoothstep(0.35, 1.15, t))
-			if t > 1.0: _to(5)
+			th = lerpf(WIDE, DRAWN, smoothstep(0.35, 0.95, t))
+			if t > 0.8: _to(5)
 		5:
 			var u := smoothstep(0.0, 1.25, t)
 			th = minf(th, DRAWN * (1.0 - u))
