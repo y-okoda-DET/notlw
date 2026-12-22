@@ -86,16 +86,18 @@ func does(what: String) -> bool:
 		"zom_in":         # the take: he comes in, and the next line waits till he is nearly on her
 			_lamp(); _bounce(true)
 			_come(START, NG_AT); st.nod_hold = true
+			_natsuki_to_him()
 			arrived = func(): st.nod_hold = false; st._next()
 			return true
 		"nat_laugh":      # it gets out of her: a hand to her mouth, her shoulders going
 			_laugh(7.5); return true
 		"zom_off":        # cut: he drops it, stands like himself
-			_stand(); return true
-		"cam_off":        # Kiryu takes the camera off its legs
+			_stand(); st.look_over.erase("natsuki"); return true
+		"cam_off":        # Kiryu takes the camera off its legs; Natsuki gives up her mark
 			_camera_to_kiryu(); _back(); return true
 		"tripod_give":    # hers to take (E)
 			want_take = true; st.script_q.clear(); st.mode = st.FREE
+			_natsuki_aside()
 			_walk_mio([[-0.05, 3.72, 38.0, -16.0]], 1.5); return true
 		"zom_again":      # to her on the mark
 			st.script_q.clear(); st.mode = st.FREE; stopped = false; can_swing = true; t_wait = 0.0
@@ -205,7 +207,12 @@ func _walk_mio(to: Array, sec: float):
 		var y1: float = y0 + wrapf(float(to[i][2]) - y0, -180.0, 180.0); y0 = y1
 		path.append([sec * float(i + 1) / to.size(), float(to[i][0]), -float(to[i][1]), y1, float(to[i][3])])
 	pl.auto_path = path; pl.auto_t = 0.0
-	get_tree().create_timer(sec + 0.15).timeout.connect(func(): pl.auto_path = [])
+	# 2026-12-23（ユーザー、試作349「三脚振り下ろすの、玄関まで寄ってからにする？」）: she was meant to be on Natsuki's mark by then.
+	# E pressed within 1.6 s of the offer: the first walk's own timer then cleared the second one's path, and she swung from
+	# back by the stair. Each walk clears only itself
+	walk_n += 1; var me := walk_n
+	get_tree().create_timer(sec + 0.15).timeout.connect(func(): if me == walk_n: pl.auto_path = [])
+var walk_n := 0
 
 func _take():
 	want_take = false; holding = true; st.note_lb.text = ""
@@ -226,19 +233,33 @@ func _take():
 	_held(0.0)
 	Sound.one(self, "tripod_bump", -10.0, st.player.global_position + Vector3.UP)
 	print("STORY take tripod t=%.1f" % st.t_now)
-	_natsuki_aside()
 	_walk_mio([[MARK[0], MARK[1], 0.0, -2.0]], 1.6)
 	st._start(st.B("本番.寸止め"))
 
-# (while Mio is turned to the tripod) Natsuki has stepped off her mark, to the wall by Makoto
+# 2026-12-23（ユーザー、試作349「一瞬で夏希が移動するのが変。直す」）: she was put by the wall in one frame. She walks there, as Mio is
+# offered the tripod
+func _natsuki_walks() -> bool:
+	if not main.S.has("natsuki_node"): return false
+	if not main.S.has("natsuki_col"): var c := Node3D.new(); main.add_child(c); main.S["natsuki_col"] = c
+	if not nat_ready:
+		nat_ready = true; main._talk_anims("natsuki", main.S.natsuki_node); main._walk_anims("natsuki", main.S.natsuki_node)
+		main.stand_anim["natsuki"] = "talk/idle"
+	return true
+var nat_ready := false
 func _natsuki_aside():
-	if not main.S.has("natsuki_node"): return
-	main._talk_anims("natsuki", main.S.natsuki_node)
-	var ap: AnimationPlayer = main.S.natsuki_node.find_children("*", "AnimationPlayer", true, false)[0]
-	if ap.has_animation("talk/idle"): ap.play("talk/idle", 0.0)
-	var r: Node3D = main._rig_of("natsuki")
-	r.global_transform = Transform3D(Basis(Vector3.UP, atan2(0.6, -1.0)), st.g([-0.48, 3.35, 0.0]))
-	if main.S.has("natsuki_col"): (main.S.natsuki_col as Node3D).global_position = r.global_position
+	if not _natsuki_walks(): return
+	var r: Node3D = main._rig_of("natsuki"); var p := r.global_position
+	main.walk_to("natsuki", [[p.x + 4.8, p.z + 6.3, p.y], [4.62, 2.78, 0.0], [4.32, 2.95, 0.0]], Callable(), atan2(0.6, -1.0))
+
+# 2026-12-23（ユーザー、試作349「大河が酔っ払いみたいというけど、夏希は大河の方をみていないのは不自然」）: she hears him behind her and
+# turns to him (side on to the hall, so her face still reads from Mio's place), and it is him she laughs at
+func _natsuki_to_him():
+	get_tree().create_timer(1.3).timeout.connect(func():
+		st.look_over["natsuki"] = _head
+		if not _natsuki_walks(): return
+		var to := _at(NG_AT) - (main._rig_of("natsuki") as Node3D).global_position
+		var y := atan2(to.x, to.z)
+		main.turn_person("natsuki", y - 0.6 if wrapf(y - (main._rig_of("natsuki") as Node3D).global_rotation.y, -PI, PI) > 0.0 else y + 0.6))
 
 # fps.gd _held: the same hands, the same heave and blow; here it is stopped before it lands (STOP)
 const STOP := 0.41

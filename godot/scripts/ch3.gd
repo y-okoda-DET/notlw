@@ -373,6 +373,7 @@ func _front_door_mine():
 
 # ---------------------------------------------------------------- the gaps: where the wind gets in
 func _gaps():
+	_close_other_windows()
 	var front := AudioStreamPlayer3D.new(); front.stream = Sound.stream("ch3_gapfront", true); front.unit_size = 1.6; front.max_db = 0.0
 	front.volume_db = -8.0; add_child(front); front.global_position = gp(FRONT_GAP[0], FRONT_GAP[1], FRONT_GAP[2] + 0.1)
 	if front.stream: front.play()
@@ -381,6 +382,23 @@ func _gaps():
 		p.volume_db = -60.0; p.attenuation_filter_cutoff_hz = 6000.0
 		add_child(p); p.global_position = gp(gd.at[0], gd.at[1], gd.at[2])
 		gaps.append({"key": gd.key, "at": gp(gd.at[0], gd.at[1], gd.at[2]), "n": gd.n, "name": gd.name, "player": p, "sealed": false, "tape": null})
+
+# 2026-12-23（ユーザー「テープを止めていない窓は隙間がなかったと分かるように」）: on the windows that get no tape the boards lap over
+# one another: no line of dark between them
+func _close_other_windows():
+	var n := 0
+	for o in main.S.env_node.find_children("board_*", "MeshInstance3D", true, false):
+		var m := o as MeshInstance3D
+		if String(m.name).begins_with("board_cellar") or String(m.name).begins_with("board_mio"): continue
+		var c := (m.global_transform * m.get_aabb()).get_center(); var near := false
+		for gd in GAPS:
+			var gc := gp(gd.at[0], gd.at[1], gd.at[2])
+			if Vector2(gc.x - c.x, gc.z - c.z).length() < 0.95: near = true
+		if near: continue
+		var bs := m.global_transform.basis; var ax := 0
+		for i in 3: if absf(bs[i].normalized().y) > absf(bs[ax].normalized().y): ax = i
+		var sc := m.scale; sc[ax] *= 1.12; m.scale = sc; n += 1
+	print("STORY ch3 lapped boards ", n)
 
 func _seal(gq: Dictionary, quiet := false):
 	if gq.sealed: return
@@ -469,6 +487,13 @@ func _candle_tick(dt: float):
 		# 試作339（洗い出し 第3章 1時半「ろうそくが左の手首を突き抜けて見える」）: the left wrist 6 cm off the stick's middle put
 		# the hand on the flame's side through the stick. 8.5 cm out and 3 cm nearer her: the hand curves round the flame outside it
 		candle_hands[1].offset = b * Vector3(0.085, 0.03, -0.05)     # left: cupped at its side
+		var lay: bool = not mk_tape.is_empty() and mk_tape.has("hand")
+		var lh = candle_hands[1]
+		if lay:   # her left hand is at the boards, drawing the tape out (2026-12-23)
+			var tk := smoothstep(0.0, 1.0, minf(float(mk_tape.t) / 0.6, (2.5 - float(mk_tape.t)) / 0.35 + 0.4))
+			lh.offset = (candle_hands[1].offset as Vector3).lerp((mk_tape.hand as Vector3) - candle.global_position, tk)
+			lh.close = 0.6 * tk
+		else: lh.close = 0.0
 		candle_hands[0].pole = b * Vector3(-1.0, -1.0, -0.3); candle_hands[1].pole = b * Vector3(1.0, -1.0, -0.3)
 	# 試作127（ユーザー「ろうそくの炎が傾くってのは目に見えない＆重くなる原因になるのではないかと懸念」）: no lean to the
 	# gaps any more (Makoto stands by the gap instead): the flame only shivers
@@ -723,7 +748,8 @@ func _do(what: String):
 		"silence_nail":   # 2026-11-20 12時31分④: the silence, and the one line she could say in it (E)
 			# 2026-12-20（ユーザー試作333「ここの沈黙表記なくす」）: the silence stays and is still counted, unwritten
 			_silence_open(false); silence_len = 12.0
-			var nr = _line_row("", String(D.lines("零時.釘")[0]), SAY_SIZE, "choose")
+			# 2026-12-23（ユーザー「ここ、澪の台詞だと分かりづらいね」）: her name before it, as before every line that is said
+			var nr = _line_row("澪", String(D.lines("零時.釘")[0]), SAY_SIZE, "choose")
 			nail_lb = nr[1]; cur["nail"] = true
 			for c in lines_box.get_children(): (c as Control).modulate.a = 1.0
 			foot_was = main.foot.text if main.foot else ""
@@ -834,7 +860,7 @@ func _foot_back():
 
 func _foot(t: String):
 	var f: Label = main.foot
-	if f: f.text = T(t + "　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放")
+	if f: f.text = T(t + "　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放"); f.set_meta("say", true)
 
 # 0時: she says it. The silence ends; the "next" it held goes; the lines of 【零時.釘】 come in its place
 func _say_nail():
@@ -1076,6 +1102,7 @@ func _looking_at(p: Vector3, reach: float, deg: float) -> bool:
 	return _aim_ok(to, reach, deg)   # 試作281 (story.gd)
 
 func _seal_tick(dt: float):
+	_mk_tape_tick(dt)
 	if not trace.is_empty(): _trace_tick(dt); return
 	if not ftry.is_empty(): _front_try_tick(dt); return
 	_makoto_follow(dt)
@@ -1165,13 +1192,61 @@ func _makoto_follow(_dt: float):
 # dining room and the vent Makoto tapes herself (真琴「こっちは、私が。」). 第5章 still peels all five: Mio takes off the ones she
 # did not put on
 const MK_SEALS := ["g2", "g4"]
+# 2026-12-23（ユーザー「作業前からテープが貼られている。アクションもできない」）: the strip came up on the boards by itself 1.8 s after her
+# line, before Mio was round the corner. Now she waits with the roll in her hand until Mio can see her (or has gone on past),
+# and lays it: the left hand draws the strip along the slit
+var mk_tape := {}   # {gq, t, mi, a, b, wait}
 func _makoto_seal(k: String):
 	talk_with = "makoto"
 	_start(B("目張り.真琴が貼る.%s" % k))
-	get_tree().create_timer(1.8).timeout.connect(func():
-		for gq in gaps:
-			if gq.key == k and not gq.sealed: _seal(gq); sealed_n += 1
-		if sealed_n >= 5: _start(B("目張り.五つ")))
+	for gq in gaps:
+		if gq.key == k and not gq.sealed: mk_tape = {"gq": gq, "t": -1.0, "wait": 0.0, "l": 0.34}
+
+func _mk_tape_tick(dt: float):
+	if mk_tape.is_empty(): return
+	var gq: Dictionary = mk_tape.gq
+	var r := _rig("makoto")
+	if gq.sealed or r == null: mk_tape = {}; return
+	var along := Vector3(1, 0, 0) if gq.n[0] == 0 else Vector3(0, 0, 1)
+	var nn := Vector3(gq.n[0], 0.0, gq.n[1])
+	if float(mk_tape.t) < 0.0:
+		mk_tape.wait += dt
+		var cam: Camera3D = player.get_node("Head/Camera")
+		var d := cam.global_position.distance_to(gq.at)
+		var sees: bool = d < 4.2 and cam.is_position_in_frustum(gq.at) and not _wall_between(cam.global_position, (gq.at as Vector3) + nn * 0.25)
+		if not ((sees and float(mk_tape.wait) > 0.8) or float(mk_tape.wait) > 14.0 or (d > 4.8 and float(mk_tape.wait) > 3.0)): return
+		mk_tape.t = 0.0
+		# from the side by her to the far side, along the slit
+		var sgn: float = 1.0 if ((gq.at as Vector3) - r.global_position).dot(along) >= 0.0 else -1.0
+		mk_tape.a = (gq.at as Vector3) - along * sgn * 0.17; mk_tape.b = (gq.at as Vector3) + along * sgn * 0.17
+		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3.ONE; mi.mesh = bm
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.55; m.metallic = 0.1
+		mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; mi.visible = false; add_child(mi); mk_tape.mi = mi
+		var roll := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.042; cy.bottom_radius = 0.042; cy.height = 0.048
+		roll.mesh = cy; roll.material_override = m; roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); mk_tape.roll = roll
+		Sound.one(self, "ch3_tape", -4.0, gq.at)
+	mk_tape.t += dt
+	var u := smoothstep(0.0, 1.0, (float(mk_tape.t) - 0.6) / 1.5)
+	var p: Vector3 = (mk_tape.a as Vector3).lerp(mk_tape.b, u)
+	var hand: Vector3 = p + nn * 0.05
+	mk_tape.hand = hand
+	(mk_tape.roll as Node3D).global_position = p + nn * 0.045 + Vector3(0, 0.0, 0)
+	(mk_tape.roll as Node3D).visible = float(mk_tape.t) > 0.45 and float(mk_tape.t) < 2.6
+	var mi2: MeshInstance3D = mk_tape.mi
+	mi2.visible = u > 0.01
+	mi2.global_position = ((mk_tape.a as Vector3) + p) * 0.5 + nn * 0.006
+	var L := maxf(0.34 * u, 0.002)
+	mi2.scale = Vector3(L if gq.n[0] == 0 else 0.004, 0.05, 0.004 if gq.n[0] == 0 else L)
+	if float(mk_tape.t) > 2.5:
+		mi2.queue_free(); (mk_tape.roll as Node).queue_free(); mk_tape = {}
+		_seal(gq, true); wind_dim[gq.key] = 0.0; sealed_n += 1
+		if sealed_n >= 5: _start(B("目張り.五つ"))
+
+func _wall_between(a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a, b); q.exclude = [player.get_rid()]
+	for k in ["makoto", "kiryu", "taiga"]:
+		if main.S.has(k + "_col") and is_instance_valid(main.S[k + "_col"]): q.exclude += [(main.S[k + "_col"] as CollisionObject3D).get_rid()]
+	return not main.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 # only the gap she goes to is heard (the front's stays, under the door)
 func _wind_for(k: String):

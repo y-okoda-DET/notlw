@@ -252,6 +252,7 @@ func _ready():
 	_lt("envset")
 	_load_scene(BASE + "env.glb", "env")
 	_lt("envglb")
+	if SCENE == "house": _even_planks()
 	for n in ([] if ARGS.has("nochars") else CHARS):
 		if ResourceLoader.exists(BASE + "%s.glb" % n): _load_scene(BASE + "%s.glb" % n, n)
 	_lt("chars")
@@ -308,7 +309,8 @@ func _ready():
 	_print_layer()
 	if (SCENE == "dusk" or play == "ch1") and record == "" and not ARGS.has("shots") and not ARGS.has("poses") and not ARGS.has("pose") and not ARGS.has("nostory"):
 		if CARD_TIME > 0.0: CARD_TIME = 2.5   # 章カードは半分に（ユーザー 2026-11-14）
-		if FROM_CAR: FROM_CAR = false   # 試作277: 第1章のカードは着いた家の頭に戻した（2026-11-20 は行きの車の頭で出していた。car.gd）
+		if FROM_CAR: FROM_CAR = false; CARD_TIME = minf(CARD_TIME, 1.5)   # 2026-12-23: the card has been up since the title (car.gd _card_now)
+		#   # 試作277: 第1章のカードは着いた家の頭に戻した（2026-11-20 は行きの車の頭で出していた。car.gd）
 		story = preload("res://scripts/story.gd").new(); story.main = self; add_child(story)
 	var checking: bool = record != "" or ARGS.has("shots") or ARGS.has("poses") or ARGS.has("pose") or ARGS.has("nostory")
 	if (play == "door" or (SCENE == "night" and (FROM_STORY or ARGS.has("door")))) and not checking:
@@ -1398,7 +1400,8 @@ func _process(dt):
 	_update_faces(t, fmod(max(t - CARD_TIME, 0.0), LOOP))
 	card.visible = t < CARD_TIME
 	if foot:
-		foot.visible = t >= CARD_TIME and t < CARD_TIME + 12.0 and record == "" and not title_on
+		# 2026-12-23（ユーザー「操作の帯が出てる」）: on the first two chapters only; later ones start with it off (Esc has the list)
+		foot.visible = t >= CARD_TIME and t < CARD_TIME + 12.0 and record == "" and not title_on and (play in ["", "ch0", "ch1"] or foot.has_meta("say"))
 		foot.modulate.a = clamp((CARD_TIME + 12.0 - t) / 2.0, 0.0, 1.0)
 	player.input_enabled = t > CARD_TIME - 0.4
 	var lt: float = fmod(max(t - CARD_TIME, 0.0), LOOP)
@@ -1910,6 +1913,23 @@ void fragment() {
 """
 	return _beam_sh
 
+# 2026-12-23（ユーザー「作業前からテープが貼られている」「右の窓に表示」）: the boards' photo is a wall of short planks, some nearly black:
+# across one nailed board they made dark pieces with straight ends, which in the print are tape. The same photo with every
+# plank brought to one brightness and the dark lines between them taken out (props/plank_even.jpg)
+func _even_planks():
+	if ARGS.has("oldplank") or not ResourceLoader.exists("res://props/plank_even.jpg"): return
+	var tex: Texture2D = load("res://props/plank_even.jpg"); var done := {}
+	for mi in S.env_node.find_children("*", "MeshInstance3D", true, false):
+		var me: Mesh = (mi as MeshInstance3D).mesh
+		if me == null: continue
+		for i in me.get_surface_count():
+			var m := me.surface_get_material(i) as BaseMaterial3D
+			if m != null and m.resource_name == "board" and not done.has(m): m.albedo_texture = tex; done[m] = true
+	print("PLANKS evened ", done.size())
+
+# who -> where their light is pointed (a spot in the world), or gone: down before their feet as they walk
+var torch_at := {}
+var _torch_to := {}
 func _aim_torches():
 	for e in torches:
 		var sp = e[0]
@@ -1917,6 +1937,18 @@ func _aim_torches():
 		var f: Vector3 = (e[1] as Skeleton3D).global_basis * Vector3(0, 0, 1); f.y = 0.0
 		if f.length() < 0.01: continue
 		var a := deg_to_rad(TORCH_DOWN)
+		var at := Vector3.INF
+		for k in torch_at: if S.has(k + "_node") and (S[k + "_node"] as Node).is_ancestor_of(e[1]): at = torch_at[k]
+		var to: Vector3 = f.normalized() * cos(a) + Vector3.DOWN * sin(a)
+		if at.is_finite(): to = ((at - (sp as SpotLight3D).global_position)).normalized()
+		if not _torch_to.has(sp): _torch_to[sp] = {"d": to, "ang": (sp as SpotLight3D).spot_angle}
+		var tt: Dictionary = _torch_to[sp]
+		if at.is_finite() or tt.get("was", false):   # the wrist brings it over in half a second; close, the pool is tightened to a hand's breadth
+			tt.d = (tt.d as Vector3).lerp(to, 1.0 - exp(-get_process_delta_time() * 5.0)).normalized()
+			(sp as SpotLight3D).spot_angle = lerpf((sp as SpotLight3D).spot_angle, 9.0 if at.is_finite() else float(tt.ang), 1.0 - exp(-get_process_delta_time() * 5.0))
+			tt.was = at.is_finite() or (tt.d as Vector3).angle_to(to) > 0.02
+			(sp as SpotLight3D).global_basis = Basis.looking_at(tt.d, Vector3.UP); _clip_beam(sp); continue
+		tt.d = to
 		(sp as SpotLight3D).global_basis = Basis.looking_at(f.normalized() * cos(a) + Vector3.DOWN * sin(a), Vector3.UP)
 		_clip_beam(sp)
 
@@ -2126,6 +2158,29 @@ func _round_corners(pts: Array) -> Array:
 	out.append(pts[-1])
 	return out
 
+# 2026-12-23: on the house's two stairs the feet go tread by tread (stairfeet.gd). Two treads a cycle of the clip, and the clip
+# started where its left foot comes down as ours does
+func _stair_feet(k: String, w: Dictionary, rig: Node3D, mode: String, seg: Vector3, p: Vector3, v: float, dur: float) -> float:
+	var sf: Node = w.get("feet")
+	var px := p.x + 4.8
+	var on: bool = mode != "walk" and px > 5.05 and px < 6.0 and absf(seg.x) < 0.3
+	if not on:
+		if sf and is_instance_valid(sf): sf.want = 0.0
+		return v
+	if sf == null or not is_instance_valid(sf) or sf.down != (mode == "down"):
+		if sf and is_instance_valid(sf): sf.queue_free()
+		var sk: Skeleton3D = S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+		for c in sk.get_children(): if c.has_meta("stairfeet"): c.queue_free()
+		sf = load("res://scripts/stairfeet.gd").new(); sf.set_meta("stairfeet", true)
+		sf.rig = rig; sf.down = mode == "down"; sf.stair = sf.DOWN if p.y + seg.y * 0.5 < 0.0 else sf.UP
+		sk.add_child(sf); w.feet = sf
+		# the clip's own left foot furthest ahead = ours coming down (q = ON, even treads)
+		var ap: AnimationPlayer = w.ap
+		var q: float = sf._c(p.z + 6.3) * (-1.0 if sf.down else 1.0)
+		var ph := fposmod((q - sf.ON) / 2.0 + sf.ahead(ap, "walk/" + mode, sk), 1.0)
+		ap.seek(ph * dur, true)
+	return 2.0 * float(sf.stair.run) / dur
+
 func _walk_tick(dt: float):
 	for k in walkers.keys():
 		var w: Dictionary = walkers[k]
@@ -2153,6 +2208,7 @@ func _walk_tick(dt: float):
 		# carried her 0.475: a planted foot slid on up the tread by the difference (8 cm a cycle, a fifth of a stride). The way
 		# goes at the clip's own pace, so the foot on a tread stays on it
 		if mode != "walk" and float(J.get("fwd", 0.0)) > 0.1 and not ARGS.has("stairold"): v = float(J.fwd) / float(J.get("dur", 1.0))
+		if not ARGS.has("feetold"): v = _stair_feet(k, w, rig, mode, seg, p, v, float(J.get("dur", 1.0)))
 		var step := v * dt
 		if step >= hz:
 			p = w.pts[w.i]; w.i += 1
@@ -2176,6 +2232,7 @@ func _walk_tick(dt: float):
 		rig.global_transform = Transform3D(Basis(Vector3.UP, yaw), draw)
 		(S[k + "_col"] as Node3D).global_position = p
 		if w.i >= w.pts.size():
+			if w.get("feet") and is_instance_valid(w.feet): w.feet.want = 0.0
 			var ap: AnimationPlayer = w.ap
 			ap.play(stand_of(k), 0.4)
 			# the stand has no track for the hips' place: put them back where the stand has them
@@ -2501,6 +2558,13 @@ func to_night(from_story := false):
 # again for each shadowed lamp. Inside, the house's own walls and floors now hide what is behind them (occlusion
 # culling: one box per wall piece of scene.json, its window and door holes left open, so the woods still show through a
 # window); far cedars cast no shadow. NOOCC=1 / --noocc for the old way.
+func _later_seen(n: Node):
+	_seen_all.call_deferred(weakref(n))
+func _seen_all(r: WeakRef):
+	var n: Node = r.get_ref()
+	if n == null: return
+	for g in [n] + n.find_children("*", "GeometryInstance3D", true, false):
+		if g is GeometryInstance3D: (g as GeometryInstance3D).ignore_occlusion_culling = true
 func _house_cheaper():
 	# --lite=…: the check movie on a machine without a GPU (a software renderer draws the 14 million triangles of the
 	# cedars every frame). Letters: t no trees, f no volumetric fog, s only the sun and the nearest lamps throw shadows
@@ -2537,6 +2601,16 @@ func _house_cheaper():
 		for pre in ["tpd_", "vcam_", "lcd", "recled", "ledface", "fresnel", "fres_", "barndoor", "yoke", "cs", "tapebox", "cable"]:
 			if nm.begins_with(pre): (mi as GeometryInstance3D).ignore_occlusion_culling = true; gear += 1; break
 	print("house gear never occluded %d" % gear)
+	# 2026-12-23（ユーザー「視点を変えると、階段のテープが消える」）: the roll of tape on the stair, 10 cm wide behind a baluster, went the
+	# same way as the tripod's legs. So nothing small in the house is hidden by the walls' boxes, nor what a scene adds later
+	var small := 0
+	for o in S.env_node.find_children("*", "GeometryInstance3D", true, false):
+		var gi := o as GeometryInstance3D
+		if gi.ignore_occlusion_culling or String(gi.name).begins_with("ext_") or String(gi.name).begins_with("env_static"): continue
+		var bb: AABB = gi.global_transform * gi.get_aabb()
+		if bb.get_longest_axis_size() < 1.3: gi.ignore_occlusion_culling = true; small += 1
+	print("house small things never occluded %d" % small)
+	child_entered_tree.connect(_later_seen)
 	var far := 0
 	for mi in S.env_node.find_children("ext_sugi*", "MeshInstance3D", true, false):
 		if Vector2(mi.global_position.x, mi.global_position.z).length() > 28.0:

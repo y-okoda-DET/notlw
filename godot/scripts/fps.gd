@@ -1100,6 +1100,9 @@ func _mio_eye() -> Vector3:
 	return (player.get_node("Head/Camera") as Camera3D).global_position
 
 func _nhead() -> Vector3:
+	if nstate == "reel" and not tape:   # her head hangs over after the first blow: its middle lies on along the neck, not straight up
+		var nb := nsk.find_bone("neck_01"); var h0 := nsk.get_bone_global_pose(nhead).origin
+		if nb >= 0: return nsk.global_transform * (h0 + (h0 - nsk.get_bone_global_pose(nb).origin).normalized() * 0.09)
 	return nsk.global_transform * (nsk.get_bone_global_pose(nhead).origin + Vector3(0, 0.09, 0.0))
 
 # ================================================================ the tripod in her hands
@@ -1154,7 +1157,7 @@ func _aim() -> Dictionary:
 	var h := _nhead()
 	out.dist = (h - o).length()
 	var tproj := (h - o).dot(d)
-	if tproj > 0.0 and (o + d * tproj - h).length() < HEAD_R: out.head = true
+	if tproj > 0.0 and (o + d * tproj - h).length() < (HEAD_R2 if nstate == "reel" and not tape else HEAD_R): out.head = true
 	# the body: a column from her feet to her neck
 	var f := nrig.global_position
 	for i in 8:
@@ -1166,6 +1169,17 @@ func _aim() -> Dictionary:
 # 2026-12-05（決定事項、レビュー7「照準に重さ」）: near her head the aim leans onto it a little, as if the hands knew the way
 # (within 4.5°, in reach, while she holds the tripod and is not swinging; the closer, the stronger, never a snap)
 const PULL_DEG := 4.5
+# 2026-12-23（ユーザー「頭を打っても倒れない」）: the first blow puts her back a step (0.24 m) and her head over; from where Mio stands
+# the second was then 10 cm short of her, and it never landed. After the first Mio goes in after her with the swing, and
+# what comes down anywhere on her head or its near side is the second blow
+const REACH2 := 2.9
+const HEAD_R2 := 0.27
+func _blow_reach() -> float: return REACH2 if nstate == "reel" else REACH
+func _step_in(dt: float):
+	if tape or nstate != "reel" or swing_t < 0.0 or swing_hit: return
+	var d: Vector3 = _nhead() - player.global_position; d.y = 0.0
+	var over := d.length() - 0.95
+	if over > 0.0: player.global_position += d.normalized() * minf(over, dt * 1.9)
 func _aim_pull(dt: float):
 	if not holding or swing_t >= 0.0 or after_t >= 0.0 or nstate in ["out", "down"] or not player.look_enabled: return
 	var cam: Camera3D = player.get_node("Head/Camera")
@@ -1191,12 +1205,13 @@ func _swing(dt: float):
 	swing_t += dt
 	if t0 < HEAVE and swing_t >= HEAVE: Sound.one(self, "swing", -6.0)   # 試作127: the tripod through the air (metal-pipe-swing)
 	var k := _swing_k(swing_t)
+	_step_in(dt)
 	_held(clampf(k, 0.0, 1.0))
 	if not swing_hit and k >= 0.44:
 		swing_hit = true
 		var a := _aim()
 		var what := "miss"
-		if a.dist <= REACH and (a.head or a.body): what = "head" if a.head else "body"
+		if a.dist <= _blow_reach() and (a.head or a.body): what = "head" if a.head else "body"
 		if rec_swings.size() < 12 or what == "head":   # (her blows to the head are always kept: the second is the one that drops Natsuki)
 			rec_swings.append([snappedf(clock, 0.05), what])
 			set_flag("swing_0330", rec_swings.duplicate(true))
@@ -1239,7 +1254,7 @@ func _hud_tick(dt: float):
 	hud.a = 1.0 if hud_on else 0.0         # no fade: it is there, then it is not
 	hud.hit = maxf(0.0, hud.hit - dt)
 	var a := _aim()
-	hud.on_head = hud_on and a.head and a.dist <= REACH
+	hud.on_head = hud_on and a.head and a.dist <= _blow_reach()
 	hud.queue_redraw()
 
 # ================================================================ after

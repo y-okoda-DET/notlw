@@ -817,6 +817,7 @@ class Look extends SkeletonModifier3D:
 					sk.set_bone_global_pose(pair[0], Transform3D(Basis(ax, pit * e * pair[1]) * p2.basis, p2.origin))
 
 var looks := {}
+var look_over := {}   # k -> Callable: where a scene has them look, whatever else goes on (take.gd)
 var glance := {}   # k -> [looking at her, seconds left]
 var look_eye := Vector3.ZERO   # stills (--lookfrom): where she turns to when the camera is elsewhere
 func _lookers():
@@ -889,6 +890,7 @@ func _update_looks():
 			var speaking: bool = mode == TALK and WHO_KEY.get(String(cur.get("who", "")), "") == "natsuki"
 			lm.lift = 0.42 if ch2 else 0.0   # (kept while w eases out, so the head comes down smoothly; 20時 only, where she reads her phone)
 			if speaking and lm.want < 0.5: lm.target = eye; lm.want = 1.0
+		if look_over.has(k): lm.target = (look_over[k] as Callable).call(); lm.want = 1.0
 
 # ================================================================ where the camera would rest
 func _rest_for(eye: Vector3, dir: Vector3) -> Dictionary:
@@ -2269,6 +2271,10 @@ func _taiga_reel_tick():
 	if fwd.length() > 0.01: taiga_reel.global_basis = Basis.looking_at(fwd.normalized().rotated(Vector3.UP, PI * 0.5), Vector3.UP)
 
 func _house_tick(dt):
+	# 2026-12-23（ユーザー、試作349「ここ大河に話しかけられるようにしたい」）: at the window he could not be looked at: his place was still
+	# the doorway he had come up to. It is where he stands
+	if board_hand and board_hand.pre_on and board_hand.pre_ready and items.has("taiga"):
+		items.taiga.pos = (main._rig_of("taiga") as Node3D).global_position + Vector3.UP * 1.4
 	_taiga_reel_tick()
 	_helpers_tick()
 	var cam: Camera3D = player.get_node("Head/Camera")
@@ -2293,6 +2299,8 @@ func _house_tick(dt):
 		if taiga_at == "gen" and pz < ZB + 0.5 and player.global_position.distance_to(gp(GEN_P, GEN_Y, ZB)) < 3.6:
 			hs = 2; _gen_items(); talk_with = "taiga"; gen.sw = true   # 2026-12-10: he puts the switch on himself
 			_start(B("発電機.着いた"))
+	if hs == 2 and not taiga_moving and taiga_at == "gen": main.torch_at["taiga"] = _gen_next()
+	else: main.torch_at.erase("taiga")
 	# a running engine with the choke still out floods and dies
 	if gen.run and gen.choke:
 		gen.run_t += dt
@@ -2325,7 +2333,9 @@ func _gen_items():
 # 分かるようにもしたい」）: the owner's tapes go. What she can work is what is painted: the fuel tap's yellow lever, the red choke
 # and switch, the pull's orange grip (the colours a generator's controls have; the print gives them its orange)
 func _gen_marks():
-	for mi in main.S.env_node.find_children("tape_gen*", "MeshInstance3D", true, false): (mi as Node3D).visible = false
+	# 2026-12-23（ユーザー「これテープ読めないんだよね」）: they had never gone. The house is one joined mesh, there is no node by
+	# that name; each tape is a surface of it, known by its material
+	_hide_surfaces("crew_gen")
 	var x := GEN_P - 0.3
 	var mk = func(at: Vector3, size: Vector3, col: Color, along_y := false):
 		var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b
@@ -2339,6 +2349,29 @@ func _gen_marks():
 	mk.call(gp(x, GEN_Y + 0.03, ZB + 0.44) + out, Vector3(0.024, 0.03, 0.05), Color(0.9, 0.16, 0.07))
 	mk.call(gp(x, GEN_Y - 0.1, ZB + 0.56) + out, Vector3(0.02, 0.035, 0.025), Color(0.9, 0.16, 0.07))
 	mk.call(gp(GEN_P, GEN_Y - 0.42 - 0.02, ZB + 0.42), Vector3(0.10, 0.026, 0.026), Color(0.95, 0.45, 0.1), true)
+
+# surfaces of the joined house whose material's name begins so: not drawn
+func _hide_surfaces(pre: String):
+	var sh := Shader.new(); sh.code = "shader_type spatial;\nrender_mode unshaded, shadows_disabled;\nvoid fragment() { discard; }\n"
+	var none := ShaderMaterial.new(); none.shader = sh
+	var n := 0
+	for o in main.S.env_node.find_children("*", "MeshInstance3D", true, false):
+		var mi := o as MeshInstance3D
+		if mi.mesh == null: continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i)
+			if m != null and m.resource_name.begins_with(pre): mi.set_surface_override_material(i, none); n += 1
+	print("STORY hid ", n, " surfaces ", pre)
+
+# 2026-12-23（ユーザー「どこに何があるのか、何をすればいいのかをそれとなくわかるようにしたい」）: Taiga's light is on the thing that
+# comes next, and moves on when she has done it. Nothing is written; one looks where he points
+func _gen_next() -> Vector3:
+	var x := GEN_P - 0.3
+	var fuel := gp(x, GEN_Y + 0.17, ZB + 0.56); var choke := gp(x, GEN_Y + 0.03, ZB + 0.44); var pull := gp(GEN_P, GEN_Y - 0.42, ZB + 0.42)
+	if gen.run: return choke if gen.choke else Vector3.INF
+	if not gen.fuel: return fuel
+	if not gen.choke and gen.fails_c >= 1: return choke   # (the second thing he had forgotten: after it has coughed once)
+	return pull
 
 func _gen_use(key: String):
 	talk_with = ""
@@ -2370,12 +2403,12 @@ func _gen_use(key: String):
 			if not gen.fuel or not gen.sw:
 				gen.fails += 1
 				var k := B("発電機.綱.空回り")
-				if gen.fails >= 2: talk_with = "taiga"; k += B("発電機.綱.空回り.大河")
+				if gen.fails >= 1: talk_with = "taiga"; k += B("発電機.綱.空回り.大河")
 				_start(k); return
 			if not gen.choke:
 				gen.fails_c += 1
 				var k := B("発電機.綱.咳")
-				if gen.fails_c >= 2: talk_with = "taiga"; k += B("発電機.綱.咳.大河")
+				if gen.fails_c >= 1: talk_with = "taiga"; k += B("発電機.綱.咳.大河")   # (2026-12-23: at once; it was the second time)
 				_start(k); return
 			gen.run = true; gen.run_t = 0.0; talk_with = "taiga"
 			_start(B("発電機.綱.かかる"))

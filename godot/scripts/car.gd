@@ -121,7 +121,7 @@ func _ready():
 	_seat_player()
 	_black()
 	# the chapter's card, as the old 第1章 had it (main.gd _card), here at the car's start
-	card = main.make_card(self, [["第 一 章", 46, 40], ["ルール", 150, 90], ["あの別荘には、どうして行ったんですか？", 36, 0]], Type.card())
+	card = main.make_card(self, CARD1, Type.card())
 	# 試作277（ユーザー「序章が終わって車内シーンにいく瞬間に1章の章カードが表示される。本来の位置に戻す」）: the card is back where
 	# it was before 2026-11-20, on the house after the drive (main.gd FROM_CAR). The car opens on the road itself
 	card_t = 0.0
@@ -940,18 +940,17 @@ func _drive(dt: float):
 				tw0.tween_callback(func(): _clear_box(tes_box); tes_box.modulate.a = 1.0)
 		"title":
 			v = move_toward(v, 0.0 if (d > d_end - 1.0 or title_mode == "stop") else 0.6, dt * 0.5)
-			if title_mode == "stop" and t_stage > TITLE_LOOK + 4.6:   # the name has gone: on the teal, straight to the chapter's card
+			if title_mode == "stop" and t_stage > TITLE_LOOK + 4.0:   # the name has had its four seconds: a cut, straight to the chapter's card
 				stage = "done"
 				if demo_car: print("DEMO car done t=%.1f fails=%d" % [t_now, demo_fails])
-				# 2026-12-20（ユーザー試作333「タイトルバック→黒味、BGMがぱすっと切れるのが不自然。なんかいい感じに」）: the music
-				# and the car's sounds were cut by the scene's change 0.6 s after the black. The picture goes to black over 0.8 s and
-				# every sound here fades out over 2 s under it; then the dusk
-				create_tween().tween_property(black, "color:a", 1.0, 0.8).set_trans(Tween.TRANS_SINE)
-				for ap in find_children("*", "AudioStreamPlayer", true, false):
-					create_tween().tween_property(ap, "volume_db", -60.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-				for ap in find_children("*", "AudioStreamPlayer3D", true, false):
-					create_tween().tween_property(ap, "volume_db", -60.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-				get_tree().create_timer(2.3).timeout.connect(_to_dusk)
+				# 2026-12-23（ユーザー、試作349「タイトルバックから第1章の章カードが出るまでの間をなくしたい」）: the teal emptied, then
+				# went black, then the house loaded, some seconds of nothing. The card itself is put up now, over everything, and stays
+				# up while the house loads behind it (main.COVER goes once the house's own card draws)
+				_card_now()
+				# (ユーザー試作333「BGMがぱすっと切れるのが不自然」) every sound here fades out under the card
+				for ap in find_children("*", "AudioStreamPlayer", true, false) + find_children("*", "AudioStreamPlayer3D", true, false):
+					create_tween().tween_property(ap, "volume_db", -60.0, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+				get_tree().create_timer(1.7).timeout.connect(_to_dusk)
 			elif title_mode != "stop" and t_stage > (12.5 if title_mode == "full" else 9.5):   # (full: the house held, the name, then the house again)
 				stage = "out"; t_stage = 0.0
 				var tw := create_tween(); tw.tween_property(black, "color:a", 1.0, 1.6)
@@ -1022,14 +1021,22 @@ func _title_tick(dt: float):
 						tm.finished.disconnect(tm.queue_free); tm.finished.connect(tm.play)
 					if is_instance_valid(radio_p): create_tween().tween_property(radio_p, "volume_db", -60.0, 0.4)   # one music at a time
 			title_rect.modulate.a = 1.0
-		if t0 < hold and title_t >= hold and title_mode == "stop":   # the name goes; the teal stays to the card
-			create_tween().tween_property(title_rect, "modulate:a", 0.0, 0.5)
-		elif t0 < hold and title_t >= hold:
+		if title_mode == "stop": return   # the name stays until the card cuts in (_drive "title")
+		if t0 < hold and title_t >= hold:
 			title_rect.modulate.a = 0.0; title_cover.visible = false; title_freeze.visible = false
 			for k in title_vol: (loops[k] as AudioStreamPlayer).volume_db = title_vol[k]
 		return
 	var a := clampf(title_t / 1.6, 0.0, 1.0) * clampf((8.2 - title_t) / 1.8, 0.0, 1.0)
 	title_rect.modulate.a = a
+
+const CARD1 := [["第 一 章", 46, 40], ["ルール", 150, 90], ["あの別荘には、どうして行ったんですか？", 36, 0]]
+func _card_now():
+	var holder := Node.new(); holder.name = "card1"; get_tree().root.add_child(holder)
+	var c: Control = main.make_card(holder, CARD1, Type.card())
+	var layer: CanvasLayer = c.get_parent()
+	for h in layer.get_children(): if "up" in h and "card" in h: h.free()   # (the hush would cut the music at once)
+	holder.remove_child(layer); layer.owner = null; get_tree().root.add_child(layer); holder.free()
+	layer.layer = 100; main.COVER = layer
 
 func _to_dusk():
 	main._save_settings(); main.SCENE = "house"; main.NEXT_PLAY = "ch1"; main.FROM_CAR = true   # a --play= on the command line must not bring the car back

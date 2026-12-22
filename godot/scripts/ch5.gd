@@ -1561,7 +1561,7 @@ func _try_do(what: String):
 			create_tween().tween_property(player, "pitch", deg_to_rad(-30.0), 1.6)
 			gen_want = -2.0
 		"try_cough":
-			Sound.one(self, "ch3_cough", -4.0, player.global_position)
+			# 2026-12-23（ユーザー「この直前、ノック音みたいなのが入る。トル」）: her cough was three dull beats; nothing sounds here now
 			var cl := CanvasLayer.new(); cl.layer = 11; add_child(cl)
 			try_fade = ColorRect.new(); try_fade.color = Color(0.92, 0.92, 0.9, 0.0); try_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			try_fade.set_anchors_preset(Control.PRESET_FULL_RECT); cl.add_child(try_fade)

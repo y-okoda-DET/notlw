@@ -53,6 +53,8 @@ func _ready():
 		if is_instance_valid(e[0]): (e[0] as Node3D).visible = false
 	main.phones(false)   # 2026-11-14（ユーザー「スマホは持たない」）
 	_table_radio()
+	# 2026-12-23（ユーザー「ここ、テープ机の上に置かなくてOK」）: the 「上映用」 case is for 4時20分 (ch6.gd); not on the table at this hour
+	for mi in main.S.env_node.find_children("tapebox*", "MeshInstance3D", true, false): (mi as Node3D).visible = false
 	if not "--nocandle" in OS.get_cmdline_user_args(): _table_candle()
 	demo21 = "--demo" in OS.get_cmdline_user_args() or DEMO_HOUSE
 	demo_on = demo21

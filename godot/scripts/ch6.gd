@@ -737,10 +737,12 @@ func _process(dt):
 	_wind_tick(dt)
 	_gen_tick(dt)
 	_blanket_tick(dt)
+	if not bl_hands.is_empty() and blanket: _blanket_hands()
 	_dawn_tick(dt)
 	_air_tick(dt)
 	_ret_tick(dt)
 	_flow_tick(dt)
+	_motive_tick(dt)
 	_act_tick(dt)
 	_end_tick6(dt)
 	_board6_tick()
@@ -2150,10 +2152,28 @@ func _nat_press():
 			else: _start(B("見る.夏希.電池"))
 		_: _start(B("見る.夏希"))
 
-func _blanket_fold(k: float, dur := 0.9):
+# 2026-12-23: the cloth folds and the hands have its edge (blanket.gd fold). f: how far down it is turned back (0: laid)
+const FOLD6 := 0.34
+var bl_hands: Array = []       # [[hand, u]]: the hands on the free edge while it moves
+func _blanket_fold(f: float, dur := 1.1, hands := []):
 	if blanket == null: return
-	create_tween().tween_property(blanket, "scale:z", k, dur).set_trans(Tween.TRANS_SINE)
+	bl_hands = hands; blanket.moving = true
+	var tw := create_tween()
+	tw.tween_method(func(k: float):
+		blanket.fold = lerpf(blanket.get_meta("f0", 0.0), f, smoothstep(0.0, 1.0, k))
+		blanket.edge_lift = 0.13 * sin(PI * k), 0.0, 1.0, dur)
+	blanket.set_meta("f0", blanket.fold)
+	tw.tween_callback(func(): blanket.fold = f; blanket.edge_lift = 0.0; blanket.moving = false; bl_hands = [])
 	Sound.one(self, "ch3_blanket", -12.0, blanket.global_position)
+
+# the hands that hold the edge go where it goes (as far as an arm goes)
+func _blanket_hands():
+	for e in bl_hands:
+		var h: Node3D = e[0]
+		if h.has_meta("tw") and (h.get_meta("tw") as Tween).is_valid(): (h.get_meta("tw") as Tween).kill()
+		h.visible = true
+		var at := _reach_clamp(h, _in_rig(blanket.edge_at(float(e[1]))) + Vector3(0, 0.03, 0.075))
+		h.position = h.position.lerp(at, 0.55)
 
 func _phone_in_hand():
 	if phone.get_parent() != hand_r:
@@ -2180,10 +2200,13 @@ func _phone_find():
 	_go(KN, KNEEL_EYE, hips)
 	_candle_down(gp(5.32, 2.2, 0.0))
 	_after(1.3, func():
-		_blanket_fold(0.58)
-		_curl(hand_r, 0.4)
-		_hand_to(hand_r, _in_rig(hips) + Vector3(0.0, 0.10, 0.10), Vector3(-25, 0, 0), 1.0)
-		_after(1.9, func():
+		# her left hand takes the blanket's edge and turns it back; then her right goes to the pocket
+		_curl(hand_l, 0.8); _curl(hand_r, 0.4)
+		_hand_to(hand_l, _in_rig(blanket.edge_at(-0.25)) + Vector3(0, 0.03, 0.075), Vector3(-10, 10, 0), 0.6)
+		_after(0.65, func(): _blanket_fold(FOLD6, 1.2, [[hand_l, -0.25]]))
+		_after(1.6, func(): _hand_to(hand_r, _in_rig(hips) + Vector3(0.0, 0.10, 0.10), Vector3(-25, 0, 0), 0.9))
+		_after(2.0, func(): _hand_away(hand_l, 0.8))
+		_after(2.7, func():
 			phone.visible = true
 			phone.get_parent().remove_child(phone); hand_r.add_child(phone); phone.transform = _held("phone"); _ang_set(hand_r, GRIPS["phone"])
 			_phone_in_hand()
@@ -2225,14 +2248,21 @@ func _phone_press():
 		9:
 			step = 90; note_lb.text = ""
 			_turn_to(_nat_chest(), 0.8)
-			_hand_to(hand_l, Vector3(-0.16, -0.24, -0.38), Vector3(-10, 10, 0), 0.6); _hand_to(hand_r, Vector3(0.16, -0.24, -0.38), Vector3(-10, -10, 0), 0.6)
-			_curl(hand_l, 0.9); _curl(hand_r, 0.9)
-			_after(0.6, func():
-				_blanket_fold(1.0, 1.2)
-				_after(1.4, func():
+			# both hands to the turned-back edge, a shoulder's width apart; they close on it and draw it up over her. She leans in
+			# with it, and the look goes with the hands to her shoulder
+			_curl(hand_l, 0.3); _curl(hand_r, 0.3)
+			_turn_to(blanket.edge_at(0.0), 0.7)
+			_after(0.45, func():
+				_hand_to(hand_l, _in_rig(blanket.edge_at(-0.42)) + Vector3(0, 0.03, 0.075), Vector3(-10, 10, 0), 0.6)
+				_hand_to(hand_r, _in_rig(blanket.edge_at(0.42)) + Vector3(0, 0.03, 0.075), Vector3(-10, -10, 0), 0.6))
+			_after(1.0, func(): _curl_to(hand_l, 0.9, 0.25); _curl_to(hand_r, 0.9, 0.25))
+			_after(1.3, func():
+				_blanket_fold(0.0, 1.9, [[hand_l, -0.42], [hand_r, 0.42]])
+				_turn_to(_nat_chest(), 1.9)
+				_after(2.3, func():
 					# 試作313 #29（ユーザー「毛布のかけなおし、元と違ったかけ方になってる」）: back exactly as it lay (its own frame, scale 1),
 					# not whatever the tween and the folds left
-					if blanket: blanket.global_transform = bl_frame
+					if blanket: blanket.global_transform = bl_frame; blanket.fold = 0.0
 					_hand_away(hand_l, 0.7); _hand_away(hand_r, 0.7)
 					_go(KN, STAND_EYE6, _nat_chest() + Vector3(0, 0.4, 0), 1.3)
 					_after(1.4, func():
@@ -2349,8 +2379,23 @@ func _case6():
 # 試作313 #28（ユーザー「6章のはじめ、これまでの修正（澪が片付けをする動機）が反映されていない」）: the aim was read from the
 # block's last line, which was the aim until 310 #38 put the motive first and the tape's line last: from then on the aim was
 # "12.5 澪＊：テープが、終わったんです…" cut at no ◇, and the motive was replaced by it. The aim is the block's ◇ line
+# 2026-12-23（ユーザー「「私がみんなを殺した〜〜」の表示タイミングがおかしい」）: it came up by the clock, over nothing: 7 s after the camera's
+# click, wherever she was looking. It comes now when she sees what would make anyone think so: Natsuki on the floor, or the
+# tripod with the blood on it, looked at for a second (and if she looks at neither, after half a minute)
+var motive_on := false
+var motive_k := 0.0
+func _motive_tick(dt: float):
+	if motive_on or stage != "free" or mode != FREE or not flow.is_empty(): return
+	var see := _nat_looked()
+	if not see and tripod and tripod.visible:
+		var to: Vector3 = tripod.global_position + Vector3(0, 0.1, 0) - _cam().global_position
+		see = to.length() < 3.0 and (-_cam().global_basis.z).angle_to(to) < deg_to_rad(24.0)
+	motive_k = motive_k + dt if see else maxf(0.0, motive_k - dt)
+	if motive_k > 1.1 or t_stage > 48.0:
+		motive_on = true; _set_mission(_motive6()); print("STORY ch6 motive t=%.1f" % t_now)
+
 func _motive6() -> String:
-	for l in D.lines("六.テープ"):
+	for l in D.lines("六.疑い"):
 		var tl := String(l)
 		if tl.find("◇") >= 0: return tl.substr(tl.find("◇") + 1).strip_edges()
 	return ""
@@ -2383,7 +2428,9 @@ func _box_press():
 	act = "box"; step = 0; note_lb.text = ""; box_talk = false
 	var bp: Vector3 = _target("box").pos
 	_turn_to(bp, 0.8)
-	_candle_down(bp + Vector3(0.22, -0.02, 0.05))
+	# 2026-12-23（ユーザー「ロウソクが空中に置かれている」）: 22 cm to the right of the box is 7 cm past the low table's edge (furnish.py
+	# furn_ltable: plan x 1.55-2.3, y 1.25-2.45, its top at .40). Onto the table, on the box's other side
+	_candle_down(Vector3(clampf(bp.x - 0.24, gp(1.65, 0, 0).x, gp(2.2, 0, 0).x), player.global_position.y + 0.402, clampf(bp.z - 0.10, gp(0, 1.35, 0).z, gp(0, 2.35, 0).z)))
 	_after(1.0, func():
 		for mi in box_env: (mi as Node3D).visible = false
 		case6.visible = true; case_lid.rotation.z = 0.0
@@ -2475,6 +2522,56 @@ func _sink6():
 	var sw := Sound.stream("sink_wash", true)
 	if sw and not "--oldsink" in OS.get_cmdline_user_args(): water_p.stream = sw; water_p.pitch_scale = 1.0
 	add_child(water_p); water_p.global_position = tp
+	if not "--oldsink" in OS.get_cmdline_user_args():   # 2026-12-23 (#24): scripts/sink.gd
+		sink = load("res://scripts/sink.gd").new(); main.add_child(sink)
+		sink.setup(tp + Vector3(0, -0.02, -0.12), gp(7.425, 7.625, 0.675))
+
+# 2026-12-23（ユーザー「ここの一連、ビジュアルと動き、リッチにして」）: scripts/sink.gd shows the water, the blood and the light. Here, what
+# her body does: she starts carefully, then scrubs, harder than it needs; half way her hands stop under the water with the tap
+# running; she goes on, slower. The tap shut, she wrings the cuff out, and turns the sleeve to the light to see
+var sink: Node3D
+var sink_on := false
+var rub := 0.0
+var rub_k := 0.0
+var squeeze := 0.0
+func _scrub(dt: float, on: bool):
+	var stop: bool = wash > 0.50 and wash < 0.545
+	var pace := lerpf(4.2, 8.8, smoothstep(0.10, 0.34, wash)) if wash < 0.5 else lerpf(6.6, 3.6, smoothstep(0.6, 1.0, wash))
+	rub_k = move_toward(rub_k, 0.0 if (stop or not on or wash < 0.06) else 1.0, dt * (4.0 if stop else 1.6))
+	rub += dt * pace * maxf(rub_k, 0.05)
+	var sw := sin(rub) * rub_k
+	var hard := smoothstep(0.12, 0.36, wash) * (1.0 - smoothstep(0.55, 0.9, wash))
+	var along := Vector3(-0.82, 0.0, 0.57)
+	hand_r.position = wash_r + along * (0.026 + 0.012 * hard) * sw + Vector3(-0.0117, -0.0351, -0.0166) + Vector3(-0.00325, -0.010, -0.00475) * sw + Vector3(0, 0.002 * sin(rub * 2.0) * rub_k, 0)
+	hand_r.quaternion = wash_q * Quaternion(Vector3(0, 0, 1), deg_to_rad(5.0 + 6.0 * hard) * sin(rub + 0.7) * rub_k)
+	hand_l.position = _reach_clamp(hand_l, wash_l) - along * (0.006 + 0.007 * hard) * sw + Vector3(0, -0.004 * hard * absf(sw), 0)
+	# her shoulders work: the eye goes with them
+	_cam().v_offset = -(0.0016 + 0.0050 * hard) * absf(sw); _cam().h_offset = (0.0012 + 0.0034 * hard) * sin(rub + 0.4) * rub_k
+var wash_q := Quaternion()
+
+func _wash_done():
+	# the tap, the cuff wrung out, the light
+	step = 3; note_lb.text = ""
+	var tap_at := _in_rig(gp(TAP[0], TAP[1] + 0.05, TAP[2] + 0.02))
+	_curl_to(hand_r, 0.25, 0.3); _hand_to(hand_r, tap_at, Vector3(20, 20, 0), 0.6)
+	create_tween().tween_method(func(k: float): _cam().v_offset = lerpf(_cam().v_offset, 0.0, k); _cam().h_offset = lerpf(_cam().h_offset, 0.0, k), 0.0, 1.0, 0.6)
+	_after(0.65, func(): _water(false); create_tween().tween_property(water_p, "volume_db", -60.0, 0.25))
+	_after(1.0, func(): _hand_to(hand_r, wash_r + Vector3(-0.0117, -0.0351, -0.0166), Vector3(30, 35, 0), 0.55); _grip(hand_r, "wash", 0.5))
+	_after(1.65, func():
+		var q0 := hand_r.quaternion
+		var tw := create_tween()
+		tw.tween_method(func(k: float):
+			squeeze = sin(PI * k); hand_r.quaternion = q0 * Quaternion(Vector3(0, 0, 1), deg_to_rad(-26.0) * sin(PI * minf(k * 1.15, 1.0)))
+			hand_l.position = _reach_clamp(hand_l, wash_l) + Vector3(0.0, -0.006 * sin(PI * k), 0.0), 0.0, 1.0, 1.5)
+		tw.tween_callback(func(): squeeze = 0.0))
+	_after(2.9, func(): sink.one_drop()); _after(4.5, func(): sink.one_drop())
+	_after(3.3, func():
+		_hand_away(hand_r, 0.8); _hand_to(hand_l, Vector3(0.07, -0.055, -0.36), Vector3(24, -58, 6), 1.3)   # up into the light that comes in over the sink
+		_ret_after("袖.あと", 12.0))
+	_after(6.9, func():
+		_hand_away(hand_l, 0.9); _lean_back(); sink.close()
+		_candle_up()
+		_after(1.0, func(): act = ""; done6["sleeve"] = true))
 
 func _sleeve_press():
 	act = "sleeve"; step = 0; note_lb.text = ""; sleeve_wait = true
@@ -2527,6 +2624,11 @@ func _lean_back():
 	_eye(STAND_EYE6, 1.0)
 
 func _water(on: bool):
+	if sink:
+		if sink_on == on: return
+		sink_on = on
+		if on and water_p.stream and not water_p.playing: water_p.play()
+		Sound.one(self, "ch3_rattle", -22.0, water.global_position); return
 	if water.visible == on: return
 	water.visible = on
 	if splash:
@@ -2538,6 +2640,9 @@ func _water(on: bool):
 	Sound.one(self, "ch3_rattle", -22.0, water.global_position)
 
 func _sleeve_tick(dt: float):
+	if sink and step in [1, 10, 3]:
+		if hand_l.visible and step != 10: sink.wrist = rig6.global_transform * (hand_l.position + Vector3(0.0, 0.0, 0.02))
+		sink.tick(dt, sink_on, wash, squeeze, (rig6.global_basis * hand_l.basis * Vector3(0, 0, 1)))
 	if step == 10 and not _ret_busy():
 		step = 1; _show_prompt("袖.洗う")
 	if step == 1:
@@ -2553,15 +2658,21 @@ func _sleeve_tick(dt: float):
 				_hand_to(hand_l, wash_l, Vector3(15, -55, 0), 0.5)
 				_hand_to(hand_r, wash_r + Vector3(-0.0117, -0.0351, -0.0166), Vector3(30, 35, 0), 0.5); _grip(hand_r, "wash", 0.45)   # laid over the forearm, the fingers round it, the thumb beside
 				for kk in 3: _fit_dev(hand_r, "wash%d" % kk, [hand_l], 0.6 + 0.02 * kk, wash_r + Vector3(-0.82, 0.0, 0.57) * 0.03 * (kk - 1), true, false, -9.0, true)
-			wash = minf(1.0, wash + dt / 6.5)
-			if wash > 0.08:   # along her forearm and back, on the sleeve (it thickens to the elbow: found at three points with --c6fit)
+				_after(0.5, func(): wash_q = hand_r.quaternion)
+			if sink:
+				var stop: bool = wash > 0.50 and wash < 0.545
+				wash = minf(1.0, wash + dt / (40.0 if stop else 9.5))
+				if wash > 0.06 and wash_q != Quaternion(): _scrub(dt, true)
+			else: wash = minf(1.0, wash + dt / 6.5)
+			if wash > 0.08 and not sink:   # along her forearm and back, on the sleeve (it thickens to the elbow: found at three points with --c6fit)
 				var sw := sin(t_now * 6.5)
 				hand_r.position = wash_r + Vector3(-0.82, 0.0, 0.57) * 0.03 * sw + Vector3(-0.0117, -0.0351, -0.0166) + Vector3(-0.00325, -0.010, -0.00475) * sw
 			sleeve_l.set_shader_parameter("wash", wash); sleeve_l.set_shader_parameter("wet", clampf(wash * 4.0, 0.0, 1.0))
 			# the water goes red, and then clear
 			var red := smoothstep(0.0, 0.22, wash) * (1.0 - smoothstep(0.5, 0.95, wash))
 			basin_mat.albedo_color = Color(0.5, 0.56, 0.6, 0.45).lerp(Color(0.42, 0.04, 0.04, 0.85), red)
-			if wash >= 1.0:
+			if wash >= 1.0 and sink: _wash_done()
+			elif wash >= 1.0:
 				step = 3; note_lb.text = ""
 				_water(false); water_p.volume_db = -60.0
 				create_tween().tween_property(basin_mat, "albedo_color:a", 0.0, 3.0)
@@ -2849,7 +2960,7 @@ func _end6():
 
 # ================================================================ check stills, a part's playthrough (--ch6at=)
 func _jump6(s: String):
-	stage = "free"; _lamp6(false); _set_mission(_motive6())
+	stage = "free"; _lamp6(false); motive_on = true; _set_mission(_motive6())
 	var order6 := ["free", "cam", "phone", "plug", "box", "sleeve", "sit", "end"]
 	var n := order6.find(s)
 	if n < 0: print("SCRIPT ERROR ch6: --ch6at=", s); return
@@ -2860,7 +2971,7 @@ func _jump6(s: String):
 		done6["cam"] = true; looked["cam"] = true; _dawn(); struck6["澪＊：テープは、二本目にしました。"] = true
 	if n == 3:
 		phone_st = 2; has_pack = true; at = [5.1, 2.3]
-		_after(0.5, func(): if blanket: blanket.scale.z = 0.58)
+		_after(0.5, func(): if blanket: blanket.fold = FOLD6)
 	if n >= 4:
 		phone_st = 8; done6["phone"] = true; _dawn(); ph_n = 0.0
 	if n >= 5:
