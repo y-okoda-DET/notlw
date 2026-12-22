@@ -71,6 +71,8 @@ func _zombie_clip():
 		var lib := AnimationLibrary.new(); lib.add_animation("z", out); main.lib_set(tap, "take", lib)
 	mv.free()
 	main._talk_anims("taiga", main.S.taiga_node); main._walk_anims("taiga", main.S.taiga_node)
+	if not tsk.has_node("life"):   # 2026-12-22: his arm hangs as he walks back to his place (life.gd _hang_right), and he breathes there
+		var lf: SkeletonModifier3D = load("res://scripts/life.gd").new(); lf.name = "life"; lf.set("who", "taiga"); lf.set("main", main); tsk.add_child(lf)
 	var up := preload("res://scripts/upright.gd").new(); up.name = "take_up"; up.set("host", self); up.set("target_deg", 14.0); tsk.add_child(up)   # (bent double he is out of the picture behind them)
 	var dg := Drag.new(); dg.name = "take_drag"; dg.host = self; tsk.add_child(dg)
 

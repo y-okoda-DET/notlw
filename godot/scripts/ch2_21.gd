@@ -508,6 +508,7 @@ func _natsuki_cam():
 			for c in cam_parts:
 				var gt: Transform3D = c[2]
 				(c[0] as Node3D).get_parent().remove_child(c[0]); cam_holder.add_child(c[0]); (c[0] as Node3D).global_transform = gt
+			main.set_meta("busy_r_natsuki", true)   # the walk's own arm holds it before her (life.gd _right_free)
 			cam_carry = true)
 		tw.tween_property(rc, "w", 0.0, 0.4)
 		tw.tween_callback(func():
@@ -516,6 +517,7 @@ func _natsuki_cam():
 			main.walk_to("natsuki", back, func():
 				# set down by the projector
 				cam_carry = false
+				if main.has_meta("busy_r_natsuki"): main.remove_meta("busy_r_natsuki")
 				var proj := Vector3.INF
 				for mi in main.S.env_node.find_children("furn_proj*", "MeshInstance3D", true, false):
 					var pb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
@@ -556,6 +558,7 @@ func _cam_tick():
 	cam_holder.global_position = hand + Vector3(0, -0.05, 0)
 
 func _cam_back():
+	if main.has_meta("busy_r_natsuki"): main.remove_meta("busy_r_natsuki")
 	for c in cam_parts:
 		if not is_instance_valid(c[0]): continue
 		(c[0] as Node3D).get_parent().remove_child(c[0]); (c[1] as Node).add_child(c[0]); (c[0] as Node3D).global_transform = c[2]

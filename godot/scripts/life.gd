@@ -55,7 +55,10 @@ func _process_modification():
 		if f.length() > 0.5: ax_fwd = f
 		ax_left = ax_up.cross(ax_fwd).normalized()
 	var walking: bool = main != null and ("walkers" in main) and (main.walkers as Dictionary).has(who)
-	if rig and rig.global_basis.y.normalized().y >= 0.8 and not "--nohang" in OS.get_cmdline_user_args(): _hang_arm(sk, rig, walking, dt)
+	if not walking: walking = _anim(sk).begins_with("walk/")   # (walked by hand: doorout.gd)
+	if rig and rig.global_basis.y.normalized().y >= 0.8 and not "--nohang" in OS.get_cmdline_user_args():
+		_hang_arm(sk, rig, walking, dt)
+		if not "--phonearm" in OS.get_cmdline_user_args(): _hang_right(sk, walking, dt)
 	var speaking: bool = main != null and ("talk_now" in main) and String(main.talk_now) == who
 	talk = move_toward(talk, 1.0 if speaking else 0.0, dt * 2.5)
 	if on <= 0.001: return
@@ -99,6 +102,56 @@ func _hang_arm(sk: Skeleton3D, rig: Node3D, walking: bool, dt: float):
 	var lo_dir := (Basis(ax_left, -0.28 * sw - 0.22) * (down + ax_left * 0.06)).normalized()
 	_aim(sk, iu, il, up_dir, e)
 	_aim(sk, il, ih, lo_dir, e)
+
+# 2026-12-22（ユーザー「夏希が家を出る動きまだどうやらおかしい」）: the same clips hold the right hand up before the chest with the
+# 20時 phone in it, and the phones have been put away since 2026-11-14: everyone walked the house with an empty hand held up to
+# their chin. With nothing in that hand it hangs and swings against the other arm. The hand's own shape comes from the stand
+# (talk/idle), as the walk's is closed round the phone. A thing hung on the hand and seen (the phone, a torch) keeps the clip's
+# arm; what a scene holds by a modifier of its own (a candle, planks, the camera) is laid over this one. --phonearm: before
+var hang_r := 0.0
+var idle_r := {}         # bone index -> its turn in the stand
+var ap: AnimationPlayer = null
+func _anim(sk: Skeleton3D) -> String:
+	if ap == null or not is_instance_valid(ap):
+		var n: Node = sk
+		while n and n.find_children("*", "AnimationPlayer", true, false).is_empty() and n != main: n = n.get_parent()
+		if n == null or n == main: return ""
+		ap = n.find_children("*", "AnimationPlayer", true, false)[0]
+	return String(ap.current_animation)
+
+func _right_free(sk: Skeleton3D) -> bool:
+	if main != null and main.has_meta("busy_r_" + who): return false   # (the big camera at 21時: ch2_21.gd)
+	for ba in sk.find_children("*", "BoneAttachment3D", true, false):
+		var b := String((ba as BoneAttachment3D).bone_name)
+		if not (b == "hand_r" or b.begins_with("lowerarm") and b.ends_with("_r")) or not (ba as Node3D).is_visible_in_tree(): continue
+		for mi in ba.find_children("*", "MeshInstance3D", true, false):
+			if (mi as Node3D).is_visible_in_tree(): return false
+	return true
+
+func _hang_right(sk: Skeleton3D, walking: bool, dt: float):
+	hang_r = move_toward(hang_r, 1.0 if walking and _right_free(sk) else 0.0, dt * 3.0)
+	if hang_r <= 0.001: return
+	if idle_r.is_empty():
+		_anim(sk)
+		if ap == null or not ap.has_animation("talk/idle"): return
+		var an := ap.get_animation("talk/idle")
+		for i in an.get_track_count():
+			if an.track_get_type(i) != Animation.TYPE_ROTATION_3D: continue
+			var b := sk.find_bone(an.track_get_path(i).get_concatenated_subnames())
+			var up := b
+			while up >= 0 and sk.get_bone_name(up) != "clavicle_r": up = sk.get_bone_parent(up)
+			if b >= 0 and up >= 0: idle_r[b] = an.rotation_track_interpolate(i, 0.0)
+		if idle_r.is_empty(): idle_r[-1] = Quaternion.IDENTITY
+	var e := hang_r * hang_r * (3.0 - 2.0 * hang_r)
+	for b in idle_r:
+		if b >= 0: sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(idle_r[b], e))
+	var iu := _bone(sk, "upperarm_r"); var il := _bone(sk, "lowerarm_r"); var ih := _bone(sk, "hand_r")
+	var ifr := _bone(sk, "foot_r"); var ifl := _bone(sk, "foot_l")
+	if iu < 0 or il < 0 or ih < 0 or ifr < 0 or ifl < 0: return
+	var sw := clampf((sk.get_bone_global_pose(ifl).origin - sk.get_bone_global_pose(ifr).origin).dot(ax_fwd) / 0.35, -1.0, 1.0)
+	var down := -ax_up
+	_aim(sk, iu, il, (Basis(ax_left, -0.28 * sw) * (down - ax_left * 0.10)).normalized(), e)
+	_aim(sk, il, ih, (Basis(ax_left, -0.28 * sw - 0.22) * (down - ax_left * 0.06)).normalized(), e)
 
 func _aim(sk: Skeleton3D, i: int, c: int, dir: Vector3, w: float):
 	var g := sk.get_bone_global_pose(i)
