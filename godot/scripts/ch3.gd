@@ -2268,16 +2268,12 @@ func _kiryu_out():
 	# 2026-11-17 夜（ユーザー「桐生が壁を抜けて出ていく。丁寧に描く」）: he turns the lock, takes the knob, the door comes to him
 	# and he steps back with it (it swung through him before), then out through the open side and along the porch
 	Sound.one(self, "ch3_lock", -8.0, gp(5.0, 0.05, 1.0))
-	_front_open_by("kiryu", func(rest: float):
-		main.walk_to("kiryu", [[5.15, 0.55, -0.18], [5.05, -0.6, -0.21], [6.2, -1.1, -0.2]], func():
-			_hide("kiryu")
-			var tw2 := create_tween()
-			tw2.tween_property(main.door_pivot, "rotation:y", rest, 1.1).set_trans(Tween.TRANS_SINE)
-			tw2.tween_callback(func():
-				Sound.one(self, "knock1", -10.0, gp(5.0, 0.0, 1.0))
-				if main.has_meta("door_by_hand"): main.remove_meta("door_by_hand")
-				stage = "lock"; t_stage = 0.0
-				_start(B("二時.鍵"))))) 
+	# 2026-12-22: the same unbroken movement as Natsuki's at 22時 (scripts/doorout.gd): he pulls it to after him himself
+	var d: Node = load("res://scripts/doorout.gd").new(); add_child(d)
+	d.go(self, "kiryu", func():
+		_hide("kiryu")
+		stage = "lock"; t_stage = 0.0
+		_start(B("二時.鍵")))
 
 func _lock_tick():
 	if mode != FREE: note_lb.text = ""; return
