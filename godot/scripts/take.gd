@@ -111,7 +111,7 @@ class Laugh extends SkeletonModifier3D:
 		if w <= 0.0: return
 		var left := (sk.global_basis.inverse() * (sk.get_parent() as Node3D).global_basis.x).normalized()
 		var sh := sin(t * 24.0) * (0.45 + 0.55 * maxf(0.0, sin(t * 2.3)))
-		for p in [["spine_01", 7.0, 0.8], ["spine_03", 6.0, 1.8], ["neck_01", 8.0, 0.6], ["head", 6.0, 0.9]]:
+		for p in [["spine_01", 7.0, 0.8], ["spine_03", 6.0, 1.8], ["neck_01", 1.0, 0.6], ["head", -5.0, 0.9]]:
 			var i := sk.find_bone(p[0])
 			if i < 0: continue
 			var g := sk.get_bone_global_pose(i)
@@ -123,7 +123,7 @@ func _laugh(sec: float):
 	var hd := BoneAttachment3D.new(); hd.bone_name = "head"; sk.add_child(hd)
 	var h := ReachT.new(); h.side = "r"; h.target_node = hd
 	var r: Node3D = main._rig_of("natsuki")
-	h.offset = r.global_basis * Vector3(-0.03, 0.0, 0.13); h.pole = r.global_basis * Vector3(-0.5, -1.0, 0.1); sk.add_child(h)
+	h.offset = r.global_basis * Vector3(-0.03, -0.05, 0.13); h.pole = r.global_basis * Vector3(-0.5, -1.0, 0.1); sk.add_child(h)
 	create_tween().tween_property(h, "w", 1.0, 0.45).set_trans(Tween.TRANS_SINE)
 	get_tree().create_timer(sec).timeout.connect(func():
 		l.on = false; create_tween().tween_property(h, "w", 0.0, 0.7).set_trans(Tween.TRANS_SINE))

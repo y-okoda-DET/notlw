@@ -122,8 +122,10 @@ func _page_top():
 	if f5lb == null and load("res://scripts/chapters.gd").build():
 		f5lb = Label.new(); f5lb.text = "F5: chapters"; f5lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		f5lb.add_theme_font_override("font", Type.say())
-		f5lb.add_theme_font_size_override("font_size", int(18 * u)); f5lb.add_theme_color_override("font_color", Color(PAPER, 0.72))
-		f5lb.position = Vector2(24, 18) * u; layer.add_child(f5lb); layer.move_child(f5lb, layer.get_child_count() - 2)
+		f5lb.add_theme_font_size_override("font_size", int(20 * u)); f5lb.add_theme_color_override("font_color", Color(PAPER, 0.85))
+		# (under QUIT, on the dark ground: in the top corner the pines and the sky's dots ate it)
+		var fz := f5lb.get_combined_minimum_size()
+		f5lb.position = Vector2(o.x + RIGHT * u - fz.x, o.y + (LOGO_FOOT + 34.0) * u); layer.add_child(f5lb); layer.move_child(f5lb, layer.get_child_count() - 2)
 	if f5lb: f5lb.visible = true
 	var items := []
 	if _progress() != "": items.append(["cont", "CONTINUE"])

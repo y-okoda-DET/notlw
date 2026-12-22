@@ -988,10 +988,32 @@ func _do(what: String):
 			pass
 		"board_off":
 			pass
+		"makoto_turns":
+			# 試作340: the chapter's one line was said to the sink, round the wall from Mio. In the hum she comes back to her
+			# (where she can be seen: a wall's end stands between the sink and the window) and says it to her face
+			talk_with = "makoto"
+			var mt: Node3D = _rig("makoto")
+			if mt:
+				var mp := _plan_of(player); var me5 := [mt.global_position.x + 4.8, mt.global_position.z + 6.3]
+				var light := func():
+					var lamp: Node3D = mt.find_child("screen", true, false) as Node3D
+					_line_face("makoto", lamp if lamp else mt, Color(0.80, 0.90, 1.0), 0.9, 2.4)
+				if float(mp[0]) > 7.75 and float(mp[1]) < 6.5:
+					var d := Vector2(7.5 - float(mp[0]), 6.3 - float(mp[1])); var ln := maxf(d.length(), 0.01)
+					var k := minf(1.05, ln) / ln
+					var to5 := [float(mp[0]) + d.x * k, float(mp[1]) + d.y * k]
+					main.stand_anim["makoto"] = "talk/idle"
+					main.walk_to("makoto", [[7.5, 6.9, 0.0], [7.5, 6.3, 0.0], [to5[0], to5[1], 0.0]], func(): light.call(), _face(to5, mp))
+					if demo_on: _turn_to(gp(to5[0], to5[1], 1.3), 1.6)   # (the playthrough looks at her)
+				else:
+					main.set_stand("makoto", "talk/idle", 0.7); main.turn_person("makoto", _face(me5, mp))
+					get_tree().create_timer(1.2).timeout.connect(light)
+					if demo_on: _turn_to(mt.global_position + Vector3.UP * 1.3, 1.2)
 		"makoto_candle":
 			# a candle from the kitchen, lit, into her hand: the light on Mio's hands first
 			# 試作304（#25「ロウソクを手渡すはずなのに真琴が向こうを向いたままなのは変」）: she turns from the sink to Mio first,
 			# and the candle comes into Mio's hand as she faces her
+			_line_face_off()
 			hold = true; talk_with = "makoto"
 			var mr: Node3D = _rig("makoto")
 			if mr:
@@ -1012,7 +1034,7 @@ func _do(what: String):
 			# 2026-11-20: in the hall, on the way to the cellar door, the blanket over her shoulders (no line)
 			hold = true; talk_with = ""
 			main.stand_anim["makoto"] = "talk/idle"
-			main.walk_to("makoto", [[7.4, 6.8, 0.0], [6.6, 6.42, 0.0], [5.75, 6.42, 0.0], [5.5, 5.9, 0.0], [5.0, 5.9, 0.0], [4.3, 5.2, 0.0], [MK_BLANKET[0], MK_BLANKET[1], 0.0]], func():
+			main.walk_to("makoto", ([[7.5, 6.3, 0.0]] if _rig("makoto").global_position.x + 4.8 > 7.7 else []) + [[7.4, 6.8, 0.0], [6.6, 6.42, 0.0], [5.75, 6.42, 0.0], [5.5, 5.9, 0.0], [5.0, 5.9, 0.0], [4.3, 5.2, 0.0], [MK_BLANKET[0], MK_BLANKET[1], 0.0]], func():
 				_kneel()
 				get_tree().create_timer(0.9).timeout.connect(func():
 					_blanket_on(); Sound.one(self, "ch3_blanket", -10.0, gp(NAT_AT[0], NAT_AT[1], 0.3))

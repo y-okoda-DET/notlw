@@ -749,7 +749,7 @@ func _do(what: String):
 				_put("kiryu", TAKE_AT, _face(TAKE_AT, MIO_WAIT)); main.set_stand("kiryu", "talk/idle", 0.0)
 			else:
 				_put("kiryu", [5.3, 5.25], _face([5.3, 5.25], TAKE_AT)); main.set_stand("kiryu", "talk/idle", 0.0)
-				main.walk_to("kiryu", [[5.2, 4.2, 0.0], [TAKE_AT[0], TAKE_AT[1], 0.0]], Callable(), _face(TAKE_AT, MIO_WAIT))
+				main.walk_to("kiryu", [[4.95, 4.2, 0.0], [4.5, 3.4, 0.0], [TAKE_AT[0], TAKE_AT[1], 0.0]], Callable(), _face(TAKE_AT, MIO_WAIT))
 		"shake":
 			var y0: float = player.yaw
 			var tw := create_tween()
@@ -2347,7 +2347,7 @@ func _cellar_jolt():
 	tw.tween_property(piv, "rotation:y", r0 + dir * 0.02, 0.25).set_trans(Tween.TRANS_SINE)
 
 const MIO_WAIT := [4.75, 5.0]   # (ch8.gd: at the cellar door, the hall before her)
-const TAKE_AT := [5.05, 2.45]    # (by the tripod, the camera off it; not behind its pole from where she stands)
+const TAKE_AT := [4.36, 2.85]    # (by the tripod, the camera off it. 試作340: at x 5.05 he stood behind the stair's rails for the whole of 「頭を潰せば」: on the wall's side, clear of the rails and of the light's pole)
 func _shade() -> ColorRect:
 	if doze_rect == null:
 		var cl := CanvasLayer.new(); cl.layer = 11; add_child(cl)
