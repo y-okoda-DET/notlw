@@ -66,7 +66,7 @@ func _ready():
 	veil.texture = gt; veil.set_anchors_preset(Control.PRESET_FULL_RECT); veil.stretch_mode = TextureRect.STRETCH_SCALE
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.modulate.a = 0.0; layer.add_child(veil)
 	logo = TextureRect.new(); logo.texture = load("res://ui/title_logo_misreg.png")
-	logo.position = o + LOGO_AT * u; logo.size = logo.texture.get_size() * u; logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.position = o + LOGO_AT * u; logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; logo.size = logo.texture.get_size() * u   # (the mode first: else the picture's own size is its least, and on a window under 1080 the logo ran off the foot)
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE; logo.modulate.a = 0.0; layer.add_child(logo)
 	mark = ColorRect.new(); mark.color = ORANGE; mark.size = Vector2(24, 6) * u; mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(mark)
@@ -124,7 +124,7 @@ func _page_top():
 		f5lb.add_theme_font_override("font", Type.say())
 		f5lb.add_theme_font_size_override("font_size", int(20 * u)); f5lb.add_theme_color_override("font_color", Color(PAPER, 0.85))
 		# (under QUIT, on the dark ground: in the top corner the pines and the sky's dots ate it)
-		var fz := f5lb.get_combined_minimum_size()
+		var fz: Vector2 = Type.say().get_string_size(f5lb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * u))
 		f5lb.position = Vector2(o.x + RIGHT * u - fz.x, o.y + (LOGO_FOOT + 34.0) * u); layer.add_child(f5lb); layer.move_child(f5lb, layer.get_child_count() - 2)
 	if f5lb: f5lb.visible = true
 	var items := []

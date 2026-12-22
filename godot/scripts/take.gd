@@ -82,6 +82,7 @@ func does(what: String) -> bool:
 			trig.global_transform = Transform3D(Basis(Vector3.UP, _yaw(START, MARK)), _at(START)); main.stand_anim["taiga"] = "talk/idle"; _stand()
 			return true
 		"zom_in":         # the take: he comes in, and the next line waits till he is nearly on her
+			_lamp()
 			_come(START, NG_AT); st.nod_hold = true
 			arrived = func(): st.nod_hold = false; st._next()
 			return true
@@ -96,11 +97,11 @@ func does(what: String) -> bool:
 			_walk_mio([[-0.05, 3.72, 38.0, -16.0]], 1.5); return true
 		"zom_again":      # to her on the mark
 			st.script_q.clear(); st.mode = st.FREE; stopped = false; can_swing = true; t_wait = 0.0
-			waiting = true; return true
+			waiting = true; _lamp(); return true
 		"tripod_down":
 			can_swing = false; holding = false
 			if weapon: weapon.visible = false
-			_stand(); return true
+			_stand(); st._line_face_off(); return true
 	return false
 
 class Laugh extends SkeletonModifier3D:
@@ -127,6 +128,12 @@ func _laugh(sec: float):
 	create_tween().tween_property(h, "w", 1.0, 0.45).set_trans(Tween.TRANS_SINE)
 	get_tree().create_timer(sec).timeout.connect(func():
 		l.on = false; create_tween().tween_property(h, "w", 0.0, 0.7).set_trans(Tween.TRANS_SINE))
+
+# the film's lamp (the fresnel in the hall, plan 4.7, 3.4) is on him as he comes: against the open door he was a shape with no face
+var lamp_at: Node3D = null
+func _lamp():
+	if lamp_at == null: lamp_at = Node3D.new(); add_child(lamp_at); lamp_at.global_position = main.b2g([-0.1, 2.9, 1.95])
+	st._line_face("taiga", lamp_at, Color(1.0, 0.72, 0.42), 2.6, 4.5)
 
 func _come(from: Array, to: Array):
 	trig.global_transform = Transform3D(Basis(Vector3.UP, _yaw(from, to)), _at(from))
