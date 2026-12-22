@@ -1417,7 +1417,9 @@ func _process(dt):
 	if note and note.visible and not SET.get("pin", false) and Time.get_ticks_msec() / 1000.0 > note_until: note.visible = false
 	if not shown_start and t > CARD_TIME:
 		shown_start = true
-		if record == "" or ARGS.has("status"): _status("scene" if SET.has("cam") else "")
+		# 2026-12-22（レビュー「去年の夏の二時、設定の帯が出る」）: the settings' line came up by itself for 3 s at the head of every scene of
+		# the game (ch0.gd alone hid it). In play it comes only when a key changes something
+		if (record == "" and play == "" and not story and not door_scene) or ARGS.has("status"): _status("scene" if SET.has("cam") else "")
 	# each knock moves the whole door a few millimetres in its frame (there is no sound yet, so it has to be seen)
 	# 試作334: not while a scene swings the front door by hand (story.gd _front_open_by): this held it at door_rot under the
 	# tween every frame, and when the tween ended it snapped shut in one frame (22時, 夏希 going out)
