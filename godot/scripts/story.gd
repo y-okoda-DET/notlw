@@ -421,7 +421,7 @@ func _page():
 	page.add_child(mission_box)
 	note_lb = _label(26)
 	note_lb.anchor_left = 0.075; note_lb.anchor_top = 1.0; note_lb.anchor_bottom = 1.0
-	note_lb.offset_top = -66 * u; note_lb.offset_bottom = -30 * u
+	note_lb.offset_top = -50 * u; note_lb.offset_bottom = -16 * u
 	page.add_child(note_lb)
 
 # one line: kind "say" (said in the hall: centred), "testimony" (her answer, months later: top left), "note" (the
