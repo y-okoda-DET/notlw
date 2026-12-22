@@ -27,7 +27,7 @@ const MIO21 := [3.0, 3.72]
 # 試作277（ユーザー「大河が階段にのめり込んでる」、22時）: 5.05, 3.45 is inside the stair (the --ch3map). A step up the hall, past Kiryu
 const AT22 := {"kiryu": [4.40, 3.20], "makoto": [3.55, 3.55], "taiga": [4.70, 4.00], "natsuki": [4.80, 1.75]}
 const MIO22 := [4.55, 2.75]
-const NAT_DOOR := [4.95, 0.55, 0.0]                 # inside the front door, where she stops and turns to Mio
+const NAT_DOOR := [5.22, 0.74, -0.18]                 # inside the front door, where she stops and turns to Mio
 const NAT_OUT := [[5.15, 0.55, 0.0], [5.05, -0.45, 0.0], [6.2, -1.1, 0.0], [6.7, -1.15, 0.0]]   # 試作176 A11（ユーザー「扉開けて出ていくアニメーションが変」）: from where the door left her, straight out through the open side as Kiryu goes in 第3章 (ch3 _kiryu_out); she cut across from 5.47, 1.22 to the hinge side   # 試作125 (ユーザー「扉が閉まる前に夏希が消える」): out and to the right along the porch, behind the wall, before she is put away
 
 var part := 21
@@ -410,7 +410,7 @@ func _do(what: String):
 			_cam_back()
 		"natsuki_door":
 			stage = "see_off"; see_t = 0.0
-			main.walk_to("natsuki", [[4.85, 1.2, 0.0], NAT_DOOR], Callable(), _face(NAT_DOOR, MIO22))
+			main.walk_to("natsuki", [[4.92, 1.5, 0.0], NAT_DOOR], Callable(), _face(NAT_DOOR, MIO22))
 			_nat_fill()
 		"natsuki_out":
 			# 2026-11-13 (ユーザー「扉開いて出るアニメーション、もう少しきれいに」): she opens it, waits for it, goes through, and it shuts
@@ -425,37 +425,14 @@ func _do(what: String):
 			# 扉を閉めるを自然なアニメーション、動きで見せて」）: shown again (--natunseen: the unseen way of 2026-12-11)
 			if "--natunseen" in OS.get_cmdline_user_args():
 				_nat_out_unseen(); return
-			var at := [4.97, 0.42, 0.0]
-			# 2026-11-17 夜（ユーザー「扉に手をかけて扉を開けるアニメーション入れられるか？」）: her hand on the knob, the door comes
-			# to her and she steps back with it (story.gd _front_open_by); then out, and it shuts behind her once she is gone
-			# 試作281（ユーザー「ここまだアニメーションが変。夏希が扉を開けて、出て、閉めるように」）: through the door and one step out,
-			# she turns back to it, takes the knob and pulls it shut on herself; the shut is heard as it shuts. The script (the
-			# 「扉の閉まる音」 and Taiga's line) waits for it
+			# 2026-12-22（ユーザー「こっちを向いている状態からドアの方を振り向いてドアを開けて出て行って扉を閉める」）: scripts/doorout.gd.
+			# The script (the 「扉の閉まる音」 and Taiga's line) waits for the shut
 			var held := script_q.duplicate(); script_q.clear()
-			# 試作333 の感想（ユーザー「夏希が振り返ってドアに向く→扉を開く→外に出る→扉を閉めるを自然なアニメーション、動きで見せて」）:
-			# in 333's old way (--oldnatout) she reached the knob, then about-faced to Mio (the end turn to a fixed angle went the wrong
-			# way) and stood with her back to the opening door, and outside the shut tweened the long way round (a snap, one frame).
-			# Now: she turns from Mio and walks straight up to the door (no turn at the end: she arrives facing it), her hand on the
-			# knob, the door comes to her as she steps back, she goes out; one step out she reaches back for the knob without
-			# turning round and draws it shut behind her over a second, the short way
-			_front_open_by("natsuki", func(rest: float):
-				var nr: Node3D = main._rig_of("natsuki")
-				var to1: Vector3 = gp(NAT_OUT[1][0], NAT_OUT[1][1], 0.0) - nr.global_position
-				nr.global_rotation.y = atan2(to1.x, to1.z)   # (heading out already: the walk does not turn her about first)
-				main.walk_to("natsuki", [NAT_OUT[1]], func():
-					var rig: Node3D = main._rig_of("natsuki")
-					var rc := _reach("natsuki", _front_knob(rig.global_position + Vector3.UP), gp(5.3, 0.3, 1.0))
-					var tw := create_tween()
-					var shut: float = main.door_pivot.rotation.y + wrapf(rest - main.door_pivot.rotation.y, -PI, PI)
-					tw.tween_property(rc, "w", 1.0, 0.45).set_trans(Tween.TRANS_SINE)
-					tw.tween_property(main.door_pivot, "rotation:y", shut, 1.1).set_trans(Tween.TRANS_SINE)
-					tw.tween_callback(func():
-						Sound.one(self, "door_close", -8.0, gp(5.0, 0.0, 1.0))
-						if main.has_meta("door_by_hand"): main.remove_meta("door_by_hand")
-						rc.queue_free()
-						rig.visible = false   # behind the shut door: put away
-						if main.S.has("natsuki_col"): (main.S.natsuki_col as Node3D).global_position = Vector3(0, -50, 0)
-						_start(held)), null), 0.0, 68.0, [[5.3, 1.0, 0.0]], null)
+			var d: Node = load("res://scripts/doorout.gd").new(); add_child(d)
+			d.go(self, "natsuki", func():
+				main._rig_of("natsuki").visible = false   # behind the shut door: put away
+				if main.S.has("natsuki_col"): (main.S.natsuki_col as Node3D).global_position = Vector3(0, -50, 0)
+				_start(held))
 		"lock_ask":
 			script_q.clear(); mode = FREE; stage = "lock"; lock_t = 0.0
 			main.set_meta("front_lock", _lock_now)
@@ -598,8 +575,8 @@ func _out_tick(dt: float):
 # the unattended run: walk after her to the genkan
 func _demo_walk(dt: float):
 	if player.auto_path.size() > 0: return
-	var to := gp(NAT_DOOR[0], NAT_DOOR[1] + 1.1, 0.0)
+	var to := gp(NAT_DOOR[0] - 0.45, NAT_DOOR[1] + 1.35, 0.0)
 	var p: Vector3 = player.global_position
 	var d := to - p
-	player.auto_path = [[0.0, p.x, p.z, rad_to_deg(player.yaw), -6.0], [d.length() / 0.9 + 0.3, to.x, to.z, rad_to_deg(atan2(-d.x, -d.z)), -6.0]]
+	player.auto_path = [[0.0, p.x, p.z, rad_to_deg(player.yaw), -6.0], [d.length() / 0.9 + 0.3, to.x, to.z, rad_to_deg(atan2(-(gp(NAT_DOOR[0], 0, 0).x - to.x), 1.35)), -15.0]]
 	player.auto_t = 0.0

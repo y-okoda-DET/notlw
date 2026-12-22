@@ -21,6 +21,8 @@ var layers: Array = []
 # --cwho (2026-12-21、ユーザー「人が写っているところはその動きも含めて不自然でないかを一つずつつぶさに見て」): after each shot, each
 # person of the scene again from a camera of our own, 2 m off and a little above, before her, beside or behind (the side a
 # wall does not hide): <n>_<who>.png. The player's eye seldom holds them; this does, every shot
+# --cside=x,y,z,tx,ty,tz (2026-12-22): with each shot, the same moment again from a camera of our own standing at plan x,y (z up), looking at t: <n>_side.png
+var side_at := PackedFloat32Array(); var side_f := 0
 var who_every := 1   # --cwhoevery=N: the people too only on every N-th shot (outdoors at dusk each one costs as much as a shot)
 var who_on := false; var who_q: Array = []; var who_f := 0; var wcam: Camera3D; var who_back: Camera3D
 
@@ -37,6 +39,7 @@ func _ready():
 		if x.begins_with("--cto="): c_to = float(x.substr(6))
 		if x.begins_with("--cstill="): still = float(x.substr(9))
 		if x == "--cwho": who_on = true
+		if x.begins_with("--cside="): side_at = PackedFloat32Array(Array(x.substr(8).split(",")).map(func(q): return float(q)))
 		if x.begins_with("--cwhoevery="): who_every = maxi(1, int(x.substr(12)))
 	DirAccess.make_dir_recursive_absolute(dir)
 	tsv = FileAccess.open(dir + "/shots.tsv", FileAccess.WRITE)
@@ -109,6 +112,13 @@ func _name(cam: Camera3D, ch: Array) -> String:
 func _process(dt: float):
 	t += dt
 	f += 1
+	if side_f > 0:
+		side_f += 1
+		if side_f > warm + 1:
+			get_viewport().get_texture().get_image().save_png("%s/%04d_side.png" % [dir, n - 1]); side_f = 0
+			if who_back and is_instance_valid(who_back): who_back.make_current(); prev_cam = who_back; prev_xf = who_back.global_transform
+			_small(true)
+		return
 	if who_q.size() > 0:
 		_who_step(); return
 	if f % 48 == 0 and OS.get_cmdline_user_args().has("--cperf"):
@@ -151,8 +161,13 @@ func _process(dt: float):
 			if cam: last_xf = cam.global_transform
 			last_shot = t
 			if who_on and n % who_every == 0: _who_start(cam)
+			if side_at.size() == 6 and cam:
+				if wcam == null:
+					wcam = Camera3D.new(); wcam.fov = 60.0; wcam.near = 0.05; add_child(wcam)
+				wcam.global_position = Vector3(side_at[0] - 4.8, side_at[2], side_at[1] - 6.3)
+				wcam.look_at(Vector3(side_at[3] - 4.8, side_at[5], side_at[4] - 6.3)); wcam.make_current(); who_back = cam; side_f = 1
 			n += 1; rec = -1; due = -1.0
-			if who_q.is_empty(): _small(true)
+			if who_q.is_empty() and side_f == 0: _small(true)
 		return
 	if due < 0.0 and t >= maxf(next_periodic, c_from):
 		# 止まって喋る所：カメラが前に撮ったときから動いていなければ、still 秒たつまで撮らない（描くのが一番重いので、撮る前に間引く）

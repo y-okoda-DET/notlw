@@ -11,6 +11,7 @@ var pole := Vector3(0.0, -1.0, -0.4)   # where the elbow hangs (world): down and
 var palm_up := false
 var palm_sign := 1.0            # which way the palm's normal comes out of the knuckles' cross (checked on a still)
 var palm_dir := Vector3.UP      # which way the palm faces with palm_up (world): UP, or a wall's side (backdoor.gd)
+var close := 0.0                # 0..1: the fingers closed round the thing (a knob)
 var flat_dir := Vector3.ZERO    # with palm_up: the fingers point this way (world, level), the hand laid flat under a thing
 
 func _process_modification():
@@ -67,3 +68,16 @@ func _process_modification():
 		if a0.length() < 0.01 or a1.length() < 0.01: return
 		var ang := a0.normalized().signed_angle_to(a1.normalized(), axis) * w
 		sk.set_bone_global_pose(ha, Transform3D(Basis(axis, ang) * gh.basis, gh.origin))
+	if close > 0.0:
+		var i2 := sk.find_bone("index_01_" + side); var p2 := sk.find_bone("pinky_01_" + side); var m2 := sk.find_bone("middle_01_" + side)
+		if i2 < 0 or p2 < 0 or m2 < 0: return
+		var ac := (sk.get_bone_global_pose(i2).origin - sk.get_bone_global_pose(p2).origin).normalized()
+		var al := (sk.get_bone_global_pose(m2).origin - sk.get_bone_global_pose(ha).origin).normalized()
+		var pn := al.cross(ac).normalized() * (1.0 if side == "r" else -1.0) * palm_sign   # out of the palm
+		var sg := signf((Basis(ac, 0.3) * al).dot(pn))
+		for f in ["index", "middle", "ring", "pinky"]:
+			for j in 3:
+				var b := sk.find_bone("%s_0%d_%s" % [f, j + 1, side])
+				if b < 0: continue
+				var g3 := sk.get_bone_global_pose(b)
+				sk.set_bone_global_pose(b, Transform3D(Basis(ac, sg * [0.55, 0.8, 0.45][j] * close * w) * g3.basis, g3.origin))

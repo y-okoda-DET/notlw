@@ -65,11 +65,13 @@ const NSPEED := 0.36                              # m/s: she drags herself in
 # she was shut out of at 23:00; there she turns. The tape's frame (the handrail camera, toward the genkan) and everything
 # from the turn on are as before. (Before: in at the front door, [5.0, -0.75] → [4.75, 2.0])
 # 2026-12-22（ユーザーが採った改善点 1「テープに夏希を写し、定点の赤い点を見上げさせる」）: from 2026-11-17 夜 the tape's walk ended
-# where the game's does, almost under the small camera: she was never once in the tape's picture. Now she goes past Mio to the
-# front door she was shut out of (「……ようたと、おなじ。また、おなじ」, her back to us), turns, looks up at the red dot on the
-# rail (RAIL_LOOK, 「もう、……いおう。いっしょに」), and comes to Mio at the foot of the picture. She falls out of it, toward Mio:
-# where she lies (LIE_AT) is under the camera, out of the frame, the same as in every chapter after
-const NPATH := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 12.0], [4.95, 5.7, 0.0, 14.0], [4.88, 3.3, 0.0, 14.0], [4.78, 1.72, 0.0, 34.0], [4.84, 1.95, 0.0, 42.0], [4.82, 2.28, 0.0, 1e9]]
+# where the game's does, almost under the small camera: she was never once in the tape's picture. That morning she was sent on to
+# the front door and turned there; the user, at 13:29:「夏希は正面玄関から入ってくることになったの？おかしくない？」. So: she comes in at
+# the foot of the picture, from the camera's own side (the kitchen's), her back to it; one step past Mio, still in the hall, the
+# shut front door well beyond her, she stops and turns round to Mio, looks up at the red dot on the rail (RAIL_LOOK,
+# 「もう、……いおう。いっしょに」), and falls against her. Where she lies (LIE_AT) is under the camera, as in every chapter after
+const NPATH := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 12.0], [4.95, 5.7, 0.0, 14.0], [4.88, 3.3, 0.0, 14.0], [4.84, 2.28, 0.0, 42.0], [4.76, 2.50, 0.0, 1e9]]
+const TURN_AT := 26.5                             # the tape: from here she comes round to Mio
 const RAIL_LOOK := [37.4, 41.8]                   # the night's clock: she lifts her face to the small camera's red dot (第4章 and the tape, the same seconds)
 # played, she comes at Mio from behind, wherever Mio stands (the last point is "a metre short of her", _npoint): she does
 # not go on past her as she did on the night itself (the tape). The memory and the tape part here
@@ -599,6 +601,7 @@ func _tape_cut():
 	print("STORY ch4 tape cut")
 
 var up_k := 0.0
+var look_l: SpotLight3D
 var lamp_e := 0.30
 var drag_t := 0.0
 var drag_i := 0
@@ -633,12 +636,22 @@ func _night(dt: float):
 		lm.target = _mio_eye(); lm.want = 1.0 if nstate in ["walk", "stand", "grab"] else 0.0
 		# in 第4章 the thing in the hall lifts its head, all at once, and not to Mio; the tape has why
 		var up_now: bool = clock >= RAIL_LOOK[0] and clock < RAIL_LOOK[1] and nstate in ["walk", "stand"] and not "--norail" in OS.get_cmdline_user_args()
-		if tape and clock < RAIL_LOOK[0]: lm.want = 0.0   # on the night itself she goes past Mio without turning to her
+		if tape and clock < TURN_AT + 1.5: lm.want = 0.0   # on the night itself she is a step past Mio before she turns to her
 		up_k = move_toward(up_k, 1.0 if up_now else 0.0, dt * 1.8)
 		var uk := up_k * up_k * (3.0 - 2.0 * up_k)
 		if up_k > 0.0: lm.target = _rail_cam().origin; lm.want = 1.0
 		# the lantern under the small camera is before her face now: its flame stands up for as long as she looks (the tape has her face)
 		if lantern: lantern.light_energy = lamp_e * (1.0 + (0.9 if tape else 0.35) * uk)
+		# (the rail and the hand on her wound kept the lantern off her face: on the tape it was a dark hole. A little of the lantern
+		# from beside the lens, on her alone, for the look)
+		if tape and (up_k > 0.0 or look_l):
+			if look_l == null:
+				look_l = SpotLight3D.new(); look_l.light_color = Color(1.0, 0.80, 0.56); look_l.spot_range = 3.0; look_l.spot_angle = 16.0
+				look_l.spot_angle_attenuation = 1.6; look_l.spot_attenuation = 0.6; look_l.shadow_enabled = false; look_l.light_specular = 0.1; look_l.light_volumetric_fog_energy = 0.0
+				look_l.light_cull_mask = 1 << 13; main.add_child(look_l)
+				for gi in nrig.find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 13
+			look_l.look_at_from_position(_rail_cam().origin + Vector3(0.0, -0.05, 0.0), _nhead() + Vector3(0, -0.02, 0), Vector3.UP)
+			look_l.light_energy = 1.3 * uk
 		lm.max_yaw = 0.9 if up_now else 0.56; lm.max_pitch = 1.1 * uk; lm.lift = 0.65 * uk
 	_wobble(dt)
 	if unbow and nstate in ["grab", "stand", "walk"]:
@@ -655,7 +668,7 @@ func _night(dt: float):
 					nwalk = false; nap.pause(); settle_t = 0.0
 			if ni < _np().size() and clock >= float(_np()[ni - 1][3]): nstate = "walk"
 			elif ni >= _np().size() and not tape and (_mio_eye() - nrig.global_position).length() > 2.1: ni = _np().size() - 1; nstate = "walk"   # Mio backs away: she comes on
-			if tape and ni == 6 and clock > 34.0:   # turned from the door: all the way round, to Mio and the stair
+			if tape and ni == 5 and clock > TURN_AT:   # all the way round, to Mio and the stair
 				var tm := _rail_cam().origin - nrig.global_position
 				nrig.global_rotation.y = lerp_angle(nrig.global_rotation.y, atan2(tm.x, tm.z), minf(1.0, dt * 1.6))
 			_sway(dt)

@@ -882,9 +882,9 @@ func _push_in(dt: float):
 	# where her face is in the tape's picture, on the glass
 	if want >= pin_k and nrig and is_instance_valid(nrig) and tcam and not tcam.is_position_behind(_nhead()):
 		var uv: Vector2 = tcam.unproject_position(_nhead()) / Vector2(vp.size)
-		uv = Vector2(0.5, 0.5).lerp(uv.clamp(Vector2(0.2, 0.2), Vector2(0.8, 0.8)), 0.45)   # toward her, the glass kept in the picture
-		# (seen on 334's first run: the glass's picture is turned to her eyes, so the tape's right is the room's -x, its top -y here)
-		var on_glass := ROOM + TV_C + Vector3((0.5 - uv.x) * SCR.x, (uv.y - 0.5) * SCR.y, 0.0)
+		uv = Vector2(0.5, 0.5).lerp(uv.clamp(Vector2(0.2, 0.2), Vector2(0.8, 0.8)), 0.6)   # toward her, the glass kept in the picture
+		# (the tape's right is the room's -x: 334's first run. Its top is up: 2026-12-22, the eyes rose to the lintel while she fell out of the foot)
+		var on_glass := ROOM + TV_C + Vector3((0.5 - uv.x) * SCR.x, (0.5 - uv.y) * SCR.y, 0.0)
 		var to := on_glass - cam.global_position
 		var yw := atan2(-to.x, -to.z); var pt := asin(clampf(to.normalized().y, -1.0, 1.0))
 		var kk := 1.0 - exp(-dt * 1.2 * pin_k)
