@@ -65,9 +65,11 @@ func _ready():
 	var gt := GradientTexture2D.new(); gt.gradient = g; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1); gt.width = 4; gt.height = 256
 	veil.texture = gt; veil.set_anchors_preset(Control.PRESET_FULL_RECT); veil.stretch_mode = TextureRect.STRETCH_SCALE
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.modulate.a = 0.0; layer.add_child(veil)
-	logo = TextureRect.new(); logo.texture = load("res://ui/title_logo_misreg.png")
-	logo.position = o + LOGO_AT * u; logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; logo.size = logo.texture.get_size() * u   # (the mode first: else the picture's own size is its least, and on a window under 1080 the logo ran off the foot)
-	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE; logo.modulate.a = 0.0; layer.add_child(logo)
+	# in the tree and the mode set before its place and size: a control outside the tree keeps the least size it first worked out
+	# (the picture's own), and on a window under 1080 the logo ran off the foot
+	logo = TextureRect.new(); logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; logo.texture = load("res://ui/title_logo_misreg.png"); layer.add_child(logo)
+	logo.position = o + LOGO_AT * u; logo.size = logo.texture.get_size() * u
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE; logo.modulate.a = 0.0
 	mark = ColorRect.new(); mark.color = ORANGE; mark.size = Vector2(24, 6) * u; mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(mark)
 	cover = ColorRect.new(); cover.color = INK; cover.set_anchors_preset(Control.PRESET_FULL_RECT); cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
