@@ -1674,6 +1674,7 @@ var tri_head := Vector3(0.30, -0.16, -0.42)
 var tri_axis := Vector3(-1.0, -0.03, -0.12)   # from its head to its feet, in her hands
 var wipe := 0.0
 var tri_back := 0.0
+var tri_roll := 0.0
 var wipe_snd := 0.0
 
 func _tri_place():
@@ -1690,7 +1691,9 @@ func _tri_place():
 		var hit: Dictionary = space.intersect_ray(q)
 		if not hit.is_empty(): back_want = c.distance_to(hit.position)
 	tri_back = lerpf(tri_back, back_want, 0.25) if back_want < tri_back else back_want
-	tripod.transform = Transform3D(Basis(x, y, z), tri_head + ax * (tripod_h - tri_back))
+	# carried, it is rolled in her arm so the pan handle hangs down: its grip stood in front of the lens like a white screw
+	tri_roll = move_toward(tri_roll, PI if carrying else 0.0, 0.06)
+	tripod.transform = Transform3D(Basis(x, y, z).rotated(ax, tri_roll), tri_head + ax * (tripod_h - tri_back))
 
 # the way to face with it across her hands: where its whole length is in the air (it stood through the stair's side.
 # User 2026-11-18: 「三脚が階段を貫いてる？」). The nearest such turn from where she looks
@@ -1911,7 +1914,8 @@ func _cam_batt():
 # ================================================================ the hands' work: one clock, one key
 func _act_tick(dt: float):
 	_nat_tick()
-	tri_fill.light_energy = move_toward(tri_fill.light_energy, (1.1 * 0.56 / maxf(exp_now, 0.3)) if (act == "tripod" or carrying) and not candle_out else 0.0, dt * 1.2)
+	# (carried, the rubber of its foot is a hand from the lens: at 1.1 black rubber burnt to a white screw)
+	tri_fill.light_energy = move_toward(tri_fill.light_energy, ((0.45 if carrying else 1.1) * 0.56 / maxf(exp_now, 0.3)) if (act == "tripod" or carrying) and not candle_out else 0.0, dt * 1.2)
 	fill6.light_energy = move_toward(fill6.light_energy, ((0.10 if act == "phone" else 0.26) * 0.56 / maxf(exp_now, 0.3)) if (hand_l.visible or hand_r.visible) and not candle_out else 0.0, dt * 1.2)
 	if carrying or act == "tripod": _tripod_tick(dt)
 	match act:

@@ -86,7 +86,7 @@ func does(what: String) -> bool:
 			arrived = func(): st.nod_hold = false; st._next()
 			return true
 		"nat_laugh":      # it gets out of her: a hand to her mouth, her shoulders going
-			_laugh(4.2); return true
+			_laugh(7.5); return true
 		"zom_off":        # cut: he drops it, stands like himself
 			_stand(); return true
 		"cam_off":        # Kiryu takes the camera off its legs
@@ -167,7 +167,7 @@ func _camera_to_kiryu():
 	var ksk: Skeleton3D = k.find_children("*", "Skeleton3D", true, false)[0]
 	for s in ["l", "r"]:
 		var h := ReachT.new(); h.side = s; h.target_node = cam
-		h.offset = Vector3.UP.cross(f) * (0.07 if s == "l" else -0.07) + Vector3.DOWN * 0.05 - f * 0.03
+		h.offset = Vector3.UP.cross(f) * (0.075 if s == "l" else -0.075) + Vector3.DOWN * 0.07 - f * 0.10
 		h.pole = Vector3(0, -1, 0) - f * 0.2; ksk.add_child(h)
 		create_tween().tween_property(h, "w", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
 
