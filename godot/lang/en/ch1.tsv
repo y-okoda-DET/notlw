@@ -59,9 +59,9 @@ d805e3	夏希：立ってるだけなのに、なんでこんなに疲れるん�
 0113a7	？……考えとく	...I'll think about it
 c4fb44	夏希：うん。考えといて。	Okay. Think about it.
 9e1841	？撮影、集中しよ	Let's focus on the shoot
-bef48e	夏希：だね。テイクワン、一発でいこ。	Yeah. Take one, let's nail it in one.
+b3defe	夏希：だね。一発で終わらせよ。	Yeah. Let's nail it in one.
 #【夏希.二回目から】
-d52cdd	夏希：桐生、まだ？　このテイク、もう三回目だよ。	Kiryu, are we done yet? This is our third take already.
+73a866	夏希：桐生、まだ？　リハ、もう三回目だよ。	Kiryu, are we done yet? That's three rehearsals already.
 #【真琴.一回目】
 5b7372	（名前）真琴	Makoto
 793185	真琴：澪さん、これ、あとどのくらい持ってればいいんですか。	Mio-san, how much longer do I have to hold this?
@@ -183,3 +183,18 @@ a22163	スマホ	Phone
 #【入口が 2026-12-14 に直した行（台本 1-09〜1-15 ほか。見直し済み）】
 727eff	［Tab　絵コンテ］	[Tab  Storyboard]
 fa59cd	［Ｅ　カメラを拾い直す］	[E  Pick up the camera again]
+#【本番を一度、撮る（2026-12-22、take.gd。日本語はユーザー OK）】
+78c6b5	夏希：……だめ。ごめん、むり。大河、それ、ただの酔っぱらい。	...I can't. Sorry, I can't. Taiga, that's just a drunk guy.
+a4f2dc	大河：ちゃんと死んでるだろ。	I'm properly dead here.
+2266e3	桐生：カット。夏希、笑うな。テープ二本しかないんだから。	Cut. Natsuki, no laughing. We've only got two tapes.
+1381c5	桐生：澪、夏希の代わりに一回立って。光だけ見たい。俺、手持ちにするから、三脚持って。	Mio, stand in for Natsuki a second. I just want to see the light. I'm going handheld, so take the tripod.
+9c4e9f	桐生：大河が来たら、頭。当てるなよ、寸止めな。よーい……スタート。	When Taiga gets to you, the head. Don't hit him. Stop just short. Ready... action.
+64b9e0	桐生：遠い。ためらうな。頭な、頭。	Too far. Don't hesitate. The head, okay? The head.
+be5c2c	大河：当てんなよ、マジで。	Don't actually hit me. Seriously.
+9e5af0	桐生：ためらうな。頭な、頭。	Don't hesitate. The head, okay? The head.
+491026	桐生：それ。いまの、忘れるなよ。	That. Remember how that felt.
+d04833	真琴：……本当に当たったら、危ないですよ。	...If that really landed, someone would get hurt.
+3b6d1e	夏希：澪、うまいじゃん。もう澪でいこうよ。	Mio, you're good. Let's just go with Mio.
+1537cd	桐生：だめ。澪は、撮る側。はい、本番いこう。夏希、テープの上な。	No. Mio's on our side of the camera. Okay, let's go for real. Natsuki, on the tape.
+0cfedf	夏希：はーい。テイクツー。今度は笑わない。	Okay. Take two. No laughing this time.
+234ba4	［左クリック　振る］	[Left click  Swing]

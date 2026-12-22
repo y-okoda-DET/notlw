@@ -19,7 +19,9 @@ const WIN_X1 := 3.6
 const WIN_AT := [2.95, -0.55]                    # where the unattended run stands to slap it
 const WIN_Z := 1.25                             # where the palm lands (above the hall's floor)
 const TABLE := [1.9, 1.85]                      # the living room's low table
-const SEATS := {"kiryu": [3.1, 2.25], "taiga": [3.1, 1.3]}          # the sofa, facing west (ch2_21.gd)
+# 試作339（洗い出し 去年の夏 21時半「大河は浅く腰かけ、ソファの縁に腰がのっているだけ」）: his sitting clip (c7/sit_*) puts the
+# hips further forward of the rig than Kiryu's: he is set 12 cm further back into the sofa (east)
+const SEATS := {"kiryu": [3.1, 2.25], "taiga": [3.22, 1.3]}          # the sofa, facing west (ch2_21.gd)
 const SIT := {"kiryu": "talk/sit_b", "taiga": "talk/sit_a"}
 const STAND7 := {"natsuki": [1.95, 2.85], "mio": [0.95, 1.25]}
 const CHAIRS7 := {"natsuki": [1.15, 2.6], "mio": [0.8, 1.45]}       # 21時半: two of the dining chairs carried in, at the low table's west
@@ -439,15 +441,26 @@ func _party_tick(dt: float):
 # Natsuki shoots hand-held (七.夏希「手持ちで撮れてた」): the small camcorder (props/minicam.glb, story.gd _fixed_cam's model) where
 # her phone is in 2026, in the hand that the 20:00 stand holds up. At the party it lies on the low table
 var nat_cam: Node3D
+var nat_do: Node = null
 func _natsuki_cam():
 	if not _has("natsuki") or not ResourceLoader.exists("res://props/minicam.glb"): return
-	var np := (main.S.natsuki_node as Node3D).find_child("nphone", true, false) as Node3D
-	if np == null: return
+	# 2026-12-22: it was hung from a node named nphone, which the 20:00 rig does not have (its phone is natsuki_t20phone): there
+	# was no camera at all, and she stood with an empty hand before her face. It goes in the hand that held the phone, and
+	# natcam.gd does what she does with it
+	var ba: BoneAttachment3D = null
+	for b in (main.S.natsuki_node as Node3D).find_children("*", "BoneAttachment3D", true, false):
+		if b.find_child("torch", true, false): ba = b
+	if ba == null: print("STORY ch7 natsuki: no phone hand"); return
 	nat_cam = (load("res://props/minicam.glb") as PackedScene).instantiate()
 	for mi in nat_cam.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	np.get_parent().add_child(nat_cam)
-	nat_cam.transform = np.transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.02))
-	nat_cam.visible = false
+	nat_cam.visible = false; main.add_child(nat_cam)
+	var sk := ba.get_parent() as Skeleton3D
+	nat_do = load("res://scripts/natcam.gd").new(); nat_do.name = "natcam"
+	nat_do.side = "l" if ba.bone_name.ends_with("_l") else "r"
+	var rc: Node = load("res://scripts/reach.gd").new(); rc.name = "natcam_arm"; rc.side = nat_do.side; rc.w = 0.0
+	nat_do.arm = rc; nat_do.cam = nat_cam; sk.add_child(nat_do); sk.add_child(rc)
+	nat_do.friend = gp(SEATS.kiryu[0], SEATS.kiryu[1], 1.15)
+	print("STORY ch7 natsuki camera in hand_", nat_do.side)
 
 func _nat_cam_up(on: bool):
 	if nat_cam: nat_cam.visible = on
@@ -576,6 +589,7 @@ func _begin(st: String):
 			_look_hands(false)
 			_set_mission(String(D.lines("七.夕方")[-1]).substr(1))
 		"to_door":
+			if nat_do: nat_do.low = false
 			if _has("natsuki"): main.walk_to("natsuki", [[2.9, 3.2, 0.0], [3.55, 3.75, 0.0], [HALL_NAT[0], HALL_NAT[1], 0.0]], Callable(), _face(HALL_NAT, DOOR))
 			# (the one who was told goes for her: she comes from the kitchen, round by the hall, knowing nothing)
 			if _has("mio"): main.walk_to("mio", [[6.5, 6.45, 0.0], [5.0, 6.35, 0.0], [4.6, 5.4, 0.0], [4.6, 2.6, 0.0], [HALL_MIO[0], HALL_MIO[1], -0.18]], Callable(), _face(HALL_MIO, DOOR))
@@ -736,6 +750,7 @@ func _do(what: String):
 				tw.tween_interval(0.9)
 				tw.tween_property(rig, "global_position", p0, 0.8).set_trans(Tween.TRANS_SINE)
 				tw.parallel().tween_property(rig, "rotation:x", 0.0, 0.8)
+			if nat_do: nat_do.low = true   # 「撮ってない！」: the camera is down at her chest as she turns to the window
 			if _has("natsuki"):
 				var nr: Node3D = main._rig_of("natsuki")
 				var me := _plan(); var at := [nr.global_position.x + 4.8, nr.global_position.z + 6.3]
@@ -765,7 +780,9 @@ func _do(what: String):
 					var tm := create_tween()
 					tm.tween_interval(0.5)
 					tm.tween_property(rig, "global_position", out, 0.9).set_trans(Tween.TRANS_SINE)
-					tm.parallel().tween_property(rig, "rotation:y", _face([DOOR[0], 0.18], SIDE_AT), 0.9).set_delay(0.3))
+					# 2026-12-20（ユーザー試作333「ここ、澪一回転するのは変。もっとシンプルに驚いている姿を見せたい」）: the turn to him was
+					# tweened to the angle as written, the long way round (a whole turn); now the short way
+					tm.parallel().tween_property(rig, "rotation:y", rig.rotation.y + wrapf(_face([DOOR[0], 0.18], SIDE_AT) - rig.rotation.y, -PI, PI), 0.9).set_delay(0.3))
 			talk_with = "mio"
 		"lunge":
 			_lunge()
@@ -793,7 +810,9 @@ func _do(what: String):
 				var to: Vector3 = player.global_position - p0; to.y = 0.0
 				var y0 := rig.rotation.y
 				var y1 := y0 + wrapf(atan2(to.x, to.z) - y0, -PI, PI)
-				var step: Vector3 = to.normalized() * 0.42 if to.length() > 0.5 else Vector3(-0.42, 0, 0)
+				# 試作333 の感想（ユーザー「大河の足がソファにめり込んでる」）: 0.42 m toward Yota left his shins in the seat's front. He
+				# comes off the sofa the way it faces (west), clear of its front (0.65 m), and turns on Yota there
+				var step := Vector3(-0.65, 0, 0)
 				var tw := create_tween()
 				tw.tween_property(rig, "global_position", p0 + step, 0.45).set_trans(Tween.TRANS_SINE)
 				tw.parallel().tween_property(rig, "rotation:y", y1, 0.45).set_trans(Tween.TRANS_SINE)
@@ -1332,6 +1351,7 @@ func _process(dt):
 	main.talk_now = wk if mode == TALK and cur.has("who") and typed < float(String(cur.get("text", "")).length()) else ""
 	main.story_talking = (mode == TALK)
 	player.move_enabled = mode == FREE and stage in ["to_window", "to_door", "party", "outside", "climb", "door2", "to_back"]
+	if nat_do: nat_do.doing = nat_cam.visible and (nat_do.low or stage in ["hands", "to_window"]) and not main.walkers.has("natsuki")
 	_ravine_tick(dt)
 	_gait_tick(dt)
 	_party_tick(dt)
@@ -1387,7 +1407,7 @@ func _process(dt):
 			"door2":
 				if _near_door(): note = String(D.lines("七.扉二")[0])
 				knock_idle += dt
-				if knocks > 0 and knock_idle > 9.0 and laugh_due < 0.0: laugh_due = 0.0; knock_idle = 0.0; _do("inside_laugh"); laugh_due = -1.0
+				pass   # 2026-12-20（ユーザー試作333「このあとの笑い声なくす」）: no laugh inside between her knocks any more
 			"to_back":
 				var p3 := _plan()
 				if Vector2(p3[0] - CUT_AT[0], p3[1] - CUT_AT[1]).length() < 1.3 or p3[1] > 2.0 and p3[0] > 10.0: stage = "cut"; _start(B("七.裏"))

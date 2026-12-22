@@ -48,6 +48,8 @@ if [[ " $SCENES " == *" house "* ]]; then
   for t in $(python3 -c "import times; print(' '.join(times.TIMES))"); do LM_IDS=$W/lm_ids_house.npy python3 denoise_lm.py -- $RULES/assets/house/$t/lightmap.exr >> $W/export${N}h.log 2>&1; done
 fi
 [ "$SCENES" != "night dusk house" ] && echo "  書き出さなかった場面は前回のまま（FAST だけ。送る前は FAST なしで両方）" >> $L
+# 2026-12-22 服の裂け：縫い目のすき間、夏希と桐生の脇、真琴の襟の切れ端（直した .glb には印が付き、二度は直さない）
+python3 mend_cloth.py > $W/cloth${N}.log 2>&1; grep -q "^CLOTH_OK" $W/cloth${N}.log || { echo CLOTH_FAIL >> $L; exit 1; }
 # 人体の構造の確認（顔・つま先の向き、ひじ・ひざの曲がる向き、前腕のねじれ）。NG なら止める
 python3 anatomy.py > $W/anatomy${N}.log 2>&1; tail -1 $W/anatomy${N}.log >> $L
 grep -q "^ANATOMY_OK" $W/anatomy${N}.log || { grep "NG" $W/anatomy${N}.log >> $L; echo ANATOMY_FAIL >> $L; exit 1; }

@@ -180,6 +180,9 @@ func _npc_doors():
 		var p: Vector3 = w.get("pos", (main._rig_of(k) as Node3D).global_position)
 		var to: Vector3 = w.pts[mini(int(w.i), w.pts.size() - 1)]
 		for mi in doors:
+			# 試作333 の感想（22時、夏希が玄関から出る）: a door a scene swings by hand itself (story.gd _front_open_by) is left to it:
+			# here it was forced open again under her hand and then shut at once behind her, a snap
+			if main.has_meta("door_by_hand") and String(doors[mi].key) == String(main.get_meta("door_by_hand")): continue
 			var m := _doorway(mi)
 			if absf(m.y - 1.0 - p.y) > 1.4: continue
 			var a := Vector2(p.x, p.z); var b := Vector2(to.x, to.z); var c := Vector2(m.x, m.z)
@@ -192,6 +195,7 @@ func _npc_doors():
 					npc_open[mi] = String(doors[mi].locked)   # (the lock comes back when it shuts)
 					open_force(String(doors[mi].key), 0.6); Sound.one(self, "door_open", -12.0, m)
 	for mi in npc_open.keys():
+		if not doors.has(mi): npc_open.erase(mi); continue   # (試作339: 第5章 takes the cellar door out of the list while it stood opened for Makoto)
 		if near.has(mi) or not doors[mi].is_open: continue
 		var m := _doorway(mi); var clear := true
 		for k in main.CHARS:

@@ -270,3 +270,46 @@ da3aab	Ｎ	Ｎ
 b346e5	１／２	１／２
 c5fd8e	－／＝	－／＝
 bc48fb	 　	 　
+# 2026-12-22 章の目次（chapters.gd は英語を自分で持つ。表の空きを作らないため）と試し刷り（proof.gd）
+a8f48f	　	　
+bc48fb	 　	 　
+e8a35f	序章	Prologue
+f0238b	夜明け（5時）	Dawn, 5:00
+06e36e	第1章	Chapter 1
+b2c06c	行きの車	The drive
+819815	夕方	Evening
+4600cc	第2章	Chapter 2
+5965d9	20時、停電から	20:00, the power cut
+2108e4	21時と22時	21:00 and 22:00
+736737	23時の扉	23:00, the door
+d30a53	第3章	Chapter 3
+2e655b	零時から2時	Midnight to 2:00
+2f82e6	2時半の扉	2:30, the door
+c80341	第4章	Chapter 4
+e3b961	3時半	3:30
+f0787b	第5章	Chapter 5
+46780f	地下（4時）	The cellar, 4:00
+26b344	第6章	Chapter 6
+ffe7ea	片づけ（4時20分）	Clearing up, 4:20
+7c25a5	証言	Testimony
+f5c17f	同じ夜の2時	The same night
+c0196c	第11章	Chapter 11
+f1154a	章を選ぶ	Chapters
+56b4fb	はじめから順に遊ぶように作っています。	This is made to be played from the start, in order.
+a8873b	時間が限られているときは、印の9つを上から順にどうぞ。物語の大筋がつながります。	Short of time? The nine marked scenes, played from the top, carry the main line of the story.
+488be6	上下かマウスで選び、Enter で始めます。遊んでいる途中でも、F5 でこの目次を開けます。	Up / Down or the mouse to choose, Enter to begin.  F5 opens this page again at any time while you play.
+ca4496	その夜	The night
+22ce2e	そのあと	After
+86c18c	ここまでのことを、澪はこう話している	Mio's account of what came before
+1ce996	Enter で始める	Enter to begin
+4c9699	二十時	8:00
+fb676a	試し刷り	Proof print
+dd4a7c	いちばん右の「三時半」が、かろうじて読める濃さに合わせてください。	Set the ink so that the last hour, 3:30, can only just be read.
+62f39a	Enter で、この濃さにする	Enter to print
+93e1db	左右かマウスで選びます。あとから OPTIONS でも替えられます。	Left / Right or the mouse. It can be changed later in OPTIONS.
+de59c9	SAY 澪：（沈黙・20秒）	SAY 澪：（沈黙・20秒）
+f0e277	IV answer 沈黙	IV answer 沈黙
+549937	途中	途中
+7dedb5	最後	最後
+fff81b	釘の箱	Box of nails
+ec2e29	釘	釘

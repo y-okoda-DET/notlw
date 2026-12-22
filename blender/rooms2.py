@@ -113,6 +113,20 @@ def study(M):
     cyl('lampshade_lamp_study', 8.0, 1.8, 1.8, 1.97, .24, M['shade_off'], 24)
 
 # ---------------------------------------------------------------- what the crew light the house with after 20:00
+
+# 2026-12-20（ユーザー、試作333 の感想「このランタンもモデリングしたほうがいいかな」）: the user's Tripo lantern (tripo/lantern_prop.glb,
+# 30 cm to the handle's top) in place of the three cylinders. Its milky shade (r .048, z .084..0.204 at this size) keeps a
+# lampshade_<n> glow cylinder just outside it, so times.py lights it as before. False when the model is not there
+def tripo_lantern(M, pre, glow, x, y, z, rz=0.0, shadow=True):
+    o = F.tripo_prop('lantern', (X(x), Y(y), z), rz, .3, name=f'{pre}_body')
+    if not o: return False
+    # 試作336: its shade is an opaque shell, and the lantern's light (times.py, inside it) lit only the inside: the living
+    # room went dark at 23:00. The body casts no shadow (here for the bake, main.gd for the live light)
+    o.visible_shadow = False
+    g = cyl(glow, x, y, z + .086, z + .202, .0492, M['lanternglow'], 20)
+    if not shadow: g.visible_shadow = False
+    return True
+
 def night_lights(M):
     """Battery and flame, the crew's and the house's emergency things: a camping lantern on the living room's low table
     (where they sit out the night), candles on the kitchen counter, Makoto's phone by her bed. Their glow is a
@@ -128,14 +142,16 @@ def night_lights(M):
     box('lampshade_cab_led', 6.5, .44, 7.9, .47, 1.385, 1.398, M['cabled'])
     box('lampshade_cab_led2', 6.5, .44, 7.9, .47, .885, .898, M['cabled'])
     x, y, z = 1.85, 1.6, .4
-    cyl('lantern_base', x, y, z, z + .05, .055, M['plastic'], 16)
-    cyl('lampshade_lantern_living', x, y, z + .05, z + .2, .045, M['lanternglow'], 16)
-    cyl('lantern_top', x, y, z + .2, z + .24, .055, M['plastic'], 16)
-    lib.tube('lantern_handle', [(X(x) - .04, Y(y), z + .24), (X(x), Y(y), z + .3), (X(x) + .04, Y(y), z + .24)], [.004] * 3, M['steel'], seg=6, sub=3)
+    if not tripo_lantern(M, 'lantern', 'lampshade_lantern_living', x, y, z, .4):
+        cyl('lantern_base', x, y, z, z + .05, .055, M['plastic'], 16)
+        cyl('lampshade_lantern_living', x, y, z + .05, z + .2, .045, M['lanternglow'], 16)
+        cyl('lantern_top', x, y, z + .2, z + .24, .055, M['plastic'], 16)
+        lib.tube('lantern_handle', [(X(x) - .04, Y(y), z + .24), (X(x), Y(y), z + .3), (X(x) + .04, Y(y), z + .24)], [.004] * 3, M['steel'], seg=6, sub=3)
     # the crew's lanterns upstairs, on the landing, in the kitchen (times.crew_lanterns: lit from 23:00). crew_*: out of the
     # lightmap and hidden before 23:00 (times.STATE crew)
     import times as TM
     for n, (x, y, z) in TM.P_CREW.items():
+        if tripo_lantern(M, f'crew_{n}', f'lampshade_{n}', x, y, z, 1.3 + .7 * len(n), shadow=False): continue
         cyl(f'crew_{n}_base', x, y, z, z + .05, .055, M['plastic'], 16)
         cyl(f'lampshade_{n}', x, y, z + .05, z + .2, .045, M['lanternglow'], 16).visible_shadow = False
         cyl(f'crew_{n}_top', x, y, z + .2, z + .24, .055, M['plastic'], 16)
@@ -476,36 +492,47 @@ def upstairs(M):
     for sx in (8.905, 9.175):
         o = box('bath_stool_leg', sx - .012, 5.64, sx + .012, 5.86, z, z + .2, M['stool']); apply_bevel(o, .006, 2)
         o.rotation_euler[1] = (.12 if sx < 9 else -.12)
-    cyl('bath_shower', 9.9, 6.0, z + 1.0, z + 1.9, .012, M['steel'], 8)
+    # 2026-12-20（ユーザー「バスタブだけあるのも違和感。つまり蛇口とかがないってのが」、「浴槽は現在のままでOK」）: the user's Tripo
+    # wall mixer with its hand shower (tripo_12/bath_faucet.glb; its taps face +Y as prepped) on the north wall over the tub,
+    # the hose's loop just over the rim. The old pipe on the east wall goes when it is there
+    if not F.tripo_prop('bath_faucet', (X(9.26), Y(7.83), z + .62), 0.0, .62, name='bath_faucet'):
+        cyl('bath_shower', 9.9, 6.0, z + 1.0, z + 1.9, .012, M['steel'], 8)
     # 2026-11-28（試作298の感想12「箱にしか見えない。洗面台の色が変」）: an old vanity: a cream cabinet on a dark plinth, two doors
     # with a gap and pulls, a rounded white counter with the basin sunk in it, the tap, the mirror in a frame
+    # 2026-12-20（ユーザー、試作333 の感想「あまりにもチープ」、23時の二階の洗面台）: the user's Tripo washstand (cabinet, bowl, tap,
+    # a cup and soap on it; counter .85 m) in place of the boxes, its front to the room (+x). The boxes stay for when it is not there
     M['vanity'] = mat_basic('vanity', (.74, .71, .64), .45)
     M['vanity_dk'] = mat_basic('vanity_dk', (.12, .11, .1), .6)
-    box('wash_plinth', 6.12, 4.94, 6.6, 5.66, z, z + .08, M['vanity_dk'])
-    o = box('wash_basin', 6.1, 4.9, 6.62, 5.7, z + .08, z + .8, M['vanity'], col=True); apply_bevel(o, .01, 2)
-    collide(6.1, 4.9, 6.68, 5.7, z, z + .86)
-    box('wash_doorgap', 6.62, 5.296, 6.627, 5.304, z + .12, z + .76, M['vanity_dk'])
-    box('wash_doorgap', 6.62, 4.94, 6.627, 5.66, z + .755, z + .76, M['vanity_dk'])
-    for yy in (5.24, 5.36):
-        box('wash_pull', 6.625, yy - .006, 6.645, yy + .006, z + .62, z + .72, M['steel'])
-    o = box('wash_top', 6.08, 4.88, 6.7, 5.72, z + .8, z + .86, M['enamel']); apply_bevel(o, .02, 3)
-    M['basin_in'] = mat_basic('basin_in', (.5, .52, .52), .2)
-    cyl('wash_bowl', 6.4, 5.3, z + .861, z + .863, .17, M['basin_in'], 28)            # the basin's hollow, a shade darker than the top
-    prim('torus', 'wash_bowlrim', loc=(X(6.4), Y(5.3), z + .866), major_radius=.178, minor_radius=.01, major_segments=28, minor_segments=6, mat=M['enamel'])
-    cyl('wash_drain', 6.4, 5.3, z + .863, z + .865, .02, M['steel'], 10)
-    cyl('wash_tap', 6.15, 5.3, z + .86, z + 1.02, .014, M['steel'], 10)
-    o = prim('cylinder', 'wash_spout', loc=(X(6.22), Y(5.3), z + 1.01), rot=(0, math.pi / 2, 0), scale=(.011, .011, .08), mat=M['steel'], vertices=10)
-    for yy in (5.18, 5.42): cyl('wash_knob', 6.13, yy, z + .86, z + .9, .02, M['steel'], 8)
-    # 2026-12-02（ユーザー、試作310「ここ、まだ箱物感が気になる」、序章の洗面）: still a box: the doors were one face with a line.
-    # Two raised door panels in frames, a back splash on the counter, a shelf under the mirror with a soap dish
-    for (y0, y1) in ((4.96, 5.28), (5.32, 5.64)):
-        o = box('wash_doorpanel', 6.62, y0 + .03, 6.632, y1 - .03, z + .16, z + .71, M['vanity']); apply_bevel(o, .004, 2)
-        for (a, b, c, d) in ((y0 + .02, y0 + .03, .15, .72), (y1 - .03, y1 - .02, .15, .72)):
-            box('wash_doorline', 6.62, a, 6.626, b, z + c, z + d, M['vanity_dk'])
-    o = box('wash_splash', 6.08, 4.88, 6.12, 5.72, z + .86, z + .98, M['enamel']); apply_bevel(o, .01, 2)
-    o = box('wash_shelf', 6.08, 4.95, 6.2, 5.65, z + .99, z + 1.005, M['enamel']); apply_bevel(o, .004, 2)
-    if 'bathbowl' not in M: M['bathbowl'] = mat_basic('bathbowl', (.82, .8, .74), .5)   # (the bath below makes it too; upstairs comes first)
-    o = box('wash_soapdish', 6.11, 5.5, 6.18, 5.6, z + 1.005, z + 1.02, M['bathbowl']); apply_bevel(o, .006, 2)
+    ws = F.tripo_prop('washstand', (X(6.39), Y(5.3), z), math.pi / 2, (1.1, 1.05, 1.0), name='wash_stand')
+    if ws:
+        collide(6.1, 4.94, 6.68, 5.66, z, z + .85)
+        for p in ws.data.polygons: p.use_smooth = True
+    else:
+        box('wash_plinth', 6.12, 4.94, 6.6, 5.66, z, z + .08, M['vanity_dk'])
+        o = box('wash_basin', 6.1, 4.9, 6.62, 5.7, z + .08, z + .8, M['vanity'], col=True); apply_bevel(o, .01, 2)
+        collide(6.1, 4.9, 6.68, 5.7, z, z + .86)
+        box('wash_doorgap', 6.62, 5.296, 6.627, 5.304, z + .12, z + .76, M['vanity_dk'])
+        box('wash_doorgap', 6.62, 4.94, 6.627, 5.66, z + .755, z + .76, M['vanity_dk'])
+        for yy in (5.24, 5.36):
+            box('wash_pull', 6.625, yy - .006, 6.645, yy + .006, z + .62, z + .72, M['steel'])
+        o = box('wash_top', 6.08, 4.88, 6.7, 5.72, z + .8, z + .86, M['enamel']); apply_bevel(o, .02, 3)
+        M['basin_in'] = mat_basic('basin_in', (.5, .52, .52), .2)
+        cyl('wash_bowl', 6.4, 5.3, z + .861, z + .863, .17, M['basin_in'], 28)            # the basin's hollow, a shade darker than the top
+        prim('torus', 'wash_bowlrim', loc=(X(6.4), Y(5.3), z + .866), major_radius=.178, minor_radius=.01, major_segments=28, minor_segments=6, mat=M['enamel'])
+        cyl('wash_drain', 6.4, 5.3, z + .863, z + .865, .02, M['steel'], 10)
+        cyl('wash_tap', 6.15, 5.3, z + .86, z + 1.02, .014, M['steel'], 10)
+        o = prim('cylinder', 'wash_spout', loc=(X(6.22), Y(5.3), z + 1.01), rot=(0, math.pi / 2, 0), scale=(.011, .011, .08), mat=M['steel'], vertices=10)
+        for yy in (5.18, 5.42): cyl('wash_knob', 6.13, yy, z + .86, z + .9, .02, M['steel'], 8)
+        # 2026-12-02（ユーザー、試作310「ここ、まだ箱物感が気になる」、序章の洗面）: still a box: the doors were one face with a line.
+        # Two raised door panels in frames, a back splash on the counter, a shelf under the mirror with a soap dish
+        for (y0, y1) in ((4.96, 5.28), (5.32, 5.64)):
+            o = box('wash_doorpanel', 6.62, y0 + .03, 6.632, y1 - .03, z + .16, z + .71, M['vanity']); apply_bevel(o, .004, 2)
+            for (a, b, c, d) in ((y0 + .02, y0 + .03, .15, .72), (y1 - .03, y1 - .02, .15, .72)):
+                box('wash_doorline', 6.62, a, 6.626, b, z + c, z + d, M['vanity_dk'])
+        o = box('wash_splash', 6.08, 4.88, 6.12, 5.72, z + .86, z + .98, M['enamel']); apply_bevel(o, .01, 2)
+        o = box('wash_shelf', 6.08, 4.95, 6.2, 5.65, z + .99, z + 1.005, M['enamel']); apply_bevel(o, .004, 2)
+        if 'bathbowl' not in M: M['bathbowl'] = mat_basic('bathbowl', (.82, .8, .74), .5)   # (the bath below makes it too; upstairs comes first)
+        o = box('wash_soapdish', 6.11, 5.5, 6.18, 5.6, z + 1.005, z + 1.02, M['bathbowl']); apply_bevel(o, .006, 2)
     box('wash_mirrorframe', 6.065, 4.92, 6.085, 5.68, z + 1.02, z + 1.78, M['vanity_dk'])
     box('wash_mirror', 6.07, 4.95, 6.095, 5.65, z + 1.05, z + 1.75, M['mirror'])
     # 試作127（ユーザー「扉に謎のオブジェクトが突き抜けている」）: the machine stood in the bathroom door's swing (hinge at
@@ -549,10 +576,13 @@ def upstairs(M):
     soft('wash_basket_clothes', 7.68, 7.25, 7.96, 7.53, z + .26, z + .38, M['coat'], r=.05, puff=.04)
     # 試作313 #30（ユーザー「配置がバグっている」、4時半の二階の洗面台）: the pouch stood half over the bowl (x 6.23..6.57,
     # y 5.13..5.47) and the dryer in it, both in the air over the hollow. On the counter's two free ends now, either side of the bowl
-    cyl('wash_cup', 6.25, 5.0, z + .86, z + .96, .035, M['bottle_w'], 12)
-    for i in range(3): cyl(f'wash_brush_{i}', 6.24 + i * .012, 5.0 + (i - 1) * .01, z + .9, z + 1.07, .004, M['plastic'] if i % 2 else M['canred'], 6)
-    o = box('wash_pouch', 6.22, 5.5, 6.42, 5.68, z + .86, z + .95, M['bagnavy']); apply_bevel(o, .03)
-    o = cyl('wash_dryer', 6.52, 5.0, z + .86, z + .92, .035, M['plastic'], 12)
+    if not ws:
+        cyl('wash_cup', 6.25, 5.0, z + .86, z + .96, .035, M['bottle_w'], 12)
+        for i in range(3): cyl(f'wash_brush_{i}', 6.24 + i * .012, 5.0 + (i - 1) * .01, z + .9, z + 1.07, .004, M['plastic'] if i % 2 else M['canred'], 6)
+        o = box('wash_pouch', 6.22, 5.5, 6.42, 5.68, z + .86, z + .95, M['bagnavy']); apply_bevel(o, .03)
+        o = cyl('wash_dryer', 6.52, 5.0, z + .86, z + .92, .035, M['plastic'], 12)
+    else:   # (2026-12-20) the pouch on the washing machine's lid, beside the stand
+        o = box('wash_pouch', 7.12, 7.4, 7.32, 7.58, z + .9, z + .99, M['bagnavy']); apply_bevel(o, .03)
     # 試作232（同じ感想。筋のスレッドと合わせて 2026-11-20「持ち主ごとの台本の跡」）: what each one brought for the shoot, by
     # their things; each can be looked at (ch3.gd UP_ITEMS)
     M['notebook'] = mat_basic('notebook', (.2, .22, .26), .7)
@@ -782,10 +812,12 @@ def cellar(M):
     # this corner was black); lit from 23:00 (times.lantern_cellar)
     if 'lanternglow' not in M: M['lanternglow'] = mat_basic('lanternglow', (.95, .9, .8), .4, emit=lib.kelvin(3300), estr=4)
     x, y, z = 5.45, 1.25, z0
-    cyl('clantern_base', x, y, z, z + .05, .055, M['plastic'], 16)
-    cyl('lampshade_lantern_cellar', x, y, z + .05, z + .2, .045, M['lanternglow'], 16).visible_shadow = False
-    cyl('clantern_top', x, y, z + .2, z + .24, .055, M['plastic'], 16)
-    lib.tube('clantern_handle', [(X(x) - .04, Y(y), z + .24), (X(x), Y(y), z + .3), (X(x) + .04, Y(y), z + .24)], [.004] * 3, M['steel'], seg=6, sub=3)
+    if tripo_lantern(M, 'clantern', 'lampshade_lantern_cellar', x, y, z, 2.1, shadow=False): pass
+    else:
+      cyl('clantern_base', x, y, z, z + .05, .055, M['plastic'], 16)
+      cyl('lampshade_lantern_cellar', x, y, z + .05, z + .2, .045, M['lanternglow'], 16).visible_shadow = False
+      cyl('clantern_top', x, y, z + .2, z + .24, .055, M['plastic'], 16)
+      lib.tube('clantern_handle', [(X(x) - .04, Y(y), z + .24), (X(x), Y(y), z + .3), (X(x) + .04, Y(y), z + .24)], [.004] * 3, M['steel'], seg=6, sub=3)
     pet(M, 4.3, 3.05, z0, 'pet_cellar', lying=True, rot=.9)
     # the west part (x 4..5.06, behind the stair shaft): wood stacked for the stove
     for i in range(9):

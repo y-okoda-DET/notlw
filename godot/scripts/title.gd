@@ -10,6 +10,7 @@ extends Node
 
 var main: Node
 const Type = preload("res://scripts/type.gd")
+const Proof = preload("res://scripts/proof.gd")
 const ORANGE := Color(0.91, 0.46, 0.27)
 const PAPER := Color(0.945, 0.925, 0.875)
 const INK := Color(0.03, 0.13, 0.14)
@@ -64,9 +65,11 @@ func _ready():
 	var gt := GradientTexture2D.new(); gt.gradient = g; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1); gt.width = 4; gt.height = 256
 	veil.texture = gt; veil.set_anchors_preset(Control.PRESET_FULL_RECT); veil.stretch_mode = TextureRect.STRETCH_SCALE
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.modulate.a = 0.0; layer.add_child(veil)
-	logo = TextureRect.new(); logo.texture = load("res://ui/title_logo_misreg.png")
-	logo.position = o + LOGO_AT * u; logo.size = logo.texture.get_size() * u; logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE; logo.modulate.a = 0.0; layer.add_child(logo)
+	# in the tree and the mode set before its place and size: a control outside the tree keeps the least size it first worked out
+	# (the picture's own), and on a window under 1080 the logo ran off the foot
+	logo = TextureRect.new(); logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; logo.texture = load("res://ui/title_logo_misreg.png"); layer.add_child(logo)
+	logo.position = o + LOGO_AT * u; logo.size = logo.texture.get_size() * u
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE; logo.modulate.a = 0.0
 	mark = ColorRect.new(); mark.color = ORANGE; mark.size = Vector2(24, 6) * u; mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(mark)
 	cover = ColorRect.new(); cover.color = INK; cover.set_anchors_preset(Control.PRESET_FULL_RECT); cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -114,8 +117,18 @@ func _ver(on: bool):   # 2-20: the build number, small in the settings' corner
 	verlb.add_theme_font_size_override("font_size", int(15 * u)); verlb.add_theme_color_override("font_color", Color(PAPER, 0.45))
 	verlb.position = Vector2(24, 18) * u; layer.add_child(verlb); layer.move_child(verlb, layer.get_child_count() - 2)
 
+var f5lb: Label = null
 func _page_top():
 	page = "top"; _ver(false)
+	# やること一覧 2-11（決定 11-28 の例外）: the judges' build only, one small line in the corner for the chapter index (main.gd INDEX)
+	if f5lb == null and load("res://scripts/chapters.gd").build():
+		f5lb = Label.new(); f5lb.text = "F5: chapters"; f5lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		f5lb.add_theme_font_override("font", Type.say())
+		f5lb.add_theme_font_size_override("font_size", int(20 * u)); f5lb.add_theme_color_override("font_color", Color(PAPER, 0.85))
+		# (under QUIT, on the dark ground: in the top corner the pines and the sky's dots ate it)
+		var fz: Vector2 = Type.say().get_string_size(f5lb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * u))
+		f5lb.position = Vector2(o.x + RIGHT * u - fz.x, o.y + (LOGO_FOOT + 34.0) * u); layer.add_child(f5lb); layer.move_child(f5lb, layer.get_child_count() - 2)
+	if f5lb: f5lb.visible = true
 	var items := []
 	if _progress() != "": items.append(["cont", "CONTINUE"])
 	items.append_array([["new", "NEW GAME"], ["opt", "OPTIONS"], ["quit", "QUIT"]])
@@ -123,24 +136,46 @@ func _page_top():
 
 func _page_opt():
 	page = "opt"; _ver(true)
+	if f5lb: f5lb.visible = false
 	var q: bool = bool(_prefs().get("q", true)); var v: int = int(_prefs().get("vol", 2))
 	# 2026-12-10（UI の検証「設定が QUALITY と VOLUME だけ」）: the mouse's speed, looking up and down the other way, the lines
 	# larger and darker underneath, and the lines held until E
 	var sv: int = int(_prefs().get("sens", 3)); var inv: bool = bool(_prefs().get("inv", false))
 	var sub: bool = bool(_prefs().get("subs", false)); var ea: bool = bool(_prefs().get("eadv", false))
 	_set_rows([["lang", "LANGUAGE  " + ("ENGLISH" if TranslationServer.get_locale().begins_with("en") else "日本語")], ["q", "QUALITY  " + ("HIGH" if q else "LOW")], ["vol", "VOLUME  " + ["I", "II", "III"][clampi(v - 1, 0, 2)]],
+		["bright", "BRIGHTNESS  " + Proof.NAMES[Proof.level(_prefs()) - 1]],
 		["sens", "LOOK SPEED  " + ["I", "II", "III", "IV", "V"][clampi(sv - 1, 0, 4)]], ["inv", "INVERT LOOK  " + ("ON" if inv else "OFF")],
 		["subs", "SUBTITLES  " + ("CLEAR" if sub else "NORMAL")], ["eadv", "DIALOGUE  " + ("PRESS E" if ea else "AUTO")], ["back", "BACK"]], 0)
 
 func _move(d: int):
+	if proof: proof.step(d); _one("dial_tick", -8.0); return
 	if going or rows.is_empty(): return
 	sel = (sel + d + rows.size()) % rows.size(); _one("dial_tick", -8.0)
 
+# the brightness proof (proof.gd): before the first NEW GAME, once, and from OPTIONS
+var proof: Control = null
+var proof_new := false
+func _proof_open(from_new: bool):
+	proof_new = from_new
+	proof = Proof.new(); proof.u = u; proof.o = o; layer.add_child(proof); layer.move_child(proof, layer.get_child_count() - 2)
+	proof.setup(Proof.level(_prefs())); print("TITLE proof")
+func _proof_done(keep: bool):
+	var p := _prefs()
+	if keep: p["bright"] = proof.lv; _save_prefs(p)
+	Proof.apply(Proof.level(p)); print("TITLE proof done lv=", Proof.level(p))
+	if keep and proof_new: clear_night(); _go(""); return   # (the sheet stays until the card's paper is up)
+	proof.queue_free(); proof = null; _one("dial_tick", -8.0)
+	if not proof_new: _page_opt(); sel = 3
+
 func _choose():
+	if proof and not going: _proof_done(true); return
 	if going or rows.is_empty() or mk < 0.5: return
 	var k: String = rows[sel].key
 	match k:
-		"new": clear_night(); _go("")
+		"new":
+			if _prefs().has("bright"): clear_night(); _go("")
+			else: _one("dial_tick", -8.0); _proof_open(true)
+		"bright": _one("dial_tick", -8.0); _proof_open(false)
 		"cont": restore_night(); _go(_progress())
 		"opt": _one("dial_tick", -8.0); _page_opt()
 		"quit": going = true; _fade(func(): get_tree().quit())
@@ -214,6 +249,22 @@ func _process(dt: float):
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(e):
+	if proof:
+		if going: return
+		if e is InputEventKey and e.pressed and not e.echo:
+			match e.keycode:
+				KEY_A, KEY_S, KEY_LEFT, KEY_DOWN: _move(-1)
+				KEY_D, KEY_W, KEY_RIGHT, KEY_UP: _move(1)
+				KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: _proof_done(true)
+				KEY_ESCAPE: _proof_done(false)
+		elif e is InputEventMouseButton and e.pressed:
+			if e.button_index == MOUSE_BUTTON_WHEEL_UP: _move(1)
+			elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _move(-1)
+			elif e.button_index == MOUSE_BUTTON_LEFT:
+				var hit: int = proof.at(e.position)
+				if hit > 0: _move(hit - proof.lv)
+				elif hit == 0: _proof_done(true)
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_W, KEY_UP: _move(-1)
@@ -253,6 +304,7 @@ func _loop(k: String, db: float):
 
 # ---------------------------------------------------------------- what is kept between plays (user://progress.json)
 static var _cache = null
+static var INDEX_RUN := false   # begun from the chapter index (main.gd INDEX): nothing is kept until the title screen again
 static func _prefs() -> Dictionary:
 	if _cache is Dictionary: return (_cache as Dictionary).duplicate(true)
 	if not FileAccess.file_exists("user://progress.json"): _cache = {}; return {}
@@ -269,6 +321,7 @@ static func _progress() -> String: return String(_prefs().get("play", ""))
 # half past two, the swing at half past three, whether she went out, the boards) lived only in Engine's meta. It is kept with the
 # chapter now, and CONTINUE puts it back, so the testimonies and 第11章 do not run as a night in which she did nothing
 static func save_progress(play: String):
+	if INDEX_RUN: return   # (やること一覧 2-11: a chapter begun from the index keeps CONTINUE as it was)
 	var p := _prefs(); p["play"] = play
 	p["night_flags"] = Engine.get_meta("night_flags", {})
 	p["ch2_left"] = Engine.get_meta("ch2_left", null)

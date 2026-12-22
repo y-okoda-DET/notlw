@@ -27,7 +27,7 @@ const MIO21 := [3.0, 3.72]
 # 試作277（ユーザー「大河が階段にのめり込んでる」、22時）: 5.05, 3.45 is inside the stair (the --ch3map). A step up the hall, past Kiryu
 const AT22 := {"kiryu": [4.40, 3.20], "makoto": [3.55, 3.55], "taiga": [4.70, 4.00], "natsuki": [4.80, 1.75]}
 const MIO22 := [4.55, 2.75]
-const NAT_DOOR := [4.95, 0.55, 0.0]                 # inside the front door, where she stops and turns to Mio
+const NAT_DOOR := [5.22, 0.74, -0.18]                 # inside the front door, where she stops and turns to Mio
 const NAT_OUT := [[5.15, 0.55, 0.0], [5.05, -0.45, 0.0], [6.2, -1.1, 0.0], [6.7, -1.15, 0.0]]   # 試作176 A11（ユーザー「扉開けて出ていくアニメーションが変」）: from where the door left her, straight out through the open side as Kiryu goes in 第3章 (ch3 _kiryu_out); she cut across from 5.47, 1.22 to the hinge side   # 試作125 (ユーザー「扉が閉まる前に夏希が消える」): out and to the right along the porch, behind the wall, before she is put away
 
 var part := 21
@@ -129,8 +129,28 @@ func _face(from: Array, to: Array) -> float:
 func _put(k: String, at: Array, yaw: float):
 	if main.S.has(k + "_node"): main.place_person(k, [at[0] - 4.8, 6.3 - at[1], 0.0], yaw)
 
+# 試作340: the lantern on the low table is in the room's baked light, not on the people round it: they were black shapes for the
+# whole of the talk. Its light on the four of them only (their own layer; no shadow)
+var faces21: OmniLight3D
+func _faces21(on: bool):
+	if faces21 == null:
+		if not on: return
+		faces21 = OmniLight3D.new(); faces21.name = "lantern_faces"; faces21.light_color = Color(1.0, 0.76, 0.48)
+		faces21.light_energy = _farg("--faces21=", 0.6); faces21.omni_range = 3.2; faces21.omni_attenuation = 1.0
+		faces21.shadow_enabled = false; faces21.light_specular = 0.08; faces21.light_volumetric_fog_energy = 0.0; faces21.light_cull_mask = 1 << 10
+		add_child(faces21); faces21.global_position = gp(FACE21[0], FACE21[1], 0.72)
+		for k in AT21:
+			if main.S.has(k + "_node"):
+				for gi in (main.S[k + "_node"] as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 10
+	faces21.visible = on
+func _farg(n: String, d: float) -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(n): return float(a.substr(n.length()))
+	return d
+
 func _set_part(p: int):
 	part = p
+	_faces21(p == 21)
 	main.clock_at(21 if p == 21 else 22, 0)
 	_clear_page(); _set_mission("")
 	if p == 21:
@@ -160,11 +180,19 @@ func _turn_to_speaker(dt: float):
 	for k in at:
 		if main.walkers.has(k): continue
 		if part == 21 and SIT21.has(k): continue
+		# 試作334: going out of the front door by hand she is not turned back to Mio between her steps (the about-faces of 試作333)
+		if k == "natsuki" and main.has_meta("door_by_hand"): continue
 		var rig: Node3D = main._rig_of(k)
 		if rig == null or not rig.visible: continue
 		# 試作125 (ユーザー「同じモーションが繰り返されて気持ち悪い」、22時の廊下): standing in the hall, the speaker's gesture
 		# came round again every few seconds. At 22:00 they only stand and turn
-		main.set_stand(k, SPEAK[k] if who == k and part == 21 else LISTEN[k])
+		var lc: String = LISTEN[k]
+		# 2026-12-21（ユーザー、試作338「人が写っているところは…つぶさに見て」; 21時 Natsuki and Makoto stood two minutes in one
+		# pose while the others talked）: a listener on her feet shifts between the idle and the thinking stand now and then (each
+		# about 14 s, on her own beat; not a gesture that comes round every few seconds: 試作125). --nofidget: as before
+		if part == 21 and k in ["natsuki", "makoto"] and not "--nofidget" in OS.get_cmdline_user_args():
+			if int(float(Engine.get_process_frames()) / 24.0 / 14.0 + float(k.length()) * 0.37) % 2 == 1: lc = "talk/think" if lc == "talk/idle" else "talk/idle"
+		main.set_stand(k, SPEAK[k] if who == k and part == 21 else lc)
 		var me := [rig.global_position.x + 4.8, rig.global_position.z + 6.3]
 		var target: Array
 		# 試作304（#12「ここの会話シーン、夏希の顔を見せたい」）: at 22:00 she turned to each speaker and showed Mio her back.
@@ -382,7 +410,7 @@ func _do(what: String):
 			_cam_back()
 		"natsuki_door":
 			stage = "see_off"; see_t = 0.0
-			main.walk_to("natsuki", [[4.85, 1.2, 0.0], NAT_DOOR], Callable(), _face(NAT_DOOR, MIO22))
+			main.walk_to("natsuki", [[4.92, 1.5, 0.0], NAT_DOOR], Callable(), _face(NAT_DOOR, MIO22))
 			_nat_fill()
 		"natsuki_out":
 			# 2026-11-13 (ユーザー「扉開いて出るアニメーション、もう少しきれいに」): she opens it, waits for it, goes through, and it shuts
@@ -393,29 +421,18 @@ func _do(what: String):
 			# the knob, the step back, the turn and the pull have not made a body that goes through a door as one does. It is not
 			# shown: Mio looks down at the step (as one does at a goodbye) and hears it — the latch, the storm in the open door,
 			# the shut — and looks up at the shut door (--oldnatout: the walk out, as it was)
-			if not "--oldnatout" in OS.get_cmdline_user_args():
+			# 試作333 の感想（ユーザー「玄関出るところ見せないようにするのは違うかな……。夏希が振り返ってドアに向く→扉を開く→外に出る→
+			# 扉を閉めるを自然なアニメーション、動きで見せて」）: shown again (--natunseen: the unseen way of 2026-12-11)
+			if "--natunseen" in OS.get_cmdline_user_args():
 				_nat_out_unseen(); return
-			var at := [4.97, 0.42, 0.0]
-			# 2026-11-17 夜（ユーザー「扉に手をかけて扉を開けるアニメーション入れられるか？」）: her hand on the knob, the door comes
-			# to her and she steps back with it (story.gd _front_open_by); then out, and it shuts behind her once she is gone
-			# 試作281（ユーザー「ここまだアニメーションが変。夏希が扉を開けて、出て、閉めるように」）: through the door and one step out,
-			# she turns back to it, takes the knob and pulls it shut on herself; the shut is heard as it shuts. The script (the
-			# 「扉の閉まる音」 and Taiga's line) waits for it
+			# 2026-12-22（ユーザー「こっちを向いている状態からドアの方を振り向いてドアを開けて出て行って扉を閉める」）: scripts/doorout.gd.
+			# The script (the 「扉の閉まる音」 and Taiga's line) waits for the shut
 			var held := script_q.duplicate(); script_q.clear()
-			_front_open_by("natsuki", func(rest: float):
-				main.walk_to("natsuki", [NAT_OUT[0], NAT_OUT[1]], func():
-					var rig: Node3D = main._rig_of("natsuki")
-					var rc := _reach("natsuki", _front_knob(rig.global_position + Vector3.UP), gp(5.3, 0.3, 1.0))
-					var tw := create_tween()
-					# 試作313 #18: she reaches back in as the door comes to her (her hand meets the knob on its way, not 1.5 m off)
-					tw.tween_property(main.door_pivot, "rotation:y", rest, 1.2).set_trans(Tween.TRANS_SINE)
-					tw.parallel().tween_property(rc, "w", 1.0, 0.6).set_delay(0.45).set_trans(Tween.TRANS_SINE)
-					tw.tween_callback(func():
-						Sound.one(self, "door_close", -8.0, gp(5.0, 0.0, 1.0))
-						rc.queue_free()
-						rig.visible = false   # behind the shut door: put away
-						if main.S.has("natsuki_col"): (main.S.natsuki_col as Node3D).global_position = Vector3(0, -50, 0)
-						_start(held)), _face([5.05, -0.45], [5.0, 0.2])), 0.0, 68.0)
+			var d: Node = load("res://scripts/doorout.gd").new(); add_child(d)
+			d.go(self, "natsuki", func():
+				main._rig_of("natsuki").visible = false   # behind the shut door: put away
+				if main.S.has("natsuki_col"): (main.S.natsuki_col as Node3D).global_position = Vector3(0, -50, 0)
+				_start(held))
 		"lock_ask":
 			script_q.clear(); mode = FREE; stage = "lock"; lock_t = 0.0
 			main.set_meta("front_lock", _lock_now)
@@ -491,6 +508,7 @@ func _natsuki_cam():
 			for c in cam_parts:
 				var gt: Transform3D = c[2]
 				(c[0] as Node3D).get_parent().remove_child(c[0]); cam_holder.add_child(c[0]); (c[0] as Node3D).global_transform = gt
+			main.set_meta("busy_r_natsuki", true)   # the walk's own arm holds it before her (life.gd _right_free)
 			cam_carry = true)
 		tw.tween_property(rc, "w", 0.0, 0.4)
 		tw.tween_callback(func():
@@ -499,6 +517,7 @@ func _natsuki_cam():
 			main.walk_to("natsuki", back, func():
 				# set down by the projector
 				cam_carry = false
+				if main.has_meta("busy_r_natsuki"): main.remove_meta("busy_r_natsuki")
 				var proj := Vector3.INF
 				for mi in main.S.env_node.find_children("furn_proj*", "MeshInstance3D", true, false):
 					var pb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
@@ -539,6 +558,7 @@ func _cam_tick():
 	cam_holder.global_position = hand + Vector3(0, -0.05, 0)
 
 func _cam_back():
+	if main.has_meta("busy_r_natsuki"): main.remove_meta("busy_r_natsuki")
 	for c in cam_parts:
 		if not is_instance_valid(c[0]): continue
 		(c[0] as Node3D).get_parent().remove_child(c[0]); (c[1] as Node).add_child(c[0]); (c[0] as Node3D).global_transform = c[2]
@@ -558,8 +578,8 @@ func _out_tick(dt: float):
 # the unattended run: walk after her to the genkan
 func _demo_walk(dt: float):
 	if player.auto_path.size() > 0: return
-	var to := gp(NAT_DOOR[0], NAT_DOOR[1] + 1.1, 0.0)
+	var to := gp(NAT_DOOR[0] - 0.45, NAT_DOOR[1] + 1.35, 0.0)
 	var p: Vector3 = player.global_position
 	var d := to - p
-	player.auto_path = [[0.0, p.x, p.z, rad_to_deg(player.yaw), -6.0], [d.length() / 0.9 + 0.3, to.x, to.z, rad_to_deg(atan2(-d.x, -d.z)), -6.0]]
+	player.auto_path = [[0.0, p.x, p.z, rad_to_deg(player.yaw), -6.0], [d.length() / 0.9 + 0.3, to.x, to.z, rad_to_deg(atan2(-(gp(NAT_DOOR[0], 0, 0).x - to.x), 1.35)), -15.0]]
 	player.auto_t = 0.0

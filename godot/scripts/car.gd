@@ -139,7 +139,11 @@ func _line_of(e: Dictionary, arr: Array, ifs: Array):
 	ifs.append(String(e.get("if", "")))
 	# 試作276 の感想（ユーザー「4はこちらで返答も選べるようにしたいな。より参加してる感、その場にいる感を出したい」）: her
 	# answers to Natsuki are choices (？ in ch1.txt, no time of their own: 4 s after the line before)
-	if e.has("choose"): arr.append([(float(arr.back()[0]) + 4.0) if not arr.is_empty() else 0.0, "choose", e.choose, e.then]); return
+	# 2026-12-20（ユーザー試作333「言い終わりからこちらの返答までの間を詰める」）: the answers come as her line is read, not 4 s on
+	if e.has("choose"):
+		var after := 4.0
+		if not arr.is_empty() and arr.back().size() > 2: after = String(arr.back()[2]).length() / 15.0 + 0.9
+		arr.append([(float(arr.back()[0]) + after) if not arr.is_empty() else 0.0, "choose", e.choose, e.then]); return
 	if e.has("do"): arr.append([e.t, e.do])
 	elif e.has("note"): arr.append([e.t, "note", e.note])
 	else: arr.append([e.t, e.who, e.text, "testimony" if e.get("testimony", false) else ""])
@@ -623,7 +627,9 @@ func _seat_mio():
 	var inst: Node3D = main.S.mio_node
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		var m3 := mi as MeshInstance3D; var nm := String(m3.name)
-		if nm.contains("head") or nm.contains("hair"): m3.visible = false; continue
+		if nm.contains("head") or nm.contains("hair"):
+			m3.visible = false
+			continue
 		m3.extra_cull_margin = 1.0; m3.layers |= 16   # (the face fill lights her as it does the others)
 		for i in range(m3.mesh.get_surface_count()):
 			var mat := m3.get_active_material(i) as BaseMaterial3D
@@ -633,10 +639,35 @@ func _seat_mio():
 	# eye a little on (it was 13 cm behind her head's bone, in the headrest: looking down, her own chest hid her lap)
 	_seat("mio", SEAT_MIO + NAT_LIFT + Vector3(0, 0, float(_carg("mioback", "0.08"))), "res://assets/dusk/mio_talk.res", "sit_idle")
 	if sitters.has("mio") and "--mioflip" in OS.get_cmdline_user_args(): (sitters.mio[1] as Node3D).rotation.y += PI
+	_neck_mio(inst)
 	if not "--miochair" in OS.get_cmdline_user_args():   # (carlegs.gd: the feet out into the footwell; --miochair: the chair's)
 		var msk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
 		var lg: SkeletonModifier3D = load("res://scripts/carlegs.gd").new(); lg.name = "carlegs"; msk.add_child(lg)
 		lg.set("reach", float(_carg("mioreach", "0.12")))
+
+# 2026-12-21（ユーザー、試作338「人間が人間らしい…かたち」; 買い出しの車 wD 74-89）: with her head not drawn, looking toward the
+# driver showed her own neck's hole and the turtleneck's white inside, a headless jumper. Her neck is there, a short column in
+# her skin's colour from the neck bone up to the head's, so what she sees of herself is a neck and shoulders (--nomioneck: as before)
+func _neck_mio(inst: Node3D):
+	if "--nomioneck" in OS.get_cmdline_user_args(): return
+	var sks: Array = inst.find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty(): return
+	var sk: Skeleton3D = sks[0]
+	var ni := sk.find_bone("neck_01"); var hi := sk.find_bone("head")
+	if ni < 0 or hi < 0: return
+	var len := (sk.get_bone_global_rest(hi).origin - sk.get_bone_global_rest(ni).origin).length()
+	var ba := BoneAttachment3D.new(); ba.bone_name = "neck_01"; sk.add_child(ba)
+	var mi := MeshInstance3D.new(); var cy := CylinderMesh.new()
+	cy.top_radius = 0.048; cy.bottom_radius = 0.056; cy.height = len + 0.03; cy.radial_segments = 16; cy.rings = 1; cy.cap_top = true; cy.cap_bottom = false
+	mi.mesh = cy; mi.layers |= 16
+	# (a plain skin: the head's own material maps its face texture by UV, and a cylinder's UV would put the face on it)
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.72, 0.56, 0.47); m.roughness = 0.75; mi.material_override = m
+	ba.add_child(mi)
+	# the bone's own Y need not lie along the neck (試作339, Taiga): laid along neck_01 -> head, in neck_01's frame
+	var Bn := sk.get_bone_global_rest(ni)
+	var d := (Bn.basis.inverse() * (sk.get_bone_global_rest(hi).origin - Bn.origin)).normalized()
+	var x := d.cross(Vector3.FORWARD if absf(d.z) < 0.9 else Vector3.RIGHT).normalized()
+	mi.transform = Transform3D(Basis(x, d, x.cross(d)), d * ((len + 0.03) * 0.5 - 0.02))
 
 func _seat(k: String, at: Vector3, lib_path: String, clip: String):
 	if not main.S.has(k + "_node"): return
@@ -773,6 +804,9 @@ func _follow():
 	# she turns in her seat, not round: to her window and back over her shoulder, a little toward Natsuki
 	if carlook != Vector2.ZERO: player.yaw = deg_to_rad(carlook.x); player.pitch = deg_to_rad(carlook.y)   # check stills: --carlook=yaw,pitch
 	player.yaw = clampf(player.yaw, -2.9, 2.9)
+	# 2026-12-22: past her own shoulder, round at the back seat, the headless neck stood up in the view as a pale tube (seen on the
+	# stills of the back seat at -138 degrees). No one sees their own neck from there: the body is not drawn while she looks behind
+	if main.S.has("mio_node"): (main.S.mio_node as Node3D).visible = absf(player.yaw) < deg_to_rad(104.0)
 	player.pitch = clampf(player.pitch, -0.95, 0.55)
 
 # ---------------------------------------------------------------- the title (the gap in the cedars)
@@ -857,6 +891,8 @@ func _process(dt: float):
 	_title_tick(dt)
 	_update_looks()
 
+const STOP_TALK_M := 5.0
+var pre_t := -1.0
 func _drive(dt: float):
 	match stage:
 		"drive":
@@ -866,8 +902,11 @@ func _drive(dt: float):
 			var to_stop := d_stop - d
 			if to_stop < 22.0: want = minf(want, maxf(0.0, sqrt(maxf(to_stop, 0.0) * 2.0 * 0.62)))
 			v = move_toward(v, want, dt * (1.2 if want > v else 1.8))
+			# 2026-12-20（ユーザー試作333「車を停めながら話し始めて」）: her stop lines start as she brakes, the last few metres
+			if to_stop < STOP_TALK_M and pre_t < 0.0: pre_t = 0.0
+			if pre_t >= 0.0: pre_t += dt
 			if to_stop < 0.05 or (to_stop < 0.6 and v < 0.12):
-				v = 0.0; stage = "parked"; t_stage = 0.0
+				v = 0.0; stage = "parked"; t_stage = maxf(pre_t, 0.0)
 				_loop_to("car_drive", -60.0, 1.2); _loop_to("car_idle", -15.0, 0.8)
 				print("CAR parked t=%.1f d=%.1f" % [t_now, d])
 		"parked":
@@ -902,9 +941,17 @@ func _drive(dt: float):
 		"title":
 			v = move_toward(v, 0.0 if (d > d_end - 1.0 or title_mode == "stop") else 0.6, dt * 0.5)
 			if title_mode == "stop" and t_stage > TITLE_LOOK + 4.6:   # the name has gone: on the teal, straight to the chapter's card
-				stage = "done"; black.color.a = 1.0
+				stage = "done"
 				if demo_car: print("DEMO car done t=%.1f fails=%d" % [t_now, demo_fails])
-				get_tree().create_timer(0.6).timeout.connect(_to_dusk)
+				# 2026-12-20（ユーザー試作333「タイトルバック→黒味、BGMがぱすっと切れるのが不自然。なんかいい感じに」）: the music
+				# and the car's sounds were cut by the scene's change 0.6 s after the black. The picture goes to black over 0.8 s and
+				# every sound here fades out over 2 s under it; then the dusk
+				create_tween().tween_property(black, "color:a", 1.0, 0.8).set_trans(Tween.TRANS_SINE)
+				for ap in find_children("*", "AudioStreamPlayer", true, false):
+					create_tween().tween_property(ap, "volume_db", -60.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+				for ap in find_children("*", "AudioStreamPlayer3D", true, false):
+					create_tween().tween_property(ap, "volume_db", -60.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+				get_tree().create_timer(2.3).timeout.connect(_to_dusk)
 			elif title_mode != "stop" and t_stage > (12.5 if title_mode == "full" else 9.5):   # (full: the house held, the name, then the house again)
 				stage = "out"; t_stage = 0.0
 				var tw := create_tween(); tw.tween_property(black, "color:a", 1.0, 1.6)
@@ -994,6 +1041,10 @@ func _lines(dt: float):
 		while li < LINES.size() and t_now >= float(LINES[li][0]):
 			if LIF[li] == "" or has_flag(LIF[li]): _event(LINES[li])
 			li += 1
+	if stage == "drive" and pre_t >= 0.0:   # (braking: the first stop lines, before the car is still)
+		while si < STOP_LINES.size() and STOP_LINES[si][1] != "choose" and pre_t >= float(STOP_LINES[si][0]):
+			if SIF[si] == "" or has_flag(SIF[si]): _event(STOP_LINES[si])
+			si += 1
 	if stage == "parked":
 		# 試作276 の感想（相談2「夏希は澪がよそを見ると話を止める」）: she waits for Mio's eyes between her lines, and for her answer
 		var cam: Camera3D = player.get_node("Head/Camera")
@@ -1123,6 +1174,9 @@ func _nat_glance():
 	# she calls Mio by name, and at the tape; the other lines she says to the road (the nod and a tenth of a turn)
 	elif glance_t <= 0.0 and "--natglance" in OS.get_cmdline_user_args(): glance_at = "mio"; glance_t = 1.3
 
+var mirror_next := 6.0
+var mirror_on := 0.0
+var park_t := 0.0
 func _nat_look_tick(dt: float):
 	if nat_ik == null: return
 	glance_t -= dt
@@ -1130,6 +1184,16 @@ func _nat_look_tick(dt: float):
 	# Mio (a fifth of the way) and nods with the words (ReachIK talk_w)
 	var talking: bool = main.talk_now == "natsuki"
 	var want := 1.0 if glance_t > 0.0 else (0.1 if talking else 0.0)
+	# 2026-12-22（中断した直しの見直し「車を停めて話す所では、手をハンドルから離し、体ごと澪へ向ける」）: stopped, she turns to Mio from the
+	# waist, once, and stays turned: the near hand down on her thigh, the other left at the bottom of the wheel. While the car
+	# moves it is as before (298 #5: her back against the seat, the road). --noparkturn: before
+	var parked: bool = stage == "parked" and not "--noparkturn" in OS.get_cmdline_user_args()
+	nat_ik.park_w = move_toward(nat_ik.park_w, 1.0 if parked else 0.0, dt / (1.5 if parked else 0.9))
+	if parked:
+		park_t += dt
+		if glance_t <= 0.0: glance_at = "mio"
+		# her eyes on Mio while she speaks and while she waits for an answer; in a pause they drop away a moment
+		want = maxf(want, 0.95 if talking or choice_wait or fmod(park_t, 7.0) < 5.2 else 0.35)
 	nat_ik.point_w = move_toward(nat_ik.point_w, 1.0 if (glance_at == "tape" and glance_t > 0.0) else 0.0, dt * 2.2)
 	nat_ik.point_at = tape_node.global_position if tape_node else Vector3.ZERO
 	if talking and glance_t <= 0.0: glance_at = "mio"
@@ -1140,6 +1204,18 @@ func _nat_look_tick(dt: float):
 	else: nat_ik.look_alt = cam.global_position
 	# the road: 12 m ahead, a little up from the dash
 	nat_ik.look_road = car.global_transform * Vector3(0.37, 1.2, -12.0)
+	# 試作339（ユーザー 2026-12-21「人間らしい動き」; 洗い出し 第1章 車「話す間も首と目がほとんど動かない」）: a driver's eyes
+	# leave the road now and then for the mirror. Every 9-15 s, when she is not talking or looking at Mio, she looks at the
+	# rear-view mirror for about a second (not at Mio: 試作298 #5). --nomirrorlook: the road only
+	if "--nomirrorlook" in OS.get_cmdline_user_args(): return
+	mirror_next -= dt
+	if mirror_next <= 0.0 and not talking and glance_t <= 0.0:
+		mirror_next = randf_range(9.0, 15.0); mirror_on = 1.0
+	if mirror_on > 0.0:
+		mirror_on -= dt
+		var mp: Vector3 = car.get_node("inside/mirror").global_position if car.has_node("inside/mirror") else car.global_transform * MIRROR
+		var k := clampf(minf(1.0 - mirror_on, mirror_on) * 4.0, 0.0, 1.0)   # eased in and out over a quarter second
+		nat_ik.look_road = nat_ik.look_road.lerp(mp, k)
 
 # ---------------------------------------------------------------- what she can look at (E)
 const ITEMS := {"tape": ["テープ", "一.車.テープ", 9.0], "phone": ["スマホ", "一.車.スマホ", 9.0], "makoto": ["真琴", "一.車.真琴", 14.0], "window": ["窓の外", "一.車.窓", 30.0]}
@@ -1242,6 +1318,7 @@ func _demo_car(dt: float):
 # Two bones each arm (upper, fore): the hand goes to its place on the ring (ten and two), the elbow down and out.
 class ReachIK extends SkeletonModifier3D:
 	const WHEEL_R := 0.185
+	const PARK_TURN := 15.0
 	var wheel: Node3D
 	var arms := []      # [upper, lower, hand, side]
 	# her eyes: on the road ahead; a glance (look_w) at Mio or at the tape
@@ -1270,6 +1347,7 @@ class ReachIK extends SkeletonModifier3D:
 	# 2026-11-28（ユーザー試作298 #6「テープを『それ撮ってきた』と示すとき、指で指すとかのモーション」）: her left hand (Mio's side)
 	# leaves the wheel and points at the tape on the dash: point_w 0..1, point_at in the world
 	var point_w := 0.0
+	var park_w := 0.0     # 0..1: stopped, turned to Mio (_nat_look_tick)
 	var point_at := Vector3.ZERO
 	var spine0 := -1
 	var clav_k := 0.3 if "--clav" in OS.get_cmdline_user_args() else 0.0   # the collarbone's share of the reach (#7, tried: the dark mark under her arm is in the sweater's texture, not the bend. Off)
@@ -1313,6 +1391,11 @@ class ReachIK extends SkeletonModifier3D:
 		if spine0 >= 0 and lean != 0.0:   # back against the seat: her upper body turned back about her hips
 			var g0 := sk.get_bone_global_pose(spine0)
 			sk.set_bone_global_pose(spine0, Transform3D(Basis(ax_r, lean) * g0.basis, g0.origin))
+		var pe := park_w * park_w * (3.0 - 2.0 * park_w)
+		if spine0 >= 0 and pe > 0.0:   # her upper body to the passenger seat, off the back rest a little
+			var g1 := sk.get_bone_global_pose(spine0)
+			var up_s: Vector3 = (inv.basis * car_basis.y).normalized()
+			sk.set_bone_global_pose(spine0, Transform3D(Basis(up_s, deg_to_rad(PARK_TURN) * pe) * Basis(ax_r, deg_to_rad(-6.0) * pe) * g1.basis, g1.origin))
 		# a quarter of the turn in her chest first (before the hands are put on the wheel), so the neck does not twist alone
 		if head >= 0 and look_road != Vector3.ZERO:
 			for k in spines.size():   # each takes its share of what is still left, low to high
@@ -1322,7 +1405,7 @@ class ReachIK extends SkeletonModifier3D:
 		for arm in arms:
 			var side: float = arm[3]
 			# the rig's left is the car's... the hands at ten (left) and two (right) of the ring, a little in front of it
-			var ang := deg_to_rad(hand_deg) * side
+			var ang := deg_to_rad(lerpf(hand_deg, 128.0, pe) if side > 0.0 else hand_deg) * side
 			var rim_w: Vector3 = wheel.global_transform * Vector3(sin(ang) * WHEEL_R * rim_k, cos(ang) * WHEEL_R * 0.92 * rim_k, 0.0)
 			var ctr_w: Vector3 = wheel.global_transform * Vector3.ZERO
 			# 2026-11-28（ユーザー試作298 #7「服の脇の部分の変なの」）: the upper arm alone lifted to the wheel pulled the sweater's
@@ -1344,6 +1427,12 @@ class ReachIK extends SkeletonModifier3D:
 			# the arm turned out: the pole (the elbow's side) swung down about the shoulder-to-hand line
 			var axis_w := (tgt_w - sh_w).normalized()
 			pole_w = tgt_w + Basis(axis_w, -side * arm_out) * (pole_w - tgt_w)
+			if pe > 0.0:
+				var hip_w: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("thigh_" + ("l" if side < 0.0 else "r"))).origin
+				if side < 0.0:   # the near hand on her thigh
+					var lap: Vector3 = hip_w + car_basis * Vector3(0.03, 0.115, -0.24)
+					tgt_w = tgt_w.lerp(lap, pe) + car_basis * Vector3(0.0, 0.10 * sin(pe * PI), 0.0)
+					pole_w = pole_w.lerp(lap + car_basis * Vector3(-0.30, 0.0, 0.35), pe)
 			var pw := point_w if side < 0.0 and point_at != Vector3.ZERO else 0.0
 			if pw > 0.0:
 				var e := pw * pw * (3.0 - 2.0 * pw)
@@ -1352,7 +1441,7 @@ class ReachIK extends SkeletonModifier3D:
 				pole_w = pole_w.lerp(pt_w + car_basis * Vector3(0.05, -0.5, 0.15), e)
 			_two_bone(sk, arm[0], arm[1], arm[2], inv * tgt_w, inv * pole_w)
 			if pw > 0.5: _point(sk, arm, inv * point_at, (pw - 0.5) * 2.0)
-			elif grip > 0.0: _grip(sk, arm, inv * rim_w, inv * ctr_w, (inv.basis * (-out_w * palm_in - wheel.global_basis.z)).normalized())
+			elif grip > 0.0 and not (side < 0.0 and pe > 0.35): _grip(sk, arm, inv * rim_w, inv * ctr_w, (inv.basis * (-out_w * palm_in - wheel.global_basis.z)).normalized())
 		if head >= 0 and look_road != Vector3.ZERO:
 			var q := _look_q(sk, inv)
 			if neck >= 0:

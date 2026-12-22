@@ -3,7 +3,7 @@ NIGHT OF THE LIVING WITNESS (Windows)
 [English below]
 
 起動
-  zip を展開し、NightOfTheLivingWitness.exe をダブルクリックしてください。
+  zip を展開し、NightOfTheLivingWitness フォルダの中の NightOfTheLivingWitness.exe をダブルクリックしてください。
   「Windows によって PC が保護されました」と出たら、「詳細情報」→「実行」を押してください（署名のない実行ファイルのためです）。
   ヘッドホンで遊んでください。
 
@@ -12,7 +12,7 @@ NIGHT OF THE LIVING WITNESS (Windows)
   E／左クリック … 調べる・話す・手に取る
   W／S（またはホイール） … 言葉を選ぶ　　E … 決める
   Tab … 絵コンテ　　右クリック（押したまま） … のぞく・持ち上げる
-  Esc … 止める（設定、題名へ戻る）　　F12 … 画面を保存
+  Esc … 止める（言語・画質・明るさ・音量・見回す速さ・字幕・台詞の進め方、題名へ戻る）　　F12 … 画面を保存
   ゲームパッド（Xbox の並び）でも遊べます。
 
   やることは左上に、澪の言葉と同じ形で出ます。分からなくなったら Tab の絵コンテの余白を見てください。
@@ -21,7 +21,7 @@ NIGHT OF THE LIVING WITNESS (Windows)
 保存
   章が変わるたびに、自動で保存します。題名画面の CONTINUE で続きから遊べます。
 
-この作品には、暴力、遺体、閉じ込められる場面、人の死、災害の放送、光の点滅が含まれます。
+この作品には、暴力、流血、遺体、閉じ込められる場面、人の死、緊急の放送、光の点滅が含まれます。
 
 問い合わせ：中田中　nakata.ataru001@gmail.com
 
@@ -34,7 +34,7 @@ STARTING THE GAME
   Please play with headphones. Esc pauses (settings, language, back to the title).
 
 CONTENT NOTE
-  This game contains violence, dead bodies, confinement, death, disaster broadcasts and flashing lights.
+  This game contains violence, blood, dead bodies, confinement, death, emergency broadcasts, and flashing lights.
 
 Contact: ATARU NAKATA / nakata.ataru001@gmail.com
 

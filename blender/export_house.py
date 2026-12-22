@@ -18,7 +18,9 @@ from lib import prim
 OUT = f'{P.RULES}/assets/house'
 os.makedirs(OUT, exist_ok=True)
 E.OUT = OUT
-DYN = ('board_', 'gencord', 'lampshade_', 'door_', 'door2_', 'crew_', 'bed1b_blanket', 'tapeX', 'tapeN')   # switched per time in Godot: kept out of the joined, lightmapped mesh (bed1b_blanket: 第3章で澪が持っていく)
+DYN = ('board_', 'gencord', 'lampshade_', 'door_', 'door2_', 'crew_', 'bed1b_blanket', 'tapeX', 'tapeN', 'lantern_body', 'clantern_body')   # switched per time in Godot: kept out of the joined, lightmapped mesh (bed1b_blanket: 第3章で澪が持っていく)
+# lantern_body, clantern_body (試作338): the Tripo lanterns' opaque shell round their own light. Joined, it lost its visible_shadow
+# = False and the living room at 23:00 baked dark (試作337); kept apart, the bake and main.gd's shadow-off list both see it
 E.NO_LM = tuple(E.NO_LM) + DYN
 # Tripo's decimated cloth and rubber split into thousands of tiny lightmap islands, smaller than a texel, and the
 # vest came out in dark patches (試作46). Out of the lightmap it went black (the baked mode has no live bounce), so

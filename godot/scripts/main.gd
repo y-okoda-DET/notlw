@@ -6,6 +6,7 @@ extends Node3D
 const Type = preload("res://scripts/type.gd")
 const Order = preload("res://scripts/order.gd")   # 後半の並び（2026-11-19）
 const Title = preload("res://scripts/title.gd")   # タイトル画面（2026-11-28）
+const Chapters = preload("res://scripts/chapters.gd")   # 章の目次（応募の版だけ、2-11）
 const Pause = preload("res://scripts/pause.gd")   # 遊びの途中で止める（2026-12-14）
 
 var CARD_TIME := 3.2
@@ -126,6 +127,8 @@ func _ready():
 	# 2026-12-10（UI の検証「パッドで遊べない」）: the pad, turned into keys and the mouse (scripts/pad.gd); it stays across the reloads
 	if not get_tree().root.has_node("Pad"):
 		var pd: Node = preload("res://scripts/pad.gd").new(); pd.name = "Pad"; get_tree().root.add_child.call_deferred(pd)
+	if Chapters.build() and not get_tree().root.has_node("ChapterKey"):
+		var ck: Node = Chapters.Key.new(); ck.name = "ChapterKey"; get_tree().root.add_child.call_deferred(ck)
 	if SCENES_RUN > 0: f0 = Engine.get_process_frames()
 	SCENES_RUN += 1
 	_house_pack()
@@ -171,6 +174,9 @@ func _ready():
 		if a.begins_with("--refl="): ARGS["refl"] = a.substr(7)   # 試作125: the reflector bounce scale (check shots)
 		if a == "--stairold": ARGS["stairold"] = true   # 試作176: the stair pace as before (to compare)
 		if a == "--turnold": ARGS["turnold"] = true   # 2026-12-02: people turn on the spot as before (the spin)
+		# 試作339: the old forms, to compare (main.gd _round_corners, _flip_phone, _plaster, _neck_plug)
+		if a in ["--cornerold", "--kpflip", "--noplaster", "--taiganeck"]: ARGS[a.substr(2)] = true
+		if a.begins_with("--plr="): ARGS["plr"] = a.substr(6)
 		if a == "--nolock": ARGS["nolock"] = true   # checks only: the stepped turn without the planted foot held
 		if a == "--turnprobe": ARGS["turnprobe"] = true   # checks only: the planted foot's slide over each stepped turn
 		if a.begins_with("--beam="): ARGS["beam"] = a.substr(7)   # 試作304: the phone beam's haze (0.04)
@@ -205,7 +211,7 @@ func _ready():
 	# タイトル画面（2026-11-28「タイトル画面を詰める」のスレッド。ユーザー「方向性OK。打撃音は無しでいい」）：引数なしの起動と --titlescreen。
 	# 夕方の家を外から見せる（家まるごとの夕方の光、話なし）。メニューは scripts/title.gd。前の机の上のテープの箱は使わない
 	if SCENES_RUN == 1:
-		Title._apply_vol()
+		Title._apply_vol(); load("res://scripts/proof.gd").apply(load("res://scripts/proof.gd").level(Title._prefs() if OS.has_feature("template") else {}))   # (check runs: the print as made)
 		var tp := Title._prefs()
 		if tp.has("q") and not SET.has("q"): SET["q"] = bool(tp.q)
 		var ua := Array(OS.get_cmdline_user_args()).filter(func(x): return not String(x).begins_with("--basepack=") and not String(x).begins_with("--housepack="))
@@ -266,7 +272,7 @@ func _ready():
 	door_pivot = S.env_node.find_child("door_pivot", true, false) as Node3D
 	if door_pivot: S["door_rest"] = door_pivot.position; S["door_rot"] = door_pivot.rotation.y
 	for mi in S.env_node.find_children("*", "MeshInstance3D", true, false):
-		for pre in ["fresnel", "fres_lens", "barndoor", "yoke", "cscol", "csleg", "recled", "rain", "nphone", "kphone", "slitglass", "lcd", "ext_sky", "lamp_", "winglass", "cbulb_", "lampshade_lamp_cellar", "lampshade_lantern_", "lampshade_lamp_porch"]:   # the cellar bulb and lantern: their own glass round the light shadowed the room in a 12-sided blot (試作50); ext_sky: the sky ring round the wood (it shaded the ground near it)
+		for pre in ["fresnel", "fres_lens", "barndoor", "yoke", "cscol", "csleg", "recled", "rain", "nphone", "kphone", "slitglass", "lcd", "ext_sky", "lamp_", "winglass", "cbulb_", "lampshade_lamp_cellar", "lampshade_lantern_", "lampshade_lamp_porch", "lantern_body", "crew_lantern", "clantern_body"]:   # the cellar bulb and lantern: their own glass round the light shadowed the room in a 12-sided blot (試作50); ext_sky: the sky ring round the wood (it shaded the ground near it)
 			if String(mi.name).begins_with(pre): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# the whole house is single-sided walls: a low sun from outside sees their backs, which a one-sided shadow pass
 		# culls, and the dawn came through every wall (段階2, 4:30 の廊下が真っ白)
@@ -464,6 +470,51 @@ func _load_scene(path: String, key: String):
 						d.backlight = Color(0.7, 0.7, 0.7)
 					m3.set_surface_override_material(i, d)
 			if key == "taiga" and not String(mi.name).begins_with("carrybox"): m3.layers = 1 | 2   # layer 2: the dusk fill and rim that only he gets (taiga_fill/_rim); the box he holds keeps its sunlit wood
+		# (試作339 で撮って確かめた：大河の neck_01 の骨は首の肉より前にあり、ふたが顎の前に板のように出た。--taiganeck の試しだけに残す)
+		if key == "taiga" and ARGS.has("taiganeck"): _neck_plug(inst, Color(0.62, 0.45, 0.34), 0.052, 0.060)
+		if key == "taiga" and SCENE == "house" and (TIME in ["t23", "t0", "t0030", "t01", "t02", "t0330", "t0430"] or play == "h21") and not ARGS.has("noplaster"): _plaster(inst)
+
+# 試作339（docs/仕上げに回す物.md 132「襟と首の黒いすき間」; 去年の夏 21時半・第3章 0時の画で、首と頭の合わせ目に後ろの光が
+# 点々と抜け、下から見ると顎の下に白いくさびが出た）: the head and the body are two meshes and their seam opens as the head
+# turns. A skin-coloured cylinder inside the neck (neck_01 to the head) closes it; it is under the skin, seen only through
+# the seam. --notaiganeck: none (car.gd _neck_mio is the same for Mio's own body)
+func _neck_plug(inst: Node, col: Color, r_top: float, r_bot: float):
+	var sk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+	var ni := sk.find_bone("neck_01"); var hi := sk.find_bone("head")
+	if ni < 0 or hi < 0: return
+	var L := (sk.get_bone_global_rest(hi).origin - sk.get_bone_global_rest(ni).origin).length()
+	var ba := BoneAttachment3D.new(); ba.name = "neckplug"; ba.bone_name = "neck_01"; sk.add_child(ba)
+	var mi := MeshInstance3D.new(); var cy := CylinderMesh.new()
+	cy.top_radius = r_top; cy.bottom_radius = r_bot; cy.height = L + 0.04; cy.radial_segments = 16; cy.rings = 1; cy.cap_top = true; cy.cap_bottom = false
+	mi.mesh = cy
+	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.75; mi.material_override = m
+	ba.add_child(mi)
+	# the bone's own Y is not along the neck in these rigs: the cylinder is laid along neck_01 -> head, in neck_01's frame
+	var Bn := sk.get_bone_global_rest(ni)
+	var d := (Bn.basis.inverse() * (sk.get_bone_global_rest(hi).origin - Bn.origin)).normalized()
+	var x := d.cross(Vector3.FORWARD if absf(d.z) < 0.9 else Vector3.RIGHT).normalized()
+	mi.transform = Transform3D(Basis(x, d, x.cross(d)), d * ((L + 0.04) * 0.5 - 0.02))
+
+# 試作339（docs/仕上げに回す物.md 2026-11-14 115「地下の窓で大河の腕に貼った絆創膏を、そのあとの章にも見せる」; ch2_20.txt
+# 「板を押さえていた大河くんの腕を、飛び出した釘が引っかきました」）: the arm that held the board (his left, the hammer in his
+# right) carries her plaster from 21時 on. A pale patch on the top of the forearm, a little above the wrist. --noplaster: none
+func _plaster(inst: Node):
+	var sk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+	var bi := sk.find_bone("lowerarm_l"); var hi := sk.find_bone("hand_l")
+	if bi < 0 or hi < 0: return
+	var r0 := sk.get_bone_global_rest(bi); var r1 := sk.get_bone_global_rest(hi)
+	var L := r0.origin.distance_to(r1.origin)
+	# the top of the forearm in the rest pose (arms out, palms down) is the world's up, in the bone's own axes
+	var up_l := (r0.basis.inverse() * Vector3.UP).normalized()
+	var along := Vector3(0, 1, 0)
+	up_l = (up_l - along * up_l.dot(along)).normalized()
+	var side := along.cross(up_l).normalized()
+	var ba := BoneAttachment3D.new(); ba.name = "plaster"; ba.bone_name = "lowerarm_l"; sk.add_child(ba)
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.042, 0.064, 0.003); mi.mesh = bm
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.86, 0.72, 0.58); m.roughness = 0.75
+	mi.material_override = m
+	ba.add_child(mi)
+	mi.transform = Transform3D(Basis(side, along, up_l), along * L * 0.62 + up_l * float(ARGS.get("plr", "0.036")))
 
 const CHARS := ["kiryu", "taiga", "natsuki", "makoto"]
 var faces := {}   # key -> {mat, tex:{open,closed,talk}, next_blink, blink_until}
@@ -724,13 +775,16 @@ func _lights():
 func _phone_lights():
 	if not S.has("kiryu_node") or not S.has("natsuki_node"): return
 	var kp := S.kiryu_node.find_child("kphone", true, false) as Node3D
+	# (試作339 で確かめた：上から撮ると、光る画面はもとから本人の顔を向いている。仕上げに回す物 134 の「後ろを向いて見える」は
+	# 横からの画で縁の光を見違えた物。--kpflip で裏返す形は残す)
+	var kflip := kp != null and ARGS.has("kpflip") and _flip_phone(S.kiryu_node, "kphone", "kphone_scr")
 	if kp:
 		var l := SpotLight3D.new()
 		l.light_color = Color(0.82, 0.88, 1.0); l.light_energy = 0.32; l.spot_angle = 55; l.spot_range = 0.9
 		l.spot_attenuation = 1.2; l.shadow_enabled = false; l.light_volumetric_fog_energy = 0.3
 		kp.add_child(l)
 		l.position = Vector3(0, 0, 0)
-		l.rotation_degrees = Vector3(0, 180, 0)   # the screen is the phone's +Z face (Blender -Y); a spot points down its -Z
+		l.rotation_degrees = Vector3(0, 0 if kflip else 180, 0)   # the screen is the phone's +Z face (Blender -Y); a spot points down its -Z (turned over: its -Z face)
 		lights.kphone = l
 	var np := S.natsuki_node.find_child("nphone", true, false) as Node3D
 	if np:
@@ -738,6 +792,26 @@ func _phone_lights():
 		o.light_color = Color(0.8, 0.88, 1.0); o.light_energy = 0.5; o.omni_range = 0.7; o.shadow_enabled = false
 		np.add_child(o)
 		lights.nphone = o
+
+# The phone and its screen are two bones of the rig (kphone, kphone_scr), each with its mesh on a BoneAttachment3D. Turned
+# over in the hand: the meshes under the phone's attachment turn half round about the phone bone's own long axis (Y),
+# and the screen's are carried round that same axis (from its bone's frame into the phone's and back, rest poses)
+func _flip_phone(node: Node, body: String, scr: String) -> bool:
+	var sk: Skeleton3D = node.find_children("*", "Skeleton3D", true, false)[0]
+	var bk := sk.find_bone(body); var bs := sk.find_bone(scr)
+	if bk < 0 or bs < 0: return false
+	if sk.has_meta("phone_flipped"): return true   # (_phone_lights can run twice at 23時)
+	sk.set_meta("phone_flipped", true)
+	var Bk := sk.get_bone_global_rest(bk); var Bs := sk.get_bone_global_rest(bs)
+	var R := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	var Rs := Bs.affine_inverse() * Bk * R * Bk.affine_inverse() * Bs
+	for ba in sk.find_children("*", "BoneAttachment3D", false, false):
+		var b := ba as BoneAttachment3D
+		var T := R if b.bone_name == body else (Rs if b.bone_name == scr else Transform3D())
+		if b.bone_name != body and b.bone_name != scr: continue
+		for c in b.get_children():
+			if c is Node3D and not c is Light3D: (c as Node3D).transform = T * (c as Node3D).transform
+	return true
 
 # 段階2: the whole house at one of the six times (blender/times.py). What the time changes besides the lights: the boards
 # over the windows, the generator's cord, the front door, which lampshades glow, the sky ring round the wood.
@@ -984,7 +1058,10 @@ func _print_layer():
 	# (ユーザー OK 2026-11-10). [dodge, dodge_max]: 20時 is the blackout, so its darks are lifted less. --look=0 shoots the old print.
 	if PRINT_V == 2 and SCENE == "house" and NIGHT_PRINT.has(TIME) and float(ARGS.get("look", 1.0)) > 0.5:
 		riso.set_shader_parameter("look", 1.0)
-		riso.set_shader_parameter("dodge", NIGHT_PRINT[TIME][0]); riso.set_shader_parameter("dodge_max", NIGHT_PRINT[TIME][1])
+		# 試作340: 21時 has 20:00's bake but not its blackout (the lamp is on the table): dodged like the rest of the night, or the
+		# five of them were black shapes for the whole of the talk
+		var np: Array = NIGHT_PRINT["t23" if play == "h21" else TIME]
+		riso.set_shader_parameter("dodge", np[0]); riso.set_shader_parameter("dodge_max", np[1])
 	if ARGS.has("print"): print_on = ARGS["print"] > 0.5; riso.set_shader_parameter("enabled", ARGS["print"])
 	r.material = riso
 	layer.add_child(r)
@@ -1095,7 +1172,10 @@ static func make_card(parent: Node, rows: Array, font: Font, centred := true) ->
 		var x := 0.0
 		if not centred:
 			x = 420.0 / 1920.0 * vs.x
-			if String(r[0]).begins_with("「"): x -= fs * 0.45          # the bracket hangs into the margin
+			# the bracket hangs into the margin (試作339: looked for in the line as shown, so an English quote hangs too)
+			var shown := String(TranslationServer.translate(String(r[0])))
+			if shown.begins_with("「"): x -= fs * 0.45
+			elif shown.begins_with("“") or shown.begins_with("\""): x -= fs * 0.28
 			if r.size() > 3 and r[3] != "":
 				var sp := _card_label(String(TranslationServer.translate(String(r[3]))).replace("\u200b", ""), int(34 * u), font, CARD_INK * Color(1, 1, 1, 0.85))
 				sp.position = Vector2(300.0 / 1920.0 * vs.x, y + h - font.get_height(int(34 * u)) - 6 * u)
@@ -1339,7 +1419,9 @@ func _process(dt):
 		shown_start = true
 		if record == "" or ARGS.has("status"): _status("scene" if SET.has("cam") else "")
 	# each knock moves the whole door a few millimetres in its frame (there is no sound yet, so it has to be seen)
-	if door_pivot and S.has("knocks"):
+	# 試作334: not while a scene swings the front door by hand (story.gd _front_open_by): this held it at door_rot under the
+	# tween every frame, and when the tween ended it snapped shut in one frame (22時, 夏希 going out)
+	if door_pivot and S.has("knocks") and not has_meta("door_by_hand"):
 		var j := 0.0
 		for k in S.knocks:
 			var dtk: float = lt - float(k)
@@ -1558,13 +1640,14 @@ const CHAPTERS := [["序章　夜明け（5時）", "ch0", ""], ["第1章　行�
 	["第4章　3時半", "ch4", ""], ["第5章　地下（4時）", "ch5", ""], ["第6章　片づけ（4時20分）", "ch6", ""], ["証言 一", "i1", ""], ["2時　監督", "ch8", ""], ["証言 二", "i2", ""],
 	["去年の夏", "ch7", ""], ["証言 三", "i3", ""], ["第11章　再生", "ch11", ""]]   # 後半の並び：scripts/order.gd
 const CHAPTER_KEYS := "1234567890ABCDEF"
+static var CH3_AT := ""        # ch3.gd: the part of 第3章 to begin at (the index's 2時半の扉)
 var chap_menu: CanvasLayer = null
 func _input(e):
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	if DATA_MISSING != "":
 		if e.keycode == KEY_ESCAPE: get_tree().quit()
 		return
-	if e.keycode == KEY_F5 and DEV:
+	if e.keycode == KEY_F5 and DEV and not Chapters.build():   # (the judges' build: chapters.gd)
 		get_viewport().set_input_as_handled()
 		if chap_menu: chap_menu.queue_free(); chap_menu = null; return
 		chap_menu = CanvasLayer.new(); chap_menu.layer = 120; add_child(chap_menu)
@@ -1704,6 +1787,10 @@ func _t20_people():
 		_talk_anims(k, inst)
 		if k == "makoto" and not sk.has_node("damp"):   # 試作313 #17・#21（ユーザー「真琴のモーション量1/5に」）: scripts/damp.gd
 			var dm: SkeletonModifier3D = load("res://scripts/damp.gd").new(); dm.name = "damp"; dm.set("main", self); sk.add_child(dm)
+		if not sk.has_node("life") and not "--nolife" in OS.get_cmdline_user_args():   # 2026-12-21: breath, weight, the head, nods with the words (scripts/life.gd; --nolife: before)
+			var lf: SkeletonModifier3D = load("res://scripts/life.gd").new(); lf.name = "life"; lf.set("who", k); lf.set("main", self)
+			if k == "makoto": lf.set("amount", 0.6)
+			sk.add_child(lf)
 		for ap in inst.find_children("*", "AnimationPlayer", true, false):
 			ap.stop(); sk.reset_bone_poses()
 			var lib := AnimationLibrary.new(); lib.add_animation("loop", an); lib_set(ap, "t20", lib); ap.play("t20/loop")
@@ -2007,7 +2094,35 @@ func walk_to(k: String, plan_pts: Array, done := Callable(), end_yaw = null):
 		return
 	var pts := []
 	for q in _on_treads(plan_pts): pts.append(b2g([q[0] - 4.8, 6.3 - q[1], q[2]]))
+	if not ARGS.has("cornerold"): pts = _round_corners(pts)
 	walkers[k] = {"pts": pts, "i": 0, "mode": "", "done": done, "ap": ap, "yaw": end_yaw}
+
+# 試作339（ユーザー 2026-12-21「歩き方が不自然だったり、モーションが変だったり」; 洗い出し 第3章 0時半 真琴の片足立ち・脚の交差）:
+# a corner of the way was a point: the body went straight on to it and then swung round over ~0.5 s (yaw eased at 5/s)
+# while already going the new way, so the feet slid sideways and one frame of the stride read as a stork's step or
+# crossed legs. A flat corner of more than ~25 degrees is now an arc (a quadratic curve through up to 35 cm either side
+# of the point), so the body turns as it goes. Corners on the stairs are left as they are (the treads). --cornerold: the old points
+func _round_corners(pts: Array) -> Array:
+	if pts.size() < 2: return pts
+	var out := [pts[0]]
+	for i in range(1, pts.size() - 1):
+		var a: Vector3 = out[-1]; var p: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]
+		var d1 := p - a; var d2 := b - p
+		var h1 := Vector2(d1.x, d1.z).length(); var h2 := Vector2(d2.x, d2.z).length()
+		var flat := h1 > 0.05 and h2 > 0.05 and absf(d1.y) / h1 < 0.1 and absf(d2.y) / h2 < 0.1
+		var ang := 0.0
+		if flat: ang = Vector2(d1.x, d1.z).angle_to(Vector2(d2.x, d2.z))
+		if not flat or absf(ang) < deg_to_rad(25.0):
+			out.append(p); continue
+		var r := minf(0.35, minf(h1, h2) * 0.45)
+		var s0 := p - d1 / h1 * r
+		var s1 := p + d2 / h2 * r
+		var n := 5
+		for j in range(n + 1):
+			var t := float(j) / n
+			out.append(s0.lerp(p, t).lerp(p.lerp(s1, t), t))
+	out.append(pts[-1])
+	return out
 
 func _walk_tick(dt: float):
 	for k in walkers.keys():
@@ -2295,7 +2410,11 @@ func _tripod_clear():
 	for mi in legs: keep[mi] = (mi as Node3D).global_transform
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 0.015; q.shape = sp
-	for a in [0.0, 60.0, -60.0, 30.0, -30.0, 90.0, -90.0, 120.0, 180.0]:
+	# 2026-12-20（ユーザー試作333 23時「三脚の足の位置がおかしい」）: no angle was clear (TRIPOD no clear angle) and the legs went
+	# back as they were, one into the step. Every 15°; the one with the fewest feet in the house is kept
+	var best_a := 0.0; var best_h := 99
+	for ai in 24:
+		var a := ai * 15.0
 		var rot := Basis(Vector3.UP, deg_to_rad(a))
 		var hits := 0
 		for mi in legs:
@@ -2315,8 +2434,13 @@ func _tripod_clear():
 			hits += space.intersect_shape(q, 1).size()
 		if hits == 0:
 			print("TRIPOD legs turned %d" % int(a)); return
-	for mi in legs: (mi as Node3D).global_transform = keep[mi]
-	print("TRIPOD no clear angle")
+		if hits < best_h: best_h = hits; best_a = a
+	var rb := Basis(Vector3.UP, deg_to_rad(best_a))
+	for mi in legs:
+		var t1: Transform3D = keep[mi]
+		var r1 := t1.origin - axis; r1.y = 0.0
+		(mi as Node3D).global_transform = Transform3D(rb * t1.basis, axis + rb * r1 + Vector3(0, t1.origin.y - axis.y, 0))
+	print("TRIPOD no clear angle: %d (%d feet in)" % [int(best_a), best_h])
 
 func _door_set():
 	_bring("res://assets/", ["rain", "cable"])
@@ -2329,7 +2453,7 @@ var title_on := false         # this scene is the title screen's house (scripts/
 # back to the title screen (pause.gd QUIT, tape.gd after the credits): the reload builds the title's house
 static var TO_TITLE := false
 func to_title():
-	_save_settings(); TO_TITLE = true; NEXT_PLAY = ""; TITLE_GO = false; FROM_CAR = false; DEV_STATE = ""
+	_save_settings(); TO_TITLE = true; NEXT_PLAY = ""; TITLE_GO = false; FROM_CAR = false; DEV_STATE = ""; CH3_AT = ""; Title.INDEX_RUN = false
 	SCENE = "house"; TIME = "dusk"
 	_cover(); get_tree().reload_current_scene()
 

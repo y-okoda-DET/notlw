@@ -77,35 +77,103 @@ func _init(story: Node = null):
 	if story: st = story; main = story.main; player = story.player
 
 # ================================================================ a window
-func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
-	done_cb = then
+# 2026-12-22（改善点の提案 9、ユーザー「9はそれで。ただし、途中から手伝う流れを自然にすること」）: Taiga starts on the window by
+# himself while she fetches the other box of nails from the cellar's rack (story.gd _boards_take). He gets PRE of the six up,
+# heard through the floor over her head, and his nails run out: she comes back with the box, he holds and she nails the last
+# two. The work goes on only while she is down there: his boards are never seen to appear
+const PRE := 4
+const PRE_BLOW := 0.62        # seconds between his blows
+const PRE_GAP := 2.6          # and between one board and the next
+var pre := []                 # his boards, as placed holds them
+var pre_spot := Vector3.ZERO
+var pre_t := 0.0
+var pre_blows := 0
+var pre_ready := false        # he stands at the window, waiting for her
+var pre_on := false
+
+func _setup(win_c: Vector3, env_boards: Array):
 	W = _window(win_c)
 	W["env"] = []
 	for b in env_boards: W.env.append(String((b as Node).name)); (b as Node3D).visible = false
 	mat = board_mat(env_boards[0].get_active_material(0) if env_boards.size() > 0 else null)
 	steel = StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.72, 0.74); steel.metallic = 0.6; steel.roughness = 0.3
+
+func prepare(win_c: Vector3, env_boards: Array):
+	_setup(win_c, env_boards)
+	who = "taiga"; pre = []; pre_on = true; pre_t = 0.0; pre_blows = 0; pre_ready = false; phase = ""
+	W["sp"] = _partner_side()
+	pre_spot = _spot(W.sp)
+	W["prep"] = true
+	var mid: Vector3 = W.o + W.out * 1.5
+	var to_win: Vector3 = (W.o + W.s * W.sp * W.w * 0.5) - pre_spot
+	st.taiga_moving = true
+	main.walk_to("taiga", [_plan(mid), _plan(pre_spot)], func():
+		main.carry_boards("taiga", false); main.set_stand("taiga", "talk/idle", 0.3)
+		Sound.one(self, "tripod_bump", -10.0, pre_spot); pre_ready = true; st.taiga_moving = false
+		_piles(); _light(), atan2(to_win.x, to_win.z))
+	print("BOARDS prepare %s spot plan %s" % [W.key, str(_plan(pre_spot))])
+
+# where the partner stands: beside the window's end, the first place where nothing stands
+func _spot(sp: int) -> Vector3:
+	for o in [0.5, 0.75, 1.0]:
+		for side in [sp, -sp]:
+			for k in [0.5, 0.35, 0.7]:
+				var c: Vector3 = W.o + W.s * side * (W.w * 0.5 + k) + W.out * o
+				c.y = player.global_position.y
+				if _clear(c): W["sp"] = side; return c
+	return W.o + W.s * sp * (W.w * 0.5 + 0.5) + W.out * 0.5
+
+func _pre_board():   # one more of his up: level, close on the last, a nail in the frame at each end
+	var rng := RandomNumberGenerator.new(); rng.seed = 40 + pre.size()
+	var w := rng.randf_range(0.205, 0.225); var L: float = W.w + 0.32
+	var h: float = SILL - 0.02 + w * 0.5
+	if not pre.is_empty(): h = float(pre[-1].h) + float(pre[-1].w) * 0.5 - 0.008 + w * 0.5
+	var b := {"s": -float(W.deer) * 0.14 + rng.randf_range(-0.03, 0.03), "h": h, "tilt": deg_to_rad(rng.randf_range(-0.9, 0.9)), "len": L, "w": w, "proud": 0.0, "kind": 0, "t0": 0.0, "loose": false}
+	var keep := placed; placed = pre; b.proud = _proud_for(b); placed = keep
+	var n := _board_mesh(L, w); add_child(n); b["node"] = n; n.global_transform = _board_tf(b)
+	var ns := []
+	bd = b
+	for e in [-1.0, 1.0]:
+		aim = _board_pt(e, rng.randf_range(-0.4, 0.4)); _new_nail(); nail_cur.sunk = 1.0; _nail_pose(nail_cur)
+		(nail_cur.n as Node3D).reparent(n, true); ns.append(nail_cur)
+	nail_cur = {}; bd = {}; b["nails"] = ns
+	pre.append(b)
+	if not piles.is_empty() and piles[0].nodes.size() > 2: (piles[0].nodes.pop_back() as Node).queue_free()
+
+func pre_all():
+	while pre.size() < PRE: _pre_board()
+
+func _pre_tick(dt: float):
+	if not pre_ready or pre.size() >= PRE: return
+	var below: bool = player.global_position.y < -0.9   # she is in the cellar: he works, and she hears it through the floor
+	if not below:
+		if not pre.is_empty() or pre_blows > 0: pre_all()   # (coming up: the last of them is in)
+		return
+	pre_t -= dt
+	if pre_t > 0.0: return
+	Sound.one(self, "nail%d" % (randi() % 5 + 1), -9.0, W.o + Vector3.UP * 1.2)
+	pre_blows += 1; pre_t = PRE_BLOW * randf_range(0.9, 1.15)
+	if pre_blows >= 4: pre_blows = 0; pre_t = PRE_GAP; _pre_board()
+
+func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
+	done_cb = then
+	var prep: bool = pre_on
+	if not prep: _setup(win_c, env_boards)
+	else: pre_all()
+	pre_on = false
 	on = true; phase = "walk"; placed = []; bd = {}; nails = []; nail_cur = {}; said = {}; scars = []
 	bent_n = 0; miss_n = 0; loose_n = 0; t = 0.0; need_release = true; arrived = false
 	who = WHO[clampi(n_done, 0, WHO.size() - 1)]
 	if not main.S.has(who + "_node"): who = ""
+	if prep: placed = pre.duplicate(); W["pre"] = placed.size()
 	# where each stands: the partner at one end, Mio before the window a little to the other side
-	var sp := _partner_side()
+	var sp: int = _partner_side() if not prep else int(W.sp)
 	W["sp"] = sp
-	var spot := Vector3.ZERO
-	if who != "":
+	var spot := pre_spot
+	if who != "" and not prep:
 		# 試作310 の感想 #17（ユーザー「人がめり込んでいる」）: beside the window's end was the kitchen counter. The first place
 		# by the window, at their end and then the other, a little further out each time, where nothing stands
-		spot = W.o + W.s * sp * (W.w * 0.5 + 0.5) + W.out * 0.5
-		var found := false
-		for o in [0.5, 0.75, 1.0]:
-			for side in [sp, -sp]:
-				for k in [0.5, 0.35, 0.7]:
-					var c: Vector3 = W.o + W.s * side * (W.w * 0.5 + k) + W.out * o
-					c.y = player.global_position.y
-					if _clear(c): spot = c; found = true; sp = side; break
-				if found: break
-			if found: break
-		W["sp"] = sp
+		spot = _spot(sp); sp = int(W.sp)
 	var me: Vector3 = W.o + W.out * 0.95 - W.s * sp * 0.22
 	back_to = player.global_position
 	player.auto_path = []   # (the unattended run steers her by it: it would pull her back and turn her head)   # (her place before the window may be in a chair's or a table's box: she goes back here after)
@@ -116,7 +184,20 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	player.look_enabled = true
 	_piles()
 	_light()
-	if who != "":
+	if who != "" and prep:
+		arrived = true; phase = "pick"
+		# him first, his hands on the board, as he says it; then the boards at her feet (not if the player has looked away)
+		var hd: Vector3 = pre_spot + Vector3.UP * 1.45 - (player.get_node("Head/Camera") as Camera3D).global_position
+		var y1: float = player.yaw; var y0 := atan2(-hd.x, -hd.z)
+		player.yaw = lerp_angle(y1, y0, 0.75); player.pitch = deg_to_rad(-6.0)
+		var yk: float = player.yaw
+		_bark("途中")
+		get_tree().create_timer(2.4).timeout.connect(func():
+			if not on or phase != "pick" or absf(wrapf(player.yaw - yk, -PI, PI)) > 0.12: return
+			var tw := create_tween().set_parallel(true)
+			tw.tween_property(player, "yaw", player.yaw + wrapf(y1 - player.yaw, -PI, PI), 0.6).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(player, "pitch", deg_to_rad(-42.0), 0.6).set_trans(Tween.TRANS_SINE))
+	elif who != "":
 		if who == "taiga": main.carry_boards("taiga", false)
 		var mid: Vector3 = W.o + W.out * 1.5
 		var rig: Node3D = main._rig_of(who)
@@ -198,8 +279,9 @@ func _piles():
 		var L: float = W.w + float(KINDS[i][1])
 		var at: Vector3 = W.o + W.out * (0.28 + i * 0.2) - W.s * W.sp * 0.1
 		var p := {"k": i, "len": L, "nodes": [], "at": at + Vector3.UP * 0.02}
-		for j in int(KINDS[i][2]):
-			var w := rng.randf_range(0.2, 0.28)
+		var pr: bool = W.has("prep")
+		for j in (int(KINDS[i][2]) if not on or not pr else int(KINDS[i][2]) - placed.size()):
+			var w := rng.randf_range(0.2, 0.28) if not pr else rng.randf_range(0.235, 0.255)
 			var n := _board_mesh(L, w)
 			add_child(n)
 			n.global_transform = Transform3D(Basis(W.s, W.out, -Vector3.UP).rotated(Vector3.UP, rng.randf_range(-0.04, 0.04)), at + Vector3.UP * (TH * 0.5 + j * TH) + W.s * rng.randf_range(-0.03, 0.03))
@@ -226,7 +308,10 @@ func _board_mesh(L: float, w: float) -> MeshInstance3D:
 func tick(dt: float):
 	t += dt
 	_light_tick(dt)
-	if not on: return
+	if pre_on: _pre_tick(dt)
+	if not on:
+		if pre_on: _partner_hands()
+		return
 	player.move_enabled = false
 	var held: bool = Input.is_key_pressed(KEY_E) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if st.demo_on: held = _demo_held(dt)
@@ -244,8 +329,9 @@ func note() -> String:
 	match phase:
 		"walk": return ""
 		"pick":
+			# 2026-12-20（ユーザー試作333「［足もとの板を取る］はなしでOK。［E　板を取る］だけ残す」）
 			if pile_hi >= 0: return st.T("［Ｅ　板を取る］")
-			return st.T("［足もとの板を取る］")
+			return ""
 		"place": return st.T("［マウスで動かす　ホイールで傾ける　Ｅ　ここに当てる］")
 		"nail":
 			if nails.is_empty() and float(nail_cur.get("sunk", 0.0)) <= 0.0: return st.T("［マウスで釘の場所　Ｅ を押したまま振り上げて、離して打つ］")
@@ -544,12 +630,16 @@ func _board_done():
 	#変える」）: what is left open is counted in boards (_boards_open). Under one board's room the window is done, its slivers
 	# kept (the partner's 隙間 line); one board's room or more and her pile gone, the partner hands her that many
 	var need := _boards_open(cov)
-	if need == 0 or cov.open < 0.02: get_tree().create_timer(0.5).timeout.connect(_end_window)
+	# 2026-12-20（ユーザー試作333「ここ、もう一枚木の板が打てるようにしたほうがいいかな」）: a gap under one board's room no
+	# longer ends the window at once. Once per window there is one more board for it (from her pile, or handed to her)
+	var spare_ok: bool = need == 0 and cov.open >= 0.02 and not W.get("spare", false)
+	if spare_ok: W["spare"] = true
+	if cov.open < 0.02 or (need == 0 and not spare_ok): get_tree().create_timer(0.5).timeout.connect(_end_window)
 	else:
-		if left == 0: _one_more(need)
+		if left == 0: _one_more(maxi(need, 1))
 		phase = "pick"; player.look_enabled = true
 		create_tween().tween_property(player, "pitch", deg_to_rad(-42.0), 0.5).set_trans(Tween.TRANS_SINE)
-		if placed.size() == 1: _bark("次")
+		if placed.size() - int(W.get("pre", 0)) == 1: _bark("最後" if W.has("pre") else "次")
 
 func _one_more(n := 1):
 	var p: Dictionary = piles[0]
@@ -666,16 +756,24 @@ func _after_talk(f: Callable):
 func _partner_hands():
 	if who == "" or not main.S.has(who + "_node"): return
 	var want := phase in ["place", "nail"] and not bd.is_empty()
+	# waiting for her nails, and while she picks up a board: his hands on the last one up, pressing it to see that it holds
+	var rest_b := {}
+	if not want and W.has("prep"):
+		var up: Array = pre if pre_on else placed
+		if not up.is_empty() and (pre_ready or on): rest_b = up[-1]; want = true
 	if want and reach_r == null:
 		grip = Node3D.new(); add_child(grip)
 		reach_r = st._reach(who, null, Vector3.ZERO); reach_r.side = "r"
 		reach_l = st._reach(who, null, Vector3.ZERO); reach_l.side = "l"
 	if reach_r == null: return
 	if want:
-		var far := _board_pt(float(W.sp) * 0.92, 0.0)
+		var keep := bd
+		if not rest_b.is_empty(): bd = rest_b
+		var far := _board_pt(float(W.sp) * (0.92 if rest_b.is_empty() else 0.7), 0.0)
 		var u := Vector2(cos(float(bd.tilt)), sin(float(bd.tilt))); var v := Vector2(-u.y, u.x)
 		reach_r.target = _at(far + v * float(bd.w) * 0.32, float(bd.proud)) + W.out * 0.012
 		reach_l.target = _at(far - v * float(bd.w) * 0.32 - u * float(W.sp) * 0.08, float(bd.proud)) + W.out * 0.012
+		bd = keep
 		reach_r.w = move_toward(reach_r.w, 1.0, 0.06); reach_l.w = move_toward(reach_l.w, 1.0, 0.06)
 	else:
 		reach_r.w = move_toward(reach_r.w, 0.0, 0.06); reach_l.w = move_toward(reach_l.w, 0.0, 0.06)
@@ -858,8 +956,8 @@ func _demo_held(dt: float) -> bool:
 				var u := Vector2(cos(float(bd.tilt)), sin(float(bd.tilt)))
 				aim = Vector2(bd.s, bd.h) + u * e * (float(bd.len) * 0.5 - 0.025); _clamp_aim()
 			if float(nail_cur.sunk) > 0.0:   # once it is started the hammer goes to its head (one blow beside it on the third board, to show the dent)
-				aim = (nail_cur.p as Vector2) + (Vector2(0.0, 0.024) if placed.size() == 2 and nails.is_empty() and miss_n == 0 else Vector2.ZERO)
-			var long := placed.size() == 1 and nails.is_empty()   # one bent nail, to show it
+				aim = (nail_cur.p as Vector2) + (Vector2(0.0, 0.024) if placed.size() - int(W.get("pre", 0)) == (1 if W.has("pre") else 2) and nails.is_empty() and miss_n == 0 else Vector2.ZERO)
+			var long: bool = placed.size() == (int(W.pre) if W.has("pre") else 1) and nails.is_empty()   # one bent nail, to show it
 			var want := 1.3 if long and float(nail_cur.sunk) <= 0.0 else 0.6
 			if swing == "ready" and dm_t > 0.5: dm_t = 0.0; dm_hold = 0.0; return true
 			if swing == "raise":

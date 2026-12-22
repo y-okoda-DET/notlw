@@ -105,13 +105,18 @@ func _process(dt: float):
 						cam = Camera3D.new(); get_tree().root.add_child(cam)
 						if prev: cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes
 						cam.near = 0.03; cam.look_at_from_position(eye, at, Vector3.UP); cam.make_current()
-			for k in w:   # tilt=<度>：主人公の目のまま、下へ（負）・上へ（正）向けて撮る
-				if String(k).begins_with("tilt=") and prev and cam == null:
-					cam = Camera3D.new(); get_tree().root.add_child(cam)
-					cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes; cam.near = 0.03
-					cam.global_transform = prev.global_transform
-					cam.rotate_object_local(Vector3.RIGHT, deg_to_rad(float(String(k).substr(5))))
-					cam.make_current()
+			# tilt=<度>：主人公の目のまま、下へ（負）・上へ（正）向けて撮る。pan=<度>：主人公の目のまま、左へ（正）・右へ（負）回す
+			var tl := 0.0; var pn := 0.0; var tp := false
+			for k in w:
+				if String(k).begins_with("tilt="): tl = float(String(k).substr(5)); tp = true
+				if String(k).begins_with("pan="): pn = float(String(k).substr(4)); tp = true
+			if tp and prev and cam == null:
+				cam = Camera3D.new(); get_tree().root.add_child(cam)
+				cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes; cam.near = 0.03
+				cam.global_transform = prev.global_transform
+				cam.global_rotate(Vector3.UP, deg_to_rad(pn))
+				cam.rotate_object_local(Vector3.RIGHT, deg_to_rad(tl))
+				cam.make_current()
 			if cam == null and c.size() >= 5:
 				cam = Camera3D.new(); get_tree().root.add_child(cam)
 				if prev: cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes

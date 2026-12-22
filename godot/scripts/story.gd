@@ -103,10 +103,12 @@ func _ready():
 		if DEMO_HOUSE or "--demo" in OS.get_cmdline_user_args(): _demo_house()
 		if "--boardnow" in OS.get_cmdline_user_args():   # checks only: straight to the three windows (by hand: boarding.gd), played by the demo
 			get_tree().create_timer(_arg_f("--boardat=", 20.0)).timeout.connect(func():
-				_boards_start(); script_q.clear(); mode = FREE; _boards_take()
+				_boards_start(); script_q.clear(); mode = FREE
+				if BOARD_WINS == 1: main.set_meta("boardnow", true); _taiga_starts(); _nails_take(); script_q.clear(); mode = FREE
+				else: _boards_take()
 				player.global_position = gp(4.26, 6.0, 0.0) + Vector3.UP * player.global_position.y
 				demo_on = true; demo_i = 0; demo_t = 0.0
-				demo = [["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
+				demo = [["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 3.25, 6.85], ["usewin", 2.0, 8.0], ["until_free"],
 					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
 					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", _arg_f("--boardwait=", 3.0)], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]])
 				if BOARD_WINS <= 2:   # (レビュー3) two windows: not the kitchen's east one
@@ -141,6 +143,10 @@ func _ready():
 	_card2()
 	for a2 in OS.get_cmdline_user_args():
 		if a2 == "--demo": _demo_script()
+		if a2 == "--honbanat":   # (check: straight to the take, the small camera already on the rail)
+			get_tree().create_timer(1.0).timeout.connect(func():
+				_set_rec(false); fixed_cam.global_position = g([TARGET_POS[0], TARGET_POS[1], _rail_z(TARGET_POS[1]) + 0.065]); cam_placed = true
+				player.global_position = Vector3(-0.1, 0.0, -3.3); demo = []; mode = TALK; script_q = [{"do": "rec"}]; _next())
 		if a2.begins_with("--storystate="): call_deferred("_state", a2.substr(13))
 	if main.DEV_STATE != "": call_deferred("_state", main.DEV_STATE); main.DEV_STATE = ""   # 開発用の章選び（main.gd F5）
 
@@ -415,7 +421,7 @@ func _page():
 	page.add_child(mission_box)
 	note_lb = _label(26)
 	note_lb.anchor_left = 0.075; note_lb.anchor_top = 1.0; note_lb.anchor_bottom = 1.0
-	note_lb.offset_top = -66 * u; note_lb.offset_bottom = -30 * u
+	note_lb.offset_top = -50 * u; note_lb.offset_bottom = -16 * u
 	page.add_child(note_lb)
 
 # one line: kind "say" (said in the hall: centred), "testimony" (her answer, months later: top left), "note" (the
@@ -721,8 +727,9 @@ class RecGlow extends Control:
 		if not get_viewport_rect().has_point(p): return
 		var k := get_viewport_rect().size.y / 1080.0
 		# ユーザー 2026-12-09「白い縁はなし、前のデザインで」：1回目の橙の点に戻す
-		draw_circle(p, 14.0 * k, Color(1.0, 0.424, 0.184, 0.18 * fa))
-		draw_circle(p, 6.0 * k, Color(1.0, 0.424, 0.184, fa))
+		# 2026-12-20（ユーザー試作333「カメラの赤い光、もう少しぼやっと」）: no hard edge: rings that fade out from a small core
+		for ring in [[26.0, 0.035], [20.0, 0.05], [15.0, 0.08], [11.0, 0.13], [8.0, 0.22], [5.5, 0.4], [3.5, 0.75]]:
+			draw_circle(p, float(ring[0]) * k, Color(1.0, 0.424, 0.184, float(ring[1]) * fa))
 	func _process(_dt): queue_redraw()
 var rec_glow: RecGlow
 func _rec_glow():
@@ -871,6 +878,13 @@ func _update_looks():
 			glance[k] = gl
 			if gl[0] and rg.is_visible_in_tree() and rg.global_position.distance_to(player.global_position) < 3.5:
 				lm.target = eye; lm.want = 0.6
+		# 2026-12-21（ユーザー、試作338「人間が人間らしい動き」）: while someone else talks, the others near them turn to the one
+		# talking (not to Mio, not into the air). --nolook covers this too
+		var tn := String(main.talk_now)
+		if lm.want < 0.5 and tn != "" and tn != k and main.S.has(tn + "_node") and not "--nolook" in OS.get_cmdline_user_args():
+			var sr: Node3D = main._rig_of(tn); var mr: Node3D = main._rig_of(k)
+			if sr.is_visible_in_tree() and mr.is_visible_in_tree() and sr.global_position.distance_to(mr.global_position) < 5.0:
+				lm.target = sr.global_position + Vector3(0, 1.5, 0); lm.want = 0.7
 		if k == "natsuki":
 			var speaking: bool = mode == TALK and WHO_KEY.get(String(cur.get("who", "")), "") == "natsuki"
 			lm.lift = 0.42 if ch2 else 0.0   # (kept while w eases out, so the head comes down smoothly; 20時 only, where she reads her phone)
@@ -1018,6 +1032,7 @@ func _focus(eye: Vector3, dir: Vector3) -> String:
 func _unhandled_input(e):
 	if main.card.visible or mode == END: return
 	if board_hand and board_hand.on and mode == FREE and board_hand.input(e): return
+	if take and mode == FREE and take.input(e): return
 	if e is InputEventMouseMotion and radio_up and mode == FREE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		tune = clamp(tune + e.relative.x * 0.00035, 0.0, 1.0)   # the whole band is about 2900 px of the mouse
 		return
@@ -1053,6 +1068,9 @@ func _press():
 	var it = items[focus]
 	if house and focus.begins_with("g_"): _gen_use(focus); return
 	if house and focus.begins_with("w_"): _board_use(focus); return
+	if house and focus == "nails": _nails_take(); return
+	if house and focus == "taiga" and board_hand and board_hand.pre_on and nails_have and not taiga_moving:   # to him or to the window: the same
+		for k in items: if String(k).begins_with("w_") and k != "w_cellar": _board_use(k); return
 	match focus:
 		"placed": _pick_up_again()
 		"fixedcam": _take_cam()
@@ -1113,7 +1131,7 @@ func _judge() -> Array:
 
 # ================================================================ conversations
 func _conversation(key: String) -> Array:
-	if key == "taiga" and boards_wait and not taiga_moving: return B("板.受け取る")   # 試作282
+	if key == "taiga" and boards_wait and not taiga_moving: return B("板.受け取る" if BOARD_WINS != 1 else "板.釘は下")   # 試作282; 2026-12-22 he sends her for the nails
 	var n: int = talked.get(key, 0); talked[key] = n + 1
 	if house: return _house_conv(key, n)
 	match key:
@@ -1530,9 +1548,15 @@ func _advance():
 		typed = String(cur.text).length(); _type(cur_lb, String(cur.text), int(typed)); return
 	_next()
 
+# 2026-12-22（改善点 2）: the take that goes wrong and Mio's two swings (take.gd). Its words: the user's OK of 2026-12-22 9:06
+const TAKE_ON := true
+var take: Node = null
 func _do(what: String):
 	if _flag_do(what): return   # 2026-11-20 the night's record (story.gd FLAG_DOS)
 	print("STORY do ", what, " t=%.1f" % t_now)
+	if what in ["zom_ready", "zom_in", "nat_laugh", "zom_off", "cam_off", "tripod_give", "zom_again", "tripod_down"]:
+		if take == null: take = load("res://scripts/take.gd").new(); take.name = "take"; add_child(take)
+		take.does(what); return
 	match what:
 		"face_off": _line_face_off()
 		"house_lights": main.generator(true); _gen_flicker()
@@ -1540,6 +1564,7 @@ func _do(what: String):
 		"taiga_reel": _taiga_reel()
 		"taiga_change": _taiga_change()
 		"boards_take": _boards_take()
+		"taiga_starts": _taiga_starts()
 		"boards_next": _boards_next()
 		"boards_start": _boards_start()
 		"boards_rest": _boards_show_rest()
@@ -1556,7 +1581,7 @@ func _do(what: String):
 			player.auto_path = [[0.0, p.x, p.z, y0, rad_to_deg(player.pitch)], [2.2, p.x, p.z, y1, rad_to_deg(asin(to.normalized().y))]]
 			player.auto_t = 0.0
 			get_tree().create_timer(2.4).timeout.connect(func(): if demo.is_empty(): player.auto_path = [])
-			script_q.append_array(B("録画.本番"))
+			script_q.append_array(B("本番.一回目" if TAKE_ON or "--honban" in OS.get_cmdline_user_args() else "録画.本番"))
 		"blackout":
 			mode = END; end_t = 0.0; script_q.clear()
 			if cam_placed: PLACED = {"pos": fixed_cam.global_position, "basis": fixed_cam.global_basis}
@@ -1565,6 +1590,8 @@ func _do(what: String):
 			# 試作232（ユーザー「第一章の最後、カメラの赤いランプ消す」）: the dot that stayed lit in the dark (2026-11-14) goes out
 			# a beat after the power, with the camera
 			get_tree().create_timer(1.2).timeout.connect(func(): if fixed_cam: _set_rec(false))
+		"natsuki_phone_down":   # 2026-12-20（ユーザー試作333「夏希、外のラジオを見に行こうとするとき、携帯を下ろした方が自然か」）
+			_phone_down("natsuki")
 		"shutter_slam":   # 2026-11-20 14時8分（ジャンプスケア①）: the next window's storm shutter, not fastened, slams in the wind
 			if ham_slammed_said: return   # (レビュー③) it slammed in the hammering already: the transcript only notes it
 			if ham_slammed: ham_slammed_said = true
@@ -2029,7 +2056,7 @@ func _radio_write():
 	if kind == "foreign": _radio_note("（外国語の放送）"); return
 	var sp := _spoken(Tl(NEWS))   # a translation keeps # where the place is
 	var text: String = sp[2]
-	if text.begins_with("（"): _radio_note(text); return
+	if text.begins_with("（") or text.begins_with("("): _radio_note(text); return   # (試作339: the translated line has a half-width bracket)
 	if rrow.get("station", "") != kind or rrow.get("sent", -1) != sp[0]:
 		_radio_close()
 		var r = _line_row("ラジオ", "")
@@ -2064,6 +2091,13 @@ func _radio_write():
 func _garble() -> String:
 	var syl := ["ガ", "ギ", "ザ", "ズ", "ミ", "ム", "ヌ", "グ", "ジ", "キ"]
 	var rng := RandomNumberGenerator.new(); rng.seed = int(bc_t / 4.0) * 7919 + rrow.get("sent", 0)
+	# 試作339（やること一覧 2-04「ラジオの聞き取れない地名の崩れた音（いまはカタカナ固定。英語用に音節2〜3個）」）: in English
+	# the same torn syllables in Latin letters (a reader of English cannot hear katakana as sound)
+	if TranslationServer.get_locale().begins_with("en"):
+		var lat := ["ga", "gi", "za", "zu", "mi", "mu", "nu", "gu", "ji", "ki"]
+		var o := "..."
+		for k in rng.randi_range(2, 3): o += lat[rng.randi() % lat.size()] + (", " if k == 0 else "-")
+		return o.trim_suffix("-") + "..."
 	var out := "……"
 	for k in rng.randi_range(2, 3): out += syl[rng.randi() % syl.size()] + ("、" if k == 0 else "")
 	return out + "……"
@@ -2435,12 +2469,14 @@ func _helpers_to_windows():
 	if wins.is_empty(): return
 	# 2026-12-11（ユーザー、試作321 #8「旧版のセリフと立ち位置が残っている」）: with one window to board (#7) the others had
 	# still gone off each to a window of their own with a phone's light, from when every window was boarded. They stay
-	if BOARD_WINS == 1 and not "--helpers" in OS.get_cmdline_user_args(): return
+	# 2026-12-20（ユーザー試作333「板打ちを始める場面、夏希と真琴はそれぞれの持ち場にいるように」）: with one window, Natsuki and
+	# Makoto go each to a window of their own again (Kiryu stays by the radio, as since 試作321 #8)
+	var who_go := ["makoto", "natsuki", "kiryu"] if BOARD_WINS > 1 or "--helpers" in OS.get_cmdline_user_args() else ["makoto", "natsuki"]
 	var mid := Vector3.ZERO
 	for w in wins: mid += w.c
 	mid /= wins.size()
 	var taken := {0: true, 4: true, 5: true}   # the windows the demo (the playthrough) boards: keep Mio's way to them clear
-	for k in ["makoto", "natsuki", "kiryu"]:
+	for k in who_go:
 		var rig: Node3D = main._rig_of(k)
 		if rig == null: continue
 		var best := -1; var bd := 1e9
@@ -2483,12 +2519,13 @@ func _reach(k: String, to: Node3D, fallback: Vector3) -> Node:
 	sk.add_child(rc)
 	return rc
 
-func _front_open_by(k: String, then: Callable, zb := -0.18, wide := 85.0):
+func _front_open_by(k: String, then: Callable, zb := -0.18, wide := 85.0, via := [], face = atan2(0.0, -1.0)):
 	if main.door_pivot == null: then.call(0.0); return
 	var rest: float = main.door_pivot.rotation.y
 	_porch_light(rest)
+	main.set_meta("door_by_hand", "door_front")   # (doors.gd leaves it alone while it is swung by hand; the scene takes the meta off)
 	var at := [5.3, 0.62, zb]
-	main.walk_to(k, [at], func():
+	main.walk_to(k, via + [at], func():
 		var rig: Node3D = main._rig_of(k)
 		var rc := _reach(k, _front_knob(rig.global_position + Vector3.UP), gp(5.4, 0.05, 1.0))
 		var tw := create_tween()
@@ -2515,7 +2552,7 @@ func _front_open_by(k: String, then: Callable, zb := -0.18, wide := 85.0):
 			rc.queue_free()
 			create_tween().tween_property(main.door_pivot, "rotation:y", rest + deg_to_rad(wide), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 			then.call(rest)),
-		atan2(0.0, -1.0))
+		face)
 # 2026-11-28（ユーザー試作298 #20「扉が閉まっている状態で夏希が外に出ていく」、#28 桐生も）: the door did open, but at night the
 # opening was as dark as the leaf, and she went out into black that read as the shut door. The storm's grey night comes in
 # through the opening as far as the door is open (the porch side; none while it is shut), and the one going out is a shape
@@ -2619,6 +2656,44 @@ func _boards_start():
 var boards_wait := false
 var board_hand: Node = null   # 手の遊び②（boarding.gd）: the window she is boarding by hand
 const BOARDS_BY_HAND := true   # false: 前の板打ち（窓に Ｅ ひとつで板が付く）に戻す
+# 2026-12-22（改善点の提案 9、boarding.gd prepare）: one window, begun by Taiga; she goes down for the other box of nails, and
+# comes back to him with four boards up
+const NAILS_AT := [8.14, 1.5, 0.0]   # plan, on the second rack's third shelf (rooms2.py crack_1)
+var nails_have := false
+var nails_box: Node3D
+func _taiga_starts():
+	_helpers_to_windows()
+	var best := -1; var bdd := 1e9
+	for i in wins.size():
+		var d: float = (wins[i].c as Vector3).distance_to(gp(2.0, 8.0, 1.4))
+		if d < bdd: bdd = d; best = i
+	if best < 0: return
+	board_win = best
+	if board_hand == null: board_hand = preload("res://scripts/boarding.gd").new(self); board_hand.name = "boarding"; add_child(board_hand)
+	board_hand.prepare(wins[best].c, wins[best].boards)
+	taiga_at = "door"
+	nails_box = _nail_box(); main.add_child(nails_box)
+	nails_box.global_position = gp(NAILS_AT[0], NAILS_AT[1], ZB + 0.925); nails_box.rotation.y = 0.25
+	items["nails"] = {"pos": nails_box.global_position + Vector3.UP * 0.05, "r": 0.2, "kind": "take", "name": "釘の箱"}
+var board_win := -1
+
+func _nail_box() -> Node3D:
+	var r := Node3D.new()
+	var card := StandardMaterial3D.new(); card.albedo_color = Color(0.62, 0.46, 0.29); card.roughness = 0.95
+	for q in [[Vector3(0.17, 0.075, 0.11), Vector3(0, 0.0375, 0)], [Vector3(0.174, 0.022, 0.114), Vector3(0, 0.069, 0)]]:
+		var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = q[0]; m.mesh = bm; m.position = q[1]; m.material_override = card
+		m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; r.add_child(m)
+	var lb := Label3D.new(); lb.text = "釘"; lb.font = Type.say(); lb.font_size = 96; lb.pixel_size = 0.0005; lb.modulate = Color(0.1, 0.09, 0.08); lb.outline_size = 0; lb.shaded = true
+	lb.position = Vector3(0, 0.03, -0.0565); lb.rotation.y = PI; r.add_child(lb)
+	return r
+
+func _nails_take():
+	nails_have = true; boards_wait = false; items.erase("nails")
+	preload("res://scripts/sound.gd").one(self, "tripod_bump", -14.0, nails_box.global_position)
+	nails_box.visible = false
+	items["w_%d" % board_win] = {"pos": wins[board_win].c, "r": 0.45, "kind": "look", "name": "窓"}
+	talk_with = ""; _start(B("板.釘"))
+
 func _boards_take():
 	boards_wait = false
 	_helpers_to_windows()
@@ -2644,6 +2719,9 @@ func _board_use(key: String):
 		return
 	var w: Dictionary = wins[int(key.substr(2))]
 	items.erase(key)
+	if nails_box and nails_have and board_hand and board_hand.pre_on:   # the box goes down beside the boards
+		var bw: Dictionary = board_hand.W
+		nails_box.global_position = bw.o + bw.out * 0.62 - bw.s * bw.sp * 0.42; nails_box.rotation.y = atan2(-bw.out.x, -bw.out.z) + 0.2; nails_box.visible = true
 	# 2026-12-01（決定事項 19時30分、試し）: by hand. ユーザー 20時31分「ダメだったらすぐに前のように戻せるように」: BOARDS_BY_HAND = false
 	# (or --boards=key for a check) gives back the one-key windows; the code of both stays
 	if BOARDS_BY_HAND and not "--boards=key" in OS.get_cmdline_user_args():
@@ -2805,7 +2883,7 @@ func _ham_out(i: int) -> Vector3:   # the way out of the wall, toward her
 	return o.normalized()
 
 func _ham_show(i: int):
-	ham_nails = []
+	ham_nails = []; ham_hits = 0
 	if i >= ham_b.size(): return
 	var n := ham_b[i] as Node3D
 	# 試作281: the camera goes to each board in turn (the hammer and her hand in the lower right of the frame)
@@ -3054,7 +3132,7 @@ func _ham_press():
 	pass   # 試作281: the blow is on letting go (_ham_tick)
 
 func _ham_blow():
-	if ham_board >= cellar_boards.size() or ham_nails.is_empty(): return
+	if ham_board >= cellar_boards.size() or ham_nails.is_empty() or ham_hits >= 3: return
 	var held := ham_hold
 	var nl: Dictionary = ham_nails[mini(ham_hits, 2)]
 	var last := ham_board == cellar_boards.size() - 1 and ham_hits == 2
@@ -3064,8 +3142,12 @@ func _ham_blow():
 		S.one(self, "tripod_bump", -8.0, nl.at)
 		var nn := nl.n as Node3D
 		nn.rotate_object_local(Vector3.RIGHT, deg_to_rad(randf_range(38.0, 55.0)))
-		nl.at = nl.at + ham_side * 0.03   # a new nail beside it
-		_ham_new_nail(nl)
+		# 2026-12-20（ユーザー試作333「打ちミスったとき、釘が2本見えるのは不自然」）: the bent one is pulled and the new nail goes in
+		# where it was (it was set beside it, and both stood there)
+		var tb := create_tween(); tb.tween_interval(0.35); tb.tween_property(nn, "scale", Vector3.ONE * 0.01, 0.12); tb.tween_callback(nn.queue_free)
+		_ham_new_nail(nl, nn)
+		var fresh := nl.n as Node3D; fresh.visible = false
+		get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(fresh): fresh.visible = true)
 		return
 	var add := 0.17 if held < HAM_GOOD[0] else 0.5
 	# 2026-12-05（決定事項、レビュー③「地下の四枚、特に四枚目の小さな音を際立たせる」）: the last nail of the fourth board will
@@ -3077,15 +3159,8 @@ func _ham_blow():
 	if last: nl.sunk = minf(float(nl.sunk), 0.72)   # the last one does not go home
 	if last and sunk0 < 0.5 and float(nl.sunk) >= 0.5:
 		get_tree().create_timer(0.18).timeout.connect(func(): S.one(self, "c7_slip", -17.0, ham_hose_at if is_instance_valid(ham_hose) else nl.at))
-	if last and float(nl.sunk) >= 0.72 and not ham_slammed:
-		ham_slammed = true
-		get_tree().create_timer(0.12).timeout.connect(func():
-			_do("shutter_slam")
-			if is_instance_valid(ham_cam):   # she starts: the picture jumps with her
-				var c0 := ham_cam.global_position
-				var tws := create_tween()
-				for k in [Vector3(0.012, 0.018, 0.0), Vector3(-0.009, -0.006, 0.004), Vector3(0.004, 0.003, 0.0)]: tws.tween_property(ham_cam, "global_position", c0 + k, 0.05)
-				tws.tween_property(ham_cam, "global_position", c0, 0.25))
+	# 2026-12-20（ユーザー試作333「雨戸の流れまるっとなくす」）: no shutter slams on the last nail any more
+	if last and float(nl.sunk) >= 0.72 and not ham_slammed: ham_slammed = true
 	S.one(self, "ch3_thud" if (last and float(nl.sunk) >= 0.72) else "nail%d" % (randi() % 5 + 1), -6.0 if add > 0.3 else -14.0, nl.at)   # 2026-12-14（2-33）: the nails' own strokes
 	(nl.n as Node3D).global_position = nl.at + ham_out * (0.04 * (1.0 - float(nl.sunk)))
 	var n := ham_b[ham_board] as Node3D
@@ -3102,13 +3177,17 @@ func _ham_blow():
 		ham_miss = 0; ham_hits += 1
 		if not ham_any: ham_any = true; note_lb.text = ""
 		if ham_hits >= 3:
-			ham_hits = 0; ham_board += 1
+			# 2026-12-20（ユーザー試作333「3本目を打ち終わった後、その段の左の釘にいくのなしに」）: the count went back to 0 here, and
+			# for the 0.45 s before the next board the hammer went to this board's first nail. It stays on the last until _ham_show
+			ham_board += 1
 			if ham_board < cellar_boards.size(): get_tree().create_timer(0.45).timeout.connect(_ham_show.bind(ham_board))
 			else: get_tree().create_timer(0.8).timeout.connect(_hammer_end)
 
-func _ham_new_nail(nl: Dictionary):
-	var old := nl.n as Node3D
+func _ham_new_nail(nl: Dictionary, old: Node3D = null):
+	if old == null: old = nl.n as Node3D
+	if not is_instance_valid(old): return
 	var nail := old.duplicate() as Node3D; ham_set.add_child(nail)
+	nail.rotation = Vector3.ZERO; nail.scale = Vector3.ONE
 	nail.global_transform = Transform3D(Basis(), Vector3.ZERO)
 	nail.global_position = nl.at + ham_out * 0.04
 	nail.look_at(nail.global_position - ham_out, Vector3.UP)
@@ -3223,9 +3302,12 @@ func _demo_house():
 		["tune", u.call(1040.0), 1.8], ["wait", 2.0], ["tune", u.call(1017.0), 1.2],
 		["until_talk"], ["auto", 1], ["until_free"],
 		["rup", true], ["until", "hs", 5, 120.0], ["until_free"],
-		["gop", 4.26, 5.9], ["until", "taiga_still", true, 60.0], ["until_free"], ["use", "taiga"], ["until_free"],   # 試作282: the boards from his hands first
+		["gop", 4.26, 5.9], ["until", "taiga_still", true, 60.0], ["until_free"], ] + ([["use", "taiga"], ["until_free"]] if BOARD_WINS > 1 else [
+		# 2026-12-22: down to the rack for the nails, his hammer over her head, and up again to him
+		["gop", 4.39, 6.2], ["gop", 5.14, 6.25], ["gop", 5.5, 5.8], ["gop", 5.5, 2.6, -30.0], ["gop", 5.5, 2.15], ["gop", 6.8, 2.2], ["gop", 7.85, 2.2], ["use", "nails"], ["until_free"],
+		["gop", 6.8, 2.2], ["gop", 5.5, 2.15], ["gop", 5.5, 2.6, 28.0], ["gop", 5.5, 5.8, 28.0], ["gop", 5.14, 6.25], ["gop", 4.39, 6.2]]) + [   # 試作282: the boards from his hands first
 		# three windows: the dining room's, the kitchen's two (the dining room and kitchen are reached from the hall; the living room can be walked into past Makoto’s north side since 試作96)
-		["gop", 4.26, 6.29], ["gop", 3.74, 6.76], ["gop", 3.2, 7.5], ["usewin", 2.0, 8.0], ["until_free"],
+		["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 3.25, 6.85], ["usewin", 2.0, 8.0], ["until_free"],
 		["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
 		["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"],
 		# out by the back door, down the porch stair, to the cellar's little window in Taiga's light
@@ -3369,3 +3451,22 @@ static func _spoken_pick(w: String) -> bool:
 	for e in ["にする", "に戻す", "棚に戻す"]:
 		if w.ends_with(e): return false
 	return true
+
+# her phone hand comes down to her side (over the clip's raised arm), and stays there: a hand on the outside of the thigh,
+# a little forward of it (seated, it lies on her lap)
+var phone_down := {}
+func _phone_down(k: String):
+	if phone_down.has(k) or not main.S.has(k + "_node"): return
+	var sk: Skeleton3D = main.S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+	var pv := sk.find_bone("pelvis"); var th := sk.find_bone("thigh_r"); var cf := sk.find_bone("calf_r")
+	if pv < 0 or th < 0 or cf < 0: return
+	var P: Vector3 = sk.global_transform * sk.get_bone_global_pose(pv).origin
+	var T0: Vector3 = sk.global_transform * sk.get_bone_global_pose(th).origin
+	var C0: Vector3 = sk.global_transform * sk.get_bone_global_pose(cf).origin
+	var side := T0 - P; side.y = 0.0; side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+	var at := T0.lerp(C0, 0.4) + side * 0.12 + Vector3.UP * 0.06
+	var rc := _reach(k, null, at)
+	phone_down[k] = rc
+	create_tween().tween_property(rc, "w", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
+	print("STORY phone_down %s at %s" % [k, at])
+

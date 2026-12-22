@@ -11,6 +11,8 @@ render_mode unshaded;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform float enabled = 1.0;
+global uniform float screen_lift;   // the player's brightness (proof.gd): 1 = the print as made
+
 uniform int mode = 0;
 uniform float cell_px = 3.6;
 uniform float edge_cell_px = 7.0;
@@ -186,4 +188,5 @@ void fragment() {
 		COLOR = vec4(o, 1.0);
 		if (show_skin > 0.5) COLOR = vec4(mix(o, vec3(1.0, 0.0, 1.0), sk * 0.7), 1.0);
 	}
+	if (screen_lift != 1.0 && screen_lift > 0.0) COLOR.rgb = pow(COLOR.rgb, vec3(1.0 / screen_lift));
 }

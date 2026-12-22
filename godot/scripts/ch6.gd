@@ -29,7 +29,7 @@ const LOOKS := [
 	["radio", "", [4.30, 2.42, 0.27], "ラジオ", "見る.ラジオ"],
 	["screen", "furn_screen", [0.42, 2.0, 1.3], "スクリーン", "見る.スクリーン"],
 	["back", "", [9.87, 4.88, 1.0], "勝手口", "見る.勝手口"],
-	["peeled", "", [6.6, 7.55, 0.93], "テープ", "見る.はがしたテープ"],
+	# 2026-12-20（ユーザー試作333 4時半「テープをオブジェクトにするのやめる」）: the peeled tape is no longer a thing to look at
 	["lantern", "", [5.10, 3.50, 1.42], "ランタン", "見る.ランタン"],
 	["hoodie", "natsuki_hoodie", [1.25, 0.6, F2 + 0.66], "上着", "見る.上着"],
 	["bag_n", "bag_natsuki", [2.75, 0.55, F2 + 0.15], "鞄", "見る.夏希の鞄"],
@@ -384,6 +384,16 @@ func _ret_strike(body: String, dur := 1.2):
 	var s := Strike6.new(); s.u = u
 	s.x0 = font.get_string_size(T(String(f[1])), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if f[1] != "" else 0.0
 	s.w = font.get_string_size(T(part), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	# 試作339（やること一覧 2-04「第6章の線を引く位置（いまは日本語の字数で数えている）」）: in English the part to strike is found
+	# in the line as it is shown (its own translation, where the table has one); without one, the whole line is struck
+	if TranslationServer.get_locale().begins_with("en") and f[1] != "":
+		var shown: String = lb.text.split("\n")[0]
+		var tp := T(part); var at := shown.find(tp) if tp != part else -1
+		if at >= 0:
+			s.x0 = font.get_string_size(shown.substr(0, at), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			s.w = font.get_string_size(tp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		else:
+			s.x0 = 0.0; s.w = font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE; s.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lb.add_child(s); r.strikes[body] = s; r["s"] = s
 	if dur <= 0.0: s.k = 1.0
@@ -435,6 +445,9 @@ func _ret_tick(dt: float):
 	# 2026-12-01（ユーザー、試作303「左上テキスト、表示位置が違う？」）: the page's rows began at 150 under a mission line that was
 	# often not there, so her words stood lower than everywhere else (92). With the line away they take its place
 	ret_box.offset_top = (150.0 if mission_box and mission_box.visible else 92.0) * u
+	# 2026-12-20（ユーザー試作333 4時半「左上の字幕被っている」）: a testimony line from the script (the tape ending, 12.5 s) came
+	# over her looking at Natsuki in the same place. The page steps aside while the testimony is up
+	ret_box.visible = tes_box == null or tes_box.get_child_count() == 0
 
 func _ret_busy() -> bool:
 	return not ret_q.is_empty() or not type_q.is_empty()
@@ -1549,14 +1562,16 @@ func _props6():
 	_phone6()
 	_case6()
 	_sink6()
-	# the tape she took off downstairs: five grey balls on the kitchen's counter
-	peeled_balls = Node3D.new(); main.add_child(peeled_balls)
+	# the tape she took off downstairs: five grey balls on the kitchen's counter (2026-12-20: not any more, --peeled: as before)
+	if "--peeled" in OS.get_cmdline_user_args(): peeled_balls = Node3D.new(); main.add_child(peeled_balls)
+	else: peeled_balls = Node3D.new()
 	var rng := RandomNumberGenerator.new(); rng.seed = 6
 	for i in 5:
 		var b := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.022 + rng.randf() * 0.008; sp.height = sp.radius * 1.5; b.mesh = sp
 		b.material_override = _tape_mat(); b.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		peeled_balls.add_child(b); b.position = Vector3(-0.12 + 0.06 * i + rng.randf_range(-0.006, 0.006), 0.0, rng.randf_range(-0.008, 0.008)); b.rotation = Vector3(rng.randf(), rng.randf(), rng.randf())   # 2026-12-10: in a row, five (「五つです。」), for the close look
-	peeled_balls.global_position = _target("peeled").pos if not _target("peeled").is_empty() else gp(6.6, 7.55, 0.93)
+	if peeled_balls.is_inside_tree(): peeled_balls.global_position = _target("peeled").pos if not _target("peeled").is_empty() else gp(6.6, 7.55, 0.93)
+	else: peeled_balls.queue_free(); peeled_balls = null
 	# Kiryu's tape on the bedroom window upstairs: still on
 	up_tape = MeshInstance3D.new(); var tb := BoxMesh.new(); tb.size = Vector3(0.9, 0.05, 0.004); up_tape.mesh = tb
 	up_tape.material_override = _tape_mat(); up_tape.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -1659,6 +1674,7 @@ var tri_head := Vector3(0.30, -0.16, -0.42)
 var tri_axis := Vector3(-1.0, -0.03, -0.12)   # from its head to its feet, in her hands
 var wipe := 0.0
 var tri_back := 0.0
+var tri_roll := 0.0
 var wipe_snd := 0.0
 
 func _tri_place():
@@ -1675,7 +1691,9 @@ func _tri_place():
 		var hit: Dictionary = space.intersect_ray(q)
 		if not hit.is_empty(): back_want = c.distance_to(hit.position)
 	tri_back = lerpf(tri_back, back_want, 0.25) if back_want < tri_back else back_want
-	tripod.transform = Transform3D(Basis(x, y, z), tri_head + ax * (tripod_h - tri_back))
+	# carried, it is rolled in her arm so the pan handle hangs down: its grip stood in front of the lens like a white screw
+	tri_roll = move_toward(tri_roll, PI if carrying else 0.0, 0.06)
+	tripod.transform = Transform3D(Basis(x, y, z).rotated(ax, tri_roll), tri_head + ax * (tripod_h - tri_back))
 
 # the way to face with it across her hands: where its whole length is in the air (it stood through the stair's side.
 # User 2026-11-18: 「三脚が階段を貫いてる？」). The nearest such turn from where she looks
@@ -1896,7 +1914,8 @@ func _cam_batt():
 # ================================================================ the hands' work: one clock, one key
 func _act_tick(dt: float):
 	_nat_tick()
-	tri_fill.light_energy = move_toward(tri_fill.light_energy, (1.1 * 0.56 / maxf(exp_now, 0.3)) if (act == "tripod" or carrying) and not candle_out else 0.0, dt * 1.2)
+	# (carried, the rubber of its foot is a hand from the lens: at 1.1 black rubber burnt to a white screw)
+	tri_fill.light_energy = move_toward(tri_fill.light_energy, ((0.45 if carrying else 1.1) * 0.56 / maxf(exp_now, 0.3)) if (act == "tripod" or carrying) and not candle_out else 0.0, dt * 1.2)
 	fill6.light_energy = move_toward(fill6.light_energy, ((0.10 if act == "phone" else 0.26) * 0.56 / maxf(exp_now, 0.3)) if (hand_l.visible or hand_r.visible) and not candle_out else 0.0, dt * 1.2)
 	if carrying or act == "tripod": _tripod_tick(dt)
 	match act:

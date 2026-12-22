@@ -83,8 +83,19 @@ const SWAP := [
 	["　　Ｆ１２ 画面の保存", ""], ["Ｆ１２ 画面の保存", ""], ["　Ｅｓｃ マウス解放", ""], ["Ｅｓｃ マウス解放", ""],
 	["Ｅ", "Ａ"], ["Ｆ（", "Ｙ（"], ["Ｒ　", "Ｘ　"], ["Ｗ　", "左スティック　"], ["Ｗ ", "左スティック "], ["Ｓ ", "左スティック "], ["Ｑ", "Ｂ"],
 ]
+# 試作339（やること一覧 2-01④「パッドのボタンの置き換え表に英語」）: the same for the English lines (lang/text.csv en)
+const SWAP_EN := [
+	["    F12  Screenshot", ""], ["   F12  Screenshot", ""], ["F12  Screenshot", ""], ["   Esc  Free the mouse", ""], ["Esc  Free the mouse", ""],
+	["E (left click)", "A"], ["WASD", "Left stick"], ["W/S", "D-pad"], ["Right click", "LT"], ["Right button", "LT"],
+	["Left click", "RT"], ["Wheel", "LB/RB"], ["Mouse", "Right stick"], ["the mouse", "the right stick"], ["Tab  ", "View  "],
+	["[E", "[A"], ["   E  ", "   A  "], ["Hold E", "Hold A"], ["[F (", "[Y ("], ["[R  ", "[X  "], ["[W ", "[Left stick "], ["[Q", "[B"],
+]
 static func swap(s: String) -> String:
 	if not active: return s
+	if s.contains("[") or s.contains("WASD") or s.contains("Mouse") or s.contains("F12  ") or s.contains(" click") or s.contains("Wheel  ") or s.begins_with("Tab  "):
+		var e := s
+		for p in SWAP_EN: e = e.replace(p[0], p[1])
+		return e
 	if not (s.contains("［") or s.contains("マウス") or s.contains("Ｆ１２") or s.contains("ＷＡＳＤ")): return s
 	var r := s.replace("​", "")
 	for p in SWAP: r = r.replace(p[0], p[1])

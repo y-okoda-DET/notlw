@@ -260,8 +260,16 @@ def pose_taiga(tg, t):
     j = jolts(t, .25)
     C.rot_world(tg, 'spine_01', axis_local(tg, (1, 0, 0)), -3 * press + 3 * j)
     C.rot_world(tg, 'spine_03', axis_local(tg, (1, 0, 0)), -3 * press)
-    C.rot_world(tg, 'neck_01', (0, 0, 1), 26 + 6 * press + 2 * j)
-    C.rot_world(tg, 'head', (0, 0, 1), 36 + 8 * press + 4 * j)
+    # 試作339（docs/仕上げに回す物.md 132「大河の顔と胸の向きのずれ」; check の v4_taiga で、耳の下の皮膚が帯のように伸びていた）:
+    # 62-80 degrees over the neck and the head alone twisted the skin under the jaw. The chest takes 12 of it, the
+    # neck and the head the rest, the head no more than the neck
+    # 試作339 の前後（23時の扉、t=16 s）: 12 / 25 / 25 still showed the jaw over the shoulder with a wedge of skin under it.
+    # Now the whole trunk turns too (spine_01 8, spine_03 16: the hands stay on the door, the arms take it up), the neck
+    # and the head 16 and 14: about 54 degrees in all, as a person looks back without letting go of a door
+    C.rot_world(tg, 'spine_01', (0, 0, 1), 8)
+    C.rot_world(tg, 'spine_03', (0, 0, 1), 16 + 2 * press)
+    C.rot_world(tg, 'neck_01', (0, 0, 1), 16 + 3 * press + 2 * j)
+    C.rot_world(tg, 'head', (0, 0, 1), 14 + 3 * press + 2 * j)
     C.rot_world(tg, 'neck_01', axis_local(tg, (1, 0, 0)), 6 * press)
     idle(tg, t, 2.0, breath=.31 + .2 * press, amp=1 + .8 * press, rate=1.25)
     o = tg.matrix_world.translation

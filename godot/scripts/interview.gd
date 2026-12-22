@@ -33,6 +33,7 @@ var u := 1.0
 var demo := false
 var demo_k := 1.0                 # the unattended run goes 40 times as fast (--demo); --demoslow: at the real pace, for check pictures
 var only := false                 # --ivonly: quit at the end instead of going on (check runs)
+var demo_hush := false            # --ivhush: the unattended run says nothing where the question may be left unanswered
 var demo_lie := false             # --ivlie: the unattended run takes the lie where there is one (else the first true answer)
 var blocks := {}                  # 台本：name -> Array of entries
 var cuts := {}
@@ -76,7 +77,7 @@ func _ready():
 	_mio_adj_args()
 	demo = "--demo" in args or "--demoslow" in args; only = "--ivonly" in args
 	demo_k = 40.0 if "--demo" in args else 1.0
-	demo_lie = "--ivlie" in args
+	demo_lie = "--ivlie" in args; demo_hush = "--ivhush" in args
 	demo_hesitate = "--ivhesitate" in args
 	for a in args:
 		if a.begins_with("--handk="): HAND_K = float(a.substr(8))
@@ -1127,6 +1128,11 @@ func _page():
 
 # break a long sentence at its commas and stops, n full-width letters to a line at most
 static func wrap_ja(s: String, n: int) -> String:
+	# 試作339（やること一覧 2-01①「証言の部屋で語の途中で折れない」②「1行約40字まで」）: a translated line (mostly half-width
+	# letters) is broken between words only, about 1.4 half-width letters for each full-width one asked (30 -> 42)
+	var half := 0
+	for ch in s: if ch.unicode_at(0) < 0x2000: half += 1
+	if s.length() > 0 and half * 2 > s.length(): return wrap_words(s, int(round(n * 1.4)))
 	var out := ""; var line := ""
 	var i := 0
 	while i < s.length():
@@ -1137,6 +1143,18 @@ static func wrap_ja(s: String, n: int) -> String:
 			if (c in "、。」？" or line.length() >= n) and not (nxt in "、。」？…　"):
 				if s.length() - i >= 3: out += line + "\n"; line = ""
 	return out + line
+
+static func wrap_words(s: String, lim: int) -> String:
+	var out: Array = []; var line := ""
+	for w in s.split(" ", false):
+		if line != "" and line.length() + 1 + w.length() > lim: out.append(line); line = w
+		else: line = w if line == "" else line + " " + w
+	if line != "": out.append(line)
+	# no single word left alone on the last line: take one more down with it
+	if out.size() >= 2 and not String(out[-1]).contains(" "):
+		var prev: PackedStringArray = String(out[-2]).split(" ")
+		if prev.size() >= 3: out[-1] = prev[-1] + " " + out[-1]; prev.remove_at(prev.size() - 1); out[-2] = " ".join(prev)
+	return "\n".join(out)
 
 func _clear(b: Container):
 	for c in b.get_children(): b.remove_child(c); c.queue_free()
@@ -1217,10 +1235,20 @@ var pick_rows: Array = []         # [{card, lb}]
 var said_whole_once := false      # (レビュー④) the note on holding the key goes once a line has been said whole
 var demo_hesitate := false        # --ivhesitate: the unattended run lets go half way through the first answer (check stills)
 var hesitated := false
+var hush := ""                    # ＞hush <block>：the next question may be left unanswered: her silence is counted, at HUSH_END the block plays
+const HUSH_FROM := 6.0            # the four answers are read first
+const HUSH_END := 20.0            # seconds on the count
 var choose_cam := false           # ＞choose_in：the next question is watched from over her shoulder, coming in
 
 func _speak_held() -> bool:
 	return Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_ENTER) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+# the counted silence, under the answers, set as one of her lines
+func _hush_row() -> Label:
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", int(14 * u))
+	var w := _label(23); w.text = T("澪") + "　"; w.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var lb := _label(PICK_SIZE); row.add_child(w); row.add_child(lb); lines_box.add_child(row)
+	return lb
 
 func _move_pick(d: int):
 	pick_idx = posmod(pick_idx + d, pick_rows.size())
@@ -1282,11 +1310,32 @@ func _pick(e: Dictionary):
 		if ppl.has("kikite"): ppl.kikite.look_to = Vector2(-2.0, 2.0)
 		picking = true; pick_go = false
 		var wait_t := 0.0
+		var hush_lb: Label = null
+		var hush_i := pick_idx
 		while not pick_go:
 			await get_tree().process_frame
 			wait_t += get_process_delta_time() * demo_k
+			if hush != "":
+				if pick_idx != hush_i: hush_i = pick_idx; wait_t = minf(wait_t, HUSH_FROM - 3.0)   # she is looking for the words again
+				var sec := wait_t - HUSH_FROM
+				if sec >= 0.0:
+					if hush_lb == null:
+						hush_lb = _hush_row()
+					hush_lb.text = T("（沈黙・%s秒）") % (load("res://scripts/story.gd").num(int(sec)))
+				elif hush_lb: (hush_lb.get_parent() as Control).queue_free(); hush_lb = null
+				if sec >= HUSH_END:
+					picking = false
+					var b := hush; hush = ""
+					for r in pick_rows: _strike(r.lb)
+					print("SAY 澪：（沈黙・20秒）"); print("IV answer 沈黙")
+					await _hold(1.6); _clear(lines_box)
+					_still(RECEIVE[1])
+					await _block(b)
+					return
+				if demo and demo_hush: continue
 			if demo and wait_t > 3.0: pick_idx = _demo_choice(); _show_pick(); pick_go = true
 		picking = false
+		if hush_lb: (hush_lb.get_parent() as Control).queue_free()
 		note_lb.text = ""
 		card = pick_rows[pick_idx].card
 		for i in pick_rows.size():
@@ -1333,7 +1382,7 @@ func _pick(e: Dictionary):
 			struck_said = part
 			continue
 		break
-	said_whole_once = true; note_lb.text = ""
+	said_whole_once = true; note_lb.text = ""; hush = ""
 	print("SAY 澪：%s" % String(card.text))
 	print("IV answer %s %s" % ["嘘=" + String(card.lie) if lie else "本当", String(card.text).substr(0, 12)])
 	lb2.visible_characters = -1
@@ -1465,6 +1514,7 @@ func _one(e: Dictionary):
 			"sound":
 				if a != "決定": Snd.one(self, a, -6.0)
 			"choose_in": choose_cam = true
+			"hush": hush = a
 			"clipping": await _clip_look()
 			"fist":
 				if ppl.has("mio"):

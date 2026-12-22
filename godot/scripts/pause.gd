@@ -15,6 +15,7 @@ const ROW := 62.0
 const SIZE := 36
 const SPACING := 6
 const Title = preload("res://scripts/title.gd")
+const Proof = preload("res://scripts/proof.gd")
 const Type = preload("res://scripts/type.gd")
 
 static var open := false
@@ -77,6 +78,7 @@ func _items() -> Array:
 	return [["cont", "CONTINUE"],
 		["lang", "LANGUAGE  " + ("ENGLISH" if TranslationServer.get_locale().begins_with("en") else "日本語")],
 		["q", "QUALITY  " + ("HIGH" if q else "LOW")], ["vol", "VOLUME  " + ["I", "II", "III"][clampi(v - 1, 0, 2)]],
+		["bright", "BRIGHTNESS  " + Proof.NAMES[Proof.level(p) - 1]],
 		["sens", "LOOK SPEED  " + ["I", "II", "III", "IV", "V"][clampi(sv - 1, 0, 4)]], ["inv", "INVERT LOOK  " + ("ON" if bool(p.get("inv", false)) else "OFF")],
 		["subs", "SUBTITLES  " + ("CLEAR" if bool(p.get("subs", false)) else "NORMAL")],
 		["eadv", "DIALOGUE  " + ("PRESS E" if bool(p.get("eadv", false)) else "AUTO")], ["quit", "QUIT"]]
@@ -120,6 +122,7 @@ func _choose():
 			p["q"] = not bool(p.get("q", true)); Title._save_prefs(p)
 			if main and is_instance_valid(main): main._quality(bool(p.q)); main.SET["q"] = bool(p.q)
 		"vol": p["vol"] = (int(p.get("vol", 2)) % 3) + 1; Title._save_prefs(p); Title._apply_vol()
+		"bright": p["bright"] = (Proof.level(p) % 5) + 1; Title._save_prefs(p); Proof.apply(int(p.bright))   # (the night itself is behind the page)
 		"sens": p["sens"] = (int(p.get("sens", 3)) % 5) + 1; Title._save_prefs(p); _player_prefs()
 		"inv": p["inv"] = not bool(p.get("inv", false)); Title._save_prefs(p); _player_prefs()
 		"subs", "eadv":
