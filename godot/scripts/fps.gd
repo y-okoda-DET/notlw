@@ -1366,6 +1366,9 @@ var grab_yaw := 0.0
 var reach: Reach
 var mio_g := {}                 # 第4章: Mio's side of it {t, pull, to, hit, yaw0, pitch0}
 var wob_t := -1.0
+var wob_amp := 0.09
+var heard_door := false                          # the tape: Mio has started at the back door's sound
+const HEARD_AT := 1.9                            # seconds after it begins to open
 
 func _mio_feet() -> Vector3:
 	return gp(TAPE_MIO[0], TAPE_MIO[1], 0.0) if tape else player.global_position
@@ -1476,10 +1479,19 @@ func _grab_mio(dt: float):
 
 # the tripod, hit and rocking on its feet (only while it stands)
 func _wobble(dt: float):
-	if tape and clock >= GRAB_AT + 1.0 and clock < GRAB_AT + 1.1 and wob_t < 0.0: wob_t = 0.0   # on the tape: her hand, out of the frame
+	# 2026-12-22（ユーザー「澪はなぜ夏希が近づいてくることに気づかない？」）: she does, at the back door's sound. She is out of the tape's
+	# frame, so the tape had nothing to say so. A step back, against the tripod at the frame's edge: it rocks, before Natsuki
+	# comes into the picture; then nothing of her moves (第4章「足が、動きませんでした。」). --tapenobump: as before
+	if tape and not heard_door and door_t >= HEARD_AT:
+		heard_door = true
+		if not "--tapenobump" in OS.get_cmdline_user_args():
+			wob_t = 0.0; wob_amp = 0.12
+			Sound.one(self, "tapein_tripod", -8.0)
+			print("STORY ch11 tripod bumped t=%.1f" % clock)
+	if tape and clock >= GRAB_AT + 1.0 and clock < GRAB_AT + 1.1 and wob_t < 0.0: wob_t = 0.0; wob_amp = 0.09   # on the tape: her hand, out of the frame
 	if wob_t < 0.0 or weapon.get_parent() != main or (tape and clock >= TAPE_TAKE): return
 	wob_t += dt
-	var a := 0.09 * exp(-wob_t * 3.2) * sin(wob_t * 17.0)
+	var a := wob_amp * exp(-wob_t * 3.2) * sin(wob_t * 17.0)
 	_weapon_rest()
 	weapon.global_transform = weapon.global_transform * Transform3D(Basis(Vector3(1, 0, 0.4).normalized(), a), Vector3.ZERO)
 	if wob_t > 2.0: wob_t = -1.0; _weapon_rest()
