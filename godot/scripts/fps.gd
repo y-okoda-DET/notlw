@@ -25,7 +25,10 @@ const MIO_AT := [4.4, 3.1]                        # her feet: by the stair's foo
 const START_YAW := -138.0   # 試作279（独立レビュー「3時半はまだ奥の戸口へ線が集まる」）: -145 → -138
 const START_PITCH := 2.0
 const LOW_EYE := 1.36
-const TAPE_MIO := [4.35, 3.15]                    # on the tape she stands a step further left: all of her, and the tripod at her shoulder, outside the small camera's frame
+# 2026-12-22（ユーザー「澪が後ずさって三脚にぶつかるなら、澪も写るんじゃない？」）: measured, she would: from MIO_AT (wholly outside the small
+# camera's frame) a step away from the kitchen brings her shoulder, arm and hip in at the frame's lower left, against the tripod.
+# She stays there, unable to move, until Natsuki is on her. (Before: [4.35, 3.15], all of her outside)
+const TAPE_MIO := [4.47, 2.93]
 const WEAPON_AT := [4.16, 2.62]                   # the tripod, moved from the genkan to the stair's foot for this night
 const DOOR_OPEN := 88.0                           # as Kiryu left it open at two (scene.json state.t02.front)
 const HEAD_R := 0.14
@@ -70,7 +73,7 @@ const NSPEED := 0.36                              # m/s: she drags herself in
 # the foot of the picture, from the camera's own side (the kitchen's), her back to it; one step past Mio, still in the hall, the
 # shut front door well beyond her, she stops and turns round to Mio, looks up at the red dot on the rail (RAIL_LOOK,
 # 「もう、……いおう。いっしょに」), and falls against her. Where she lies (LIE_AT) is under the camera, as in every chapter after
-const NPATH := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 12.0], [4.95, 5.7, 0.0, 14.0], [4.88, 3.3, 0.0, 14.0], [4.84, 2.28, 0.0, 42.0], [4.76, 2.50, 0.0, 1e9]]
+const NPATH := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 12.0], [4.95, 5.7, 0.0, 14.0], [4.88, 3.3, 0.0, 14.0], [4.84, 2.28, 0.0, 42.0], [4.80, 2.40, 0.0, 1e9]]
 const TURN_AT := 26.5                             # the tape: from here she comes round to Mio
 const RAIL_LOOK := [37.4, 41.8]                   # the night's clock: she lifts her face to the small camera's red dot (第4章 and the tape, the same seconds)
 # played, she comes at Mio from behind, wherever Mio stands (the last point is "a metre short of her", _npoint): she does
@@ -1470,7 +1473,7 @@ func _grab_mio(dt: float):
 		var wb := 0.85 * smoothstep(0.85, 1.3, g)
 		yaw = lerp_angle(yaw, s2.x, wb); pit = lerpf(pit, s2.y, wb)
 		if not mio_g.hit and g >= 1.2:
-			mio_g.hit = true; wob_t = 0.0
+			mio_g.hit = true; wob_t = 0.0; wob_side = false
 			Sound.one(self, "tripod_bump", -6.0, weapon.global_position + Vector3(0, 0.9, 0))   # 試作127: her hand on the tripod
 			print("STORY ch4 tripod hit t=%.1f" % clock)
 	if g > 0.5 and not mio_g.has("step"): mio_g["step"] = 1; Sound.one(self, "step3", -4.0)
@@ -1481,15 +1484,17 @@ func _grab_mio(dt: float):
 
 # the tripod, hit and rocking on its feet (only while it stands)
 func _wobble(dt: float):
-	# 2026-12-22（ユーザー「澪はなぜ夏希が近づいてくることに気づかない？」）: she does, at the back door's sound. She is out of the tape's
-	# frame, so the tape had nothing to say so. A step back, against the tripod at the frame's edge: it rocks, before Natsuki
+	# 2026-12-22（ユーザー「澪はなぜ夏希が近づいてくることに気づかない？」）: she does, at the back door's sound. She was out of the tape's
+	# frame, so the tape had nothing to say so. A step back (tape.gd _tape_mio_edge: into the frame's lower left), against the tripod at the frame's edge: it rocks, before Natsuki
 	# comes into the picture; then nothing of her moves (第4章「足が、動きませんでした。」). --tapenobump: as before
-	if tape and not heard_door and door_t >= HEARD_AT:
+	# 第4章 has it too, at the same second: heard behind the cut to the back door, and the last of its rocking after it
+	if not heard_door and door_t >= HEARD_AT:
 		heard_door = true
-		if not "--tapenobump" in OS.get_cmdline_user_args():
+		if weapon.get_parent() == main and not "--tapenobump" in OS.get_cmdline_user_args():
 			wob_t = 0.0; wob_side = true
-			Sound.one(self, "tapein_tripod", -8.0)
-			print("STORY ch11 tripod bumped t=%.1f" % clock)
+			if tape: Sound.one(self, "tapein_tripod", -8.0)
+			else: Sound.one(self, "tripod_bump", -10.0, weapon.global_position + Vector3(0, 0.6, 0))
+			print("STORY %s tripod bumped t=%.1f" % ["ch11" if tape else "ch4", clock])
 	if tape and clock >= GRAB_AT + 1.0 and clock < GRAB_AT + 1.1 and wob_t < 0.0: wob_t = 0.0; wob_side = false   # on the tape: her hand, out of the frame
 	if wob_t < 0.0 or weapon.get_parent() != main or (tape and clock >= TAPE_TAKE): return
 	wob_t += dt

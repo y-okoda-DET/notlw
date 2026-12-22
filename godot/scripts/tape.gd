@@ -182,6 +182,7 @@ func _pre_build():
 	for pp in (rec.get("pos", []) as Array): pre_pos.append([N230 + float(pp[0]), String(pp[1])])
 	pre_pos.append([N230 + 70.0, "sit"])
 	pre_pos.append([N300 + 6.0, "gone"]); pre_pos.append([N300 + 124.0, "sit"])   # 3時: up to Makoto and back (第3章 三時)
+	pre_pos.append([N330 - 90.0, "gone"])   # 2026-12-22: at 3:30 she is by the stair's foot (第4章); she left the blanket while the tape still ran fast, not in the second after it
 	pre_pos.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for e in B("テープ.二時半"):
 		if not e.has("t"): continue
@@ -1075,7 +1076,9 @@ func _tape_swing(dt: float):
 	_tape_queue()
 	if not tqueue.is_empty() and tswing < 0.0 and clock >= float(tqueue[0][0]):
 		tswing = 0.0; tswings += 1; tswing_what = String(tqueue[0][1]); tqueue.pop_front()
-	if clock < TAPE_TAKE: return   # 2026-11-14: she takes it up only after Natsuki has caught her sleeve and her hand has hit it
+	if clock < TAPE_TAKE:
+		_tape_mio_edge(gp(4.90, 5.70, 1.5) if nstate == "out" else _nhead())   # to the kitchen's door, then to her as she comes
+		return   # 2026-11-14: she takes it up only after Natsuki has caught her sleeve and her hand has hit it
 	if weapon.get_parent() != main:
 		weapon.get_parent().remove_child(weapon); main.add_child(weapon)
 	var hands := gp(TAPE_MIO[0] + 0.12, TAPE_MIO[1] - 0.25, 1.18)
@@ -1108,7 +1111,10 @@ func _tape_swing(dt: float):
 		hands.y -= 1.2 * dk; ang = lerpf(ang, 1.2, dk)
 		weapon.visible = dk < 0.999
 	var axis := Vector3.UP.cross(dir).normalized()
-	weapon.global_transform = Transform3D(Basis(axis, ang) * Basis(Vector3.UP, atan2(dir.x, dir.z)), hands) * Transform3D(Basis(), Vector3(0, -0.42, 0))
+	var wt := Transform3D(Basis(axis, ang) * Basis(Vector3.UP, atan2(dir.x, dir.z)), hands) * Transform3D(Basis(), Vector3(0, -0.42, 0))
+	if clock < TAPE_TAKE + 0.5:   # drawn from where it stands to her hands, not there at once
+		_weapon_rest(); wt = weapon.global_transform.interpolate_with(wt, smoothstep(0.0, 0.5, clock - TAPE_TAKE))
+	weapon.global_transform = wt
 	_tape_hands(hands, Basis(axis, ang) * Basis(Vector3.UP, atan2(dir.x, dir.z)))
 
 var hand_r: Node
@@ -1127,9 +1133,13 @@ func _tape_hands(grip: Vector3, b: Basis):
 # 見えるかな？」）: her back and her shoulder come into the bottom edge of the frame, under the camera, from when she takes the
 # tripod up until it comes down; not all of her, not her face. The tape runs on (to 4:20, 第6章)
 var mio_edge_on := false
+const BACK_AT := [4.29, 3.27]
+var edge_yaw := 99.0
 func _tape_mio_edge(tgt: Vector3):
 	if mio_h == null or "--d11noedge" in OS.get_cmdline_user_args(): return
-	var want: bool = clock >= TAPE_TAKE and not (head_hits >= 2 and drop_t > 3.5)
+	# 2026-12-22: from 3:30 on she is there (fps.gd TAPE_MIO), not only from when she takes the tripod up. --tapenobump: as before
+	var early: bool = tape_t >= 0.0 and not post and not "--tapenobump" in OS.get_cmdline_user_args()
+	var want: bool = (clock >= TAPE_TAKE or early) and not (head_hits >= 2 and drop_t > 3.5)
 	var rig: Node3D = main._rig_of("mio")
 	if want and not mio_edge_on:
 		mio_edge_on = true; mio_pose = "edge"
@@ -1139,12 +1149,20 @@ func _tape_mio_edge(tgt: Vector3):
 	elif not want and mio_edge_on:
 		mio_edge_on = false; rig.visible = false; mio_pose = "gone"
 	if not mio_edge_on: return
-	var at := [float(_arg("d11mx", "4.52")), float(_arg("d11my", "2.95"))]
-	var p := gp(at[0], at[1], 0.0)
+	var at := [float(_arg("d11mx", str(TAPE_MIO[0]))), float(_arg("d11my", str(TAPE_MIO[1])))]
+	# the step back at the back door's sound: half a second, the tripod at the end of it (HEARD_AT)
+	var sk := smoothstep(HEARD_AT - 0.45, HEARD_AT + 0.05, door_t) if clock < TAPE_TAKE else 1.0
+	var p := gp(MIO_AT[0], MIO_AT[1], 0.0).lerp(gp(at[0], at[1], 0.0), sk)
+	# caught by the sleeve she staggers back, away from Natsuki and out of the frame: the tripod is swung from there, and what the
+	# tape has of the blows is the tripod (2026-12-05: not all of her, not her face)
+	p = p.lerp(gp(BACK_AT[0], BACK_AT[1], 0.0), smoothstep(GRAB_AT + 0.6, GRAB_AT + 1.5, clock))
 	var to := tgt - p; to.y = 0.0
 	var yaw := atan2(to.x, to.z)
+	if edge_yaw > 90.0: edge_yaw = yaw
+	edge_yaw = lerp_angle(edge_yaw, yaw, minf(1.0, get_process_delta_time() * 2.5)); yaw = edge_yaw   # she turns with Natsuki; only that
 	# the swing goes through her: she leans into it a little as the tripod comes down
 	var lean := 0.0
+	if clock < TAPE_TAKE: lean = -0.10 * sin(PI * clampf((door_t - HEARD_AT + 0.45) / 0.9, 0.0, 1.0))   # rocked back off it
 	if tswing >= 0.0: lean = 0.18 * sin(clampf(tswing / 0.9, 0.0, 1.0) * PI)
 	rig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean), p)
 
@@ -1225,6 +1243,7 @@ func _unhandled_input(e):
 func _tape_jump(t: float):
 	jumped = true; night_n = N330 + t
 	_play()
+	_hall_mio()   # (the stills had been taken without her)
 	player.pitch = deg_to_rad(-7.0)   # 試作220：the chapter starts looking down at the deck; a still of the tape is of the picture
 	trk = float(get_meta("trk", _target_trk(t)))
 	var placed_n := false
