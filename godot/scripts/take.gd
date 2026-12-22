@@ -128,8 +128,9 @@ func _laugh(sec: float):
 	h.palm_up = true; h.palm_dir = r.global_basis * Vector3(0.0, 0.0, -1.0); h.flat_dir = r.global_basis * Vector3(-1.0, 0.3, 0.0)   # (laid over her mouth, the fingers across)
 	sk.add_child(h)
 	create_tween().tween_property(h, "w", 1.0, 0.45).set_trans(Tween.TRANS_SINE)
-	get_tree().create_timer(sec).timeout.connect(func():
-		l.on = false; create_tween().tween_property(h, "w", 0.0, 0.7).set_trans(Tween.TRANS_SINE))
+	# the hand only a moment (held there it hid the laugh, and in print her back it looked like): then her face again, still at it
+	get_tree().create_timer(1.9).timeout.connect(func(): create_tween().tween_property(h, "w", 0.0, 0.6).set_trans(Tween.TRANS_SINE))
+	get_tree().create_timer(sec).timeout.connect(func(): l.on = false)
 
 # the film's lamp (the fresnel in the hall, plan 4.7, 3.4) is on him as he comes: against the open door he was a shape with no face
 var lamp_at: Node3D = null
