@@ -977,7 +977,7 @@ func _room_tick(dt: float):
 			# 2026-12-23（ユーザー、試作349「時間の表示が二重になっているように感じられる」）: the camcorder's clock is in the picture, and the
 			# same clock ran on the deck under it. While the set is on the deck shows what it is doing; the clock is the picture's
 			if counter: counter.text = "早送り" if ff_on else ("巻戻し" if rew_on else "再生")
-			osd.text = "早送り　▶▶" if ff_on else ("巻戻し　◀◀" if rew_on else "再生　▶")
+			osd.text = "早送り" if ff_on else ("巻戻し" if rew_on else "再生")
 			osd.visible = ff_on or rew_on or room_t - play_room_t < 4.0 or (tape_t >= 0.0 and tape_t < 4.0 and not post)
 			_tape_swing(dt)
 			if demo11: _demo11(dt)

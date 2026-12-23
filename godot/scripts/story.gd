@@ -2337,18 +2337,34 @@ func _gen_marks():
 	# that name; each tape is a surface of it, known by its material
 	_hide_surfaces("crew_gen")
 	var x := GEN_P - 0.3
-	var mk = func(at: Vector3, size: Vector3, col: Color, along_y := false):
-		var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b
-		var mt := StandardMaterial3D.new(); mt.albedo_color = col; mt.roughness = 0.45
-		mt.emission_enabled = true; mt.emission = col; mt.emission_energy_multiplier = 0.25   # (her phone's light is all there is down here)
-		m.material_override = mt; main.add_child(m); m.global_position = at
-		if along_y: m.rotation.y = PI / 2
-		m.name = "gen_mark"
-	var out := (gp(x - 0.02, 0, 0) - gp(x, 0, 0))   # off the panel's face, toward her
-	mk.call(gp(x, GEN_Y + 0.17, ZB + 0.56) + out, Vector3(0.022, 0.016, 0.07), Color(0.95, 0.75, 0.12))
-	mk.call(gp(x, GEN_Y + 0.03, ZB + 0.44) + out, Vector3(0.024, 0.03, 0.05), Color(0.9, 0.16, 0.07))
-	mk.call(gp(x, GEN_Y - 0.1, ZB + 0.56) + out, Vector3(0.02, 0.035, 0.025), Color(0.9, 0.16, 0.07))
-	mk.call(gp(GEN_P, GEN_Y - 0.42 - 0.02, ZB + 0.42), Vector3(0.10, 0.026, 0.026), Color(0.95, 0.45, 0.1), true)
+	# they are the parts themselves, in their paint: a lever with a ball end, a knob on its stem, a rocker, a rounded grip on its cord.
+	# (as flat boxes that shone they printed white, and one read them as blank tape again)
+	var mk = func(at: Vector3, m: Mesh, col: Color, lie := Vector3.UP):
+		var o := MeshInstance3D.new(); o.mesh = m
+		var mt := StandardMaterial3D.new(); mt.albedo_color = col; mt.roughness = 0.5; mt.metallic_specular = 0.2
+		mt.emission_enabled = true; mt.emission = col; mt.emission_energy_multiplier = 0.03   # (her phone's light is all there is down here)
+		o.material_override = mt; main.add_child(o); o.global_position = at; o.name = "gen_mark"
+		if lie != Vector3.UP: o.global_basis = Basis(Quaternion(Vector3.UP, lie.normalized()))
+	var ball = func(r: float) -> Mesh:
+		var m := SphereMesh.new(); m.radius = r; m.height = r * 2.0; return m
+	var bar = func(r: float, h: float) -> Mesh:
+		var m := CapsuleMesh.new(); m.radius = r; m.height = h; return m
+	var rod = func(r: float, h: float) -> Mesh:
+		var m := CylinderMesh.new(); m.top_radius = r; m.bottom_radius = r; m.height = h; return m
+	var yellow := Color(0.95, 0.6, 0.02); var red := Color(0.85, 0.06, 0.02); var dark := Color(0.03, 0.03, 0.03)
+	var off := gp(x - 1.0, 0, 0) - gp(x, 0, 0)    # off the panel's face, toward her
+	var side := gp(0, 1.0, 0) - gp(0, 0, 0)
+	var fu := gp(x, GEN_Y + 0.17, ZB + 0.56)
+	mk.call(fu + off * 0.012, rod.call(0.022, 0.02), dark, off)
+	mk.call(fu + off * 0.026 - side * 0.02 + Vector3(0, 0.004, 0), bar.call(0.008, 0.075), yellow, side + Vector3(0, -0.25, 0))
+	mk.call(fu + off * 0.026 - side * 0.055 + Vector3(0, 0.013, 0), ball.call(0.014), yellow)
+	var ch := gp(x, GEN_Y + 0.03, ZB + 0.44)
+	mk.call(ch + off * 0.018, rod.call(0.006, 0.04), dark, off)
+	mk.call(ch + off * 0.04, rod.call(0.02, 0.014), red, off)
+	mk.call(gp(x, GEN_Y - 0.1, ZB + 0.56) + off * 0.012, rod.call(0.014, 0.016), red, off)
+	var pu := gp(GEN_P, GEN_Y - 0.44, ZB + 0.42)
+	mk.call(pu, bar.call(0.014, 0.11), Color(0.95, 0.3, 0.03), off)
+	mk.call(pu - side * -0.035 + Vector3(0, 0.0, 0), rod.call(0.004, 0.07), dark, side)
 
 # surfaces of the joined house whose material's name begins so: not drawn
 func _hide_surfaces(pre: String):
