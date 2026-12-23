@@ -18,7 +18,7 @@ const ZBASE := -2.45
 const NAT_AT := [4.75, 3.9]           # where she stood when the second blow came (fps.gd NPATH_GAME's end, a metre short of Mio on the kitchen side; 2026-11-17 夜: one place in every chapter)
 const MIO_AT := [4.55, 3.0]           # Mio, as 第4章 leaves her (fps.gd MIO_AT)
 const TRIPOD_AT := [4.24, 3.75]       # dropped at her feet (its feet; it lies south from here)
-const MAKOTO_DOWN := [[5.0, 6.3, F2], [5.5, 5.7, F2], [5.5, 2.55, 0.0]]
+const MAKOTO_DOWN := [[5.0, 6.3, F2], [5.5, 5.7, F2], [5.5, 2.6, 0.0], [5.45, 2.28, 0.0]]   # (at 2.55 her left foot stood in the first tread)
 # plan points of the house as 第3章 has them (ch3.gd GAPS): the tape over each, and what Mio calls the place
 const GAPS := [
 	{"key": "g1", "at": [2.6, 0.13, 1.45], "n": [0, 1], "name": "居間の窓", "snd": "ch3_gap1"},
@@ -630,6 +630,34 @@ func _candle():
 	candle.visible = false
 	add_child(candle)
 
+# 2026-12-23（ユーザー、試作349「ロウソクが空中に置かれている」、4時半）: the same here at 4:00, all chapter: the dish went before her
+# with no hand under it (第6章 has had one since 11-18). Her right hand, made and closed as 第6章 makes it, the palm up under the dish
+var hand_kit: Node
+var cand_hand: Node3D
+func _cand_hand(dt: float):
+	if "c_hand" in self or "--nocandhand" in OS.get_cmdline_user_args(): return   # (第6章 is built on this and has its own)
+	if cand_hand == null:
+		hand_kit = load("res://scripts/ch6.gd").new()
+		cand_hand = hand_kit._mk_arm(false); hand_kit.hand_r = cand_hand
+		player.get_node("Head/Camera").add_child(cand_hand)
+		tree_exiting.connect(func():
+			if is_instance_valid(cand_hand): cand_hand.queue_free()
+			if is_instance_valid(hand_kit): hand_kit.free())
+		hand_kit._ang_set(cand_hand, hand_kit.GRIPS["candle_r"])
+		var so := cand_hand.get_node_or_null("sleeve_on"); if so: so.visible = false
+		# 2026-12-23: looking down, the arm that stops a hand's width up (ch6.gd GONE) was a torn end in the air. Here it is whole, and
+		# the sleeve goes on to her shoulder, out of the picture at her own side
+		for mi in cand_hand.get_child(0).find_children("*", "MeshInstance3D", true, false):
+			var sm := (mi as MeshInstance3D).material_override as ShaderMaterial
+			if sm: sm.set_shader_parameter("GONE", 9.0)
+		cand_hand.set_meta("sleeve", _sleeve_on(cand_hand, Color(0.05, 0.05, 0.055)))
+	cand_hand.visible = true
+	var c: Vector3 = hand_kit.CANDLE_IN_HAND
+	var in_hand := Transform3D(Basis(Vector3.FORWARD, PI), Vector3(-c.x, c.y, c.z))
+	cand_hand.global_transform = Transform3D(Basis(Vector3.UP, player.yaw + deg_to_rad(35.0)), candle.global_position) * in_hand.affine_inverse()
+	hand_kit._elbow(cand_hand, dt)
+	_sleeve_lay(cand_hand.get_meta("sleeve"), (cand_hand.get_child(0) as Node3D).global_transform * STUMP, (player.get_node("Head/Camera") as Node3D).global_transform * hand_kit._shoulder(1.0))
+
 var candle_held := false
 func _candle_tick(dt: float):
 	if not candle.visible: return
@@ -638,6 +666,8 @@ func _candle_tick(dt: float):
 		# low in her right hand, before her: it keeps upright whatever she looks at
 		var p: Vector3 = cam.global_position + Basis(Vector3.UP, player.yaw) * Vector3(0.2, -0.36, -0.42)
 		candle.global_transform = Transform3D(Basis(), p)
+		_cand_hand(dt)
+	elif cand_hand: cand_hand.visible = false
 	var lean := Vector3.ZERO; var best := 99.0
 	for gq in gaps:
 		if not gq.peeled and gq.key != "g5": continue
@@ -813,13 +843,15 @@ func _do(what: String):
 	match what:
 		"makoto_down":
 			_put("makoto", [5.0, 6.6], PI, F2); main.set_stand("makoto", "talk/idle", 0.0)
+			_ill(0.08, 0.16, 0.0, 0.35, 0.8)
 			main.phones(true, ["makoto"])
 			hold = true
-			main.walk_to("makoto", MAKOTO_DOWN, func(): _release(), _face([5.5, 2.55], [MIO_AT[0], MIO_AT[1]]))
+			main.walk_to("makoto", MAKOTO_DOWN, func(): _release(), _face([5.45, 2.28], [MIO_AT[0], MIO_AT[1]]))
 		"makoto_see":
 			talk_with = "makoto"
 			_turn_to(_mk_face(), 1.0)
 		"makoto_kneel":
+			_ill(0.05, 0.12, 0.0, 0.0, 0.8)
 			# beside her, by her shoulder, facing her: she goes down on her heels
 			var c := _nat_chest()
 			# (the kneel carries her hips 0.2 m forward: she stops a step short)
@@ -843,7 +875,7 @@ func _do(what: String):
 			var qb := PhysicsRayQueryParameters3D.create(pm + Vector3(0, 0.5, 0), back_to + Vector3(0, 0.5, 0) + away.normalized() * 0.3); qb.exclude = [player.get_rid()]
 			if away.length() > 0.01 and away.length() < 1.3 and ss.intersect_ray(qb).is_empty():
 				create_tween().tween_property(player, "global_position", Vector3(c.x, pm.y, c.z) + away.normalized() * 1.3, 1.2).set_trans(Tween.TRANS_SINE)
-			var at := [c.x + 4.8 + 0.62 * side, c.z + 6.3 - 0.05]
+			var at := [c.x + 4.8 + 0.56 * side, c.z + 6.3 + 0.02]   # (0.62, -0.05: her back foot was in the rucksack by the stair)
 			hold = true
 			main.stand_anim["makoto"] = "talk/idle"
 			main.walk_to("makoto", [[5.3, 2.4, 0.0], [at[0], at[1], 0.0]], func():
@@ -862,6 +894,8 @@ func _do(what: String):
 			tw.tween_property(r, "global_rotation:y", r.global_rotation.y, 1.0).set_trans(Tween.TRANS_SINE)
 		"makoto_back":
 			talk_with = ""
+			get_tree().create_timer(2.2).timeout.connect(func(): _ill(0.12, 0.22, 0.012, 0.4, 0.74))
+			_miss_step(6.5)
 			stage = "follow"
 			# 試作277（ユーザー「真琴が立って移動するとき、澪に一度ぶつかるのやめる」）: Mio stood in the one-body gap of the hall
 			# (x 4.3, y 3.0〜3.2 on the --ch3map) that Makoto goes through. She steps back out of it, west, as Makoto gets up
@@ -872,14 +906,20 @@ func _do(what: String):
 			# 試作338（ユーザー「歩き方が不自然…」; 620 she walked over Natsuki's left arm and hip): Natsuki lies as the photos have
 			# her (fps.gd LIE_*: --lieprobe her left hand at plan (4.19, 3.25), her hip 4.58, 3.84, her feet y 4.5), so the way
 			# back keeps west of her arm and comes round her feet
-			_stand_up(func(): main.walk_to("makoto", [[5.2, 2.3, 0.0], [4.45, 2.95, 0.0], [4.05, 3.05, 0.0], [3.98, 3.5, 0.0], [4.05, 4.15, 0.0], [4.3, 4.8, 0.0], [4.3, 5.2, 0.0], [5.0, 5.9, 0.0], [5.5, 5.9, 0.0], [5.8, 6.2, 0.0], [8.1, 6.2, 0.0], [MK_BACK[0], MK_BACK[1], 0.0]],
+			_stand_up(func(): main.walk_to("makoto", [[5.2, 2.3, 0.0], [4.45, 2.95, 0.0], [4.05, 3.05, 0.0], [3.98, 3.5, 0.0], [4.05, 4.15, 0.0], [4.3, 4.8, 0.0], [4.3, 5.2, 0.0], [5.0, 5.9, 0.0], [5.5, 5.9, 0.0], [5.75, 6.42, 0.0], [7.0, 6.45, 0.0], [8.1, 6.2, 0.0], [MK_BACK[0], MK_BACK[1], 0.0]],
 				Callable(), _face(MK_BACK, [BACK_DOOR[0], BACK_DOOR[1]])))
 		"makoto_light":
+			_ill(0.07, 0.14, 0.01, 0.6, 0.74)
 			# the light goes low, onto the torn tape and the hand under it, and Mio's eyes go with it (2026-11-17: the first
 			# time the light was on the door at chest height, and the hand never came into the picture)
 			# 試作127: no hand any more: the light on the torn tape (the seam, plan y 5.32) at the tear's height
 			torch_at = gp(9.95, 5.30, 1.05)
 			_turn_to(gp(9.95, 5.30, 1.05), 1.4)
+		"makoto_ask":
+			var ar: Node3D = _rig("makoto")
+			if ar and not main.walking("makoto"):
+				main.set_stand("makoto", "talk/idle", 0.6)
+				main.turn_person("makoto", _face([ar.global_position.x + 4.8, ar.global_position.z + 6.3], _plan_of(player)))
 		"shake":
 			_nod(0.07, true)
 		"nod":
@@ -925,6 +965,7 @@ func _do(what: String):
 			var r0: Vector3 = _rig("makoto").global_position
 			var v0 := Vector2(r0.x + 4.8 - bp[0], r0.z + 6.3 - bp[1])
 			v0 = v0.normalized() if v0.length() > 0.05 else Vector2(0.0, -1.0)
+			_ill(0.17, 0.42, 0.03, 0.3, 0.68)   # her weight goes onto the palm, the head hangs
 			var at0 := [bp[0] + v0.x * 0.34, bp[1] + v0.y * 0.34]
 			var pb := _board_near(Vector3(b.x, 1.2, b.z)) + Vector3(v0.x, 0.0, v0.y) * 0.035   # on one board's face, not in a gap
 			main.stand_anim["makoto"] = "talk/idle"
@@ -938,6 +979,7 @@ func _do(what: String):
 			wb_at = _kitchen_window(); wb_t = 0.0; wb_gen0 = gen_want; wb_done = false
 		"makoto_walk_window":
 			torch_at = Vector3.ZERO
+			_ill(0.15, 0.30, 0.02, 0.75, 0.68); _miss_step(0.9)
 			main.stand_anim["makoto"] = "talk/idle"
 			var w := _kitchen_window()
 			var wp := [w.x + 4.8, w.z + 6.3]
@@ -946,15 +988,20 @@ func _do(what: String):
 			main.walk_to("makoto", [[at[0], at[1], 0.0]], func(): main.set_stand("makoto", "talk/think"); _mk_shift(), _face(at, wp))
 			_mk_look_spine()
 		"makoto_sink":
-			_palm_off()
+			_palm_off(); _ill(0.18, 0.34, 0.02, 0.5, 0.62); _miss_step(1.4)
 			main.stand_anim["makoto"] = "talk/idle"
 			# 試作277（ユーザー「この直前、真琴が壁をすり抜けていく」）: from the window straight to (7.6, 6.9) went through the wall's
 			# end at x 7.8〜8.0, y 6.4〜6.7 (the --ch3map). Round it on the open side
-			main.walk_to("makoto", [[7.5, 6.3, 0.0], [7.5, 6.9, 0.0], [MK_SINK[0], MK_SINK[1], 0.0]], func(): main.set_stand("makoto", "talk/think", 0.6), _face(MK_SINK, [7.42, 7.78]))
+			if ill == null: main.walk_to("makoto", [[7.5, 6.3, 0.0], [7.5, 6.9, 0.0], [MK_SINK[0], MK_SINK[1], 0.0]], func(): main.set_stand("makoto", "talk/think", 0.6), _face(MK_SINK, [7.42, 7.78]))
+			else:
+				# 2026-12-23: at the sink she was round the wall from Mio, never seen. She gets as far as that wall's end and holds on to it
+				main.walk_to("makoto", [[7.5, 6.2, 0.0], [MK_WALL[0], MK_WALL[1], 0.0]], _wall_hold, _face(MK_WALL, [8.6, MK_WALL[1] - 0.12]))
+				get_tree().create_timer(1.3).timeout.connect(func(): _turn_to(gp(MK_WALL[0], MK_WALL[1], 1.15), 1.8))
 		"makoto_cellar_door":
 			hold = true; talk_with = ""
 			main.stand_anim["makoto"] = "talk/idle"
 			main.walk_to("makoto", [[4.3, 5.2, 0.0], [5.0, 5.9, 0.0], [5.35, 5.95, 0.0]], func():
+				_ill(0.16, 0.30, 0.02, 0.5, 0.8)
 				if dn: dn.open_key("door_cellar")
 				Sound.one(self, "creak3", -12.0, gp(5.5, 5.9, 1.0))
 				get_tree().create_timer(0.7).timeout.connect(_release), _face([5.35, 5.95], [5.5, 4.5]))
@@ -992,6 +1039,7 @@ func _do(what: String):
 			# 試作340: the chapter's one line was said to the sink, round the wall from Mio. In the hum she comes back to her
 			# (where she can be seen: a wall's end stands between the sink and the window) and says it to her face
 			talk_with = "makoto"
+			_sink_free(); _ill(0.03, 0.02, 0.0, 0.25, 0.62)   # for this one line she stands up straight
 			var mt: Node3D = _rig("makoto")
 			if mt:
 				var mp := _plan_of(player); var me5 := [mt.global_position.x + 4.8, mt.global_position.z + 6.3]
@@ -1003,7 +1051,7 @@ func _do(what: String):
 					var k := minf(1.05, ln) / ln
 					var to5 := [float(mp[0]) + d.x * k, float(mp[1]) + d.y * k]
 					main.stand_anim["makoto"] = "talk/idle"
-					main.walk_to("makoto", [[7.5, 6.9, 0.0], [7.5, 6.3, 0.0], [to5[0], to5[1], 0.0]], func(): light.call(), _face(to5, mp))
+					main.walk_to("makoto", ([[7.5, 6.9, 0.0]] if ill == null else []) + [[7.5, 6.3, 0.0], [to5[0], to5[1], 0.0]], func(): light.call(), _face(to5, mp))
 					if demo_on: _turn_to(gp(to5[0], to5[1], 1.3), 1.6)   # (the playthrough looks at her)
 				else:
 					main.set_stand("makoto", "talk/idle", 0.7); main.turn_person("makoto", _face(me5, mp))
@@ -1014,6 +1062,7 @@ func _do(what: String):
 			# 試作304（#25「ロウソクを手渡すはずなのに真琴が向こうを向いたままなのは変」）: she turns from the sink to Mio first,
 			# and the candle comes into Mio's hand as she faces her
 			_line_face_off()
+			_sink_free(); _ill(0.11, 0.20, 0.012, 0.5, 0.7)
 			hold = true; talk_with = "makoto"
 			var mr: Node3D = _rig("makoto")
 			if mr:
@@ -1033,6 +1082,7 @@ func _do(what: String):
 		"makoto_blanket":
 			# 2026-11-20: in the hall, on the way to the cellar door, the blanket over her shoulders (no line)
 			hold = true; talk_with = ""
+			_ill(0.12, 0.22, 0.0, 0.2, 0.74)
 			main.stand_anim["makoto"] = "talk/idle"
 			main.walk_to("makoto", ([[7.5, 6.3, 0.0]] if _rig("makoto").global_position.x + 4.8 > 7.7 else []) + [[7.4, 6.8, 0.0], [6.6, 6.42, 0.0], [5.75, 6.42, 0.0], [5.5, 5.9, 0.0], [5.0, 5.9, 0.0], [4.3, 5.2, 0.0], [MK_BLANKET[0], MK_BLANKET[1], 0.0]], func():
 				_kneel()
@@ -1047,7 +1097,7 @@ func _do(what: String):
 				get_tree().create_timer(4.0).timeout.connect(_cellar_ajar)
 				main.walk_to("makoto", [[5.5, 2.6, ZBASE], [5.5, 2.15, ZBASE], [6.8, 2.2, ZBASE], [8.2, 4.6, ZBASE], [MK_GEN[0], MK_GEN[1], ZBASE]], func():
 					main.set_stand("makoto", _kneel_anim(), 0.4), _face(MK_GEN, [9.45, 6.3]))
-			else: main.walk_to("makoto", [[5.8, 6.2, 0.0], [5.5, 5.9, 0.0]], func():
+			else: main.walk_to("makoto", [[7.0, 6.45, 0.0], [5.75, 6.42, 0.0], [5.5, 5.9, 0.0]], func():
 				if dn: dn.open_key("door_cellar")
 				_cellar_lock("先に、テープ。")
 				get_tree().create_timer(4.0).timeout.connect(_cellar_ajar)
@@ -1342,6 +1392,56 @@ func _board_near(to: Vector3) -> Vector3:
 		if d < bd: bd = d; best = c
 	return best
 
+# 2026-12-23（ユーザー、試作349「真琴の推理が整いすぎている。体の演技も加えられたら嬉しいけど、いい方法あるかな」）: what the gas does to
+# her is in the body, not in the lines (ill.gd): slower, stooped, a step missed, held up by the board and then the sink; for
+# 「ゾンビなんて、いない。」 alone she stands straight. --noill: before
+var ill: Node = null
+func _ill(stoop: float, heavy: float, knees: float, sway: float, pace := 1.0):
+	if "--noill" in OS.get_cmdline_user_args() or not main.S.has("makoto_node"): return
+	if not is_instance_valid(ill):
+		ill = load("res://scripts/ill.gd").new(); ill.name = "ill"
+		(main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D).add_child(ill)
+	ill.set_all(stoop, heavy, knees, sway)
+	main.pace["makoto"] = pace
+
+func _miss_step(after: float):
+	get_tree().create_timer(after).timeout.connect(func():
+		if is_instance_valid(ill) and main.walking("makoto"): ill.stumble())
+
+# at the wall's end: both hands flat on it, her weight on them, the head hung between the arms, almost against the wall
+const MK_WALL := [7.36, 6.52]
+var sink_hands := []
+func _wall_hold():
+	main.set_stand("makoto", "talk/idle", 0.6)
+	_sink_free()
+	ill.set_all(0.40, 0.52, 0.06, 0.3, 0.0, 1.3)
+	var r: Node3D = _rig("makoto"); var f := r.global_basis.z.normalized(); f.y = 0.0; f = f.normalized()
+	var left := Vector3.UP.cross(f)
+	var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
+	var ss := get_viewport().world_3d.direct_space_state
+	for sd in ["l", "r"]:
+		var sg := 1.0 if sd == "l" else -1.0
+		var from := r.global_position + left * 0.10 * sg + Vector3.UP * (1.22 if sd == "l" else 1.02)
+		var q := PhysicsRayQueryParameters3D.create(from, from + f * 0.9); q.exclude = [player.get_rid()]
+		var hit := ss.intersect_ray(q)
+		if hit.is_empty(): print("MKWALL no wall ", sd); continue
+		var n: Vector3 = hit.normal
+		print("MKWALL ", sd, " ", hit.position, " n=", n)
+		var rc: Node = load("res://scripts/reach.gd").new(); rc.side = sd
+		rc.target = (hit.position as Vector3) + n * 0.045 - Vector3.UP * 0.05
+		rc.pole = left * 0.7 * sg - Vector3.UP * 0.9 - f * 0.2
+		if sd == "l": rc.palm_up = true; rc.palm_dir = -n; rc.flat_dir = Vector3.UP * 0.9 - left * 0.2
+		sk.add_child(rc); sink_hands.append(rc)
+		create_tween().tween_property(rc, "w", 1.0, 0.7 if sd == "l" else 1.2).set_trans(Tween.TRANS_SINE)
+
+func _sink_free():
+	if sink_hands.is_empty(): return
+	torch_at = Vector3.ZERO
+	for rc in sink_hands:
+		if not is_instance_valid(rc): continue
+		var tw := create_tween(); tw.tween_property(rc, "w", 0.0, 0.8).set_trans(Tween.TRANS_SINE); tw.tween_callback(rc.queue_free)
+	sink_hands.clear()
+
 func _palm_off():
 	if not is_instance_valid(mk_palm): return
 	var rc := mk_palm; mk_palm = null
@@ -1561,7 +1661,7 @@ func _try_do(what: String):
 			create_tween().tween_property(player, "pitch", deg_to_rad(-30.0), 1.6)
 			gen_want = -2.0
 		"try_cough":
-			Sound.one(self, "ch3_cough", -4.0, player.global_position)
+			# 2026-12-23（ユーザー「この直前、ノック音みたいなのが入る。トル」）: her cough was three dull beats; nothing sounds here now
 			var cl := CanvasLayer.new(); cl.layer = 11; add_child(cl)
 			try_fade = ColorRect.new(); try_fade.color = Color(0.92, 0.92, 0.9, 0.0); try_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			try_fade.set_anchors_preset(Control.PRESET_FULL_RECT); cl.add_child(try_fade)
@@ -1847,10 +1947,13 @@ func _mk_shift():
 	if not cur in ["talk/think", "talk/idle"]: return
 	get_tree().create_timer(randf_range(5.0, 8.0)).timeout.connect(func():
 		if mode != TALK or main.walking("makoto") or not main.stand_of("makoto") in ["talk/think", "talk/idle"]: return
-		if is_instance_valid(mk_palm): _mk_shift(); return   # her palm on the board: she keeps still
+		if is_instance_valid(mk_palm) or not sink_hands.is_empty(): _mk_shift(); return   # her palm on the board: she keeps still
 		main.set_stand("makoto", "talk/idle" if main.stand_of("makoto") == "talk/think" else "talk/think", 0.8)
 		_mk_shift())
 
 
 func _exit_tree():
+	if is_instance_valid(ill): ill.queue_free()
+	for rc in sink_hands: if is_instance_valid(rc): rc.queue_free()
+	main.pace.erase("makoto")
 	_palm_free(mk_palm)   # (on Makoto's own skeleton, which outlives the chapter)

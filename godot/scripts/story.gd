@@ -108,7 +108,7 @@ func _ready():
 				else: _boards_take()
 				player.global_position = gp(4.26, 6.0, 0.0) + Vector3.UP * player.global_position.y
 				demo_on = true; demo_i = 0; demo_t = 0.0
-				demo = [["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 3.25, 6.85], ["usewin", 2.0, 8.0], ["until_free"],
+				demo = [["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 3.25, 6.85], ["use", "taiga"], ["until_free"],
 					["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
 					["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"], ["wait", _arg_f("--boardwait=", 3.0)], ["say", "BOARDNOW DONE"]] + ([["cut"]] if "--boardcut" in OS.get_cmdline_user_args() else [["quit"]])
 				if BOARD_WINS <= 2:   # (レビュー3) two windows: not the kitchen's east one
@@ -147,6 +147,14 @@ func _ready():
 			get_tree().create_timer(1.0).timeout.connect(func():
 				_set_rec(false); fixed_cam.global_position = g([TARGET_POS[0], TARGET_POS[1], _rail_z(TARGET_POS[1]) + 0.065]); cam_placed = true
 				player.global_position = Vector3(-0.1, 0.0, -3.3); demo = []; mode = TALK; script_q = [{"do": "rec"}]; _next())
+		if a2 == "--noteat":   # (check, #4: E on the cellar door's notice from where the user stood; the door must stay shut)
+			get_tree().create_timer(1.0).timeout.connect(func():
+				player.global_position = Vector3(0.0, 0.0, 0.14); demo_on = true; demo_i = 0; demo_t = 0.0
+				demo = [["use", "note"], ["wait", 3.0], ["quit"]])
+			get_tree().create_timer(4.5).timeout.connect(func():
+				for c in main.get_children():
+					if "npc_open" in c and "doors" in c:
+						for m in c.doors: if c.doors[m].key == "door_cellar": print("NOTEAT cellar door open=", c.doors[m].is_open, " focus=", focus))
 		if a2.begins_with("--storystate="): call_deferred("_state", a2.substr(13))
 	if main.DEV_STATE != "": call_deferred("_state", main.DEV_STATE); main.DEV_STATE = ""   # 開発用の章選び（main.gd F5）
 
@@ -480,7 +488,7 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 		var rule := ColorRect.new(); rule.color = Color(paper.r, paper.g, paper.b, 0.85)
 		rule.custom_minimum_size = Vector2(26 * u, 2 * u); rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(rule)
-	elif who != "" and kind == "say":   # 試作282（ユーザー「台詞の前に話者の名前が一切表示されないところがある。全体点検して」）: every spoken line carries its name (字幕の決まり。前は話す人が替わったときだけで、同じ人が続くと名前が無かった)
+	elif who != "" and (kind == "say" or kind == "choose"):   # 試作282（ユーザー「台詞の前に話者の名前が一切表示されないところがある。全体点検して」）: every spoken line carries its name (字幕の決まり。前は話す人が替わったときだけで、同じ人が続くと名前が無かった)
 		named[who] = true
 		var w := _label(23); w.text = T(who) + "　"; w.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(w)
@@ -817,6 +825,7 @@ class Look extends SkeletonModifier3D:
 					sk.set_bone_global_pose(pair[0], Transform3D(Basis(ax, pit * e * pair[1]) * p2.basis, p2.origin))
 
 var looks := {}
+var look_over := {}   # k -> Callable: where a scene has them look, whatever else goes on (take.gd)
 var glance := {}   # k -> [looking at her, seconds left]
 var look_eye := Vector3.ZERO   # stills (--lookfrom): where she turns to when the camera is elsewhere
 func _lookers():
@@ -889,6 +898,7 @@ func _update_looks():
 			var speaking: bool = mode == TALK and WHO_KEY.get(String(cur.get("who", "")), "") == "natsuki"
 			lm.lift = 0.42 if ch2 else 0.0   # (kept while w eases out, so the head comes down smoothly; 20時 only, where she reads her phone)
 			if speaking and lm.want < 0.5: lm.target = eye; lm.want = 1.0
+		if look_over.has(k): lm.target = (look_over[k] as Callable).call(); lm.want = 1.0
 
 # ================================================================ where the camera would rest
 func _rest_for(eye: Vector3, dir: Vector3) -> Dictionary:
@@ -2269,6 +2279,10 @@ func _taiga_reel_tick():
 	if fwd.length() > 0.01: taiga_reel.global_basis = Basis.looking_at(fwd.normalized().rotated(Vector3.UP, PI * 0.5), Vector3.UP)
 
 func _house_tick(dt):
+	# 2026-12-23（ユーザー、試作349「ここ大河に話しかけられるようにしたい」）: at the window he could not be looked at: his place was still
+	# the doorway he had come up to. It is where he stands
+	if board_hand and board_hand.pre_on and board_hand.pre_ready and items.has("taiga"):
+		items.taiga.pos = (main._rig_of("taiga") as Node3D).global_position + Vector3.UP * 1.4
 	_taiga_reel_tick()
 	_helpers_tick()
 	var cam: Camera3D = player.get_node("Head/Camera")
@@ -2293,6 +2307,9 @@ func _house_tick(dt):
 		if taiga_at == "gen" and pz < ZB + 0.5 and player.global_position.distance_to(gp(GEN_P, GEN_Y, ZB)) < 3.6:
 			hs = 2; _gen_items(); talk_with = "taiga"; gen.sw = true   # 2026-12-10: he puts the switch on himself
 			_start(B("発電機.着いた"))
+	if hs == 2 and not taiga_moving and taiga_at == "gen": main.torch_at["taiga"] = _gen_next()
+	else: main.torch_at.erase("taiga")
+	if hs != 2 and main.has_node("gen_spill"): main.get_node("gen_spill").queue_free()
 	# a running engine with the choke still out floods and dies
 	if gen.run and gen.choke:
 		gen.run_t += dt
@@ -2325,20 +2342,66 @@ func _gen_items():
 # 分かるようにもしたい」）: the owner's tapes go. What she can work is what is painted: the fuel tap's yellow lever, the red choke
 # and switch, the pull's orange grip (the colours a generator's controls have; the print gives them its orange)
 func _gen_marks():
-	for mi in main.S.env_node.find_children("tape_gen*", "MeshInstance3D", true, false): (mi as Node3D).visible = false
+	# 2026-12-23（ユーザー「これテープ読めないんだよね」）: they had never gone. The house is one joined mesh, there is no node by
+	# that name; each tape is a surface of it, known by its material
+	_hide_surfaces("crew_gen"); _hide_surfaces("crew_gas")
+	# what his phone's light throws back off the wall and the concrete: without it only the spot he points at was there, and one
+	# did not see that it was a machine, or him behind his arm. Out when the bulb comes on
+	var spill := OmniLight3D.new(); spill.name = "gen_spill"; spill.light_color = Color(0.84, 0.89, 1.0); spill.light_energy = 0.3
+	spill.omni_range = 2.6; spill.omni_attenuation = 1.1; spill.shadow_enabled = false; spill.light_specular = 0.2; spill.light_volumetric_fog_energy = 0.0
+	main.add_child(spill); spill.global_position = gp(GEN_P - 1.0, GEN_Y - 0.25, ZB + 1.35)
 	var x := GEN_P - 0.3
-	var mk = func(at: Vector3, size: Vector3, col: Color, along_y := false):
-		var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b
-		var mt := StandardMaterial3D.new(); mt.albedo_color = col; mt.roughness = 0.45
-		mt.emission_enabled = true; mt.emission = col; mt.emission_energy_multiplier = 0.25   # (her phone's light is all there is down here)
-		m.material_override = mt; main.add_child(m); m.global_position = at
-		if along_y: m.rotation.y = PI / 2
-		m.name = "gen_mark"
-	var out := (gp(x - 0.02, 0, 0) - gp(x, 0, 0))   # off the panel's face, toward her
-	mk.call(gp(x, GEN_Y + 0.17, ZB + 0.56) + out, Vector3(0.022, 0.016, 0.07), Color(0.95, 0.75, 0.12))
-	mk.call(gp(x, GEN_Y + 0.03, ZB + 0.44) + out, Vector3(0.024, 0.03, 0.05), Color(0.9, 0.16, 0.07))
-	mk.call(gp(x, GEN_Y - 0.1, ZB + 0.56) + out, Vector3(0.02, 0.035, 0.025), Color(0.9, 0.16, 0.07))
-	mk.call(gp(GEN_P, GEN_Y - 0.42 - 0.02, ZB + 0.42), Vector3(0.10, 0.026, 0.026), Color(0.95, 0.45, 0.1), true)
+	# they are the parts themselves, in their paint: a lever with a ball end, a knob on its stem, a rocker, a rounded grip on its cord.
+	# (as flat boxes that shone they printed white, and one read them as blank tape again)
+	var mk = func(at: Vector3, m: Mesh, col: Color, lie := Vector3.UP):
+		var o := MeshInstance3D.new(); o.mesh = m
+		var mt := StandardMaterial3D.new(); mt.albedo_color = col; mt.roughness = 0.5; mt.metallic_specular = 0.2
+		mt.emission_enabled = true; mt.emission = col; mt.emission_energy_multiplier = 0.1   # (her phone's light is all there is down here)
+		o.material_override = mt; main.add_child(o); o.global_position = at; o.name = "gen_mark"
+		if lie != Vector3.UP: o.global_basis = Basis(Quaternion(Vector3.UP, lie.normalized()))
+	var ball = func(r: float) -> Mesh:
+		var m := SphereMesh.new(); m.radius = r; m.height = r * 2.0; return m
+	var bar = func(r: float, h: float) -> Mesh:
+		var m := CapsuleMesh.new(); m.radius = r; m.height = h; return m
+	var rod = func(r: float, h: float) -> Mesh:
+		var m := CylinderMesh.new(); m.top_radius = r; m.bottom_radius = r; m.height = h; return m
+	var yellow := Color(0.95, 0.6, 0.02); var red := Color(0.85, 0.06, 0.02); var dark := Color(0.03, 0.03, 0.03)
+	var off := gp(x - 1.0, 0, 0) - gp(x, 0, 0)    # off the panel's face, toward her
+	var side := gp(0, 1.0, 0) - gp(0, 0, 0)
+	var fu := gp(x, GEN_Y + 0.17, ZB + 0.56)
+	mk.call(fu + off * 0.012, rod.call(0.022, 0.02), dark, off)
+	mk.call(fu + off * 0.026 - side * 0.02 + Vector3(0, 0.004, 0), bar.call(0.008, 0.075), yellow, side + Vector3(0, -0.25, 0))
+	mk.call(fu + off * 0.026 - side * 0.055 + Vector3(0, 0.013, 0), ball.call(0.014), yellow)
+	var ch := gp(x, GEN_Y + 0.03, ZB + 0.44)
+	mk.call(ch + off * 0.018, rod.call(0.006, 0.04), dark, off)
+	mk.call(ch + off * 0.04, rod.call(0.02, 0.014), red, off)
+	mk.call(gp(x, GEN_Y - 0.1, ZB + 0.56) + off * 0.012, rod.call(0.014, 0.016), red, off)
+	var pu := gp(GEN_P, GEN_Y - 0.44, ZB + 0.42)
+	mk.call(pu, bar.call(0.014, 0.11), Color(0.95, 0.3, 0.03), off)
+	mk.call(pu - side * -0.035 + Vector3(0, 0.0, 0), rod.call(0.004, 0.07), dark, side)
+
+# surfaces of the joined house whose material's name begins so: not drawn
+func _hide_surfaces(pre: String):
+	var sh := Shader.new(); sh.code = "shader_type spatial;\nrender_mode unshaded, shadows_disabled;\nvoid fragment() { discard; }\n"
+	var none := ShaderMaterial.new(); none.shader = sh
+	var n := 0
+	for o in main.S.env_node.find_children("*", "MeshInstance3D", true, false):
+		var mi := o as MeshInstance3D
+		if mi.mesh == null: continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i)
+			if m != null and m.resource_name.begins_with(pre): mi.set_surface_override_material(i, none); n += 1
+	print("STORY hid ", n, " surfaces ", pre)
+
+# 2026-12-23（ユーザー「どこに何があるのか、何をすればいいのかをそれとなくわかるようにしたい」）: Taiga's light is on the thing that
+# comes next, and moves on when she has done it. Nothing is written; one looks where he points
+func _gen_next() -> Vector3:
+	var x := GEN_P - 0.3
+	var fuel := gp(x, GEN_Y + 0.17, ZB + 0.56); var choke := gp(x, GEN_Y + 0.03, ZB + 0.44); var pull := gp(GEN_P, GEN_Y - 0.42, ZB + 0.42)
+	if gen.run: return choke if gen.choke else Vector3.INF
+	if not gen.fuel: return fuel
+	if not gen.choke and gen.fails_c >= 1: return choke   # (the second thing he had forgotten: after it has coughed once)
+	return pull
 
 func _gen_use(key: String):
 	talk_with = ""
@@ -2370,12 +2433,12 @@ func _gen_use(key: String):
 			if not gen.fuel or not gen.sw:
 				gen.fails += 1
 				var k := B("発電機.綱.空回り")
-				if gen.fails >= 2: talk_with = "taiga"; k += B("発電機.綱.空回り.大河")
+				if gen.fails >= 1: talk_with = "taiga"; k += B("発電機.綱.空回り.大河")
 				_start(k); return
 			if not gen.choke:
 				gen.fails_c += 1
 				var k := B("発電機.綱.咳")
-				if gen.fails_c >= 2: talk_with = "taiga"; k += B("発電機.綱.咳.大河")
+				if gen.fails_c >= 1: talk_with = "taiga"; k += B("発電機.綱.咳.大河")   # (2026-12-23: at once; it was the second time)
 				_start(k); return
 			gen.run = true; gen.run_t = 0.0; talk_with = "taiga"
 			_start(B("発電機.綱.かかる"))
@@ -2849,11 +2912,14 @@ func _hammer_start():
 	ham_light.look_at_from_position(ham_mid + ham_out * 0.9 + ham_side * 0.3 + Vector3.UP * 0.75, ham_mid, Vector3.UP)
 	# 試作310 の感想 #19（ユーザー「暗いので、横からスマホの光とかいれましょうか」）: Taiga's phone held low from the left,
 	# raking across the boards (their grain, the nail heads and their shadows read), and brighter
-	ham_light.light_energy = 2.6
-	var side_l := SpotLight3D.new(); side_l.light_color = Color(0.88, 0.92, 1.0); side_l.light_energy = 3.2
+	ham_light.light_energy = 0.6   # (2.6 with the pale new boards printed them blank)
+	var side_l := SpotLight3D.new(); side_l.light_color = Color(0.88, 0.92, 1.0); side_l.light_energy = 0.75
 	side_l.spot_range = 2.5; side_l.spot_angle = 40.0; side_l.spot_attenuation = 1.1; side_l.shadow_enabled = true; side_l.light_volumetric_fog_energy = 0.0
 	ham_set.add_child(side_l)
 	side_l.look_at_from_position(ham_mid - ham_side * 0.75 + ham_out * 0.35 + Vector3.UP * 0.12, ham_mid + ham_side * 0.1, Vector3.UP)
+	# 2026-12-23: the set lies 60 m under the house, so the shadow budget (main.gd) took both for lamps far off and put them out a
+	# moment after the cut: the boards were black. They are this picture's own
+	for l in [ham_light, side_l]: l.set_meta("own_shadow", true)
 	_ham_show(0)
 	_ham_hand()
 	note_lb.text = T(HAM_KEY)
@@ -2992,7 +3058,10 @@ func _ham_hand():
 		arm.position = hand_at; arm.visible = true
 		# 試作281（ユーザー「金づち、手が棒の部分を握ってない」）: the arm came with its wrist on the handle's line and the fist 7 cm off
 		# it. Turn the arm so the fist's knuckle line runs along the handle, and set it so the handle passes through the curled fingers
-		_ham_fit_fist(arm, grip, Vector3(0, -0.205, 0.035))
+		_ham_fit_fist(arm, grip, Vector3(0, -0.205, 0.035), fore)
+		# 2026-12-23: the model ends at the elbow, and from where she stands now that end was in the picture, a sleeve cut off in the
+		# air. The rest of the sleeve goes on from it to her shoulder, out of the frame at her own side (_ham_pose lays it)
+		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham)])
 	# 試作282（ユーザー「釘にかなづちがヒットしてない。当てて、釘が入り込んでいくようにする」）: the pivot put the grip's origin (the
 	# handle's top) on the nail's head, so the face came down 3.5 cm above it and 3.7 cm into the board. Now the face's
 	# middle (0, hy, -0.0368) is what lands on the head
@@ -3013,23 +3082,51 @@ func _ham_hand():
 	_ham_pose()
 
 const ARM_LAYER := 1 << 19    # the hammer and her arm: lights at arm's length leave this layer out (boarding.gd torch)
+const STUMP := Vector3(0.033, -0.045, 0.297)   # the arm model's cut end (mio_arm_r.glb, in its own frame), and its half width
+const STUMP_R := 0.0505
 
-func _ham_fit_fist(arm: Node3D, grip: Node3D, at: Vector3):
+# the rest of her sleeve, from the arm model's cut end to her shoulder: [upper arm, elbow], in the world
+func _sleeve_on(p: Node, col := Color(0.3, 0.305, 0.315)) -> Array:
+	var knit := StandardMaterial3D.new(); knit.albedo_color = col; knit.roughness = 0.9
+	var up_m := CylinderMesh.new(); up_m.top_radius = 1.12; up_m.bottom_radius = 1.0; up_m.height = 1.0; up_m.radial_segments = 28; up_m.rings = 1
+	var jm := SphereMesh.new(); jm.radius = 1.0; jm.height = 2.0
+	var out := []
+	for m in [up_m, jm]:
+		var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = knit; p.add_child(mi); mi.top_level = true
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		out.append(mi)
+	return out
+func _sleeve_lay(sl: Array, from: Vector3, to: Vector3):
+	var l := maxf(0.1, from.distance_to(to))
+	(sl[0] as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (to - from) / l)) * Basis.from_scale(Vector3(STUMP_R, l, STUMP_R)), (from + to) * 0.5)
+	(sl[1] as Node3D).global_transform = Transform3D(Basis.from_scale(Vector3.ONE * STUMP_R), from)
+
+func _ham_fit_fist(arm: Node3D, grip: Node3D, at: Vector3, fore: Vector3):
 	var sk: Skeleton3D = arm.find_children("*", "Skeleton3D", true, false)[0]
-	var to_g := grip.global_transform.affine_inverse() * sk.global_transform
+	var inst := arm.get_child(0) as Node3D
 	var bp := func(n: String) -> Vector3:
 		var bi := sk.find_bone(n)
-		return to_g * sk.get_bone_global_pose(bi).origin if bi >= 0 else Vector3.ZERO
-	var k1: Vector3 = bp.call("index_01_r"); var k2: Vector3 = bp.call("pinky_01_r"); var km: Vector3 = bp.call("middle_01_r")
+		return grip.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_pose(bi).origin if bi >= 0 else Vector3.ZERO
+	var hand := sk.find_bone("hand_r")
+	if hand < 0 or sk.find_bone("index_01_r") < 0 or sk.find_bone("pinky_01_r") < 0: return
+	# 2026-12-23: the whole arm was turned till the fist sat on the handle, and the forearm went where that took it: straight up,
+	# its cut end over the hammer. The forearm goes out to her elbow as it should (fore), rolled so that the thumb's side is
+	# toward the hammer's head, and the wrist makes up the rest
+	var knuckles := func() -> Vector3: return (bp.call("index_01_r") - bp.call("pinky_01_r")).normalized()   # up the handle, toward the head
+	var f0: Vector3 = ((grip.global_transform.affine_inverse() * inst.global_transform * STUMP) - bp.call("hand_r")).normalized()
+	var frame := func(f: Vector3, up: Vector3) -> Basis:
+		var u := (up - f * up.dot(f)).normalized()
+		return Basis(u.cross(f), u, f)
+	var turn: Basis = (frame.call(fore, Vector3.UP) as Basis) * (frame.call(f0, knuckles.call()) as Basis).inverse()
+	arm.transform = Transform3D(turn, Vector3.ZERO) * arm.transform
+	var bend := Basis(Quaternion(knuckles.call(), Vector3.UP))
+	var in_s := (sk.global_transform.affine_inverse() * grip.global_transform).basis.orthonormalized()
+	var hp := sk.get_bone_global_pose(hand)
+	sk.set_bone_global_pose(hand, Transform3D(in_s * bend * in_s.inverse() * hp.basis, hp.origin))
 	var tip: Vector3 = (bp.call("middle_03_r") + bp.call("pinky_03_r")) * 0.5
-	if k1 == Vector3.ZERO or k2 == Vector3.ZERO: return
-	var ax := (k1 - k2).normalized()          # pinky to index: up the handle, toward the head
-	var fist := ((k1 + k2 + km) / 3.0).lerp(tip, 0.55)
-	var q := Basis(Quaternion(ax, Vector3.UP))
-	var t := Transform3D(q, Vector3.ZERO)
-	var moved := t * fist
-	arm.transform = Transform3D(q, at - moved) * arm.transform
-	print("HAM fist fit axis ", ax, " fist ", fist)
+	var fist: Vector3 = ((bp.call("index_01_r") + bp.call("pinky_01_r") + bp.call("middle_01_r")) / 3.0).lerp(tip, 0.55)
+	arm.position += at - fist
+	print("HAM fist wrist %.0f deg" % rad_to_deg(bend.get_rotation_quaternion().get_angle()))
 	# 試作281（ユーザー「親指は腕に対して平行で柄に巻き付くように」）: the thumb lay along the handle. Swing it round the handle from
 	# its root, across to meet the index finger's middle joint, and curl its two joints round it the same way
 	var to_s := sk.global_transform.affine_inverse() * grip.global_transform
@@ -3094,6 +3191,11 @@ func _ham_pose():
 	var piv := nail_head + b * (elbow + (fc if "--hamold" in OS.get_cmdline_user_args() else Vector3.ZERO)) + wob
 	ham.global_transform = Transform3D(b * Basis(Vector3.RIGHT, deg_to_rad(ham_ang)), piv)
 	(ham.get_meta("grip") as Node3D).position = -elbow - fc
+	var cam := get_viewport().get_camera_3d()
+	if ham.has_meta("upper") and cam:
+		var u: Array = ham.get_meta("upper")
+		var from: Vector3 = (u[0] as Node3D).global_transform * STUMP
+		_sleeve_lay(u[1], from, cam.global_position + cam.global_basis.x * 0.22 - cam.global_basis.y * 0.32)
 
 func _ham_tick(dt: float):
 	ham_t += dt
@@ -3307,7 +3409,7 @@ func _demo_house():
 		["gop", 4.39, 6.2], ["gop", 5.14, 6.25], ["gop", 5.5, 5.8], ["gop", 5.5, 2.6, -30.0], ["gop", 5.5, 2.15], ["gop", 6.8, 2.2], ["gop", 7.85, 2.2], ["use", "nails"], ["until_free"],
 		["gop", 6.8, 2.2], ["gop", 5.5, 2.15], ["gop", 5.5, 2.6, 28.0], ["gop", 5.5, 5.8, 28.0], ["gop", 5.14, 6.25], ["gop", 4.39, 6.2]]) + [   # 試作282: the boards from his hands first
 		# three windows: the dining room's, the kitchen's two (the dining room and kitchen are reached from the hall; the living room can be walked into past Makoto’s north side since 試作96)
-		["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 3.25, 6.85], ["usewin", 2.0, 8.0], ["until_free"],
+		["gop", 4.26, 6.29], ["gop", 3.6, 6.7], ["gop", 3.25, 6.85], ["use", "taiga"], ["until_free"],
 		["gop", 3.76, 6.74], ["gop", 4.89, 6.54], ["gop", 6.21, 6.54], ["gop", 6.61, 6.94], ["usewin", 7.4, 8.0], ["until_free"],
 		["gop", 8.36, 6.41], ["gop", 8.66, 6.34], ["usewin", 10.0, 6.2], ["until_free"],
 		# out by the back door, down the porch stair, to the cellar's little window in Taiga's light

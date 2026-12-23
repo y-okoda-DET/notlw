@@ -25,9 +25,11 @@ var step := 0; var t := 0.0
 var rh: Node; var lh: Node
 var from := Vector3.ZERO
 var said := false
+var full := false     # the left hand is carrying something (Kiryu's camera at 2時)
 
 func go(story: Node, who: String, cb: Callable):
 	st = story; main = story.main; k = who; done = cb
+	full = "kcam_arms" in story and story.kcam_arms.has("l")
 	rig = main._rig_of(k); piv = main.door_pivot
 	ap = main.S[k + "_node"].find_children("*", "AnimationPlayer", true, false)[0]
 	sk = main.S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
@@ -97,7 +99,7 @@ func _process(dt: float):
 			rh.target = _wrist("r", _knob(true)); rh.w = move_toward(rh.w, 0.0, dt / 0.35)
 			var y: float = rig.global_position.z + 6.3
 			lh.target = _wrist("l", _knob(true))
-			lh.w = move_toward(lh.w, 1.0 if y < 0.2 and y > -0.62 and _near("l", _knob(true)) else 0.0, dt / 0.3)
+			lh.w = move_toward(lh.w, 1.0 if not full and y < 0.2 and y > -0.62 and _near("l", _knob(true)) else 0.0, dt / 0.3)
 		4:
 			lh.w = move_toward(lh.w, 0.0, dt / 0.3)
 			rh.target = _wrist("r", _knob(false)); rh.w = smoothstep(0.0, 0.4, t)

@@ -373,6 +373,7 @@ func _front_door_mine():
 
 # ---------------------------------------------------------------- the gaps: where the wind gets in
 func _gaps():
+	_close_other_windows()
 	var front := AudioStreamPlayer3D.new(); front.stream = Sound.stream("ch3_gapfront", true); front.unit_size = 1.6; front.max_db = 0.0
 	front.volume_db = -8.0; add_child(front); front.global_position = gp(FRONT_GAP[0], FRONT_GAP[1], FRONT_GAP[2] + 0.1)
 	if front.stream: front.play()
@@ -381,6 +382,23 @@ func _gaps():
 		p.volume_db = -60.0; p.attenuation_filter_cutoff_hz = 6000.0
 		add_child(p); p.global_position = gp(gd.at[0], gd.at[1], gd.at[2])
 		gaps.append({"key": gd.key, "at": gp(gd.at[0], gd.at[1], gd.at[2]), "n": gd.n, "name": gd.name, "player": p, "sealed": false, "tape": null})
+
+# 2026-12-23（ユーザー「テープを止めていない窓は隙間がなかったと分かるように」）: on the windows that get no tape the boards lap over
+# one another: no line of dark between them
+func _close_other_windows():
+	var n := 0
+	for o in main.S.env_node.find_children("board_*", "MeshInstance3D", true, false):
+		var m := o as MeshInstance3D
+		if String(m.name).begins_with("board_cellar") or String(m.name).begins_with("board_mio"): continue
+		var c := (m.global_transform * m.get_aabb()).get_center(); var near := false
+		for gd in GAPS:
+			var gc := gp(gd.at[0], gd.at[1], gd.at[2])
+			if Vector2(gc.x - c.x, gc.z - c.z).length() < 0.95: near = true
+		if near: continue
+		var bs := m.global_transform.basis; var ax := 0
+		for i in 3: if absf(bs[i].normalized().y) > absf(bs[ax].normalized().y): ax = i
+		var sc := m.scale; sc[ax] *= 1.12; m.scale = sc; n += 1
+	print("STORY ch3 lapped boards ", n)
 
 func _seal(gq: Dictionary, quiet := false):
 	if gq.sealed: return
@@ -469,6 +487,13 @@ func _candle_tick(dt: float):
 		# 試作339（洗い出し 第3章 1時半「ろうそくが左の手首を突き抜けて見える」）: the left wrist 6 cm off the stick's middle put
 		# the hand on the flame's side through the stick. 8.5 cm out and 3 cm nearer her: the hand curves round the flame outside it
 		candle_hands[1].offset = b * Vector3(0.085, 0.03, -0.05)     # left: cupped at its side
+		var lay: bool = not mk_tape.is_empty() and mk_tape.has("hand")
+		var lh = candle_hands[1]
+		if lay:   # her left hand is at the boards, drawing the tape out (2026-12-23)
+			var tk := smoothstep(0.0, 1.0, minf(float(mk_tape.t) / 0.6, (2.5 - float(mk_tape.t)) / 0.35 + 0.4))
+			lh.offset = (candle_hands[1].offset as Vector3).lerp((mk_tape.hand as Vector3) - candle.global_position, tk)
+			lh.close = 0.6 * tk
+		else: lh.close = 0.0
 		candle_hands[0].pole = b * Vector3(-1.0, -1.0, -0.3); candle_hands[1].pole = b * Vector3(1.0, -1.0, -0.3)
 	# 試作127（ユーザー「ろうそくの炎が傾くってのは目に見えない＆重くなる原因になるのではないかと懸念」）: no lean to the
 	# gaps any more (Makoto stands by the gap instead): the flame only shivers
@@ -571,6 +596,7 @@ func _hall_fill_tick(dt: float):
 func _process(dt):
 	t_now += dt; t_stage += dt
 	_hall_fill_tick(dt)
+	_kcam_tick()
 	if follow_kiryu > 0.0:
 		follow_kiryu -= dt
 		var kf := _rig("kiryu")
@@ -723,7 +749,8 @@ func _do(what: String):
 		"silence_nail":   # 2026-11-20 12時31分④: the silence, and the one line she could say in it (E)
 			# 2026-12-20（ユーザー試作333「ここの沈黙表記なくす」）: the silence stays and is still counted, unwritten
 			_silence_open(false); silence_len = 12.0
-			var nr = _line_row("", String(D.lines("零時.釘")[0]), SAY_SIZE, "choose")
+			# 2026-12-23（ユーザー「ここ、澪の台詞だと分かりづらいね」）: her name before it, as before every line that is said
+			var nr = _line_row("澪", String(D.lines("零時.釘")[0]), SAY_SIZE, "choose")
 			nail_lb = nr[1]; cur["nail"] = true
 			for c in lines_box.get_children(): (c as Control).modulate.a = 1.0
 			foot_was = main.foot.text if main.foot else ""
@@ -749,7 +776,7 @@ func _do(what: String):
 				_put("kiryu", TAKE_AT, _face(TAKE_AT, MIO_WAIT)); main.set_stand("kiryu", "talk/idle", 0.0)
 			else:
 				_put("kiryu", [5.3, 5.25], _face([5.3, 5.25], TAKE_AT)); main.set_stand("kiryu", "talk/idle", 0.0)
-				main.walk_to("kiryu", [[4.95, 4.4, 0.0], [4.45, 3.85, 0.0], [TAKE_AT[0], TAKE_AT[1], 0.0]], Callable(), _face(TAKE_AT, MIO_WAIT))
+				main.walk_to("kiryu", [[4.95, 4.4, 0.0], [4.45, 3.85, 0.0], [TAKE_AT[0], TAKE_AT[1], 0.0]], _kiryu_cam, _face(TAKE_AT, MIO_WAIT))
 		"shake":
 			var y0: float = player.yaw
 			var tw := create_tween()
@@ -758,6 +785,7 @@ func _do(what: String):
 				tw.tween_property(player, "yaw", y0 - 0.07, 0.2).set_trans(Tween.TRANS_SINE)
 			tw.tween_property(player, "yaw", y0, 0.16)
 		"kiryu_come":   # 試作176 A14: from the lantern into the hall, where Mio will see him when he speaks
+			main.set_stand("kiryu", "talk/idle", 0.0)   # 2026-12-23: he came off the sofa with the sitting still his: in the hall he sat down on the air for the whole talk
 			main.walk_to("kiryu", [[1.6, 0.95, 0.0], [2.7, 0.95, 0.0], [2.7, 2.8, 0.0], [3.6, 3.7, 0.0], [KR_HALL[0], KR_HALL[1], 0.0]], Callable(), _face(KR_HALL, [4.6, 5.1]))
 		"kiryu_look":   # she turns to him (he is there, or nearly: the talk before took longer than his walk)
 			talk_with = "kiryu"
@@ -834,7 +862,7 @@ func _foot_back():
 
 func _foot(t: String):
 	var f: Label = main.foot
-	if f: f.text = T(t + "　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放")
+	if f: f.text = T(t + "　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放"); f.set_meta("say", true)
 
 # 0時: she says it. The silence ends; the "next" it held goes; the lines of 【零時.釘】 come in its place
 func _say_nail():
@@ -1076,6 +1104,7 @@ func _looking_at(p: Vector3, reach: float, deg: float) -> bool:
 	return _aim_ok(to, reach, deg)   # 試作281 (story.gd)
 
 func _seal_tick(dt: float):
+	_mk_tape_tick(dt)
 	if not trace.is_empty(): _trace_tick(dt); return
 	if not ftry.is_empty(): _front_try_tick(dt); return
 	_makoto_follow(dt)
@@ -1165,13 +1194,61 @@ func _makoto_follow(_dt: float):
 # dining room and the vent Makoto tapes herself (真琴「こっちは、私が。」). 第5章 still peels all five: Mio takes off the ones she
 # did not put on
 const MK_SEALS := ["g2", "g4"]
+# 2026-12-23（ユーザー「作業前からテープが貼られている。アクションもできない」）: the strip came up on the boards by itself 1.8 s after her
+# line, before Mio was round the corner. Now she waits with the roll in her hand until Mio can see her (or has gone on past),
+# and lays it: the left hand draws the strip along the slit
+var mk_tape := {}   # {gq, t, mi, a, b, wait}
 func _makoto_seal(k: String):
 	talk_with = "makoto"
 	_start(B("目張り.真琴が貼る.%s" % k))
-	get_tree().create_timer(1.8).timeout.connect(func():
-		for gq in gaps:
-			if gq.key == k and not gq.sealed: _seal(gq); sealed_n += 1
-		if sealed_n >= 5: _start(B("目張り.五つ")))
+	for gq in gaps:
+		if gq.key == k and not gq.sealed: mk_tape = {"gq": gq, "t": -1.0, "wait": 0.0, "l": 0.34}
+
+func _mk_tape_tick(dt: float):
+	if mk_tape.is_empty(): return
+	var gq: Dictionary = mk_tape.gq
+	var r := _rig("makoto")
+	if gq.sealed or r == null: mk_tape = {}; return
+	var along := Vector3(1, 0, 0) if gq.n[0] == 0 else Vector3(0, 0, 1)
+	var nn := Vector3(gq.n[0], 0.0, gq.n[1])
+	if float(mk_tape.t) < 0.0:
+		mk_tape.wait += dt
+		var cam: Camera3D = player.get_node("Head/Camera")
+		var d := cam.global_position.distance_to(gq.at)
+		var sees: bool = d < 4.2 and cam.is_position_in_frustum(gq.at) and not _wall_between(cam.global_position, (gq.at as Vector3) + nn * 0.25)
+		if not ((sees and float(mk_tape.wait) > 0.8) or float(mk_tape.wait) > 14.0 or (d > 4.8 and float(mk_tape.wait) > 3.0)): return
+		mk_tape.t = 0.0
+		# from the side by her to the far side, along the slit
+		var sgn: float = 1.0 if ((gq.at as Vector3) - r.global_position).dot(along) >= 0.0 else -1.0
+		mk_tape.a = (gq.at as Vector3) - along * sgn * 0.17; mk_tape.b = (gq.at as Vector3) + along * sgn * 0.17
+		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3.ONE; mi.mesh = bm
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.55; m.metallic = 0.1
+		mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; mi.visible = false; add_child(mi); mk_tape.mi = mi
+		var roll := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.042; cy.bottom_radius = 0.042; cy.height = 0.048
+		roll.mesh = cy; roll.material_override = m; roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); mk_tape.roll = roll
+		Sound.one(self, "ch3_tape", -4.0, gq.at)
+	mk_tape.t += dt
+	var u := smoothstep(0.0, 1.0, (float(mk_tape.t) - 0.6) / 1.5)
+	var p: Vector3 = (mk_tape.a as Vector3).lerp(mk_tape.b, u)
+	var hand: Vector3 = p + nn * 0.05
+	mk_tape.hand = hand
+	(mk_tape.roll as Node3D).global_position = p + nn * 0.045 + Vector3(0, 0.0, 0)
+	(mk_tape.roll as Node3D).visible = float(mk_tape.t) > 0.45 and float(mk_tape.t) < 2.6
+	var mi2: MeshInstance3D = mk_tape.mi
+	mi2.visible = u > 0.01
+	mi2.global_position = ((mk_tape.a as Vector3) + p) * 0.5 + nn * 0.006
+	var L := maxf(0.34 * u, 0.002)
+	mi2.scale = Vector3(L if gq.n[0] == 0 else 0.004, 0.05, 0.004 if gq.n[0] == 0 else L)
+	if float(mk_tape.t) > 2.5:
+		mi2.queue_free(); (mk_tape.roll as Node).queue_free(); mk_tape = {}
+		_seal(gq, true); wind_dim[gq.key] = 0.0; sealed_n += 1
+		if sealed_n >= 5: _start(B("目張り.五つ"))
+
+func _wall_between(a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a, b); q.exclude = [player.get_rid()]
+	for k in ["makoto", "kiryu", "taiga"]:
+		if main.S.has(k + "_col") and is_instance_valid(main.S[k + "_col"]): q.exclude += [(main.S[k + "_col"] as CollisionObject3D).get_rid()]
+	return not main.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 # only the gap she goes to is heard (the front's stays, under the door)
 func _wind_for(k: String):
@@ -1851,7 +1928,71 @@ func _item_looked() -> String:
 		if a < ba: ba = a; best = k
 	return best
 
+# 2026-12-23（ユーザー、試作349「中盤までゾンビの存在をプレイヤーにもう少し信じさせたい」）: seen with her own eyes, and true: as she takes
+# the blanket it lightens over the front window. Down by the car someone stands in the rain, not moving, the face up to the house,
+# one arm going up, slowly, and falling. It is Natsuki, who saw Mio at the window and got out and waved (she says so to Kiryu at
+# 2時, ch8.txt). When Mio looks again there is no one. --noyard: without it
+var yard_t := -1.0             # since the flash; -1 before
+var yard_seen := false
+var yard_look := 0.0
+var yard_gone := false
+var yard_arm: SkeletonModifier3D
+var yard_flash: Array = []
+const YARD_AT := [4.65, -8.5]   # plan: beside the car, her middle 0.86 m from its nearest point. Nearer the house (4.6, -5.6) the sill and the curtain hid her from anyone not right at the glass
+func _car_rids() -> Array[RID]:
+	var ex: Array[RID] = []
+	for sb in main.S.env_node.find_children("*", "StaticBody3D", true, false):
+		if String(sb.name).begins_with("ext_car") or String(sb.get_parent().name).begins_with("ext_car"): ex.append((sb as StaticBody3D).get_rid())
+	return ex
+func _yard_on():
+	if yard_t >= 0.0 or not main.S.has("natsuki_node") or "--noyard" in OS.get_cmdline_user_args(): return
+	yard_t = 0.0
+	var win := gp(1.5, 0.06, F2 + 1.3)
+	# 2026-12-23（ユーザー「車にめり込んでない？」）: 1.9 m from the car's middle was over its back corner, and the ray for the ground
+	# stopped on the car's own box: she stood in the air at the roof's height. On the ground now
+	var at := gp(YARD_AT[0], YARD_AT[1], 0.0)
+	var d := win - at; d.y = 0.0; d = d.normalized()
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.5, at - Vector3.UP * 6.0); q.exclude = _car_rids() + [player.get_rid()]
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty(): at.y = (hit.position as Vector3).y
+	var n: Node3D = main.S.natsuki_node; n.visible = true
+	main.set_stand("natsuki", "talk/idle", 0.0)
+	var r := _rig("natsuki"); r.visible = true; r.global_transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), at)
+	var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]
+	yard_arm = load("res://scripts/reach.gd").new(); yard_arm.side = "r"; yard_arm.w = 1.0; yard_arm.pole = -d * 0.2 + Vector3.DOWN; sk.add_child(yard_arm)
+	for i in 2:   # the sky's light: behind her, on the car and the grass, so that she is a dark shape (lit from the house's side she was lost in the grain); and in at the window
+		var l := OmniLight3D.new(); l.light_color = Color(0.80, 0.88, 1.0); l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.3; l.light_volumetric_fog_energy = 0.0   # (the fog at the glass lit by it washed the whole view flat, and her with it)
+		l.omni_range = 9.0 if i == 0 else 5.0; l.omni_attenuation = 0.6; add_child(l); yard_flash.append(l)
+	yard_flash[0].global_position = at - d * 3.0 + Vector3.UP * 2.6; yard_flash[1].global_position = win + Vector3(0, 0.4, 0.45)
+	get_tree().create_timer(1.6).timeout.connect(func(): Sound.one(self, "thunder2", -9.0, at + Vector3.UP * 12.0))
+	print("STORY ch3 someone by the car at plan(%.1f, %.1f)" % [at.x + 4.8, at.z + 6.3])
+
+func _yard_tick(dt: float):
+	if yard_t < 0.0 or yard_gone: return
+	yard_t += dt
+	var cyc := fmod(yard_t, 7.0)   # it lightens again, so whoever is slow to the window sees it too
+	var fl := exp(-pow((cyc - 0.35) / 0.05, 2.0)) + 0.7 * exp(-pow((cyc - 0.55) / 0.10, 2.0)) + 0.35 * exp(-pow((cyc - 0.95) / 0.22, 2.0))
+	yard_flash[0].light_energy = 0.4 + 6.0 * fl; yard_flash[1].light_energy = 0.7 * fl
+	var r := _rig("natsuki"); var b := r.global_basis
+	var up := smoothstep(0.0, 2.2, fmod(yard_t, 5.2)) * (1.0 - smoothstep(2.6, 4.2, fmod(yard_t, 5.2)))   # slow up, and let fall: a tired wave through the rain on the glass
+	yard_arm.target = r.global_position + b * Vector3(-0.30 - 0.12 * up, lerpf(0.80, 1.72, up), 0.10 + 0.22 * up)
+	var cam: Camera3D = player.get_node("Head/Camera"); var to: Vector3 = r.global_position + Vector3.UP * 1.3 - cam.global_position
+	var win := gp(1.5, 0.06, F2 + 1.3)
+	var at_win: bool = Vector2(cam.global_position.x - win.x, cam.global_position.z - win.z).length() < 3.4 and player.global_position.y > F2 - 0.5
+	var looking: bool = at_win and Vector2(cam.global_position.x - win.x, cam.global_position.z - win.z).length() < 1.7 and (-cam.global_basis.z).angle_to(to) < deg_to_rad(32.0)   # (1.7: from farther in, the sill hides her)
+	yard_look = yard_look + dt if looking else 0.0
+	if looking and not yard_seen and (fl > 0.5 or yard_look > 1.5):
+		yard_seen = true; set_flag("yard_seen", true); print("STORY ch3 yard seen")
+		get_tree().create_timer(1.8).timeout.connect(func(): _say_tes(B("二階.窓.人")[0].text))
+	elif (yard_seen and yard_t > 3.0 and not (at_win and (-cam.global_basis.z).angle_to(to) < deg_to_rad(52.0))) or player.global_position.y < F2 - 1.2:
+		yard_gone = true; _hide("natsuki"); (main.S.natsuki_node as Node3D).visible = false
+		yard_arm.queue_free()
+		for l in yard_flash: (l as Node).queue_free()
+		if up_items.has("window"): up_items.window.block = "二階.窓.いない" if yard_seen else "二階.窓"
+
 func _up_tick(_dt: float):
+	if yard_t < 0.0 and "--yardnow" in OS.get_cmdline_user_args() and t_now > 8.0: _yard_on()   # check only
+	_yard_tick(_dt)
 	if car_glow: car_glow.light_energy = 0.9 + 0.1 * sin(t_now * 0.7)
 	_wash_mirror_tick()
 	if mode != FREE: return
@@ -1992,6 +2133,7 @@ func _press_up():
 		stage = "back"
 		_say_tes(B("二階.取った")[0].text)
 		_set_mission("毛布を持って、玄関に戻りました。")
+		get_tree().create_timer(0.7).timeout.connect(_yard_on)
 		get_tree().create_timer(1.4).timeout.connect(func():   # (#24) his voice from the bath, where he is taping
 			if mode == FREE and stage == "back" and not T1_TALK.has("kiryu"): talk_with = "kiryu"; _start(B("二階.桐生の声")))
 		return
@@ -2117,12 +2259,12 @@ func _flow_event(e: Dictionary):
 				_put("makoto", [6.6, 6.4], -PI / 2.0); main.set_stand("makoto", "talk/idle", 0.0); candle.visible = true
 				# 2026-12-11（ユーザー、試作321 #15「真琴が廊下に置かれたスタンドを通り抜けてくる」）: straight down the hall's middle
 				# went through the fresnel's stand (plan 4.7, 3.4, its feet .25 out). Round it as MK_WAY.front does
-				main.walk_to("makoto", [[5.6, 6.4, 0.0], [5.1, 6.0, 0.0], [4.8, 5.7, 0.0], [4.8, 4.2, 0.0], [4.3, 3.7, 0.0], [4.2, 3.4, 0.0], [4.3, 3.2, 0.0], [4.4, 2.9, 0.0], [4.6, 2.32, 0.0]], func():
+				main.walk_to("makoto", [[5.6, 6.4, 0.0], [5.1, 6.0, 0.0], [4.8, 5.7, 0.0], [4.8, 4.2, 0.0], [4.3, 3.7, 0.0], [4.2, 3.4, 0.0], [4.3, 3.2, 0.0], [4.4, 2.9, 0.0], [4.7, 2.27, 0.0]], func():   # (at 4.6 her left foot was in the apple box by the wall)
 					# 試作340: she gets down on one knee by Mio, who sits, and sets the candle on the boards between them: her face in its
 					# light, level with Mio's, for the forty seconds of the talk
 					main.set_stand("makoto", "talk/kneel", 0.3)
 					create_tween().tween_property(self, "candle_far", 1.0, 1.5)
-					get_tree().create_timer(0.7).timeout.connect(func(): _candle_put(gp(4.98, 2.3, 0.005)); Sound.one(self, "tripod_bump", -26.0, gp(4.98, 2.3, 0.0)); _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 1.3, 3.0)), _face([4.6, 2.32], SIT_AT))
+					get_tree().create_timer(0.7).timeout.connect(func(): _candle_put(gp(5.04, 2.34, 0.005)); Sound.one(self, "tripod_bump", -26.0, gp(5.04, 2.34, 0.0)); _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 1.3, 3.0)), _face([4.7, 2.27], SIT_AT))
 				# the light first: her candle's glow swings up the wall at the hall's end before she is round the corner
 				_candle_put(Vector3.INF, true); candle_far = 2.6
 				talk_with = "makoto"
@@ -2168,6 +2310,8 @@ func _flow_event(e: Dictionary):
 					for pre in ["fresnel", "fres_lens", "barndoor", "yoke", "csarm", "cscol", "csleg"]:
 						if String(mi.name).begins_with(pre): mi.visible = false
 			"slam": _slam()
+			"wall_drag":   # 2026-12-23（#38）: Natsuki, coming back alone from the road, a hand on the wall, round to the back door (its slam is heard next)
+				for i in 5: get_tree().create_timer(i * 0.95).timeout.connect(func(): Sound.one(self, "ch4_drag%d" % (1 + i % 3), -10.0 - 1.5 * i, gp(10.6 if i > 1 else 5.6 + 2.6 * i, -0.4 if i < 2 else -0.4 + 1.6 * (i - 1), 1.0)))
 			"cough3": Sound.one(self, "ch3_cough", -8.0, gp(8.6, 1.3, F2 + 0.8)); _hear("cough")
 			"up3": _up3_start()
 			"silence":
@@ -2219,7 +2363,8 @@ func _kiryu_comes():
 		# the big camera off its tripod (the tripod stays: 第4章)
 		for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):
 			var nm := String(mi.name)
-			if nm.begins_with("vcam_") or nm == "lcd" or nm.begins_with("lcd_") or nm.begins_with("recled"): (mi as Node3D).visible = false
+			if (nm.begins_with("vcam_") or nm == "lcd" or nm.begins_with("lcd_") or nm.begins_with("recled")) and main.ARGS.has("nobigcam"): (mi as Node3D).visible = false
+		_kiryu_cam()
 		# he turns to her where she is (the hall, on her way to the cellar door) and she to him
 		_kiryu_lcd()
 		var me := [5.5, 2.55]; var mio := [player.global_position.x + 4.8, player.global_position.z + 6.3]
@@ -2251,6 +2396,50 @@ func _kiryu_lcd():
 	f.spot_attenuation = 0.8; f.spot_angle_attenuation = 2.0; f.shadow_enabled = false; f.light_volumetric_fog_energy = 0.0; f.light_specular = 0.08
 	main.add_child(f)
 
+# 2026-12-23（docs/仕上げに回す物.md 342「カメラを三脚から外して持って出るはずの桐生の手に、大きいカメラの形が無い」）: it was only
+# hidden from the tripod. It goes from the tripod into his hands now, its lens the way he faces, a palm under it and a hand at
+# its side; at the door his right hand is wanted, and it stays on his left
+var kcam: Node3D
+var kcam_arms := {}
+const KCAM_AT := Vector3(0.0, 1.03, 0.30)
+func _kiryu_cam():
+	if main.ARGS.has("nobigcam") or not main.S.has("kiryu_node"): return
+	var parts := []; var bb := AABB(); var lens := Vector3.INF; var back := Vector3.INF
+	for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name)
+		if not (mi as Node3D).is_visible_in_tree(): continue
+		if nm.begins_with("vcam_") or nm == "lcd" or nm.begins_with("lcd_") or nm.begins_with("recled"):
+			var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			if nm.begins_with("vcam_hood"): lens = a.get_center()
+			if nm.begins_with("vcam_batt") and back == Vector3.INF: back = a.get_center()
+			bb = a if parts.is_empty() else bb.merge(a); parts.append(mi)
+	print("STORY kiryu's camera: ", parts.size(), " parts, ", bb.size, " at ", bb.get_center())
+	if parts.is_empty(): return
+	var r := _rig("kiryu")
+	kcam = Node3D.new(); kcam.name = "kcam"; r.add_child(kcam)
+	var f := (lens - back) if lens != Vector3.INF and back != Vector3.INF else Vector3(0, 0, -1)
+	f.y = 0.0; f = f.normalized()
+	kcam.global_transform = Transform3D(Basis(f.cross(Vector3.UP) * -1.0, Vector3.UP, f), bb.get_center())   # its +z is the lens
+	for mi in parts:
+		if mi.get_parent() in parts: continue
+		var gt: Transform3D = (mi as Node3D).global_transform
+		mi.get_parent().remove_child(mi); kcam.add_child(mi); (mi as Node3D).global_transform = gt
+	var tw := create_tween(); tw.tween_property(kcam, "transform", Transform3D(Basis(Vector3.UP, deg_to_rad(-22.0)) * Basis(Vector3.RIGHT, deg_to_rad(12.0)), KCAM_AT), 0.8).set_trans(Tween.TRANS_SINE)
+	var ksk: Skeleton3D = r.find_children("*", "Skeleton3D", true, false)[0]
+	for s in ["l", "r"]:
+		var h := load("res://scripts/reach.gd").new() as SkeletonModifier3D; h.set("side", s); h.set("target_node", kcam); ksk.add_child(h); kcam_arms[s] = h
+		create_tween().tween_property(h, "w", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
+
+func _kcam_tick():
+	if kcam == null or not is_instance_valid(kcam): return
+	var b := _rig("kiryu").global_basis; var rt := b.x; var fw := b.z   # (his left is +x)
+	for s in kcam_arms:
+		var h: Node = kcam_arms[s]; var sg := 1.0 if s == "l" else -1.0
+		h.offset = rt * sg * (0.02 if s == "l" else 0.075) + Vector3.DOWN * (0.082 if s == "l" else 0.03) - fw * (0.09 if s == "l" else 0.10)
+		h.pole = Vector3.DOWN + rt * sg * 0.35 - fw * 0.2
+		h.close = 0.45
+		if s == "l": h.palm_up = true; h.flat_dir = fw - rt * 0.5
+
 func _kiryu_tally():
 	if not main.S.has("kiryu_node"): return
 	kiryu_tally = Node3D.new()
@@ -2260,14 +2449,17 @@ func _kiryu_tally():
 	dot.material_override = m; kiryu_tally.add_child(dot)
 	var l := OmniLight3D.new(); l.light_color = Color(1, 0.12, 0.04); l.light_energy = 0.4; l.omni_range = 0.25; l.shadow_enabled = false
 	kiryu_tally.add_child(l)
-	_rig("kiryu").add_child(kiryu_tally)
-	kiryu_tally.position = Vector3(0.1, 1.38, 0.22)
+	if is_instance_valid(kcam): kcam.add_child(kiryu_tally); kiryu_tally.position = Vector3(0.03, 0.055, 0.06)   # on the camera, by the lens
+	else: _rig("kiryu").add_child(kiryu_tally); kiryu_tally.position = Vector3(0.1, 1.38, 0.22)
 	Sound.one(self, "dial_tick", -14.0, _rig("kiryu").global_position + Vector3(0, 1.3, 0))
 
 func _kiryu_out():
 	# 2026-11-17 夜（ユーザー「桐生が壁を抜けて出ていく。丁寧に描く」）: he turns the lock, takes the knob, the door comes to him
 	# and he steps back with it (it swung through him before), then out through the open side and along the porch
 	Sound.one(self, "ch3_lock", -8.0, gp(5.0, 0.05, 1.0))
+	if kcam_arms.has("r"):   # the door takes his right hand
+		var h: Node = kcam_arms.r; kcam_arms.erase("r")
+		var tw := create_tween(); tw.tween_property(h, "w", 0.0, 0.35); tw.tween_callback(h.queue_free)
 	# 2026-12-22: the same unbroken movement as Natsuki's at 22時 (scripts/doorout.gd): he pulls it to after him himself
 	var d: Node = load("res://scripts/doorout.gd").new(); add_child(d)
 	d.go(self, "kiryu", func():
@@ -2359,7 +2551,8 @@ func _cellar_z(y: float) -> float:
 # she pushes: her hand on the door; from behind, his on her wrist. The camera stays (the hand comes into the foot of the frame)
 func _kiryu_grab():
 	_set_mission("")
-	for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):   # the big camera is off its tripod (第4章: the tripod stays)
+	# (the big camera stays on its tripod till he takes it off in her sight, in the hall: _kiryu_cam)
+	for mi in (main.S.env_node.find_children("*", "MeshInstance3D", true, false) if main.ARGS.has("nobigcam") else []):
 		var nm := String(mi.name)
 		if nm.begins_with("vcam_") or nm == "lcd" or nm.begins_with("lcd_") or nm.begins_with("recled"): (mi as Node3D).visible = false
 	var me := _plan_of(player)

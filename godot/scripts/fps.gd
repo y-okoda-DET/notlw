@@ -78,8 +78,20 @@ const TURN_AT := 26.5                             # the tape: from here she come
 const RAIL_LOOK := [37.4, 41.8]                   # the night's clock: she lifts her face to the small camera's red dot (第4章 and the tape, the same seconds)
 # played, she comes at Mio from behind, wherever Mio stands (the last point is "a metre short of her", _npoint): she does
 # not go on past her as she did on the night itself (the tape). The memory and the tape part here
-const NPATH_GAME := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 15.0], [4.9, 5.9, 0.0, 19.0], [4.8, 4.5, 0.0, 25.0], [4.75, 3.9, 0.0, 1e9]]
-func _np() -> Array: return NPATH if tape else NPATH_GAME
+# 2026-12-23（ユーザー、試作349「カメラに映っている映像と3時30分の章とで夏希の動きが違う」）: they part no more. The same way in the same
+# seconds: in from the kitchen, dazed, past Mio, a step on toward the front door; she turns; the red dot; and she comes to
+# Mio. Only the last point is Mio's (a metre short of her, _npoint). --pathold: the way of 349 in 第4章
+const NPATH_OLD := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 15.0], [4.9, 5.9, 0.0, 19.0], [4.8, 4.5, 0.0, 25.0], [4.75, 3.9, 0.0, 1e9]]
+var path_old := "--pathold" in OS.get_cmdline_user_args()
+func _np() -> Array: return NPATH_OLD if path_old and not tape else NPATH
+# Mio shrinks back out of her way as she goes by (the hall is a body and a half wide there)
+func _give_way(dt: float):
+	if tape or path_old or ni < 2 or ni > 4 or nstate != "walk": return
+	var a: Vector3 = player.global_position; var b: Vector3 = nrig.global_position
+	var d := Vector2(a.x - b.x, a.z - b.z)
+	if d.length() > 0.62: return
+	var side := -1.0 if a.x <= b.x + 0.05 else 1.0
+	player.global_position.x = clampf(a.x + side * dt * 0.8, gp(4.28, 0, 0).x, gp(5.55, 0, 0).x)
 const TAPE_TAKE := 45.6                          # on the tape, the tripod leaves its place (Mio takes it up) after the grab
 const GRAB_AT := 44.0                             # she falls against Mio and catches her sleeve (ch4.txt ＞grab; the tape: 40.0, 「ひとりじゃ、……むりだった」)
 const STRIKES := [50.0, 51.2]                     # the canonical blows (the tape: 46.0 and 47.2)
@@ -641,12 +653,12 @@ func _night(dt: float):
 		lm.target = _mio_eye(); lm.want = 1.0 if nstate in ["walk", "stand", "grab"] else 0.0
 		# in 第4章 the thing in the hall lifts its head, all at once, and not to Mio; the tape has why
 		var up_now: bool = clock >= RAIL_LOOK[0] and clock < RAIL_LOOK[1] and nstate in ["walk", "stand"] and not "--norail" in OS.get_cmdline_user_args()
-		if tape and clock < TURN_AT + 1.5: lm.want = 0.0   # on the night itself she is a step past Mio before she turns to her
+		if (tape or not path_old) and clock < TURN_AT + 1.5: lm.want = 0.0   # on the night itself she is a step past Mio before she turns to her
 		up_k = move_toward(up_k, 1.0 if up_now else 0.0, dt * 1.8)
 		var uk := up_k * up_k * (3.0 - 2.0 * up_k)
 		if up_k > 0.0: lm.target = _rail_cam().origin; lm.want = 1.0
 		# the lantern under the small camera is before her face now: its flame stands up for as long as she looks (the tape has her face)
-		if lantern: lantern.light_energy = lamp_e * (1.0 + (0.9 if tape else 0.35) * uk)
+		if lantern: lantern.light_energy = lamp_e * (1.0 + (0.9 if tape else 0.6) * uk)
 		# (the rail and the hand on her wound kept the lantern off her face: on the tape it was a dark hole. A little of the lantern
 		# from beside the lens, on her alone, for the look)
 		if tape and (up_k > 0.0 or look_l):
@@ -673,8 +685,8 @@ func _night(dt: float):
 					nwalk = false; nap.pause(); settle_t = 0.0
 			if ni < _np().size() and clock >= float(_np()[ni - 1][3]): nstate = "walk"
 			elif ni >= _np().size() and not tape and (_mio_eye() - nrig.global_position).length() > 2.1: ni = _np().size() - 1; nstate = "walk"   # Mio backs away: she comes on
-			if tape and ni == 5 and clock > TURN_AT:   # all the way round, to Mio and the stair
-				var tm := _rail_cam().origin - nrig.global_position
+			if (tape or not path_old) and ni == 5 and clock > TURN_AT:   # all the way round, to Mio and the stair
+				var tm := (_rail_cam().origin if tape else _mio_eye()) - nrig.global_position
 				nrig.global_rotation.y = lerp_angle(nrig.global_rotation.y, atan2(tm.x, tm.z), minf(1.0, dt * 1.6))
 			_sway(dt)
 		"walk":
@@ -696,9 +708,10 @@ func _night(dt: float):
 				p = to; ni += 1; nstate = "stand"
 			else: p += seg * (step / hz)
 			var yaw := nrig.global_rotation.y
-			if hz > 0.05: yaw = lerp_angle(yaw, atan2(seg.x, seg.z), minf(1.0, dt * (1.6 if tape else 3.0)))
+			if hz > 0.05: yaw = lerp_angle(yaw, atan2(seg.x, seg.z), minf(1.0, dt * (3.0 if path_old and not tape else 1.6)))
 			nrig.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
 			_drops_walk(p, yaw)
+			_give_way(dt)
 		"reel":
 			# the first blow, on the left of her head: the head goes over and down, her knees give a little, she goes
 			# back and to her right a step and a half, her left hand comes up to where it landed; she stays on her feet
@@ -1100,6 +1113,9 @@ func _mio_eye() -> Vector3:
 	return (player.get_node("Head/Camera") as Camera3D).global_position
 
 func _nhead() -> Vector3:
+	if nstate == "reel" and not tape:   # her head hangs over after the first blow: its middle lies on along the neck, not straight up
+		var nb := nsk.find_bone("neck_01"); var h0 := nsk.get_bone_global_pose(nhead).origin
+		if nb >= 0: return nsk.global_transform * (h0 + (h0 - nsk.get_bone_global_pose(nb).origin).normalized() * 0.09)
 	return nsk.global_transform * (nsk.get_bone_global_pose(nhead).origin + Vector3(0, 0.09, 0.0))
 
 # ================================================================ the tripod in her hands
@@ -1154,7 +1170,7 @@ func _aim() -> Dictionary:
 	var h := _nhead()
 	out.dist = (h - o).length()
 	var tproj := (h - o).dot(d)
-	if tproj > 0.0 and (o + d * tproj - h).length() < HEAD_R: out.head = true
+	if tproj > 0.0 and (o + d * tproj - h).length() < (HEAD_R2 if nstate == "reel" and not tape else HEAD_R): out.head = true
 	# the body: a column from her feet to her neck
 	var f := nrig.global_position
 	for i in 8:
@@ -1166,6 +1182,17 @@ func _aim() -> Dictionary:
 # 2026-12-05（決定事項、レビュー7「照準に重さ」）: near her head the aim leans onto it a little, as if the hands knew the way
 # (within 4.5°, in reach, while she holds the tripod and is not swinging; the closer, the stronger, never a snap)
 const PULL_DEG := 4.5
+# 2026-12-23（ユーザー「頭を打っても倒れない」）: the first blow puts her back a step (0.24 m) and her head over; from where Mio stands
+# the second was then 10 cm short of her, and it never landed. After the first Mio goes in after her with the swing, and
+# what comes down anywhere on her head or its near side is the second blow
+const REACH2 := 2.9
+const HEAD_R2 := 0.27
+func _blow_reach() -> float: return REACH2 if nstate == "reel" else REACH
+func _step_in(dt: float):
+	if tape or nstate != "reel" or swing_t < 0.0 or swing_hit: return
+	var d: Vector3 = _nhead() - player.global_position; d.y = 0.0
+	var over := d.length() - 0.95
+	if over > 0.0: player.global_position += d.normalized() * minf(over, dt * 1.9)
 func _aim_pull(dt: float):
 	if not holding or swing_t >= 0.0 or after_t >= 0.0 or nstate in ["out", "down"] or not player.look_enabled: return
 	var cam: Camera3D = player.get_node("Head/Camera")
@@ -1191,12 +1218,13 @@ func _swing(dt: float):
 	swing_t += dt
 	if t0 < HEAVE and swing_t >= HEAVE: Sound.one(self, "swing", -6.0)   # 試作127: the tripod through the air (metal-pipe-swing)
 	var k := _swing_k(swing_t)
+	_step_in(dt)
 	_held(clampf(k, 0.0, 1.0))
 	if not swing_hit and k >= 0.44:
 		swing_hit = true
 		var a := _aim()
 		var what := "miss"
-		if a.dist <= REACH and (a.head or a.body): what = "head" if a.head else "body"
+		if a.dist <= _blow_reach() and (a.head or a.body): what = "head" if a.head else "body"
 		if rec_swings.size() < 12 or what == "head":   # (her blows to the head are always kept: the second is the one that drops Natsuki)
 			rec_swings.append([snappedf(clock, 0.05), what])
 			set_flag("swing_0330", rec_swings.duplicate(true))
@@ -1239,7 +1267,7 @@ func _hud_tick(dt: float):
 	hud.a = 1.0 if hud_on else 0.0         # no fade: it is there, then it is not
 	hud.hit = maxf(0.0, hud.hit - dt)
 	var a := _aim()
-	hud.on_head = hud_on and a.head and a.dist <= REACH
+	hud.on_head = hud_on and a.head and a.dist <= _blow_reach()
 	hud.queue_redraw()
 
 # ================================================================ after

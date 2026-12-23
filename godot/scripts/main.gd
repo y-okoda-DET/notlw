@@ -252,6 +252,7 @@ func _ready():
 	_lt("envset")
 	_load_scene(BASE + "env.glb", "env")
 	_lt("envglb")
+	if SCENE == "house": _even_planks()
 	for n in ([] if ARGS.has("nochars") else CHARS):
 		if ResourceLoader.exists(BASE + "%s.glb" % n): _load_scene(BASE + "%s.glb" % n, n)
 	_lt("chars")
@@ -260,6 +261,8 @@ func _ready():
 	if play == "ch1" and not ARGS.has("nochars"): _ch1_set()
 	if play == "door" and not ARGS.has("nochars"): _door_set()
 	if SCENE == "house" and play in ["ch0", "h21", "ch3", "door", "ch8"]: _tripod_clear.call_deferred()   # ch8: 試作315 #25「三脚が壁にめり込んでいる」(it was not cleared in 第8章)
+	if SCENE == "house" and play in ["ch0", "ch5", "ch6"]:   # 2026-12-23: after half past three the slippers are at the step's edge by the shelf: they lay under Natsuki's calf (at the other end of the edge still: her foot went through them), and Makoto knelt into them
+		for sl in S.env_node.find_children("scan_hall_slippers*", "MeshInstance3D", true, false): (sl as Node3D).global_position += Vector3(-0.77, 0.0, -0.14)
 	if play in ["h21", "ch3", "ch5", "ch7", "ch7n", "ch1car"] and not ARGS.has("nochars"): _t20_people()   # ステップ E: 21時・22時, the people of 20:00 (ch2_21.gd places them); ステップ F: 第3章も（ch3.gd の _ready で呼ぶと、扉や当たりより後になって廊下で詰まった）。ch1car: 行きの車の夏希と真琴（car.gd が座らせる）
 	if play == "h21":   # every board is up by then
 		for mi in S.env_node.find_children("board_*", "MeshInstance3D", true, false): mi.visible = true
@@ -308,7 +311,8 @@ func _ready():
 	_print_layer()
 	if (SCENE == "dusk" or play == "ch1") and record == "" and not ARGS.has("shots") and not ARGS.has("poses") and not ARGS.has("pose") and not ARGS.has("nostory"):
 		if CARD_TIME > 0.0: CARD_TIME = 2.5   # 章カードは半分に（ユーザー 2026-11-14）
-		if FROM_CAR: FROM_CAR = false   # 試作277: 第1章のカードは着いた家の頭に戻した（2026-11-20 は行きの車の頭で出していた。car.gd）
+		if FROM_CAR: FROM_CAR = false; CARD_TIME = minf(CARD_TIME, 1.5)   # 2026-12-23: the card has been up since the title (car.gd _card_now)
+		#   # 試作277: 第1章のカードは着いた家の頭に戻した（2026-11-20 は行きの車の頭で出していた。car.gd）
 		story = preload("res://scripts/story.gd").new(); story.main = self; add_child(story)
 	var checking: bool = record != "" or ARGS.has("shots") or ARGS.has("poses") or ARGS.has("pose") or ARGS.has("nostory")
 	if (play == "door" or (SCENE == "night" and (FROM_STORY or ARGS.has("door")))) and not checking:
@@ -470,9 +474,18 @@ func _load_scene(path: String, key: String):
 						d.backlight = Color(0.7, 0.7, 0.7)
 					m3.set_surface_override_material(i, d)
 			if key == "taiga" and not String(mi.name).begins_with("carrybox"): m3.layers = 1 | 2   # layer 2: the dusk fill and rim that only he gets (taiga_fill/_rim); the box he holds keeps its sunlit wood
+		if key in ["taiga", "natsuki"] and not ARGS.has("oldhold"): _holds.call_deferred(key)
 		# (試作339 で撮って確かめた：大河の neck_01 の骨は首の肉より前にあり、ふたが顎の前に板のように出た。--taiganeck の試しだけに残す)
 		if key == "taiga" and ARGS.has("taiganeck"): _neck_plug(inst, Color(0.62, 0.45, 0.34), 0.052, 0.060)
 		if key == "taiga" and SCENE == "house" and (TIME in ["t23", "t0", "t0030", "t01", "t02", "t0330", "t0430"] or play == "h21") and not ARGS.has("noplaster"): _plaster(inst)
+
+# what they carry in the evening, held as things are held (hold.gd)
+func _holds(key: String):
+	var nm: String = {"taiga": "carrybox", "natsuki": "taperoll"}[key]
+	var sk: Skeleton3D = S[key + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+	for mi in S[key + "_node"].find_children(nm + "*", "MeshInstance3D", true, false):
+		var h: SkeletonModifier3D = load("res://scripts/hold.gd").new(); h.name = "hold"; h.kind = "box" if key == "taiga" else "roll"; h.thing = mi; sk.add_child(h)
+		print("HOLD ", key, " ", mi.name); return
 
 # 試作339（docs/仕上げに回す物.md 132「襟と首の黒いすき間」; 去年の夏 21時半・第3章 0時の画で、首と頭の合わせ目に後ろの光が
 # 点々と抜け、下から見ると顎の下に白いくさびが出た）: the head and the body are two meshes and their seam opens as the head
@@ -1384,6 +1397,12 @@ func _process(dt):
 			var v := a.substr(8).split(",")
 			player.global_position = Vector3(float(v[0]), float(v[4]) if v.size() > 4 else player.global_position.y, float(v[1])); player.velocity = Vector3.ZERO
 			player.yaw = deg_to_rad(float(v[2])); player.pitch = deg_to_rad(float(v[3]))
+		if a.begins_with("--putseq=") and player and t > 2.0:   # (check stills: several such places in one run, 3 s each, stood on the ground there)
+			var ps := a.substr(9).split("/"); var v := ps[mini(int((t - 2.0) / 3.0), ps.size() - 1)].split(",")
+			var rq := PhysicsRayQueryParameters3D.create(Vector3(float(v[0]), 8.0, float(v[1])), Vector3(float(v[0]), -60.0, float(v[1]))); rq.exclude = [player.get_rid()]
+			var rh := get_world_3d().direct_space_state.intersect_ray(rq)
+			player.global_position = Vector3(float(v[0]), float(rh.position.y) + 0.02 if not rh.is_empty() else 0.0, float(v[1])); player.velocity = Vector3.ZERO
+			player.yaw = deg_to_rad(float(v[2])); player.pitch = deg_to_rad(float(v[3]))
 	_shadow_budget(dt)
 	# a movie, or an unattended run without a screen (--frameclock, godot --headless --fixed-fps 24): the clock is the frames,
 	# counted from this scene's start (the playthrough goes from scene to scene)
@@ -1398,7 +1417,8 @@ func _process(dt):
 	_update_faces(t, fmod(max(t - CARD_TIME, 0.0), LOOP))
 	card.visible = t < CARD_TIME
 	if foot:
-		foot.visible = t >= CARD_TIME and t < CARD_TIME + 12.0 and record == "" and not title_on
+		# 2026-12-23（ユーザー「操作の帯が出てる」）: on the first two chapters only; later ones start with it off (Esc has the list)
+		foot.visible = t >= CARD_TIME and t < CARD_TIME + 12.0 and record == "" and not title_on and (play in ["", "ch0", "ch1"] or foot.has_meta("say"))
 		foot.modulate.a = clamp((CARD_TIME + 12.0 - t) / 2.0, 0.0, 1.0)
 	player.input_enabled = t > CARD_TIME - 0.4
 	var lt: float = fmod(max(t - CARD_TIME, 0.0), LOOP)
@@ -1639,8 +1659,8 @@ func _shot_tick() -> float:
 static var DEV_STATE := ""   # story.gd _state() to jump to once the chapter is up (第2章 = 第1章's "card2")
 const CHAPTERS := [["序章　夜明け（5時）", "ch0", ""], ["第1章　行きの車", "ch1car", ""], ["第1章　夕方", "ch1", ""], ["第2章　20時（停電から）", "ch1", "card2"],
 	["第2章　21時・22時", "h21", ""], ["第2章　23時の扉", "door", ""], ["第3章　零時〜2時", "ch3", ""],
-	["第4章　3時半", "ch4", ""], ["第5章　地下（4時）", "ch5", ""], ["第6章　片づけ（4時20分）", "ch6", ""], ["証言 一", "i1", ""], ["2時　監督", "ch8", ""], ["証言 二", "i2", ""],
-	["去年の夏", "ch7", ""], ["証言 三", "i3", ""], ["第11章　再生", "ch11", ""]]   # 後半の並び：scripts/order.gd
+	["第4章　3時半", "ch4", ""], ["第5章　地下（4時）", "ch5", ""], ["第6章　片づけ（4時20分）", "ch6", ""], ["証言 一", "i1", ""], ["第7章　監督（2時）", "ch8", ""], ["証言 二", "i2", ""],
+	["第8章　去年の夏", "ch7", ""], ["証言 三", "i3", ""], ["第9章　再生", "ch11", ""]]   # 後半の並び：scripts/order.gd
 const CHAPTER_KEYS := "1234567890ABCDEF"
 static var CH3_AT := ""        # ch3.gd: the part of 第3章 to begin at (the index's 2時半の扉)
 var chap_menu: CanvasLayer = null
@@ -1910,6 +1930,23 @@ void fragment() {
 """
 	return _beam_sh
 
+# 2026-12-23（ユーザー「作業前からテープが貼られている」「右の窓に表示」）: the boards' photo is a wall of short planks, some nearly black:
+# across one nailed board they made dark pieces with straight ends, which in the print are tape. The same photo with every
+# plank brought to one brightness and the dark lines between them taken out (props/plank_even.jpg)
+func _even_planks():
+	if ARGS.has("oldplank") or not ResourceLoader.exists("res://props/plank_even.jpg"): return
+	var tex: Texture2D = load("res://props/plank_even.jpg"); var done := {}
+	for mi in S.env_node.find_children("*", "MeshInstance3D", true, false):
+		var me: Mesh = (mi as MeshInstance3D).mesh
+		if me == null: continue
+		for i in me.get_surface_count():
+			var m := me.surface_get_material(i) as BaseMaterial3D
+			if m != null and m.resource_name == "board" and not done.has(m): m.albedo_texture = tex; done[m] = true
+	print("PLANKS evened ", done.size())
+
+# who -> where their light is pointed (a spot in the world), or gone: down before their feet as they walk
+var torch_at := {}
+var _torch_to := {}
 func _aim_torches():
 	for e in torches:
 		var sp = e[0]
@@ -1917,6 +1954,18 @@ func _aim_torches():
 		var f: Vector3 = (e[1] as Skeleton3D).global_basis * Vector3(0, 0, 1); f.y = 0.0
 		if f.length() < 0.01: continue
 		var a := deg_to_rad(TORCH_DOWN)
+		var at := Vector3.INF
+		for k in torch_at: if S.has(k + "_node") and (S[k + "_node"] as Node).is_ancestor_of(e[1]): at = torch_at[k]
+		var to: Vector3 = f.normalized() * cos(a) + Vector3.DOWN * sin(a)
+		if at.is_finite(): to = ((at - (sp as SpotLight3D).global_position)).normalized()
+		if not _torch_to.has(sp): _torch_to[sp] = {"d": to, "ang": (sp as SpotLight3D).spot_angle}
+		var tt: Dictionary = _torch_to[sp]
+		if at.is_finite() or tt.get("was", false):   # the wrist brings it over in half a second; close, the pool is tightened to a hand's breadth
+			tt.d = (tt.d as Vector3).lerp(to, 1.0 - exp(-get_process_delta_time() * 5.0)).normalized()
+			(sp as SpotLight3D).spot_angle = lerpf((sp as SpotLight3D).spot_angle, 9.0 if at.is_finite() else float(tt.ang), 1.0 - exp(-get_process_delta_time() * 5.0))
+			tt.was = at.is_finite() or (tt.d as Vector3).angle_to(to) > 0.02
+			(sp as SpotLight3D).global_basis = Basis.looking_at(tt.d, Vector3.UP); _clip_beam(sp); continue
+		tt.d = to
 		(sp as SpotLight3D).global_basis = Basis.looking_at(f.normalized() * cos(a) + Vector3.DOWN * sin(a), Vector3.UP)
 		_clip_beam(sp)
 
@@ -2087,6 +2136,7 @@ func _on_treads(plan_pts: Array) -> Array:
 		out.append(b)
 	return out
 
+var pace := {}
 func walk_to(k: String, plan_pts: Array, done := Callable(), end_yaw = null):
 	if not S.has(k + "_node"): return
 	var ap: AnimationPlayer = S[k + "_node"].find_children("*", "AnimationPlayer", true, false)[0]
@@ -2096,8 +2146,38 @@ func walk_to(k: String, plan_pts: Array, done := Callable(), end_yaw = null):
 		return
 	var pts := []
 	for q in _on_treads(plan_pts): pts.append(b2g([q[0] - 4.8, 6.3 - q[1], q[2]]))
+	if not ARGS.has("leafold"): pts = _round_leaves(_rig_of(k).global_position, pts)
 	if not ARGS.has("cornerold"): pts = _round_corners(pts)
 	walkers[k] = {"pts": pts, "i": 0, "mode": "", "done": done, "ap": ap, "yaw": end_yaw}
+
+# 2026-12-23（ユーザー、試作349「真琴、扉をすり抜ける」、4時の台所から廊下へ）: the cellar door, standing open into the hall, lay across her
+# way out of the kitchen, and she went through its leaf. A way that meets a door standing open goes round the leaf's free edge:
+# points against the leaf are dropped (never the last), and one is put in past its edge. --leafold: as it was
+func _round_leaves(from: Vector3, pts: Array) -> Array:
+	var dn = null
+	for c in get_children():
+		if "npc_open" in c and "doors" in c: dn = c
+	if dn == null: return pts
+	const NEAR := 0.27
+	var out: Array = pts.duplicate()
+	for mi in dn.doors:
+		var d: Dictionary = dn.doors[mi]
+		if not d.is_open or not is_instance_valid(mi): continue
+		var h: Vector3 = (d.pivot as Node3D).global_position; var c: Vector3 = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb().get_center()
+		var H := Vector2(h.x, h.z); var tip := H + (Vector2(c.x, c.z) - H) * 2.0
+		var past := tip + (tip - H).normalized() * 0.34
+		var a: Vector3 = from; var i := 0; var put := false
+		while i < out.size():
+			var b: Vector3 = out[i]
+			if absf(b.y - (c.y - 1.0)) > 0.9 or absf(a.y - (c.y - 1.0)) > 0.9: a = b; i += 1; continue
+			var q := Geometry2D.get_closest_points_between_segments(Vector2(a.x, a.z), Vector2(b.x, b.z), H, tip)
+			if q[0].distance_to(q[1]) >= NEAR or Vector2(a.x, a.z).distance_to(q[1]) < NEAR and i == 0 and Geometry2D.segment_intersects_segment(Vector2(a.x, a.z), Vector2(b.x, b.z), H, tip) == null: a = b; i += 1; continue
+			var b2 := Geometry2D.get_closest_point_to_segment(Vector2(b.x, b.z), H, tip)
+			if not put:
+				put = true; out.insert(i, Vector3(past.x, b.y, past.y)); print("WALK round %s's leaf" % d.key); a = out[i]; i += 1; continue
+			if b2.distance_to(Vector2(b.x, b.z)) < NEAR and i < out.size() - 1: out.remove_at(i); continue
+			a = b; i += 1
+	return out
 
 # 試作339（ユーザー 2026-12-21「歩き方が不自然だったり、モーションが変だったり」; 洗い出し 第3章 0時半 真琴の片足立ち・脚の交差）:
 # a corner of the way was a point: the body went straight on to it and then swung round over ~0.5 s (yaw eased at 5/s)
@@ -2126,6 +2206,29 @@ func _round_corners(pts: Array) -> Array:
 	out.append(pts[-1])
 	return out
 
+# 2026-12-23: on the house's two stairs the feet go tread by tread (stairfeet.gd). Two treads a cycle of the clip, and the clip
+# started where its left foot comes down as ours does
+func _stair_feet(k: String, w: Dictionary, rig: Node3D, mode: String, seg: Vector3, p: Vector3, v: float, dur: float) -> float:
+	var sf: Node = w.get("feet")
+	var px := p.x + 4.8
+	var on: bool = mode != "walk" and px > 5.05 and px < 6.0 and absf(seg.x) < 0.3
+	if not on:
+		if sf and is_instance_valid(sf): sf.want = 0.0
+		return v
+	if sf == null or not is_instance_valid(sf) or sf.down != (mode == "down"):
+		if sf and is_instance_valid(sf): sf.queue_free()
+		var sk: Skeleton3D = S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+		for c in sk.get_children(): if c.has_meta("stairfeet"): c.queue_free()
+		sf = load("res://scripts/stairfeet.gd").new(); sf.set_meta("stairfeet", true)
+		sf.rig = rig; sf.down = mode == "down"; sf.stair = sf.DOWN if p.y + seg.y * 0.5 < 0.0 else sf.UP
+		sk.add_child(sf); w.feet = sf
+		# the clip's own left foot furthest ahead = ours coming down (q = ON, even treads)
+		var ap: AnimationPlayer = w.ap
+		var q: float = sf._c(p.z + 6.3) * (-1.0 if sf.down else 1.0)
+		var ph := fposmod((q - sf.ON) / 2.0 + sf.ahead(ap, "walk/" + mode, sk), 1.0)
+		ap.seek(ph * dur, true)
+	return 2.0 * float(sf.stair.run) / dur
+
 func _walk_tick(dt: float):
 	for k in walkers.keys():
 		var w: Dictionary = walkers[k]
@@ -2153,6 +2256,9 @@ func _walk_tick(dt: float):
 		# carried her 0.475: a planted foot slid on up the tread by the difference (8 cm a cycle, a fifth of a stride). The way
 		# goes at the clip's own pace, so the foot on a tread stays on it
 		if mode != "walk" and float(J.get("fwd", 0.0)) > 0.1 and not ARGS.has("stairold"): v = float(J.fwd) / float(J.get("dur", 1.0))
+		var pc: float = float(pace.get(k, 1.0)) if mode == "walk" else 1.0   # 2026-12-23: a sick one walks slower, the clip with her (ch5.gd)
+		v *= pc; (w.ap as AnimationPlayer).speed_scale = pc
+		if not ARGS.has("feetold"): v = _stair_feet(k, w, rig, mode, seg, p, v, float(J.get("dur", 1.0)))
 		var step := v * dt
 		if step >= hz:
 			p = w.pts[w.i]; w.i += 1
@@ -2176,6 +2282,8 @@ func _walk_tick(dt: float):
 		rig.global_transform = Transform3D(Basis(Vector3.UP, yaw), draw)
 		(S[k + "_col"] as Node3D).global_position = p
 		if w.i >= w.pts.size():
+			(w.ap as AnimationPlayer).speed_scale = 1.0
+			if w.get("feet") and is_instance_valid(w.feet): w.feet.want = 0.0
 			var ap: AnimationPlayer = w.ap
 			ap.play(stand_of(k), 0.4)
 			# the stand has no track for the hips' place: put them back where the stand has them
@@ -2501,6 +2609,13 @@ func to_night(from_story := false):
 # again for each shadowed lamp. Inside, the house's own walls and floors now hide what is behind them (occlusion
 # culling: one box per wall piece of scene.json, its window and door holes left open, so the woods still show through a
 # window); far cedars cast no shadow. NOOCC=1 / --noocc for the old way.
+func _later_seen(n: Node):
+	_seen_all.call_deferred(weakref(n))
+func _seen_all(r: WeakRef):
+	var n: Node = r.get_ref()
+	if n == null: return
+	for g in [n] + n.find_children("*", "GeometryInstance3D", true, false):
+		if g is GeometryInstance3D: (g as GeometryInstance3D).ignore_occlusion_culling = true
 func _house_cheaper():
 	# --lite=…: the check movie on a machine without a GPU (a software renderer draws the 14 million triangles of the
 	# cedars every frame). Letters: t no trees, f no volumetric fog, s only the sun and the nearest lamps throw shadows
@@ -2537,6 +2652,16 @@ func _house_cheaper():
 		for pre in ["tpd_", "vcam_", "lcd", "recled", "ledface", "fresnel", "fres_", "barndoor", "yoke", "cs", "tapebox", "cable"]:
 			if nm.begins_with(pre): (mi as GeometryInstance3D).ignore_occlusion_culling = true; gear += 1; break
 	print("house gear never occluded %d" % gear)
+	# 2026-12-23（ユーザー「視点を変えると、階段のテープが消える」）: the roll of tape on the stair, 10 cm wide behind a baluster, went the
+	# same way as the tripod's legs. So nothing small in the house is hidden by the walls' boxes, nor what a scene adds later
+	var small := 0
+	for o in S.env_node.find_children("*", "GeometryInstance3D", true, false):
+		var gi := o as GeometryInstance3D
+		if gi.ignore_occlusion_culling or String(gi.name).begins_with("ext_") or String(gi.name).begins_with("env_static"): continue
+		var bb: AABB = gi.global_transform * gi.get_aabb()
+		if bb.get_longest_axis_size() < 1.3: gi.ignore_occlusion_culling = true; small += 1
+	print("house small things never occluded %d" % small)
+	child_entered_tree.connect(_later_seen)
 	var far := 0
 	for mi in S.env_node.find_children("ext_sugi*", "MeshInstance3D", true, false):
 		if Vector2(mi.global_position.x, mi.global_position.z).length() > 28.0:
@@ -2736,7 +2861,7 @@ func _night_ground():
 					# 2026-12-05（決定事項、レビュー8「夜の外の土を、夏の土に」）: not a darker grey but wet summer earth: dark, and warm
 					# (the warm plate takes it where a lamp reaches: fine orange dots in the blue), dull. White is left to the puddles
 					# 2026-12-11（ユーザー、試作321 #25「2時の外、ちょっと真っ暗すぎる」）: at 2時 (Kiryu's finder, its gain up) a step lighter
-					var gk := Color(0.78, 0.6, 0.42) if TIME == "t02" and not ARGS.has("oldground") else Color(0.56, 0.4, 0.27)
+					var gk := Color(2.9, 2.2, 1.55) if TIME == "t02" and not ARGS.has("oldground") else Color(0.56, 0.4, 0.27)
 					d.albedo_color = d.albedo_color * gk; d.roughness = 0.9; d.metallic_specular = 0.12
 					done[m] = d
 					if not ARGS.has("flatground"): done[m] = _ground_mat(d, nm)
@@ -2746,7 +2871,9 @@ func _night_ground():
 	print("night ground: %d surfaces darker" % n)
 	# 2026-12-11（ユーザー、試作321 #28「この白いやつなんだろう。直す」、去年の夏の二時）: the puddles printed as white flat cards
 	# on last summer's dry ground. That summer had no rain: no puddles (件 8 already kept its ground dry)
-	if not TIME.begins_with("y"): _puddles()
+	# 2026-12-23（ユーザー、試作349「この白い塊はなんだろう」、2時のポーチの外）: the same cards again, on the storm's night: the camera's
+	# gain and the print lift their held sky to paper. At 2時 the wet ground itself has its wet patches and ruts (GROUND_SH): no cards
+	if not TIME.begins_with("y") and (TIME != "t02" or ARGS.has("puddles")): _puddles()
 
 # 2026-12-10（レビューで採った件 8「夜の外の地面」）: one even mud read as a flat sheet (and in the print as snow). The
 # surface is broken up: along the drive and the road two ruts where the wheels go (darker, and on the storm's night water

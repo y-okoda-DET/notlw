@@ -121,7 +121,7 @@ func _ready():
 	_seat_player()
 	_black()
 	# the chapter's card, as the old 第1章 had it (main.gd _card), here at the car's start
-	card = main.make_card(self, [["第 一 章", 46, 40], ["ルール", 150, 90], ["あの別荘には、どうして行ったんですか？", 36, 0]], Type.card())
+	card = main.make_card(self, CARD1, Type.card())
 	# 試作277（ユーザー「序章が終わって車内シーンにいく瞬間に1章の章カードが表示される。本来の位置に戻す」）: the card is back where
 	# it was before 2026-11-20, on the house after the drive (main.gd FROM_CAR). The car opens on the road itself
 	card_t = 0.0
@@ -613,8 +613,37 @@ func _people():
 			hr.set("follow", earphone); hr.set("follow_at", Vector3(0.066, 0.015, 0.015))
 	if main.S.has("natsuki_node"):
 		var sk: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
+		# 2026-12-23（ユーザー、試作349「左腕の肘が身体にめり込んでいるように見える」）: the cream sweater printed as bare paper, arm and
+		# body one white shape with no line between: in here it is a deeper cream, so the folds and the arm's own shade print. --natbright: as it was
+		if not "--natbright" in OS.get_cmdline_user_args():
+			for mi in (main.S.natsuki_node as Node).find_children("*_body*", "MeshInstance3D", true, false):
+				for i in range((mi as MeshInstance3D).mesh.get_surface_count()):
+					var m0 := (mi as MeshInstance3D).get_active_material(i) as BaseMaterial3D
+					if m0 != null and m0.albedo_texture != null: (mi as MeshInstance3D).set_surface_override_material(i, _deeper_cloth(m0, Color(0.50, 0.47, 0.43)))
 		nat_ik = ReachIK.new(); nat_ik.name = "reach"; sk.add_child(nat_ik)
 		nat_ik.setup()
+
+# the same material with only its cloth deeper: her hands and neck are on the same picture and keep their skin (a small mask read
+# off that picture; the first try dimmed the whole of it, and the neck went grey under a white face)
+func _deeper_cloth(m0: BaseMaterial3D, c: Color) -> BaseMaterial3D:
+	var im := m0.albedo_texture.get_image()
+	if im == null: return m0
+	if im.is_compressed(): im.decompress()
+	im.clear_mipmaps(); im.convert(Image.FORMAT_RGB8)
+	while im.get_width() > 256: im.shrink_x2()   # (averaged down: resize() took single points of the knit's ridges, and the mask came out in blots)
+	im.resize(256, 256)
+	var mk := Image.create(256, 256, false, Image.FORMAT_L8)
+	for y in 256:
+		for x in 256:
+			var q := im.get_pixel(x, y)
+			# the cream knit: hardly redder than green (skin is), and light
+			mk.set_pixel(x, y, Color.WHITE if q.r - q.g < 0.068 and q.r - q.b > 0.0 and q.get_luminance() > 0.45 else Color.BLACK)
+	var one := Image.create(4, 4, false, Image.FORMAT_RGBA8); one.fill(c)
+	var md := m0.duplicate() as BaseMaterial3D
+	md.detail_enabled = true; md.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	md.detail_mask = ImageTexture.create_from_image(mk); md.detail_albedo = ImageTexture.create_from_image(one)
+	if m0.normal_enabled: md.detail_normal = m0.normal_texture
+	return md
 
 # 2026-12-11（ユーザー、試作321 #2「ここ自分の足が見えないの変だね」）: looking down from her seat there was the bare floor.
 # Her own body sits there now (第7章's mio.glb, its sitting clip), seated as Natsuki is; the head and the hair are not drawn
@@ -940,18 +969,17 @@ func _drive(dt: float):
 				tw0.tween_callback(func(): _clear_box(tes_box); tes_box.modulate.a = 1.0)
 		"title":
 			v = move_toward(v, 0.0 if (d > d_end - 1.0 or title_mode == "stop") else 0.6, dt * 0.5)
-			if title_mode == "stop" and t_stage > TITLE_LOOK + 4.6:   # the name has gone: on the teal, straight to the chapter's card
+			if title_mode == "stop" and t_stage > TITLE_LOOK + 4.0:   # the name has had its four seconds: a cut, straight to the chapter's card
 				stage = "done"
 				if demo_car: print("DEMO car done t=%.1f fails=%d" % [t_now, demo_fails])
-				# 2026-12-20（ユーザー試作333「タイトルバック→黒味、BGMがぱすっと切れるのが不自然。なんかいい感じに」）: the music
-				# and the car's sounds were cut by the scene's change 0.6 s after the black. The picture goes to black over 0.8 s and
-				# every sound here fades out over 2 s under it; then the dusk
-				create_tween().tween_property(black, "color:a", 1.0, 0.8).set_trans(Tween.TRANS_SINE)
-				for ap in find_children("*", "AudioStreamPlayer", true, false):
-					create_tween().tween_property(ap, "volume_db", -60.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-				for ap in find_children("*", "AudioStreamPlayer3D", true, false):
-					create_tween().tween_property(ap, "volume_db", -60.0, 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-				get_tree().create_timer(2.3).timeout.connect(_to_dusk)
+				# 2026-12-23（ユーザー、試作349「タイトルバックから第1章の章カードが出るまでの間をなくしたい」）: the teal emptied, then
+				# went black, then the house loaded, some seconds of nothing. The card itself is put up now, over everything, and stays
+				# up while the house loads behind it (main.COVER goes once the house's own card draws)
+				_card_now()
+				# (ユーザー試作333「BGMがぱすっと切れるのが不自然」) every sound here fades out under the card
+				for ap in find_children("*", "AudioStreamPlayer", true, false) + find_children("*", "AudioStreamPlayer3D", true, false):
+					create_tween().tween_property(ap, "volume_db", -60.0, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+				get_tree().create_timer(1.7).timeout.connect(_to_dusk)
 			elif title_mode != "stop" and t_stage > (12.5 if title_mode == "full" else 9.5):   # (full: the house held, the name, then the house again)
 				stage = "out"; t_stage = 0.0
 				var tw := create_tween(); tw.tween_property(black, "color:a", 1.0, 1.6)
@@ -1022,14 +1050,22 @@ func _title_tick(dt: float):
 						tm.finished.disconnect(tm.queue_free); tm.finished.connect(tm.play)
 					if is_instance_valid(radio_p): create_tween().tween_property(radio_p, "volume_db", -60.0, 0.4)   # one music at a time
 			title_rect.modulate.a = 1.0
-		if t0 < hold and title_t >= hold and title_mode == "stop":   # the name goes; the teal stays to the card
-			create_tween().tween_property(title_rect, "modulate:a", 0.0, 0.5)
-		elif t0 < hold and title_t >= hold:
+		if title_mode == "stop": return   # the name stays until the card cuts in (_drive "title")
+		if t0 < hold and title_t >= hold:
 			title_rect.modulate.a = 0.0; title_cover.visible = false; title_freeze.visible = false
 			for k in title_vol: (loops[k] as AudioStreamPlayer).volume_db = title_vol[k]
 		return
 	var a := clampf(title_t / 1.6, 0.0, 1.0) * clampf((8.2 - title_t) / 1.8, 0.0, 1.0)
 	title_rect.modulate.a = a
+
+const CARD1 := [["第 一 章", 46, 40], ["ルール", 150, 90], ["あの別荘には、どうして行ったんですか？", 36, 0]]
+func _card_now():
+	var holder := Node.new(); holder.name = "card1"; get_tree().root.add_child(holder)
+	var c: Control = main.make_card(holder, CARD1, Type.card())
+	var layer: CanvasLayer = c.get_parent()
+	for h in layer.get_children(): if "up" in h and "card" in h: h.free()   # (the hush would cut the music at once)
+	holder.remove_child(layer); layer.owner = null; get_tree().root.add_child(layer); holder.free()
+	layer.layer = 100; main.COVER = layer
 
 func _to_dusk():
 	main._save_settings(); main.SCENE = "house"; main.NEXT_PLAY = "ch1"; main.FROM_CAR = true   # a --play= on the command line must not bring the car back
@@ -1353,6 +1389,8 @@ class ReachIK extends SkeletonModifier3D:
 	var clav_k := 0.3 if "--clav" in OS.get_cmdline_user_args() else 0.0   # the collarbone's share of the reach (#7, tried: the dark mark under her arm is in the sweater's texture, not the bend. Off)
 	var fingers := {}   # side -> [[bone, ...] per finger]; the thumb last
 	func setup():
+		for u in OS.get_cmdline_user_args():
+			if u.begins_with("--parklab="): for c in u.substr(10).split("/"): lab.append(Array(c.split(",")).map(func(v): return float(v)))
 		var sk := get_skeleton()
 		neck = sk.find_bone("neck_01"); head = sk.find_bone("head"); var sh: Array = NAT_CHEST_SHARE
 		for u in OS.get_cmdline_user_args(): if u.begins_with("--natsp="): sh = Array(u.substr(8).split(",")).map(func(v): return float(v))
@@ -1382,9 +1420,18 @@ class ReachIK extends SkeletonModifier3D:
 		for s in ["l", "r"]:
 			var a := sk.find_bone("upperarm_" + s); var b := sk.find_bone("lowerarm_" + s); var c := sk.find_bone("hand_" + s)
 			if a >= 0 and b >= 0 and c >= 0: arms.append([a, b, c, -1.0 if s == "l" else 1.0, sk.find_bone("clavicle_" + s)])
+	# 2026-12-23（ユーザー、試作349「左腕の肘が身体にめり込んでいるように見える」、夕方の車）: turned to Mio, her near elbow stood out straight at
+	# the eye, before her waist: end-on, it read as a stump gone into her. It is back beside her now, and the forearm lies along her thigh
+	var lap_at := Vector3(0.04, 0.12, -0.10)
+	var lap_pole := Vector3(-0.2, -0.3, 0.5)
+	var lab: Array = []
+	var lab_t := 0.0
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null or wheel == null or not is_instance_valid(wheel): return
+		if not lab.is_empty():   # check only: --parklab=hx,hy,hz,px,py,pz/…, two seconds each
+			if park_w >= 1.0: lab_t += get_process_delta_time()
+			var c: Array = lab[mini(int(lab_t / 2.0), lab.size() - 1)]; lap_at = Vector3(c[0], c[1], c[2]); lap_pole = Vector3(c[3], c[4], c[5])
 		var inv := sk.global_transform.affine_inverse()
 		var car_basis: Basis = wheel.get_parent().global_basis
 		var ax_r: Vector3 = (inv.basis * car_basis.x).normalized()    # the car's right, in the skeleton's frame
@@ -1430,9 +1477,10 @@ class ReachIK extends SkeletonModifier3D:
 			if pe > 0.0:
 				var hip_w: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("thigh_" + ("l" if side < 0.0 else "r"))).origin
 				if side < 0.0:   # the near hand on her thigh
-					var lap: Vector3 = hip_w + car_basis * Vector3(0.03, 0.115, -0.24)
+					var lap: Vector3 = hip_w + car_basis * lap_at
 					tgt_w = tgt_w.lerp(lap, pe) + car_basis * Vector3(0.0, 0.10 * sin(pe * PI), 0.0)
-					pole_w = pole_w.lerp(lap + car_basis * Vector3(-0.30, 0.0, 0.35), pe)
+					pole_w = pole_w.lerp(sh_w + car_basis * lap_pole, pe)
+					if not lab.is_empty(): tgt_w = lap; pole_w = sh_w + car_basis * lap_pole
 			var pw := point_w if side < 0.0 and point_at != Vector3.ZERO else 0.0
 			if pw > 0.0:
 				var e := pw * pw * (3.0 - 2.0 * pw)

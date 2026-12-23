@@ -204,9 +204,9 @@ func _cam() -> Camera3D:
 func _after(sec: float, c: Callable):
 	get_tree().create_timer(sec).timeout.connect(c)
 
-func _ground(x: float, y: float) -> float:
+func _ground(x: float, y: float, but: Array[RID] = []) -> float:
 	var q := PhysicsRayQueryParameters3D.create(gp(x, y, 8.0), gp(x, y, -60.0))
-	q.exclude = [player.get_rid()]
+	q.exclude = but + [player.get_rid()]
 	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
 	return float(hit.position.y) if not hit.is_empty() else 0.0
 
@@ -458,6 +458,8 @@ func _porch_ramp():
 	var fl := StaticBody3D.new(); var cf := CollisionShape3D.new(); var bf := BoxShape3D.new()
 	bf.size = Vector3(1.5, 0.06, 0.5); cf.shape = bf; fl.add_child(cf); main.add_child(fl)
 	fl.global_position = gp(5.0, -1.67, z1 - 0.03)
+	ramp_rids = [sb.get_rid(), fl.get_rid()]
+var ramp_rids: Array[RID] = []   # (what the eye does not see: Natsuki's way took its height too, and she walked 0.2 m over the steps)
 
 # the big camera on its tripod: he takes it (the tripod stays: 第4章). Its tally by the stair is its own
 func _vcam(on: bool):
@@ -720,7 +722,7 @@ func _night8(dt: float, on: bool):
 	var dark := Color(0.012, 0.02, 0.035).lerp(Color(0.2, 0.27, 0.36), dawn)
 	e.fog_light_color = (fog0[1] as Color).lerp(dark.lerp(Color(0.22, 0.26, 0.33), fl), night_k)   # (the flash's fog: 0.34-0.5 burnt the finder white)
 	e.fog_light_energy = lerpf(fog0[2], 1.0, night_k)
-	e.fog_density = lerpf(fog0[0], lerpf(0.075, 0.012, maxf(fl, dawn)), night_k)
+	e.fog_density = lerpf(fog0[0], lerpf(0.075 if "--oldout" in OS.get_cmdline_user_args() else 0.05, 0.012, maxf(fl, dawn)), night_k)
 	e.fog_sky_affect = lerpf(fog0[3], 1.0, night_k)
 
 func _outside() -> bool:
@@ -729,11 +731,101 @@ func _outside() -> bool:
 	# made for the windows) was still on: the drive and the trees read as dusk. The night comes from the hall's last metre
 	return p[1] < 0.9 and stage != "top"
 
+# ---------------------------------------------------------------- the road's edge
+# 2026-12-23（ユーザー、試作349「ここの境目、ちょっと不自然」、道と谷）: the asphalt ended on one ruled line and past it was black.
+# A mountain road's edge: gravel washed over it, worn and ragged, then the bank with grass on it, going over. --oldedge: as it was
+const SHOULDER_SH := """shader_type spatial;
+render_mode cull_disabled;
+varying vec3 wp;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float lat = UV.x;                       // metres out from the asphalt's edge
+	float big = n(wp.xz * 0.9); float mid = n(wp.xz * 3.7); float sm = n(wp.xz * 21.0); float st = n(wp.xz * 46.0);
+	float inner = -0.42 + 0.62 * big + 0.22 * mid + 0.12 * sm;
+	float outer = 1.05 + 0.8 * n(wp.xz * 0.6 + 9.0) + 0.25 * mid;
+	if (lat < inner && st < 0.78 + (inner - lat) * 1.2) discard;   // the last of it is single stones on the asphalt
+	if (lat > outer) discard;
+	vec3 earth = vec3(0.115, 0.082, 0.055); vec3 stone = vec3(0.23, 0.205, 0.175);
+	float g = smoothstep(0.46, 0.62, 0.6 * sm + 0.4 * st);
+	ALBEDO = mix(earth, stone, g) * mix(0.75, 1.2, mid) * mix(1.0, 0.55, smoothstep(0.5, 1.5, lat));
+	float gx = n(wp.xz * 21.0 + vec2(0.3, 0.0)) - sm; float gz = n(wp.xz * 21.0 + vec2(0.0, 0.3)) - sm;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-gx * 1.3, 1.0, -gz * 1.3)), 0.0)).xyz);
+	ROUGHNESS = mix(0.95, 0.45, g * 0.6); SPECULAR = 0.25;
+}
+"""
+func _road_shoulder():
+	if "--oldedge" in OS.get_cmdline_user_args(): return
+	var rng := RandomNumberGenerator.new(); rng.seed = 2236
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var base := 0
+	var tufts: Array[Transform3D] = []
+	const OFFS := [-0.75, -0.3, 0.05, 0.5, 1.1, 1.9]
+	for nd in main.S.env_node.find_children("ext_road*", "MeshInstance3D", true, false):
+		var nm := String(nd.name)
+		if nm.contains("line") or nm.contains("base"): continue
+		var mi := nd as MeshInstance3D; var arr: Array = mi.mesh.surface_get_arrays(0)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var us: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		if us.is_empty(): continue
+		var rows := {}
+		for i in vs.size():
+			var k := roundi(us[i].y * 100.0)
+			if not rows.has(k): rows[k] = []
+			(rows[k] as Array).append([us[i].x, mi.global_transform * vs[i]])
+		var keys := rows.keys(); keys.sort()
+		for side in [0, -1]:
+			var prev := false
+			for k in keys:
+				var r: Array = rows[k]; r.sort_custom(func(a, b): return a[0] < b[0])
+				if r.size() < 2: continue
+				var e: Vector3 = r[side][1]; var o: Vector3 = r[-1 - side][1]
+				var out := e - o; out.y = 0.0; out = out.normalized()
+				var edge_plan := Vector2(e.x + 4.8, e.z + 6.3)
+				if edge_plan.distance_to(Vector2(SLIP_MID[0], SLIP_MID[1])) < 9.0: prev = false; continue
+				for f in OFFS:
+					var q: Vector3 = e + out * f
+					q.y = e.y + 0.012 if f < 0.0 else clampf(_ground(q.x + 4.8, q.z + 6.3), e.y - 3.0, e.y + 0.12 + 0.35 * f) + 0.02   # (a trunk or a stone standing there is not the ground)
+					if f < 0.1 and f > 0.0: q.y = maxf(q.y, e.y - 0.02)
+					st.set_normal(Vector3.UP); st.set_uv(Vector2(f, 0.0)); st.add_vertex(q)
+				if prev:
+					for j in OFFS.size() - 1:
+						var a := base - OFFS.size() + j; var b := base + j
+						for ix in [a, b, a + 1, a + 1, b, b + 1]: st.add_index(ix)
+				prev = true; base += OFFS.size()
+				for t in 9:
+					var f2 := 0.12 + 1.9 * pow(rng.randf(), 0.8)
+					var along := Vector3(-out.z, 0, out.x) * rng.randf_range(-0.5, 0.5)
+					var q2: Vector3 = e + out * f2 + along
+					q2.y = _ground(q2.x + 4.8, q2.z + 6.3)
+					if q2.y < e.y - 3.0 or q2.y > e.y + 0.9: continue
+					var sc := rng.randf_range(0.5, 1.15) * (0.6 + 0.4 * f2)
+					tufts.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.7, 1.3), sc)), q2))
+	if base == 0: print("C8 no road edge"); return
+	var m := ShaderMaterial.new(); var sh := Shader.new(); sh.code = SHOULDER_SH; m.shader = sh
+	var sm := MeshInstance3D.new(); sm.name = "road_shoulder"; sm.mesh = st.commit(); sm.material_override = m
+	sm.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(sm)
+	# a tuft: bent blades from one root
+	var g := SurfaceTool.new(); g.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in 13:
+		var a := rng.randf() * TAU; var d := Vector3(cos(a), 0, sin(a)); var w := Vector3(-d.z, 0, d.x) * 0.0045
+		var root := d * rng.randf_range(0.0, 0.05); var hgt := rng.randf_range(0.16, 0.42); var ln := rng.randf_range(0.05, 0.22)
+		var p0 := root; var p1 := root + d * ln * 0.35 + Vector3.UP * hgt * 0.65; var p2 := root + d * ln + Vector3.UP * hgt * rng.randf_range(0.8, 1.0)
+		g.set_normal((Vector3.UP + d * 0.5).normalized())
+		for v in [p0 - w, p0 + w, p1 + w * 0.8, p0 - w, p1 + w * 0.8, p1 - w * 0.8, p1 - w * 0.8, p1 + w * 0.8, p2]: g.add_vertex(v)
+	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.16, 0.17, 0.09); gm.roughness = 0.7; gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = g.commit(); mm.instance_count = tufts.size()
+	for i in tufts.size(): mm.set_instance_transform(i, tufts[i])
+	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = gm; mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mmi)
+	print("C8 road edge: %d stations, %d tufts" % [base / OFFS.size(), tufts.size()])
+
 # ---------------------------------------------------------------- the start
 func _place():
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_porch_ramp()
+	_road_shoulder()
 	# 試作232（全体レビュー2「二階の廊下を真正面から見た一点透視の画で始まる」）: he starts turned across the landing to the
 	# stairwell and its rail (three-quarter), not down the corridor
 	_stand_at(TOP_AT, -38.0, -14.0, F2)
@@ -834,7 +926,7 @@ func _do(what: String):
 		"to_knock":
 			stage = "to_knock"; t_stage = 0.0; player.look_enabled = true; zoom_want = 0.0
 			clock = 2.0 * 3600.0 + 29.0 * 60.0 + 30.0
-			if _has("natsuki"): main.walk_to("natsuki", _way([[5.9, -4.6], [5.75, -2.9], [5.72, -1.05]]), Callable(), _face([5.72, -1.05], [5.0, 0.0]))
+			if _has("natsuki"): main.walk_to("natsuki", _way([[5.9, -4.6], [5.75, -2.55], [5.72, -2.15], [5.72, -1.8], [5.72, -1.05]]), Callable(), _face([5.72, -1.05], [5.0, 0.0]))
 		"knock":
 			_knock()
 		"knock_ready":
@@ -1031,7 +1123,7 @@ func _frame8(k: String, h: float, dt: float):
 # plan points [x, y] with the ground's height under each
 func _way(pts: Array) -> Array:
 	var out := []
-	for q in pts: out.append([q[0], q[1], _ground(q[0], q[1])])
+	for q in pts: out.append([q[0], q[1], _ground(q[0], q[1], ramp_rids)])
 	return out
 
 # ---------------------------------------------------------------- 扉を外から叩く（三度）
@@ -1312,7 +1404,7 @@ func _knock_arm_kiryu() -> Node3D:
 func _road_start():
 	clock = 2.0 * 3600.0 + 34.0 * 60.0
 	batt = 2
-	nat_way = _way(DRIVE + ROAD + [CORNER_AT]); nat_i = 0
+	nat_way = _way([[5.55, -1.8], [5.3, -2.15], [5.2, -2.55]] + DRIVE.slice(1) + ROAD + [CORNER_AT]); nat_i = 0
 	_set_mission(String(D.lines("八.扉.流れ")[-1]).substr(1))
 	nat_phone_want = 1.0
 
@@ -1442,6 +1534,9 @@ func _sky_tick(dt: float):
 		if e.has("note"):
 			_line_row("", String(e.note), 22, "note")
 			var n := String(e.note)
+			if n.contains("下りてくる") and sky_light:   # her phone's light comes down the slope with her, until she slips
+				var upv2 := Vector3(-SLIP_OUT[0], 0.0, -SLIP_OUT[1]).normalized()
+				create_tween().tween_property(sky_light, "global_position", _cam().global_position + upv2 * 2.4 + Vector3(0.8, 1.7, 0), 5.0)
 			if n.contains("下りてくる"): _one("ch8_scramble", -8.0, _cam().global_position + Vector3(-3, 3, 0))
 			if n.contains("滑る"): _one("ch8_slide", -7.0, _cam().global_position + Vector3(-2, 1.5, 1))
 			if n.contains("鈍い"): _one("body_fall", -5.0, _cam().global_position + Vector3(-1.5, 0.3, 1.5)); nat_phone_want = 0.0; if sky_light: create_tween().tween_property(sky_light, "light_energy", 0.0, 0.15)
@@ -1456,9 +1551,6 @@ func _sky_tick(dt: float):
 			var upv := Vector3(-SLIP_OUT[0], 0.0, -SLIP_OUT[1]).normalized()
 			sky_light.global_position = _cam().global_position + upv * 5.5 + Vector3(0, 3.6, 0)
 			create_tween().tween_property(sky_light, "light_energy", 1.6, 1.2)
-		if String(e.text).contains("いま行く"):
-			var upv2 := Vector3(-SLIP_OUT[0], 0.0, -SLIP_OUT[1]).normalized()
-			create_tween().tween_property(sky_light, "global_position", _cam().global_position + upv2 * 2.4 + Vector3(0.8, 1.7, 0), 5.5)
 
 # the tape runs on: three cuts of the same frame (雨と空). Nothing of 三時半 is on it (証言 三「このテープには、映っていません」)
 func _tape_lapse():
@@ -1525,6 +1617,8 @@ func _process(dt):
 				"corner":
 					_show("natsuki"); _put("natsuki", CORNER_AT, 0.0, _ground(CORNER_AT[0], CORNER_AT[1])); nat_i = 999; nat_phone_want = 1.0
 					_stand_at([63.0, -39.0], -120.0, -3.0); batt = 2; for e in ROAD_LINES: road_said[e[1]] = true
+					for q in OS.get_cmdline_user_args():   # checks: the road from any place, with his light (plan x, y, yaw, pitch)
+						if q.begins_with("--ch8view="): var f := q.substr(10).split_floats(","); _stand_at([f[0], f[1]], f[2], f[3]); player.move_enabled = false
 					stage = "road"
 				"sky":
 					_stand_at([SLIP_MID[0] - 0.6, SLIP_MID[1]], -100.0, -20.0); stage = "edge"; _fall()
@@ -1650,7 +1744,7 @@ func _light_tick(dt: float):
 	# (#25) and the night itself a little less black outside: the ambient up by half while he is out
 	if main.env and not "--oldground" in OS.get_cmdline_user_args():
 		if amb0 < 0.0: amb0 = main.env.ambient_light_energy
-		main.env.ambient_light_energy = move_toward(main.env.ambient_light_energy, amb0 * (2.2 if out else 1.0), dt * amb0)
+		main.env.ambient_light_energy = move_toward(main.env.ambient_light_energy, amb0 * ((2.2 if "--oldout" in OS.get_cmdline_user_args() else 4.2) if out else 1.0), dt * amb0)
 		# the print too: the night sheet's dark parts are lifted further outside (main.NIGHT_PRINT t02: dodge .45, its gain up to 1.8)
 		if main.riso:
 			out_k = move_toward(out_k, 1.0 if out else 0.0, dt * 0.8)

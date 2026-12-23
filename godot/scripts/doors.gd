@@ -104,6 +104,10 @@ func setup(m):
 				hits += _hits_at(mi, d, d.rest + a * f)
 			if hits < fewest: fewest = hits; best = a
 		d.open = d.rest + best
+	if "--doorlist" in OS.get_cmdline_user_args():   # check only
+		for mi in doors:
+			var c: Vector3 = mi.global_transform * mi.get_aabb().get_center(); var w := _doorway(mi)
+			print("DOORLIST %s hinge=(%.2f,%.2f) leaf=(%.2f,%.2f) way=(%.2f,%.2f) open=%s" % [doors[mi].key, doors[mi].pivot.global_position.x + 4.8, doors[mi].pivot.global_position.z + 6.3, c.x + 4.8, c.z + 6.3, w.x + 4.8, w.z + 6.3, doors[mi].is_open])
 
 # the cellar door's open angle on the hall's side of its wall (plan +y of 5.6, Godot +z): its leaf's middle there
 func _hall_side(mi: MeshInstance3D, d: Dictionary) -> float:
@@ -132,6 +136,14 @@ func _hits_at(mi: MeshInstance3D, d: Dictionary, ang: float) -> int:
 	return n
 
 # 試作281: the ray from the eye, looking down, met the top of her own body first (ch8.gd _cel_look, the same)
+# 2026-12-23（ユーザー、試作349「扉の張り紙を選ぶと、扉が開くのをやめたい」）: E on the cellar door's notice read it and swung
+# the door as well (both took the key). Looking at the notice, the door is not what she is looking at
+func _on_note() -> bool:
+	if main == null or main.S.get("env_node") == null: return false
+	var st = main.story if "story" in main else null
+	if st == null or not ("items" in st) or not (st.items is Dictionary) or not (st.items as Dictionary).has("note"): return false
+	return "focus" in st and String(st.focus) == "note"   # (also while its line is up: the story has the key first)
+
 func _me() -> Array:
 	var pl = main.player if main else null
 	return [(pl as CollisionObject3D).get_rid()] if pl is CollisionObject3D else []
@@ -147,6 +159,7 @@ func _looked() -> MeshInstance3D:
 	var m = hit.collider.get_meta("door")
 	# 試作285（ユーザー 282「この場面で扉は選択できないように」、23時の扉）: door.gd keeps the front door to itself (the lock only)
 	if doors.has(m) and doors[m].key == "door_front" and String(main.get("play")) == "door": return null
+	if doors.has(m) and doors[m].key == "door_cellar" and _on_note(): return null
 	return m if doors.has(m) else null
 
 # 試作277（ユーザー「扉一回選択したら、左下、消す」）：一度動かした扉には、もう案内を出さない
@@ -220,6 +233,9 @@ func _unhandled_input(e):
 	if not press: return
 	if cam == null: return
 	var d := _looked()
+	# (the same press that sends her talk on, 第1章・20時, also swung a door she happened to face)
+	var st0 = main.story if main and "story" in main else null
+	if st0 != null and st0.get_script() == load("res://scripts/story.gd") and st0.mode == st0.TALK: return
 	if d == null:
 		if _fusuma():
 			get_viewport().set_input_as_handled()

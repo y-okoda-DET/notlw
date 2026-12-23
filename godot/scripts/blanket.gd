@@ -21,6 +21,47 @@ var bl_p := PackedVector3Array()   # the sheet as it lies, per grid point
 var bl_free := PackedFloat32Array() # 0 where it rests on her or on the boards' middle, 1 at the loose hem
 var bl_body := PackedFloat32Array() # her height under it (−1: nothing)
 var bl_t := 0.0
+# 2026-12-23（ユーザー「毛布をかけるアニメーションが変」）: turning it back was the whole sheet squashed to 58 % of its length. Now the
+# cloth folds: the part above the fold line goes over on itself, on a roll of its own thickness, and its free edge follows
+# the hands (edge_at). fold: how far down the sheet the fold is (a part of its length; 0: it lies as it was laid)
+var fold := 0.0
+var edge_lift := 0.0     # m: the free edge held up off what is under it
+var moving := false
+const FOLD_R := 0.022
+func _row(ps: PackedVector3Array, v: float, iu: int) -> Vector3:
+	var nu := BL_NU + 1
+	var f := clampf(v, 0.0, 1.0) * BL_NV; var i := mini(int(f), BL_NV - 1)
+	return ps[i * nu + iu].lerp(ps[(i + 1) * nu + iu], f - i)
+func _folded(ps: PackedVector3Array) -> PackedVector3Array:
+	if fold < 0.004: 
+		if edge_lift > 0.0:
+			var o2 := ps.duplicate()
+			for iv in 10:
+				for iu in BL_NU + 1: o2[iv * (BL_NU + 1) + iu].y += edge_lift * pow(1.0 - iv / 10.0, 1.6)
+			return o2
+		return ps
+	var out := ps.duplicate(); var nu := BL_NU + 1
+	var arc := PI * FOLD_R
+	for iv in BL_NV + 1:
+		var v := float(iv) / BL_NV
+		if v >= fold: break
+		var d := (fold - v) * bl_len
+		var free := clampf(1.0 - v / maxf(fold, 0.001), 0.0, 1.0)
+		for iu in nu:
+			if d < arc:
+				var th := d / FOLD_R; var base := _row(ps, fold, iu)
+				out[iv * nu + iu] = base + Vector3(0, FOLD_R * (1.0 - cos(th)), -FOLD_R * sin(th))
+			else:
+				var b := _row(ps, fold + (d - arc) / bl_len, iu)
+				# the upper layer lies loosely: a soft wave, and the free edge up where the hands have it
+				var wave := 0.006 * sin(iu * 0.55 + d * 14.0) + 0.004 * sin(iu * 0.21 - d * 23.0)
+				out[iv * nu + iu] = b + Vector3(0, 0.010 + 2.0 * FOLD_R * exp(-(d - arc) / 0.07) + wave + edge_lift * pow(free, 3.0), 0)
+	return out
+# the middle of the free edge, a part u across (-1..1), in the world
+func edge_at(u: float) -> Vector3:
+	var ps := _folded(bl_p)
+	return bl_frame * ps[clampi(BL_NU / 2 + int(round(u * BL_NU / 2)), 0, BL_NU)]
+
 const GN := 48           # the ground it is laid on: a grid across (finer than the cloth's), per row
 const GW := 1.56         # how far across the ground is looked at (m)
 
@@ -238,6 +279,7 @@ func _blanket_mesh() -> ArrayMesh:
 	var ps := bl_p.duplicate()
 	for k in ps.size():
 		if bl_free[k] > 0.0: ps[k].y += bl_free[k] * gust * (0.008 + 0.004 * sin(bl_t * 4.1 + ps[k].x * 6.0 + ps[k].z * 4.0))
+	ps = _folded(ps)
 	for iv in nv:
 		for iu in nu:
 			var k := iv * nu + iu
@@ -245,7 +287,7 @@ func _blanket_mesh() -> ArrayMesh:
 			var du: Vector3 = ps[iv * nu + mini(iu + 1, BL_NU)] - ps[iv * nu + maxi(iu - 1, 0)]
 			var dv: Vector3 = ps[mini(iv + 1, BL_NV) * nu + iu] - ps[maxi(iv - 1, 0) * nu + iu]
 			var n := dv.cross(du)
-			if n.y < 0.0: n = -n
+			# (not turned up by force: where the cloth is folded over, its other face is up, and Godot turns a back face's normal itself: forced up, it was lit from below, a black mass, 2026-12-23)
 			st.set_normal(n.normalized() if n.length() > 1e-7 else Vector3.UP)
 			st.set_uv(Vector2(float(iu) / BL_NU * BL_W / 0.30, float(iv) / BL_NV * bl_len / 0.30))   # a check about 15 cm, on the cloth (it draws in over her with the cloth)
 			st.add_vertex(ps[k])
@@ -290,4 +332,4 @@ func show_now():
 func _process(dt):
 	if mesh == null: return
 	bl_t += dt
-	if Engine.get_process_frames() % 3 == 0: mesh = _blanket_mesh()
+	if moving or Engine.get_process_frames() % 3 == 0: mesh = _blanket_mesh()

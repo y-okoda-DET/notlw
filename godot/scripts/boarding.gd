@@ -313,6 +313,11 @@ func tick(dt: float):
 		if pre_on: _partner_hands()
 		return
 	player.move_enabled = false
+	# 2026-12-23（ユーザー、試作349「アクションができない」、板打ちの窓の前）: a body or a table's box there pushed her on toward the
+	# window, over the pile: it lay straight under her, lower than she can look, and was never offered. She is held in her place
+	if W.has("me") and player is CharacterBody3D:
+		var mp: Vector3 = W.me
+		player.global_position.x = mp.x; player.global_position.z = mp.z; player.velocity.x = 0.0; player.velocity.z = 0.0
 	var held: bool = Input.is_key_pressed(KEY_E) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if st.demo_on: held = _demo_held(dt)
 	if st.mode != FREE: need_release = true; held = false
@@ -349,6 +354,10 @@ func _pick_tick(held: bool):
 		var p: Vector3 = a + W.s * k
 		var an := fw.angle_to(p - eye)
 		if an < best: best = an; pile_hi = i
+	# (one length of board since 試作310: wherever she looks, the next board is the one there is)
+	if pile_hi < 0:
+		for i in piles.size():
+			if not piles[i].nodes.is_empty(): pile_hi = i; break
 	if held and pile_hi >= 0: need_release = true; _take(pile_hi)
 
 func _take(i: int):
@@ -756,24 +765,40 @@ func _after_talk(f: Callable):
 func _partner_hands():
 	if who == "" or not main.S.has(who + "_node"): return
 	var want := phase in ["place", "nail"] and not bd.is_empty()
-	# waiting for her nails, and while she picks up a board: his hands on the last one up, pressing it to see that it holds
-	var rest_b := {}
-	if not want and W.has("prep"):
-		var up: Array = pre if pre_on else placed
-		if not up.is_empty() and (pre_ready or on): rest_b = up[-1]; want = true
-	if want and reach_r == null:
+	# 2026-12-23（ユーザー、試作349「大河が板を持っているように見えない」）: waiting for her, his palms were laid on the last board up
+	# and read as a man feeling a wall. He has the next board up instead: its far end in his two hands at his chest, the other end
+	# on the floor before her. ［板を取る］ is her lifting that end
+	var next: Node3D = null
+	if not want and (pre_ready if pre_on else (arrived and phase == "pick")) and not piles.is_empty() and not (piles[0].nodes as Array).is_empty(): next = piles[0].nodes[-1]
+	if (want or next != null) and reach_r == null:
 		grip = Node3D.new(); add_child(grip)
 		reach_r = st._reach(who, null, Vector3.ZERO); reach_r.side = "r"
 		reach_l = st._reach(who, null, Vector3.ZERO); reach_l.side = "l"
 	if reach_r == null: return
-	if want:
-		var keep := bd
-		if not rest_b.is_empty(): bd = rest_b
-		var far := _board_pt(float(W.sp) * (0.92 if rest_b.is_empty() else 0.7), 0.0)
+	if next != null:
+		var L: float = piles[0].len; var bw: float = next.get_meta("w"); var sp := float(W.sp)
+		var far: Vector3 = W.o + W.s * sp * (W.w * 0.5 + 0.16) + W.out * 0.40 + Vector3.UP * 1.06
+		var up_y: float = (1.06 - bw * 0.5 - 0.02)
+		var u: Vector3 = (W.s * sp * sqrt(maxf(L * L - up_y * up_y, 0.01)) + Vector3.UP * up_y).normalized()   # from her end up to his
+		var v: Vector3 = (Vector3.UP - u * u.y).normalized()
+		var x: Vector3 = u * sp   # (the mesh's length is along W.s: _board_tf)
+		var want_tf := Transform3D(Basis(x, v, x.cross(v)), far - u * L * 0.5)
+		next.global_transform = want_tf if not next.has_meta("up") and pre_on else next.global_transform.interpolate_with(want_tf, 1.0 - exp(-get_process_delta_time() * 6.0))
+		next.set_meta("up", true)
+		var tf := next.global_transform; var uu: Vector3 = tf.basis.x.normalized() * sp; var vv: Vector3 = tf.basis.y.normalized()
+		var end: Vector3 = tf.origin + uu * (L * 0.5 - 0.10)
+		var top: Node = reach_r if sp * (W.s as Vector3).cross(W.out).y > 0.0 else reach_l
+		var low: Node = reach_l if top == reach_r else reach_r
+		top.target = end + vv * (bw * 0.5 + 0.03) + W.out * 0.07; low.target = end - uu * 0.16 - vv * (bw * 0.5 + 0.03) + W.out * 0.07
+		for q in [[top, -vv], [low, vv]]:
+			q[0].palm_up = true; q[0].palm_dir = q[1]; q[0].flat_dir = -W.out; q[0].close = 0.75
+			q[0].w = move_toward(q[0].w, 1.0, 0.06)
+	elif want:
+		var far := _board_pt(float(W.sp) * 0.92, 0.0)
 		var u := Vector2(cos(float(bd.tilt)), sin(float(bd.tilt))); var v := Vector2(-u.y, u.x)
+		for q in [reach_r, reach_l]: q.palm_up = false; q.close = 0.0; q.flat_dir = Vector3.ZERO
 		reach_r.target = _at(far + v * float(bd.w) * 0.32, float(bd.proud)) + W.out * 0.012
 		reach_l.target = _at(far - v * float(bd.w) * 0.32 - u * float(W.sp) * 0.08, float(bd.proud)) + W.out * 0.012
-		bd = keep
 		reach_r.w = move_toward(reach_r.w, 1.0, 0.06); reach_l.w = move_toward(reach_l.w, 1.0, 0.06)
 	else:
 		reach_r.w = move_toward(reach_r.w, 0.0, 0.06); reach_l.w = move_toward(reach_l.w, 0.0, 0.06)
