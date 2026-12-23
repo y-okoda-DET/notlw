@@ -219,7 +219,7 @@ func _candle_tick(dt: float):
 	flame.visible = not candle_out
 	# the eye opens as the night goes: the flame is the same flame (its light is not dimmed with the rest)
 	var e := 0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3) - 0.07 * k * absf(sin(t_now * 9.0))
-	candle_light.light_energy = 0.0 if candle_out else e * 0.56 / maxf(exp_now, 0.3)
+	candle_light.light_energy = 0.0 if candle_out else e * 0.56 / maxf(exp_now, 0.3) * (lerpf(0.3, 1.0, c_near) if candle_held else 1.0)   # (against a wall: her body and hand are round it, and the wall a hand's breadth off was paper white)
 var candle_off_now := Vector3(0.2, -0.36, -0.42)
 var c_near := 1.0        # how far out she can hold it (a wall before her: less)
 
