@@ -204,9 +204,9 @@ func _cam() -> Camera3D:
 func _after(sec: float, c: Callable):
 	get_tree().create_timer(sec).timeout.connect(c)
 
-func _ground(x: float, y: float) -> float:
+func _ground(x: float, y: float, but: Array[RID] = []) -> float:
 	var q := PhysicsRayQueryParameters3D.create(gp(x, y, 8.0), gp(x, y, -60.0))
-	q.exclude = [player.get_rid()]
+	q.exclude = but + [player.get_rid()]
 	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
 	return float(hit.position.y) if not hit.is_empty() else 0.0
 
@@ -458,6 +458,8 @@ func _porch_ramp():
 	var fl := StaticBody3D.new(); var cf := CollisionShape3D.new(); var bf := BoxShape3D.new()
 	bf.size = Vector3(1.5, 0.06, 0.5); cf.shape = bf; fl.add_child(cf); main.add_child(fl)
 	fl.global_position = gp(5.0, -1.67, z1 - 0.03)
+	ramp_rids = [sb.get_rid(), fl.get_rid()]
+var ramp_rids: Array[RID] = []   # (what the eye does not see: Natsuki's way took its height too, and she walked 0.2 m over the steps)
 
 # the big camera on its tripod: he takes it (the tripod stays: 第4章). Its tally by the stair is its own
 func _vcam(on: bool):
@@ -924,7 +926,7 @@ func _do(what: String):
 		"to_knock":
 			stage = "to_knock"; t_stage = 0.0; player.look_enabled = true; zoom_want = 0.0
 			clock = 2.0 * 3600.0 + 29.0 * 60.0 + 30.0
-			if _has("natsuki"): main.walk_to("natsuki", _way([[5.9, -4.6], [5.75, -2.9], [5.72, -1.05]]), Callable(), _face([5.72, -1.05], [5.0, 0.0]))
+			if _has("natsuki"): main.walk_to("natsuki", _way([[5.9, -4.6], [5.75, -2.55], [5.72, -2.15], [5.72, -1.8], [5.72, -1.05]]), Callable(), _face([5.72, -1.05], [5.0, 0.0]))
 		"knock":
 			_knock()
 		"knock_ready":
@@ -1121,7 +1123,7 @@ func _frame8(k: String, h: float, dt: float):
 # plan points [x, y] with the ground's height under each
 func _way(pts: Array) -> Array:
 	var out := []
-	for q in pts: out.append([q[0], q[1], _ground(q[0], q[1])])
+	for q in pts: out.append([q[0], q[1], _ground(q[0], q[1], ramp_rids)])
 	return out
 
 # ---------------------------------------------------------------- 扉を外から叩く（三度）
@@ -1402,7 +1404,7 @@ func _knock_arm_kiryu() -> Node3D:
 func _road_start():
 	clock = 2.0 * 3600.0 + 34.0 * 60.0
 	batt = 2
-	nat_way = _way(DRIVE + ROAD + [CORNER_AT]); nat_i = 0
+	nat_way = _way([[5.55, -1.8], [5.3, -2.15], [5.2, -2.55]] + DRIVE.slice(1) + ROAD + [CORNER_AT]); nat_i = 0
 	_set_mission(String(D.lines("八.扉.流れ")[-1]).substr(1))
 	nat_phone_want = 1.0
 

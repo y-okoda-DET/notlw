@@ -18,7 +18,7 @@ const ZBASE := -2.45
 const NAT_AT := [4.75, 3.9]           # where she stood when the second blow came (fps.gd NPATH_GAME's end, a metre short of Mio on the kitchen side; 2026-11-17 夜: one place in every chapter)
 const MIO_AT := [4.55, 3.0]           # Mio, as 第4章 leaves her (fps.gd MIO_AT)
 const TRIPOD_AT := [4.24, 3.75]       # dropped at her feet (its feet; it lies south from here)
-const MAKOTO_DOWN := [[5.0, 6.3, F2], [5.5, 5.7, F2], [5.5, 2.55, 0.0]]
+const MAKOTO_DOWN := [[5.0, 6.3, F2], [5.5, 5.7, F2], [5.5, 2.6, 0.0], [5.45, 2.28, 0.0]]   # (at 2.55 her left foot stood in the first tread)
 # plan points of the house as 第3章 has them (ch3.gd GAPS): the tape over each, and what Mio calls the place
 const GAPS := [
 	{"key": "g1", "at": [2.6, 0.13, 1.45], "n": [0, 1], "name": "居間の窓", "snd": "ch3_gap1"},
@@ -839,7 +839,7 @@ func _do(what: String):
 			_ill(0.08, 0.16, 0.0, 0.35, 0.8)
 			main.phones(true, ["makoto"])
 			hold = true
-			main.walk_to("makoto", MAKOTO_DOWN, func(): _release(), _face([5.5, 2.55], [MIO_AT[0], MIO_AT[1]]))
+			main.walk_to("makoto", MAKOTO_DOWN, func(): _release(), _face([5.45, 2.28], [MIO_AT[0], MIO_AT[1]]))
 		"makoto_see":
 			talk_with = "makoto"
 			_turn_to(_mk_face(), 1.0)
@@ -868,7 +868,7 @@ func _do(what: String):
 			var qb := PhysicsRayQueryParameters3D.create(pm + Vector3(0, 0.5, 0), back_to + Vector3(0, 0.5, 0) + away.normalized() * 0.3); qb.exclude = [player.get_rid()]
 			if away.length() > 0.01 and away.length() < 1.3 and ss.intersect_ray(qb).is_empty():
 				create_tween().tween_property(player, "global_position", Vector3(c.x, pm.y, c.z) + away.normalized() * 1.3, 1.2).set_trans(Tween.TRANS_SINE)
-			var at := [c.x + 4.8 + 0.62 * side, c.z + 6.3 - 0.05]
+			var at := [c.x + 4.8 + 0.56 * side, c.z + 6.3 + 0.02]   # (0.62, -0.05: her back foot was in the rucksack by the stair)
 			hold = true
 			main.stand_anim["makoto"] = "talk/idle"
 			main.walk_to("makoto", [[5.3, 2.4, 0.0], [at[0], at[1], 0.0]], func():

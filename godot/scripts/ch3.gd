@@ -785,6 +785,7 @@ func _do(what: String):
 				tw.tween_property(player, "yaw", y0 - 0.07, 0.2).set_trans(Tween.TRANS_SINE)
 			tw.tween_property(player, "yaw", y0, 0.16)
 		"kiryu_come":   # 試作176 A14: from the lantern into the hall, where Mio will see him when he speaks
+			main.set_stand("kiryu", "talk/idle", 0.0)   # 2026-12-23: he came off the sofa with the sitting still his: in the hall he sat down on the air for the whole talk
 			main.walk_to("kiryu", [[1.6, 0.95, 0.0], [2.7, 0.95, 0.0], [2.7, 2.8, 0.0], [3.6, 3.7, 0.0], [KR_HALL[0], KR_HALL[1], 0.0]], Callable(), _face(KR_HALL, [4.6, 5.1]))
 		"kiryu_look":   # she turns to him (he is there, or nearly: the talk before took longer than his walk)
 			talk_with = "kiryu"
@@ -2258,12 +2259,12 @@ func _flow_event(e: Dictionary):
 				_put("makoto", [6.6, 6.4], -PI / 2.0); main.set_stand("makoto", "talk/idle", 0.0); candle.visible = true
 				# 2026-12-11（ユーザー、試作321 #15「真琴が廊下に置かれたスタンドを通り抜けてくる」）: straight down the hall's middle
 				# went through the fresnel's stand (plan 4.7, 3.4, its feet .25 out). Round it as MK_WAY.front does
-				main.walk_to("makoto", [[5.6, 6.4, 0.0], [5.1, 6.0, 0.0], [4.8, 5.7, 0.0], [4.8, 4.2, 0.0], [4.3, 3.7, 0.0], [4.2, 3.4, 0.0], [4.3, 3.2, 0.0], [4.4, 2.9, 0.0], [4.6, 2.32, 0.0]], func():
+				main.walk_to("makoto", [[5.6, 6.4, 0.0], [5.1, 6.0, 0.0], [4.8, 5.7, 0.0], [4.8, 4.2, 0.0], [4.3, 3.7, 0.0], [4.2, 3.4, 0.0], [4.3, 3.2, 0.0], [4.4, 2.9, 0.0], [4.7, 2.27, 0.0]], func():   # (at 4.6 her left foot was in the apple box by the wall)
 					# 試作340: she gets down on one knee by Mio, who sits, and sets the candle on the boards between them: her face in its
 					# light, level with Mio's, for the forty seconds of the talk
 					main.set_stand("makoto", "talk/kneel", 0.3)
 					create_tween().tween_property(self, "candle_far", 1.0, 1.5)
-					get_tree().create_timer(0.7).timeout.connect(func(): _candle_put(gp(4.98, 2.3, 0.005)); Sound.one(self, "tripod_bump", -26.0, gp(4.98, 2.3, 0.0)); _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 1.3, 3.0)), _face([4.6, 2.32], SIT_AT))
+					get_tree().create_timer(0.7).timeout.connect(func(): _candle_put(gp(5.04, 2.34, 0.005)); Sound.one(self, "tripod_bump", -26.0, gp(5.04, 2.34, 0.0)); _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 1.3, 3.0)), _face([4.7, 2.27], SIT_AT))
 				# the light first: her candle's glow swings up the wall at the hall's end before she is round the corner
 				_candle_put(Vector3.INF, true); candle_far = 2.6
 				talk_with = "makoto"
