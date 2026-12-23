@@ -51,6 +51,8 @@ fi
 # 2026-12-22 服の裂け：縫い目のすき間、夏希と桐生の脇、真琴の襟の切れ端（直した .glb には印が付き、二度は直さない）
 python3 mend_cloth.py > $W/cloth${N}.log 2>&1; grep -q "^CLOTH_OK" $W/cloth${N}.log || { echo CLOTH_FAIL >> $L; exit 1; }
 python3 mend_skin.py > $W/skin${N}.log 2>&1; grep -q "^SKIN_OK" $W/skin${N}.log || { echo SKIN_FAIL >> $L; exit 1; }   # 2026-12-23: 首と顔の肌の色、澪の髪の束
+python3 mend_neck.py > $W/neck${N}.log 2>&1; grep -q "^NECK_OK" $W/neck${N}.log || { echo NECK_FAIL >> $L; exit 1; }   # 2026-12-23: 大河と夏希の首の継ぎ目のすき間
+python3 mend_norm.py > $W/norm${N}.log 2>&1; grep -q "^NORM_OK" $W/norm${N}.log || { echo NORM_FAIL >> $L; exit 1; }   # 2026-12-23: 服と手の黒いひび（面の向きの乱れ）
 # 人体の構造の確認（顔・つま先の向き、ひじ・ひざの曲がる向き、前腕のねじれ）。NG なら止める
 python3 anatomy.py > $W/anatomy${N}.log 2>&1; tail -1 $W/anatomy${N}.log >> $L
 grep -q "^ANATOMY_OK" $W/anatomy${N}.log || { grep "NG" $W/anatomy${N}.log >> $L; echo ANATOMY_FAIL >> $L; exit 1; }

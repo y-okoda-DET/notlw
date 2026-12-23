@@ -323,6 +323,7 @@ func _ready():
 	dm.albedo_texture = ImageTexture.create_from_image(_plaid())
 	dm.roughness = 1.0; dm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	dm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	dm.backlight_enabled = true; dm.backlight = Color(0.30, 0.26, 0.24)   # 2026-12-23: turned back, its near side was a black mass: the light comes a little through the cloth
 	material_override = dm
 	gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC   # the dawn reaches it through the house's light (disabled, it was a black sheet)
 
