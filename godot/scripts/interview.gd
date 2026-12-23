@@ -523,6 +523,7 @@ func _person(key: String, file: String, rest_form: String, facing: float) -> Dic
 	return p
 
 var NECK_FIX := [14.0, 0.0, -10.0]   # (deg) the neck back up into the collar in the stroke form: pitch, yaw, roll; --neckfix=a,b,c
+var MIO_SIT := [9.0, 12.0, 4.0, 5.0, -14.0, 3.0, 4.0]   # (deg) turned, rounded, over on one hip, the left shoulder, the head away, tipped, down; --miosit= for checks
 var MIO_ADJ := [-4.0, 4.0, 3.0]   # clavicles about the facing axis (deg), neck and head up (deg); --mioadj=a,b,c for checks
 func _mio_adj_args():
 	for a in OS.get_cmdline_user_args():
@@ -532,6 +533,7 @@ func _mio_adj_args():
 		if a.begins_with("--plate="): var pl_ = a.substr(8).split(","); PLATE = float(pl_[0]); PLATE_Y = float(pl_[1]); PLATE_X = float(pl_[2])
 		if a.begins_with("--stump="): var st_ = a.substr(8).split(","); STUMP_K = float(st_[0]); STUMP_Y = float(st_[1]); STUMP_R = float(st_[2])
 		if a.begins_with("--neckfix="): NECK_FIX = Array(a.substr(10).split(",")).map(func(v): return float(v))
+		if a.begins_with("--miosit="): MIO_SIT = Array(a.substr(9).split(",")).map(func(v): return float(v))
 		if a.begins_with("--mioadj="): MIO_ADJ = Array(a.substr(9).split(",")).map(func(v): return float(v))
 
 func _form_bone(p: Dictionary, form: String, bi: int) -> Array:
@@ -594,6 +596,15 @@ func _pose(p: Dictionary, dt: float):
 		# let down a little (the clip held them up into two points by the collar), the chin lifted off the collar
 		_turn(p, x, "clavicle_l", 2, MIO_ADJ[0]); _turn(p, x, "clavicle_r", 2, -MIO_ADJ[0])
 		_turn(p, x, "neck_01", 0, -f * MIO_ADJ[1]); _turn(p, x, "head", 0, -f * MIO_ADJ[2])
+	if p.key == "mio" and not "--oldfront" in OS.get_cmdline_user_args():
+		# 2026-12-23: and her body itself: both sides the same, bolt upright. She sits off her middle: her weight on one hip, her
+		# back a little round, one shoulder forward and lower, her face down and away; it shifts, slowly, as she is asked
+		var sl := MIO_SIT; var dr := 0.75 + 0.25 * _wob(t * 0.35, 2.0)
+		_turn(p, x, "spine_01", 1, sl[0] * 0.5); _turn(p, x, "spine_02", 1, sl[0] * 0.3); _turn(p, x, "spine_03", 1, sl[0] * 0.2)
+		_turn(p, x, "spine_01", 0, f * sl[1] * 0.25 * dr); _turn(p, x, "spine_02", 0, f * sl[1] * 0.40 * dr); _turn(p, x, "spine_03", 0, f * sl[1] * 0.35 * dr)
+		_turn(p, x, "spine_01", 2, sl[2]); _turn(p, x, "spine_03", 2, -sl[2] * 1.5)
+		_turn(p, x, "clavicle_l", 2, sl[3]); _turn(p, x, "clavicle_l", 1, -sl[3])
+		_turn(p, x, "neck_01", 1, sl[4] * 0.4); _turn(p, x, "head", 1, sl[4] * 0.6); _turn(p, x, "neck_01", 2, sl[5]); _turn(p, x, "head", 0, f * sl[6])
 	if p.key == "kikite":
 		# 2026-11-29（ユーザー、試作300 #32「首と体が合ってない」、証言二の頭 a_聞き手_顎）: in the stroke form (her fingers on the tape)
 		# the clip bends the neck far forward and to the side, out of the white collar: the neck's skin stood bare beside it. The
@@ -948,6 +959,11 @@ const SHOTS := {
 	"テレビ_正面": [[-0.45, -0.95, 0.72], [-1.94, -0.95, 0.72], 30.0, 0.0, ["mio", "people"], [-0.45, -0.95, 0.72], 1.0],
 	"テレビ_上": [[-1.46, -0.95, 2.2], [-1.94, -0.95, 0.6], 30.0, 0.0, ["mio", "people"], [-1.46, -0.95, 2.2], 1.0],
 	"テレビ_寄る": [[-0.55, -0.40, 0.74], [-1.94, -0.95, 0.70], 36.0, 0.0, [], [-1.40, -0.93, 0.70], 5.0],
+	# 2026-12-23（ユーザー、試作349「証言の澪の正面：作品でいちばん『人形』に見える画」）: square on, at her chest's height, level, on a blank
+	# wall: a dressmaker's figure. These two (they stood for the cuts of the same names in cuts.json) come from beside the
+	# interviewer: her body turned three-quarter, the post behind her, the table's edge and the cup before her. --oldfront: as they were
+	"n_澪_正面": [[0.98, 0.42, 0.74], [-0.02, -0.72, 0.50], 46.0, 0.0, ["people"], [0.93, 0.36, 0.73], 2.5],
+	"c_澪_正面": [[-0.88, 0.40, 0.60], [0.03, -0.72, 0.47], 50.0, 0.0, ["people"], [-0.82, 0.34, 0.60], 2.5],
 	"澪_手_沈黙": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 44.0, 0.0, ["people"], [-0.78, -0.53, 0.43], 6.0],
 }
 # 2026-12-10（レビューで採った件 7「証言の澪の正面」）: her answer was a flat cut of her mouth from the empty place across the
@@ -1029,7 +1045,7 @@ func _shot_frames(name: String, sec := 0.0) -> Array:
 func _cut(name: String, sec := 0.0) -> float:
 	frames = []
 	table_k = 1.0 if name == "澪_口元" else 0.0
-	if SHOTS.has(name):
+	if SHOTS.has(name) and not (name.ends_with("澪_正面") and "--oldfront" in OS.get_cmdline_user_args()):
 		frames = _shot_frames(name, sec)
 		frame_dt = 1.0 / FPS
 	elif cuts.shots.has(name):

@@ -1360,6 +1360,8 @@ class ReachIK extends SkeletonModifier3D:
 	var clav_k := 0.3 if "--clav" in OS.get_cmdline_user_args() else 0.0   # the collarbone's share of the reach (#7, tried: the dark mark under her arm is in the sweater's texture, not the bend. Off)
 	var fingers := {}   # side -> [[bone, ...] per finger]; the thumb last
 	func setup():
+		for u in OS.get_cmdline_user_args():
+			if u.begins_with("--parklab="): for c in u.substr(10).split("/"): lab.append(Array(c.split(",")).map(func(v): return float(v)))
 		var sk := get_skeleton()
 		neck = sk.find_bone("neck_01"); head = sk.find_bone("head"); var sh: Array = NAT_CHEST_SHARE
 		for u in OS.get_cmdline_user_args(): if u.begins_with("--natsp="): sh = Array(u.substr(8).split(",")).map(func(v): return float(v))
@@ -1389,9 +1391,18 @@ class ReachIK extends SkeletonModifier3D:
 		for s in ["l", "r"]:
 			var a := sk.find_bone("upperarm_" + s); var b := sk.find_bone("lowerarm_" + s); var c := sk.find_bone("hand_" + s)
 			if a >= 0 and b >= 0 and c >= 0: arms.append([a, b, c, -1.0 if s == "l" else 1.0, sk.find_bone("clavicle_" + s)])
+	# 2026-12-23（ユーザー、試作349「左腕の肘が身体にめり込んでいるように見える」、夕方の車）: turned to Mio, her near elbow stood out straight at
+	# the eye, before her waist: end-on, it read as a stump gone into her. It is back beside her now, and the forearm lies along her thigh
+	var lap_at := Vector3(0.04, 0.12, -0.10)
+	var lap_pole := Vector3(-0.2, -0.3, 0.5)
+	var lab: Array = []
+	var lab_t := 0.0
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null or wheel == null or not is_instance_valid(wheel): return
+		if not lab.is_empty():   # check only: --parklab=hx,hy,hz,px,py,pz/…, two seconds each
+			if park_w >= 1.0: lab_t += get_process_delta_time()
+			var c: Array = lab[mini(int(lab_t / 2.0), lab.size() - 1)]; lap_at = Vector3(c[0], c[1], c[2]); lap_pole = Vector3(c[3], c[4], c[5])
 		var inv := sk.global_transform.affine_inverse()
 		var car_basis: Basis = wheel.get_parent().global_basis
 		var ax_r: Vector3 = (inv.basis * car_basis.x).normalized()    # the car's right, in the skeleton's frame
@@ -1437,9 +1448,10 @@ class ReachIK extends SkeletonModifier3D:
 			if pe > 0.0:
 				var hip_w: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("thigh_" + ("l" if side < 0.0 else "r"))).origin
 				if side < 0.0:   # the near hand on her thigh
-					var lap: Vector3 = hip_w + car_basis * Vector3(0.03, 0.115, -0.24)
+					var lap: Vector3 = hip_w + car_basis * lap_at
 					tgt_w = tgt_w.lerp(lap, pe) + car_basis * Vector3(0.0, 0.10 * sin(pe * PI), 0.0)
-					pole_w = pole_w.lerp(lap + car_basis * Vector3(-0.30, 0.0, 0.35), pe)
+					pole_w = pole_w.lerp(sh_w + car_basis * lap_pole, pe)
+					if not lab.is_empty(): tgt_w = lap; pole_w = sh_w + car_basis * lap_pole
 			var pw := point_w if side < 0.0 and point_at != Vector3.ZERO else 0.0
 			if pw > 0.0:
 				var e := pw * pw * (3.0 - 2.0 * pw)

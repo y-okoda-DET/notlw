@@ -720,7 +720,7 @@ func _night8(dt: float, on: bool):
 	var dark := Color(0.012, 0.02, 0.035).lerp(Color(0.2, 0.27, 0.36), dawn)
 	e.fog_light_color = (fog0[1] as Color).lerp(dark.lerp(Color(0.22, 0.26, 0.33), fl), night_k)   # (the flash's fog: 0.34-0.5 burnt the finder white)
 	e.fog_light_energy = lerpf(fog0[2], 1.0, night_k)
-	e.fog_density = lerpf(fog0[0], lerpf(0.075, 0.012, maxf(fl, dawn)), night_k)
+	e.fog_density = lerpf(fog0[0], lerpf(0.075 if "--oldout" in OS.get_cmdline_user_args() else 0.05, 0.012, maxf(fl, dawn)), night_k)
 	e.fog_sky_affect = lerpf(fog0[3], 1.0, night_k)
 
 func _outside() -> bool:
@@ -729,11 +729,101 @@ func _outside() -> bool:
 	# made for the windows) was still on: the drive and the trees read as dusk. The night comes from the hall's last metre
 	return p[1] < 0.9 and stage != "top"
 
+# ---------------------------------------------------------------- the road's edge
+# 2026-12-23（ユーザー、試作349「ここの境目、ちょっと不自然」、道と谷）: the asphalt ended on one ruled line and past it was black.
+# A mountain road's edge: gravel washed over it, worn and ragged, then the bank with grass on it, going over. --oldedge: as it was
+const SHOULDER_SH := """shader_type spatial;
+render_mode cull_disabled;
+varying vec3 wp;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float lat = UV.x;                       // metres out from the asphalt's edge
+	float big = n(wp.xz * 0.9); float mid = n(wp.xz * 3.7); float sm = n(wp.xz * 21.0); float st = n(wp.xz * 46.0);
+	float inner = -0.42 + 0.62 * big + 0.22 * mid + 0.12 * sm;
+	float outer = 1.05 + 0.8 * n(wp.xz * 0.6 + 9.0) + 0.25 * mid;
+	if (lat < inner && st < 0.78 + (inner - lat) * 1.2) discard;   // the last of it is single stones on the asphalt
+	if (lat > outer) discard;
+	vec3 earth = vec3(0.115, 0.082, 0.055); vec3 stone = vec3(0.23, 0.205, 0.175);
+	float g = smoothstep(0.46, 0.62, 0.6 * sm + 0.4 * st);
+	ALBEDO = mix(earth, stone, g) * mix(0.75, 1.2, mid) * mix(1.0, 0.55, smoothstep(0.5, 1.5, lat));
+	float gx = n(wp.xz * 21.0 + vec2(0.3, 0.0)) - sm; float gz = n(wp.xz * 21.0 + vec2(0.0, 0.3)) - sm;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-gx * 1.3, 1.0, -gz * 1.3)), 0.0)).xyz);
+	ROUGHNESS = mix(0.95, 0.45, g * 0.6); SPECULAR = 0.25;
+}
+"""
+func _road_shoulder():
+	if "--oldedge" in OS.get_cmdline_user_args(): return
+	var rng := RandomNumberGenerator.new(); rng.seed = 2236
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var base := 0
+	var tufts: Array[Transform3D] = []
+	const OFFS := [-0.75, -0.3, 0.05, 0.5, 1.1, 1.9]
+	for nd in main.S.env_node.find_children("ext_road*", "MeshInstance3D", true, false):
+		var nm := String(nd.name)
+		if nm.contains("line") or nm.contains("base"): continue
+		var mi := nd as MeshInstance3D; var arr: Array = mi.mesh.surface_get_arrays(0)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var us: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		if us.is_empty(): continue
+		var rows := {}
+		for i in vs.size():
+			var k := roundi(us[i].y * 100.0)
+			if not rows.has(k): rows[k] = []
+			(rows[k] as Array).append([us[i].x, mi.global_transform * vs[i]])
+		var keys := rows.keys(); keys.sort()
+		for side in [0, -1]:
+			var prev := false
+			for k in keys:
+				var r: Array = rows[k]; r.sort_custom(func(a, b): return a[0] < b[0])
+				if r.size() < 2: continue
+				var e: Vector3 = r[side][1]; var o: Vector3 = r[-1 - side][1]
+				var out := e - o; out.y = 0.0; out = out.normalized()
+				var edge_plan := Vector2(e.x + 4.8, e.z + 6.3)
+				if edge_plan.distance_to(Vector2(SLIP_MID[0], SLIP_MID[1])) < 9.0: prev = false; continue
+				for f in OFFS:
+					var q: Vector3 = e + out * f
+					q.y = e.y + 0.012 if f < 0.0 else clampf(_ground(q.x + 4.8, q.z + 6.3), e.y - 3.0, e.y + 0.12 + 0.35 * f) + 0.02   # (a trunk or a stone standing there is not the ground)
+					if f < 0.1 and f > 0.0: q.y = maxf(q.y, e.y - 0.02)
+					st.set_normal(Vector3.UP); st.set_uv(Vector2(f, 0.0)); st.add_vertex(q)
+				if prev:
+					for j in OFFS.size() - 1:
+						var a := base - OFFS.size() + j; var b := base + j
+						for ix in [a, b, a + 1, a + 1, b, b + 1]: st.add_index(ix)
+				prev = true; base += OFFS.size()
+				for t in 9:
+					var f2 := 0.12 + 1.9 * pow(rng.randf(), 0.8)
+					var along := Vector3(-out.z, 0, out.x) * rng.randf_range(-0.5, 0.5)
+					var q2: Vector3 = e + out * f2 + along
+					q2.y = _ground(q2.x + 4.8, q2.z + 6.3)
+					if q2.y < e.y - 3.0 or q2.y > e.y + 0.9: continue
+					var sc := rng.randf_range(0.5, 1.15) * (0.6 + 0.4 * f2)
+					tufts.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.7, 1.3), sc)), q2))
+	if base == 0: print("C8 no road edge"); return
+	var m := ShaderMaterial.new(); var sh := Shader.new(); sh.code = SHOULDER_SH; m.shader = sh
+	var sm := MeshInstance3D.new(); sm.name = "road_shoulder"; sm.mesh = st.commit(); sm.material_override = m
+	sm.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(sm)
+	# a tuft: bent blades from one root
+	var g := SurfaceTool.new(); g.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in 13:
+		var a := rng.randf() * TAU; var d := Vector3(cos(a), 0, sin(a)); var w := Vector3(-d.z, 0, d.x) * 0.0045
+		var root := d * rng.randf_range(0.0, 0.05); var hgt := rng.randf_range(0.16, 0.42); var ln := rng.randf_range(0.05, 0.22)
+		var p0 := root; var p1 := root + d * ln * 0.35 + Vector3.UP * hgt * 0.65; var p2 := root + d * ln + Vector3.UP * hgt * rng.randf_range(0.8, 1.0)
+		g.set_normal((Vector3.UP + d * 0.5).normalized())
+		for v in [p0 - w, p0 + w, p1 + w * 0.8, p0 - w, p1 + w * 0.8, p1 - w * 0.8, p1 - w * 0.8, p1 + w * 0.8, p2]: g.add_vertex(v)
+	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.16, 0.17, 0.09); gm.roughness = 0.7; gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = g.commit(); mm.instance_count = tufts.size()
+	for i in tufts.size(): mm.set_instance_transform(i, tufts[i])
+	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = gm; mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mmi)
+	print("C8 road edge: %d stations, %d tufts" % [base / OFFS.size(), tufts.size()])
+
 # ---------------------------------------------------------------- the start
 func _place():
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_porch_ramp()
+	_road_shoulder()
 	# 試作232（全体レビュー2「二階の廊下を真正面から見た一点透視の画で始まる」）: he starts turned across the landing to the
 	# stairwell and its rail (three-quarter), not down the corridor
 	_stand_at(TOP_AT, -38.0, -14.0, F2)
@@ -1650,7 +1740,7 @@ func _light_tick(dt: float):
 	# (#25) and the night itself a little less black outside: the ambient up by half while he is out
 	if main.env and not "--oldground" in OS.get_cmdline_user_args():
 		if amb0 < 0.0: amb0 = main.env.ambient_light_energy
-		main.env.ambient_light_energy = move_toward(main.env.ambient_light_energy, amb0 * (2.2 if out else 1.0), dt * amb0)
+		main.env.ambient_light_energy = move_toward(main.env.ambient_light_energy, amb0 * ((2.2 if "--oldout" in OS.get_cmdline_user_args() else 4.2) if out else 1.0), dt * amb0)
 		# the print too: the night sheet's dark parts are lifted further outside (main.NIGHT_PRINT t02: dodge .45, its gain up to 1.8)
 		if main.riso:
 			out_k = move_toward(out_k, 1.0 if out else 0.0, dt * 0.8)

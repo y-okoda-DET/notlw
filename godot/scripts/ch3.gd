@@ -1926,7 +1926,65 @@ func _item_looked() -> String:
 		if a < ba: ba = a; best = k
 	return best
 
+# 2026-12-23（ユーザー、試作349「中盤までゾンビの存在をプレイヤーにもう少し信じさせたい」）: seen with her own eyes, and true: as she takes
+# the blanket it lightens over the front window. Down by the car someone stands in the rain, not moving, the face up to the house,
+# one arm going up, slowly, and falling. It is Natsuki, who saw Mio at the window and got out and waved (she says so to Kiryu at
+# 2時, ch8.txt). When Mio looks again there is no one. --noyard: without it
+var yard_t := -1.0             # since the flash; -1 before
+var yard_seen := false
+var yard_look := 0.0
+var yard_gone := false
+var yard_arm: SkeletonModifier3D
+var yard_flash: Array = []
+func _yard_on():
+	if yard_t >= 0.0 or not main.S.has("natsuki_node") or "--noyard" in OS.get_cmdline_user_args(): return
+	yard_t = 0.0
+	var c := car_glow.global_position if car_glow else gp(6.5, -6.0, 0.6)
+	var win := gp(1.5, 0.06, F2 + 1.3)
+	var d := win - c; d.y = 0.0; d = d.normalized()
+	var at := Vector3(c.x - 2.5, c.y, c.z + 0.9)   # beside it, on the house's side, where the window shows her clear of the curtain
+	d = win - at; d.y = 0.0; d = d.normalized()
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.5, at - Vector3.UP * 6.0); q.exclude = [player.get_rid()]
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty(): at.y = (hit.position as Vector3).y
+	var n: Node3D = main.S.natsuki_node; n.visible = true
+	main.set_stand("natsuki", "talk/idle", 0.0)
+	var r := _rig("natsuki"); r.visible = true; r.global_transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), at)
+	var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]
+	yard_arm = load("res://scripts/reach.gd").new(); yard_arm.side = "r"; yard_arm.w = 1.0; yard_arm.pole = -d * 0.2 + Vector3.DOWN; sk.add_child(yard_arm)
+	for i in 2:   # the sky's light: on her and the car, and in at the window
+		var l := OmniLight3D.new(); l.light_color = Color(0.80, 0.88, 1.0); l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.3
+		l.omni_range = 9.0 if i == 0 else 5.0; l.omni_attenuation = 0.6; add_child(l); yard_flash.append(l)
+	yard_flash[0].global_position = at + d * 2.5 + Vector3.UP * 3.2; yard_flash[1].global_position = win + Vector3(0, 0.4, 0.45)
+	get_tree().create_timer(1.6).timeout.connect(func(): Sound.one(self, "thunder2", -9.0, at + Vector3.UP * 12.0))
+	print("STORY ch3 someone by the car at plan(%.1f, %.1f)" % [at.x + 4.8, at.z + 6.3])
+
+func _yard_tick(dt: float):
+	if yard_t < 0.0 or yard_gone: return
+	yard_t += dt
+	var cyc := fmod(yard_t, 7.0)   # it lightens again, so whoever is slow to the window sees it too
+	var fl := exp(-pow((cyc - 0.35) / 0.05, 2.0)) + 0.7 * exp(-pow((cyc - 0.55) / 0.10, 2.0)) + 0.35 * exp(-pow((cyc - 0.95) / 0.22, 2.0))
+	yard_flash[0].light_energy = 0.10 + 5.0 * fl; yard_flash[1].light_energy = 2.2 * fl
+	var r := _rig("natsuki"); var b := r.global_basis
+	var up := smoothstep(0.0, 2.2, fmod(yard_t, 5.2)) * (1.0 - smoothstep(2.6, 4.2, fmod(yard_t, 5.2)))   # slow up, and let fall: a tired wave through the rain on the glass
+	yard_arm.target = r.global_position + b * Vector3(-0.30 - 0.12 * up, lerpf(0.80, 1.72, up), 0.10 + 0.22 * up)
+	var cam: Camera3D = player.get_node("Head/Camera"); var to: Vector3 = r.global_position + Vector3.UP * 1.3 - cam.global_position
+	var win := gp(1.5, 0.06, F2 + 1.3)
+	var at_win: bool = Vector2(cam.global_position.x - win.x, cam.global_position.z - win.z).length() < 3.4 and player.global_position.y > F2 - 0.5
+	var looking: bool = at_win and (-cam.global_basis.z).angle_to(to) < deg_to_rad(24.0)
+	yard_look = yard_look + dt if looking else 0.0
+	if looking and not yard_seen and (fl > 0.5 or yard_look > 1.5):
+		yard_seen = true; set_flag("yard_seen", true); print("STORY ch3 yard seen")
+		get_tree().create_timer(1.8).timeout.connect(func(): _say_tes(B("二階.窓.人")[0].text))
+	elif (yard_seen and not looking and yard_t > 3.0) or player.global_position.y < F2 - 1.2:
+		yard_gone = true; _hide("natsuki"); (main.S.natsuki_node as Node3D).visible = false
+		yard_arm.queue_free()
+		for l in yard_flash: (l as Node).queue_free()
+		if up_items.has("window"): up_items.window.block = "二階.窓.いない" if yard_seen else "二階.窓"
+
 func _up_tick(_dt: float):
+	if yard_t < 0.0 and "--yardnow" in OS.get_cmdline_user_args() and t_now > 8.0: _yard_on()   # check only
+	_yard_tick(_dt)
 	if car_glow: car_glow.light_energy = 0.9 + 0.1 * sin(t_now * 0.7)
 	_wash_mirror_tick()
 	if mode != FREE: return
@@ -2067,6 +2125,7 @@ func _press_up():
 		stage = "back"
 		_say_tes(B("二階.取った")[0].text)
 		_set_mission("毛布を持って、玄関に戻りました。")
+		get_tree().create_timer(0.7).timeout.connect(_yard_on)
 		get_tree().create_timer(1.4).timeout.connect(func():   # (#24) his voice from the bath, where he is taping
 			if mode == FREE and stage == "back" and not T1_TALK.has("kiryu"): talk_with = "kiryu"; _start(B("二階.桐生の声")))
 		return
@@ -2243,6 +2302,8 @@ func _flow_event(e: Dictionary):
 					for pre in ["fresnel", "fres_lens", "barndoor", "yoke", "csarm", "cscol", "csleg"]:
 						if String(mi.name).begins_with(pre): mi.visible = false
 			"slam": _slam()
+			"wall_drag":   # 2026-12-23（#38）: Natsuki, coming back alone from the road, a hand on the wall, round to the back door (its slam is heard next)
+				for i in 5: get_tree().create_timer(i * 0.95).timeout.connect(func(): Sound.one(self, "ch4_drag%d" % (1 + i % 3), -10.0 - 1.5 * i, gp(10.6 if i > 1 else 5.6 + 2.6 * i, -0.4 if i < 2 else -0.4 + 1.6 * (i - 1), 1.0)))
 			"cough3": Sound.one(self, "ch3_cough", -8.0, gp(8.6, 1.3, F2 + 0.8)); _hear("cough")
 			"up3": _up3_start()
 			"silence":

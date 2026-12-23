@@ -472,9 +472,18 @@ func _load_scene(path: String, key: String):
 						d.backlight = Color(0.7, 0.7, 0.7)
 					m3.set_surface_override_material(i, d)
 			if key == "taiga" and not String(mi.name).begins_with("carrybox"): m3.layers = 1 | 2   # layer 2: the dusk fill and rim that only he gets (taiga_fill/_rim); the box he holds keeps its sunlit wood
+		if key in ["taiga", "natsuki"] and not ARGS.has("oldhold"): _holds.call_deferred(key)
 		# (試作339 で撮って確かめた：大河の neck_01 の骨は首の肉より前にあり、ふたが顎の前に板のように出た。--taiganeck の試しだけに残す)
 		if key == "taiga" and ARGS.has("taiganeck"): _neck_plug(inst, Color(0.62, 0.45, 0.34), 0.052, 0.060)
 		if key == "taiga" and SCENE == "house" and (TIME in ["t23", "t0", "t0030", "t01", "t02", "t0330", "t0430"] or play == "h21") and not ARGS.has("noplaster"): _plaster(inst)
+
+# what they carry in the evening, held as things are held (hold.gd)
+func _holds(key: String):
+	var nm: String = {"taiga": "carrybox", "natsuki": "taperoll"}[key]
+	var sk: Skeleton3D = S[key + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+	for mi in S[key + "_node"].find_children(nm + "*", "MeshInstance3D", true, false):
+		var h: SkeletonModifier3D = load("res://scripts/hold.gd").new(); h.name = "hold"; h.kind = "box" if key == "taiga" else "roll"; h.thing = mi; sk.add_child(h)
+		print("HOLD ", key, " ", mi.name); return
 
 # 試作339（docs/仕上げに回す物.md 132「襟と首の黒いすき間」; 去年の夏 21時半・第3章 0時の画で、首と頭の合わせ目に後ろの光が
 # 点々と抜け、下から見ると顎の下に白いくさびが出た）: the head and the body are two meshes and their seam opens as the head
@@ -1385,6 +1394,12 @@ func _process(dt):
 		if a.begins_with("--putme=") and player:
 			var v := a.substr(8).split(",")
 			player.global_position = Vector3(float(v[0]), float(v[4]) if v.size() > 4 else player.global_position.y, float(v[1])); player.velocity = Vector3.ZERO
+			player.yaw = deg_to_rad(float(v[2])); player.pitch = deg_to_rad(float(v[3]))
+		if a.begins_with("--putseq=") and player and t > 2.0:   # (check stills: several such places in one run, 3 s each, stood on the ground there)
+			var ps := a.substr(9).split("/"); var v := ps[mini(int((t - 2.0) / 3.0), ps.size() - 1)].split(",")
+			var rq := PhysicsRayQueryParameters3D.create(Vector3(float(v[0]), 8.0, float(v[1])), Vector3(float(v[0]), -60.0, float(v[1]))); rq.exclude = [player.get_rid()]
+			var rh := get_world_3d().direct_space_state.intersect_ray(rq)
+			player.global_position = Vector3(float(v[0]), float(rh.position.y) + 0.02 if not rh.is_empty() else 0.0, float(v[1])); player.velocity = Vector3.ZERO
 			player.yaw = deg_to_rad(float(v[2])); player.pitch = deg_to_rad(float(v[3]))
 	_shadow_budget(dt)
 	# a movie, or an unattended run without a screen (--frameclock, godot --headless --fixed-fps 24): the clock is the frames,
@@ -2844,7 +2859,7 @@ func _night_ground():
 					# 2026-12-05（決定事項、レビュー8「夜の外の土を、夏の土に」）: not a darker grey but wet summer earth: dark, and warm
 					# (the warm plate takes it where a lamp reaches: fine orange dots in the blue), dull. White is left to the puddles
 					# 2026-12-11（ユーザー、試作321 #25「2時の外、ちょっと真っ暗すぎる」）: at 2時 (Kiryu's finder, its gain up) a step lighter
-					var gk := Color(0.78, 0.6, 0.42) if TIME == "t02" and not ARGS.has("oldground") else Color(0.56, 0.4, 0.27)
+					var gk := Color(2.9, 2.2, 1.55) if TIME == "t02" and not ARGS.has("oldground") else Color(0.56, 0.4, 0.27)
 					d.albedo_color = d.albedo_color * gk; d.roughness = 0.9; d.metallic_specular = 0.12
 					done[m] = d
 					if not ARGS.has("flatground"): done[m] = _ground_mat(d, nm)
@@ -2854,7 +2869,9 @@ func _night_ground():
 	print("night ground: %d surfaces darker" % n)
 	# 2026-12-11（ユーザー、試作321 #28「この白いやつなんだろう。直す」、去年の夏の二時）: the puddles printed as white flat cards
 	# on last summer's dry ground. That summer had no rain: no puddles (件 8 already kept its ground dry)
-	if not TIME.begins_with("y"): _puddles()
+	# 2026-12-23（ユーザー、試作349「この白い塊はなんだろう」、2時のポーチの外）: the same cards again, on the storm's night: the camera's
+	# gain and the print lift their held sky to paper. At 2時 the wet ground itself has its wet patches and ruts (GROUND_SH): no cards
+	if not TIME.begins_with("y") and (TIME != "t02" or ARGS.has("puddles")): _puddles()
 
 # 2026-12-10（レビューで採った件 8「夜の外の地面」）: one even mud read as a flat sheet (and in the print as snow). The
 # surface is broken up: along the drive and the road two ruts where the wheels go (darker, and on the storm's night water

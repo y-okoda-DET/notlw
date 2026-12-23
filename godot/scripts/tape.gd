@@ -178,6 +178,7 @@ func _deck_keys(dt: float):
 		if k != "rec": m.albedo_color = m.albedo_color.lerp(Color(1.0, 0.62, 0.30) if dn else Color(0.80, 0.80, 0.76), 1.0 - exp(-dt * 14.0))
 var demo_ff := false
 var demo_rew := false
+var rew_seen := 0.0
 var ff_hold_to := -1.0                # 3:00: the fast run waits here till she is back (提案1)
 var jumped := false
 var pre_q := []                       # [n, kind, ...] in night seconds, as _event takes them
@@ -1318,6 +1319,9 @@ func _tape_jump(t: float):
 # the unattended run: her hand goes to the knob when the picture tears, and finds the place
 func _demo11(dt: float):
 	demo_ff = (night_n < N230 - 30.0) or (night_n > N230 + 72.0 and night_n < N330 - 4.0) or (post and night_n < N400 - 3.0) or (post and night_n > N400 + 12.0)
+	if "--demorew" in OS.get_cmdline_user_args():   # check only: forward, back, on
+		if rew_seen < 2.5 and (rew_seen > 0.0 or night_n > N230 + 1500.0): demo_rew = true; demo_ff = false; rew_seen += dt
+		else: demo_rew = false
 	var want := _target_trk(tape_t)
 	var off := absf(trk - want)
 	if off > 0.05 and held_since < 0.0 and room_t - play_room_t > 3.0: held_since = room_t
@@ -1372,10 +1376,11 @@ func _b_face():
 # on 録画; the key's red lamp comes on, and goes, and comes on; the look rises, slowly, until the dead glass is over the hand, and
 # each time the lamp comes on her face is in the glass, red, as Natsuki had looked up at the small camera's red dot. Black, on the
 # lamp. Then, in the black, one key going down. Which, is not told. --lastold: as it was
-const LAST_AT := 16.6
+const LAST_AT := 17.05
 var last_old := "--lastold" in OS.get_cmdline_user_args()
 var rec_lamp: OmniLight3D
 var lamp_dot: MeshInstance3D
+var rec_face: OmniLight3D            # the same lamp as her own body takes it (she is far back in the glass)
 var last_click := false
 func _last_tick(rt: float, dt: float):
 	if last_old: return
@@ -1386,14 +1391,18 @@ func _last_tick(rt: float, dt: float):
 		lamp_dot = MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.0034; sp.height = 0.0068; lamp_dot.mesh = sp
 		var dm := StandardMaterial3D.new(); dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; dm.albedo_color = Color(0.2, 0.03, 0.02); lamp_dot.material_override = dm
 		lamp_dot.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(lamp_dot); lamp_dot.global_position = ROOM + Vector3(REC_X, 0.1985, 0.1135)
+		rec_face = OmniLight3D.new(); rec_face.light_color = Color(1.0, 0.13, 0.05); rec_face.light_energy = 0.0; rec_face.omni_range = 5.0; rec_face.omni_attenuation = 0.5
+		rec_face.shadow_enabled = false; rec_face.light_specular = 0.3; rec_face.light_cull_mask = MIO_LAYER; rec_face.light_volumetric_fog_energy = 0.0
+		main.add_child(rec_face); rec_face.global_position = ROOM + Vector3(REC_X, 0.25, 0.30)
 	var on := 0.0
 	if rt > 8.2: on = 1.0 if fmod(rt - 8.2, 1.4) < 0.8 else 0.0     # LAST_AT falls 0 s into a lit one
 	rec_lamp.light_energy = lerpf(rec_lamp.light_energy, on * float(_arg("d11reclamp", "0.55")), 1.0 - exp(-dt * 22.0))
+	rec_face.light_energy = lerpf(rec_face.light_energy, on * float(_arg("d11redface", "2.2")), 1.0 - exp(-dt * 22.0))
 	(lamp_dot.material_override as StandardMaterial3D).albedo_color = Color(0.2, 0.03, 0.02).lerp(Color(1.0, 0.30, 0.16), on)
 	var k := smoothstep(8.6, 13.4, rt)
 	if k > 0.0:
-		player.yaw = lerp_angle(deg_to_rad(-8.5), deg_to_rad(float(_arg("d11lastyaw", "-4.0"))), k); player.pitch = deg_to_rad(lerpf(-36.5, float(_arg("d11lastpitch", "-19.0")), k))
-		(player.get_node("Head/Camera") as Camera3D).fov = lerpf(17.0, float(_arg("d11lastfov", "44.0")), k)
+		player.yaw = lerp_angle(deg_to_rad(-8.5), deg_to_rad(float(_arg("d11lastyaw", "-4.0"))), k); player.pitch = deg_to_rad(lerpf(-36.5, float(_arg("d11lastpitch", "-16.8")), k))
+		(player.get_node("Head/Camera") as Camera3D).fov = lerpf(17.0, float(_arg("d11lastfov", "46.0")), k)
 
 func _rewind_tick(dt: float):
 	# from the set going off (her eyes still on the deck, the key lit) until eight seconds after she is in the glass
