@@ -2931,6 +2931,7 @@ func _do6(what: String):
 		"genoff": _gen_off6()
 		"car": car_t = 0.0; Sound.one(self, "car_arrive", -6.0)
 		"knock":
+			_set_mission("")   # 2026-12-24: 「夏希のそばに、座っていました。」 stayed up while she stood at the door with the policeman
 			Sound.one(self, "knock", -2.0, gp(FRONT6[0], FRONT6[1], FRONT6[2]))
 			main.set_meta("knock_by_scene", true)
 		"silence":
