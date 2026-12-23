@@ -2301,6 +2301,7 @@ func _house_tick(dt):
 			_start(B("発電機.着いた"))
 	if hs == 2 and not taiga_moving and taiga_at == "gen": main.torch_at["taiga"] = _gen_next()
 	else: main.torch_at.erase("taiga")
+	if hs != 2 and main.has_node("gen_spill"): main.get_node("gen_spill").queue_free()
 	# a running engine with the choke still out floods and dies
 	if gen.run and gen.choke:
 		gen.run_t += dt
@@ -2335,14 +2336,19 @@ func _gen_items():
 func _gen_marks():
 	# 2026-12-23（ユーザー「これテープ読めないんだよね」）: they had never gone. The house is one joined mesh, there is no node by
 	# that name; each tape is a surface of it, known by its material
-	_hide_surfaces("crew_gen")
+	_hide_surfaces("crew_gen"); _hide_surfaces("crew_gas")
+	# what his phone's light throws back off the wall and the concrete: without it only the spot he points at was there, and one
+	# did not see that it was a machine, or him behind his arm. Out when the bulb comes on
+	var spill := OmniLight3D.new(); spill.name = "gen_spill"; spill.light_color = Color(0.84, 0.89, 1.0); spill.light_energy = 0.3
+	spill.omni_range = 2.6; spill.omni_attenuation = 1.1; spill.shadow_enabled = false; spill.light_specular = 0.2; spill.light_volumetric_fog_energy = 0.0
+	main.add_child(spill); spill.global_position = gp(GEN_P - 1.0, GEN_Y - 0.25, ZB + 1.35)
 	var x := GEN_P - 0.3
 	# they are the parts themselves, in their paint: a lever with a ball end, a knob on its stem, a rocker, a rounded grip on its cord.
 	# (as flat boxes that shone they printed white, and one read them as blank tape again)
 	var mk = func(at: Vector3, m: Mesh, col: Color, lie := Vector3.UP):
 		var o := MeshInstance3D.new(); o.mesh = m
 		var mt := StandardMaterial3D.new(); mt.albedo_color = col; mt.roughness = 0.5; mt.metallic_specular = 0.2
-		mt.emission_enabled = true; mt.emission = col; mt.emission_energy_multiplier = 0.03   # (her phone's light is all there is down here)
+		mt.emission_enabled = true; mt.emission = col; mt.emission_energy_multiplier = 0.1   # (her phone's light is all there is down here)
 		o.material_override = mt; main.add_child(o); o.global_position = at; o.name = "gen_mark"
 		if lie != Vector3.UP: o.global_basis = Basis(Quaternion(Vector3.UP, lie.normalized()))
 	var ball = func(r: float) -> Mesh:
@@ -2898,11 +2904,14 @@ func _hammer_start():
 	ham_light.look_at_from_position(ham_mid + ham_out * 0.9 + ham_side * 0.3 + Vector3.UP * 0.75, ham_mid, Vector3.UP)
 	# 試作310 の感想 #19（ユーザー「暗いので、横からスマホの光とかいれましょうか」）: Taiga's phone held low from the left,
 	# raking across the boards (their grain, the nail heads and their shadows read), and brighter
-	ham_light.light_energy = 2.6
-	var side_l := SpotLight3D.new(); side_l.light_color = Color(0.88, 0.92, 1.0); side_l.light_energy = 3.2
+	ham_light.light_energy = 0.6   # (2.6 with the pale new boards printed them blank)
+	var side_l := SpotLight3D.new(); side_l.light_color = Color(0.88, 0.92, 1.0); side_l.light_energy = 0.75
 	side_l.spot_range = 2.5; side_l.spot_angle = 40.0; side_l.spot_attenuation = 1.1; side_l.shadow_enabled = true; side_l.light_volumetric_fog_energy = 0.0
 	ham_set.add_child(side_l)
 	side_l.look_at_from_position(ham_mid - ham_side * 0.75 + ham_out * 0.35 + Vector3.UP * 0.12, ham_mid + ham_side * 0.1, Vector3.UP)
+	# 2026-12-23: the set lies 60 m under the house, so the shadow budget (main.gd) took both for lamps far off and put them out a
+	# moment after the cut: the boards were black. They are this picture's own
+	for l in [ham_light, side_l]: l.set_meta("own_shadow", true)
 	_ham_show(0)
 	_ham_hand()
 	note_lb.text = T(HAM_KEY)
@@ -3041,7 +3050,15 @@ func _ham_hand():
 		arm.position = hand_at; arm.visible = true
 		# 試作281（ユーザー「金づち、手が棒の部分を握ってない」）: the arm came with its wrist on the handle's line and the fist 7 cm off
 		# it. Turn the arm so the fist's knuckle line runs along the handle, and set it so the handle passes through the curled fingers
-		_ham_fit_fist(arm, grip, Vector3(0, -0.205, 0.035))
+		_ham_fit_fist(arm, grip, Vector3(0, -0.205, 0.035), fore)
+		# 2026-12-23: the model ends at the elbow, and from where she stands now that end was in the picture, a sleeve cut off in the
+		# air. The rest of the sleeve goes on from it to her shoulder, out of the frame at her own side (_ham_pose lays it)
+		var knit := StandardMaterial3D.new(); knit.albedo_color = Color(0.3, 0.305, 0.315); knit.roughness = 0.9
+		var up_m := CylinderMesh.new(); up_m.top_radius = 1.12; up_m.bottom_radius = 1.0; up_m.height = 1.0; up_m.radial_segments = 28; up_m.rings = 1
+		var upper := MeshInstance3D.new(); upper.mesh = up_m; upper.material_override = knit; ham.add_child(upper); upper.top_level = true
+		var jm := SphereMesh.new(); jm.radius = 1.0; jm.height = 2.0
+		var joint := MeshInstance3D.new(); joint.mesh = jm; joint.material_override = knit; ham.add_child(joint); joint.top_level = true
+		ham.set_meta("upper", [arm.get_child(0), upper, joint])
 	# 試作282（ユーザー「釘にかなづちがヒットしてない。当てて、釘が入り込んでいくようにする」）: the pivot put the grip's origin (the
 	# handle's top) on the nail's head, so the face came down 3.5 cm above it and 3.7 cm into the board. Now the face's
 	# middle (0, hy, -0.0368) is what lands on the head
@@ -3062,23 +3079,35 @@ func _ham_hand():
 	_ham_pose()
 
 const ARM_LAYER := 1 << 19    # the hammer and her arm: lights at arm's length leave this layer out (boarding.gd torch)
+const STUMP := Vector3(0.033, -0.045, 0.297)   # the arm model's cut end (mio_arm_r.glb, in its own frame), and its half width
+const STUMP_R := 0.0505
 
-func _ham_fit_fist(arm: Node3D, grip: Node3D, at: Vector3):
+func _ham_fit_fist(arm: Node3D, grip: Node3D, at: Vector3, fore: Vector3):
 	var sk: Skeleton3D = arm.find_children("*", "Skeleton3D", true, false)[0]
-	var to_g := grip.global_transform.affine_inverse() * sk.global_transform
+	var inst := arm.get_child(0) as Node3D
 	var bp := func(n: String) -> Vector3:
 		var bi := sk.find_bone(n)
-		return to_g * sk.get_bone_global_pose(bi).origin if bi >= 0 else Vector3.ZERO
-	var k1: Vector3 = bp.call("index_01_r"); var k2: Vector3 = bp.call("pinky_01_r"); var km: Vector3 = bp.call("middle_01_r")
+		return grip.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_pose(bi).origin if bi >= 0 else Vector3.ZERO
+	var hand := sk.find_bone("hand_r")
+	if hand < 0 or sk.find_bone("index_01_r") < 0 or sk.find_bone("pinky_01_r") < 0: return
+	# 2026-12-23: the whole arm was turned till the fist sat on the handle, and the forearm went where that took it: straight up,
+	# its cut end over the hammer. The forearm goes out to her elbow as it should (fore), rolled so that the thumb's side is
+	# toward the hammer's head, and the wrist makes up the rest
+	var knuckles := func() -> Vector3: return (bp.call("index_01_r") - bp.call("pinky_01_r")).normalized()   # up the handle, toward the head
+	var f0: Vector3 = ((grip.global_transform.affine_inverse() * inst.global_transform * STUMP) - bp.call("hand_r")).normalized()
+	var frame := func(f: Vector3, up: Vector3) -> Basis:
+		var u := (up - f * up.dot(f)).normalized()
+		return Basis(u.cross(f), u, f)
+	var turn: Basis = (frame.call(fore, Vector3.UP) as Basis) * (frame.call(f0, knuckles.call()) as Basis).inverse()
+	arm.transform = Transform3D(turn, Vector3.ZERO) * arm.transform
+	var bend := Basis(Quaternion(knuckles.call(), Vector3.UP))
+	var in_s := (sk.global_transform.affine_inverse() * grip.global_transform).basis.orthonormalized()
+	var hp := sk.get_bone_global_pose(hand)
+	sk.set_bone_global_pose(hand, Transform3D(in_s * bend * in_s.inverse() * hp.basis, hp.origin))
 	var tip: Vector3 = (bp.call("middle_03_r") + bp.call("pinky_03_r")) * 0.5
-	if k1 == Vector3.ZERO or k2 == Vector3.ZERO: return
-	var ax := (k1 - k2).normalized()          # pinky to index: up the handle, toward the head
-	var fist := ((k1 + k2 + km) / 3.0).lerp(tip, 0.55)
-	var q := Basis(Quaternion(ax, Vector3.UP))
-	var t := Transform3D(q, Vector3.ZERO)
-	var moved := t * fist
-	arm.transform = Transform3D(q, at - moved) * arm.transform
-	print("HAM fist fit axis ", ax, " fist ", fist)
+	var fist: Vector3 = ((bp.call("index_01_r") + bp.call("pinky_01_r") + bp.call("middle_01_r")) / 3.0).lerp(tip, 0.55)
+	arm.position += at - fist
+	print("HAM fist wrist %.0f deg" % rad_to_deg(bend.get_rotation_quaternion().get_angle()))
 	# 試作281（ユーザー「親指は腕に対して平行で柄に巻き付くように」）: the thumb lay along the handle. Swing it round the handle from
 	# its root, across to meet the index finger's middle joint, and curl its two joints round it the same way
 	var to_s := sk.global_transform.affine_inverse() * grip.global_transform
@@ -3143,6 +3172,15 @@ func _ham_pose():
 	var piv := nail_head + b * (elbow + (fc if "--hamold" in OS.get_cmdline_user_args() else Vector3.ZERO)) + wob
 	ham.global_transform = Transform3D(b * Basis(Vector3.RIGHT, deg_to_rad(ham_ang)), piv)
 	(ham.get_meta("grip") as Node3D).position = -elbow - fc
+	var cam := get_viewport().get_camera_3d()
+	if ham.has_meta("upper") and cam:
+		var u: Array = ham.get_meta("upper")
+		var from: Vector3 = (u[0] as Node3D).global_transform * STUMP
+		var cb := cam.global_basis
+		var to: Vector3 = cam.global_position + cb.x * 0.22 - cb.y * 0.32
+		var l := maxf(0.1, from.distance_to(to))
+		(u[1] as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (to - from) / l)) * Basis.from_scale(Vector3(STUMP_R, l, STUMP_R)), (from + to) * 0.5)
+		(u[2] as Node3D).global_transform = Transform3D(Basis.from_scale(Vector3.ONE * STUMP_R), from)
 
 func _ham_tick(dt: float):
 	ham_t += dt
