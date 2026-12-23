@@ -613,8 +613,37 @@ func _people():
 			hr.set("follow", earphone); hr.set("follow_at", Vector3(0.066, 0.015, 0.015))
 	if main.S.has("natsuki_node"):
 		var sk: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
+		# 2026-12-23（ユーザー、試作349「左腕の肘が身体にめり込んでいるように見える」）: the cream sweater printed as bare paper, arm and
+		# body one white shape with no line between: in here it is a deeper cream, so the folds and the arm's own shade print. --natbright: as it was
+		if not "--natbright" in OS.get_cmdline_user_args():
+			for mi in (main.S.natsuki_node as Node).find_children("*_body*", "MeshInstance3D", true, false):
+				for i in range((mi as MeshInstance3D).mesh.get_surface_count()):
+					var m0 := (mi as MeshInstance3D).get_active_material(i) as BaseMaterial3D
+					if m0 != null and m0.albedo_texture != null: (mi as MeshInstance3D).set_surface_override_material(i, _deeper_cloth(m0, Color(0.50, 0.47, 0.43)))
 		nat_ik = ReachIK.new(); nat_ik.name = "reach"; sk.add_child(nat_ik)
 		nat_ik.setup()
+
+# the same material with only its cloth deeper: her hands and neck are on the same picture and keep their skin (a small mask read
+# off that picture; the first try dimmed the whole of it, and the neck went grey under a white face)
+func _deeper_cloth(m0: BaseMaterial3D, c: Color) -> BaseMaterial3D:
+	var im := m0.albedo_texture.get_image()
+	if im == null: return m0
+	if im.is_compressed(): im.decompress()
+	im.clear_mipmaps(); im.convert(Image.FORMAT_RGB8)
+	while im.get_width() > 256: im.shrink_x2()   # (averaged down: resize() took single points of the knit's ridges, and the mask came out in blots)
+	im.resize(256, 256)
+	var mk := Image.create(256, 256, false, Image.FORMAT_L8)
+	for y in 256:
+		for x in 256:
+			var q := im.get_pixel(x, y)
+			# the cream knit: hardly redder than green (skin is), and light
+			mk.set_pixel(x, y, Color.WHITE if q.r - q.g < 0.068 and q.r - q.b > 0.0 and q.get_luminance() > 0.45 else Color.BLACK)
+	var one := Image.create(4, 4, false, Image.FORMAT_RGBA8); one.fill(c)
+	var md := m0.duplicate() as BaseMaterial3D
+	md.detail_enabled = true; md.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	md.detail_mask = ImageTexture.create_from_image(mk); md.detail_albedo = ImageTexture.create_from_image(one)
+	if m0.normal_enabled: md.detail_normal = m0.normal_texture
+	return md
 
 # 2026-12-11（ユーザー、試作321 #2「ここ自分の足が見えないの変だね」）: looking down from her seat there was the bare floor.
 # Her own body sits there now (第7章's mio.glb, its sitting clip), seated as Natsuki is; the head and the hair are not drawn

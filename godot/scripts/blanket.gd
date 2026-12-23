@@ -287,7 +287,7 @@ func _blanket_mesh() -> ArrayMesh:
 			var du: Vector3 = ps[iv * nu + mini(iu + 1, BL_NU)] - ps[iv * nu + maxi(iu - 1, 0)]
 			var dv: Vector3 = ps[mini(iv + 1, BL_NV) * nu + iu] - ps[maxi(iv - 1, 0) * nu + iu]
 			var n := dv.cross(du)
-			if n.y < 0.0: n = -n
+			# (not turned up by force: where the cloth is folded over, its other face is up, and Godot turns a back face's normal itself: forced up, it was lit from below, a black mass, 2026-12-23)
 			st.set_normal(n.normalized() if n.length() > 1e-7 else Vector3.UP)
 			st.set_uv(Vector2(float(iu) / BL_NU * BL_W / 0.30, float(iv) / BL_NV * bl_len / 0.30))   # a check about 15 cm, on the cloth (it draws in over her with the cloth)
 			st.add_vertex(ps[k])
@@ -323,7 +323,6 @@ func _ready():
 	dm.albedo_texture = ImageTexture.create_from_image(_plaid())
 	dm.roughness = 1.0; dm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	dm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	dm.backlight_enabled = true; dm.backlight = Color(0.30, 0.26, 0.24)   # 2026-12-23: turned back, its near side was a black mass: the light comes a little through the cloth
 	material_override = dm
 	gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC   # the dawn reaches it through the house's light (disabled, it was a black sheet)
 

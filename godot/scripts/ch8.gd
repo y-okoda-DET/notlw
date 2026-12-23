@@ -1615,6 +1615,8 @@ func _process(dt):
 				"corner":
 					_show("natsuki"); _put("natsuki", CORNER_AT, 0.0, _ground(CORNER_AT[0], CORNER_AT[1])); nat_i = 999; nat_phone_want = 1.0
 					_stand_at([63.0, -39.0], -120.0, -3.0); batt = 2; for e in ROAD_LINES: road_said[e[1]] = true
+					for q in OS.get_cmdline_user_args():   # checks: the road from any place, with his light (plan x, y, yaw, pitch)
+						if q.begins_with("--ch8view="): var f := q.substr(10).split_floats(","); _stand_at([f[0], f[1]], f[2], f[3]); player.move_enabled = false
 					stage = "road"
 				"sky":
 					_stand_at([SLIP_MID[0] - 0.6, SLIP_MID[1]], -100.0, -20.0); stage = "edge"; _fall()
