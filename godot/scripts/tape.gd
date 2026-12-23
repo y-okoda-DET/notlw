@@ -692,6 +692,7 @@ func _screen():
 		var lb := Label.new(); lb.text = txt; lb.add_theme_font_override("font", Type.cam()); lb.add_theme_font_size_override("font_size", fs)
 		lb.add_theme_color_override("font_color", Color(0.95, 0.95, 0.9)); lb.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 		lb.add_theme_constant_override("shadow_offset_x", 2); lb.add_theme_constant_override("shadow_offset_y", 2)
+		lb.add_theme_constant_override("outline_size", 12); lb.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.02))   # 2026-12-23: the hour lay over the lit post and could not be read; a camcorder prints its figures with a black edge
 		lb.position = pos; ui.add_child(lb); return lb
 	stamp = mk.call("AM 3:29:54", Vector2(566, 34), 32)
 	osd = mk.call("再生", Vector2(44, 34), 32)
