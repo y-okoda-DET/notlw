@@ -646,17 +646,13 @@ func _cand_hand(dt: float):
 		hand_kit._ang_set(cand_hand, hand_kit.GRIPS["candle_r"])
 		var so := cand_hand.get_node_or_null("sleeve_on"); if so: so.visible = false
 		# 2026-12-23: looking down, the arm that stops a hand's width up (ch6.gd GONE) was a torn end in the air. Here it is whole, and
-		# the sleeve goes on to her shoulder, out of the picture at her own side
-		for mi in cand_hand.get_child(0).find_children("*", "MeshInstance3D", true, false):
-			var sm := (mi as MeshInstance3D).material_override as ShaderMaterial
-			if sm: sm.set_shader_parameter("GONE", 9.0)
-		cand_hand.set_meta("sleeve", _sleeve_on(cand_hand, Color(0.05, 0.05, 0.055)))
+		# the sleeve goes on out of the picture at her own side (_fore_whole)
+		_fore_whole(cand_hand.get_child(0) as Node3D)
 	cand_hand.visible = true
 	var c: Vector3 = hand_kit.CANDLE_IN_HAND
 	var in_hand := Transform3D(Basis(Vector3.FORWARD, PI), Vector3(-c.x, c.y, c.z))
 	cand_hand.global_transform = Transform3D(Basis(Vector3.UP, player.yaw + deg_to_rad(35.0)), candle.global_position) * in_hand.affine_inverse()
 	hand_kit._elbow(cand_hand, dt)
-	_sleeve_lay(cand_hand.get_meta("sleeve"), (cand_hand.get_child(0) as Node3D).global_transform * STUMP, (player.get_node("Head/Camera") as Node3D).global_transform * hand_kit._shoulder(1.0))
 
 var candle_held := false
 func _candle_tick(dt: float):

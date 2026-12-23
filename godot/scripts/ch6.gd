@@ -1046,6 +1046,7 @@ uniform mat4 from_hand;
 uniform float armk = 0.7;    // 2026-11-29 18時（ユーザー「前腕の太さも直す」）: the sleeve round the forearm, thinner toward the elbow
 uniform vec2 arm_c = vec2(0.0, 0.0);
 uniform float ENDK = 0.72;
+uniform float LONG = 0.0;    // 2026-12-24: the arm from mid-forearm up drawn out this many times longer, along its own line (story.gd _fore_whole)
 uniform float GONE = 0.13;   // metres up from the wrist where the arm stops being drawn (2026-12-10)
 void vertex() {
 	hp = (to_hand * vec4(VERTEX, 1.0)).xyz;
@@ -1064,6 +1065,8 @@ void vertex() {
 	vec2 back = vec2(0.0, 1.0);                    // the back of the hand's side (+Y; the palm faces -Y)
 	float pt = smoothstep(0.18, 0.34, hp.z) * pow(max(dot(normalize(rel + 1e-5), back), 0.0), 2.0);
 	vec3 q = vec3(arm_c + rel * k + back * pt * 0.006, hp.z);
+	float more = max(hp.z - 0.17, 0.0) * LONG;
+	q += vec3(0.0, -0.09, 1.0) * more; hp.z += more;
 	VERTEX = (from_hand * vec4(q, 1.0)).xyz;
 }
 void fragment() {
@@ -2208,8 +2211,8 @@ func _lean_sleeves():
 		var cand: bool = h == c_hand and candle_held and candle.visible   # 2026-12-23: the hand with the candle, as she looks down (ch5.gd _cand_hand)
 		if cand != bool(h.get_meta("whole", false)):
 			h.set_meta("whole", cand)
-			if not leaning6: _arm_gone(9.0 if cand else 0.13, h)
-		var on: bool = (leaning6 or cand) and h.visible
+			if not leaning6: _fore_whole(h.get_child(0) as Node3D, cand)
+		var on: bool = leaning6 and h.visible
 		if on and not h.has_meta("sleeve"): h.set_meta("sleeve", _sleeve_on(h, Color(0.05, 0.05, 0.055)))   # (as dark as the forearm's end, which goes to black: ARM_SHADER)
 		if not h.has_meta("sleeve"): continue
 		var sl: Array = h.get_meta("sleeve")
@@ -2217,7 +2220,7 @@ func _lean_sleeves():
 		if not on: continue
 		var side := -1.0 if h == hand_l else 1.0
 		var from: Vector3 = (h.get_child(0) as Node3D).global_transform * Vector3(STUMP.x * side, STUMP.y, STUMP.z)
-		_sleeve_lay(sl, from, rig6.global_transform * (_shoulder(side) if cand and not leaning6 else Vector3(0.2 * side, -0.34, 0.1)))
+		_sleeve_lay(sl, from, rig6.global_transform * Vector3(0.2 * side, -0.34, 0.1))
 
 func _phone_in_hand():
 	if phone.get_parent() != hand_r:
@@ -2601,7 +2604,7 @@ func _arm_gone(m: float, only: Node3D = null):
 		if only == null: h.set_meta("whole", false)
 		for mi in h.get_child(0).find_children("*", "MeshInstance3D", true, false):
 			var sm := (mi as MeshInstance3D).material_override as ShaderMaterial
-			if sm: sm.set_shader_parameter("GONE", m)
+			if sm: sm.set_shader_parameter("GONE", m); sm.set_shader_parameter("ENDK", 0.72); sm.set_shader_parameter("LONG", 0.0)
 
 func _wash_done():
 	# the tap, the cuff wrung out, the light
