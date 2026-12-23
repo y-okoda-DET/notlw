@@ -83,7 +83,8 @@ func _ready():
 		if a.begins_with("--handk="): HAND_K = float(a.substr(8))
 	u = get_viewport().get_visible_rect().size.y / 1080.0
 	font = Type.say()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# 2026-12-23（ユーザー、試作349「急にマウスカーソルが現れた」）: nothing here is pointed at (the wheel or the keys choose, a press answers)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_read_script()
 	cuts = JSON.parse_string(FileAccess.get_file_as_string(A + "cuts.json"))
 	cams = JSON.parse_string(FileAccess.get_file_as_string(A + "cameras.json"))

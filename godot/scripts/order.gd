@@ -15,8 +15,8 @@ const NEEDS := {"ch6": "res://scripts/ch6.gd", "ch7": "res://scripts/ch7.gd", "c
 	"ch11": "res://scripts/tape.gd", "i1": "res://scripts/interview.gd", "i2": "res://scripts/interview.gd", "i3": "res://scripts/interview.gd"}
 # the stand-in cards (the chapter numbers are put right when the late chapters' scripts are written: 企画書)
 const STAND_IN := {
-	"ch8": [["二時", 46, 40], ["監督", 150, 90], ["（この章は、まだ作っていない）", 30, 0]],
-	"ch7": [["一年前", 46, 40], ["去年の夏", 150, 90], ["（この章は、まだ作っていない）", 30, 0]],
+	"ch8": [["第 七 章", 46, 40], ["監督", 150, 90], ["（この章は、まだ作っていない）", 30, 0]],
+	"ch7": [["第 八 章", 46, 40], ["去年の夏", 150, 90], ["（この章は、まだ作っていない）", 30, 0]],
 }
 const STAND_IN_SEC := 4.0
 

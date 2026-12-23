@@ -161,7 +161,23 @@ var night_n := 0.0
 var play_room_t := 0.0
 var post := false
 var ff_on := false
+var rew_on := false
+var used_ff := false                  # she has held it once: the note need not stay
+var deck_keys := {}                   # kind -> [the key, its mark, their z at rest]
+var pre_all := []                     # (rewinding: the lines come again)
+
+# a key held is a key down, its mark lit
+func _deck_keys(dt: float):
+	for k in deck_keys:
+		var e: Array = deck_keys[k]
+		var dn: bool = (k == "ff" and ff_on) or (k == "rew" and (rew_on or (rw_t >= 0.0 and end_t2 - rw_t < 5.0))) or (k == "play" and st == PLAYING and not ff_on and not rew_on)
+		var kb: Node3D = e[0]; var km: Node3D = e[1]
+		kb.global_position.z = move_toward(kb.global_position.z, float(e[2]) - (0.0035 if dn else 0.0), dt * 0.05)
+		km.global_position.z = float(e[3]) + kb.global_position.z - float(e[2])
+		var m := (km as MeshInstance3D).material_override as StandardMaterial3D
+		if k != "rec": m.albedo_color = m.albedo_color.lerp(Color(1.0, 0.62, 0.30) if dn else Color(0.80, 0.80, 0.76), 1.0 - exp(-dt * 14.0))
 var demo_ff := false
+var demo_rew := false
 var ff_hold_to := -1.0                # 3:00: the fast run waits here till she is back (提案1)
 var jumped := false
 var pre_q := []                       # [n, kind, ...] in night seconds, as _event takes them
@@ -210,6 +226,7 @@ func _pre_build():
 		if e.has("note"): pre_q.append([n4, "note", e.note])
 		elif e.has("text"): pre_q.append([n4, "say", e.get("who", ""), e.text])
 	pre_q.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	pre_all = pre_q.duplicate()
 	_hall_mio()
 	print("STORY ch11 pre: %d lines, %d places (record %s)" % [pre_q.size(), pre_pos.size(), "yes" if get_flag("door_0230") is Dictionary else "no"])
 
@@ -341,7 +358,7 @@ func _ready():
 
 # ================================================================ the room
 # a key's printed mark, flat on its face (the cam type has no play, rewind or eject marks): play, rew, ff, rec (red), eject
-func _key_mark(kind: String, c: Vector3):
+func _key_mark(kind: String, c: Vector3) -> MeshInstance3D:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var h := 0.0035; var w := 0.0055
 	var tri := func(x0: float, dir: float):
@@ -361,6 +378,7 @@ func _key_mark(kind: String, c: Vector3):
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.albedo_color = Color(0.62, 0.10, 0.07) if kind == "rec" else Color(0.80, 0.80, 0.76)
 	mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(mi); mi.global_position = c
+	return mi
 
 func _box(at: Vector3, size: Vector3, col: Color, rough := 0.8) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size; mi.mesh = bm
@@ -447,8 +465,17 @@ func _room():
 	_box(Vector3(0.124, 0.1975, 0.1095), Vector3(0.172, 0.016, 0.003), Color(0.10, 0.10, 0.11), 0.5)   # (試作333 の感想) the rest of the model's printed marks
 	var keys := [[0.056, "再生", "play"], [RW_KEY.x, "巻戻し", "rew"], [0.124, "早送り", "ff"], [REC_X, "録画", "rec"], [0.192, "取出し", "eject"]]
 	for k in keys:
-		_box(Vector3(k[0], 0.178, 0.112), Vector3(0.030, 0.016, 0.006), Color(0.30, 0.30, 0.31), 0.5)
-		_key_mark(k[2], ROOM + Vector3(k[0], 0.178, 0.1153))
+		var kb := _box(Vector3(k[0], 0.178, 0.112), Vector3(0.030, 0.016, 0.006), Color(0.30, 0.30, 0.31), 0.5)
+		var km2 := _key_mark(k[2], ROOM + Vector3(k[0], 0.178, 0.1153))
+		deck_keys[k[2]] = [kb, km2, kb.global_position.z, km2.global_position.z]
+		# 2026-12-23（ユーザー、試作349「早送りと巻き戻しは操作方法を見せたい」）: which key of ours works which of the deck's: a letter in
+		# felt pen on a bit of white tape over it, as someone does for a parent who cannot find the button
+		var let: String = {"play": "Ｅ", "rew": "Ｒ", "ff": "Ｆ"}.get(k[2], "")
+		if let != "":
+			_box(Vector3(k[0], 0.1975, 0.1117), Vector3(0.017, 0.0145, 0.0006), Color(0.80, 0.79, 0.73), 0.9).rotation.z = {"play": 0.05, "rew": -0.04, "ff": 0.02}[k[2]]
+			var ll := Label3D.new(); ll.text = let; ll.font = Type.say(); ll.font_size = 48; ll.pixel_size = 0.00024
+			ll.modulate = Color(0.05, 0.05, 0.09); ll.outline_size = 6; ll.outline_modulate = Color(0.05, 0.05, 0.09); ll.shaded = true
+			main.add_child(ll); ll.global_position = ROOM + Vector3(k[0], 0.1975, 0.1123); ll.rotation.z = {"play": 0.05, "rew": -0.04, "ff": 0.02}[k[2]]
 		# 試作333 の感想（ユーザー「ここ、表示をきれいにしたい（情報の配置）」）: the names were over the keys, on the counter's row and
 		# touching each other; now small, under each key, on the plain strip below the row (the counter alone sits above)
 		var lb := Label3D.new(); lb.text = k[1]; lb.font = Type.cam(); lb.font_size = 32; lb.pixel_size = 0.00022
@@ -847,7 +874,15 @@ func _clock(dt: float) -> bool:
 		night_n = N300 - 2.0; ff_hold_to = N300 + 126.0; print("STORY ch11 ff stops at 3:00")
 	if night_n < ff_hold_to: ff = false
 	ff_on = ff and not (night_n >= N330 - 1.0 and not post)
-	var rate := FF_RATE if ff_on else 1.0
+	var was_rew := rew_on
+	rew_on = not ff_on and night_n < N330 and not post and (Input.is_key_pressed(KEY_R) or demo_rew) and night_n > N230 - 8.0
+	if ff_on: used_ff = true
+	var rate := FF_RATE if ff_on else (-FF_RATE if rew_on else 1.0)
+	if rew_on and not was_rew: Sound.one(self, "tape_clunk", -8.0); _tape_close(); _clear_page(); named.clear(); last_who = ""
+	if rew_on:   # the lines passed on the way back are ahead of her again
+		night_n = maxf(N230 - 8.0, night_n - dt * FF_RATE)
+		pre_q = pre_all.filter(func(e): return float(e[0]) > night_n)
+		_pre_tick(dt); return false
 	if night_n < N330 or post:
 		night_n += dt * rate
 		if not post and night_n >= N330: night_n = N330; tape_t = 0.0; clock = NIGHT_AT; _hall_mio_pose("gone"); return true
@@ -900,7 +935,7 @@ func _room_tick(dt: float):
 	var e := _err()
 	# 試作281（ユーザー「早送り中は映像の乱れをなくす」）: the picture no longer tears while it runs fast
 	scr_mat.set_shader_parameter("tm", room_t)
-	scr_mat.set_shader_parameter("err", 0.0 if ff_on else e)   # the tracking's tearing too: running fast, the picture holds still
+	scr_mat.set_shader_parameter("err", 0.0 if ff_on or rew_on else e)   # the tracking's tearing too: running fast, the picture holds still
 	# 試作220：before E the set is on the deck's blue (never the dead glass); off only at the end
 	scr_mat.set_shader_parameter("on", 1.0 if st == PLAYING else (3.0 if off_t >= 0.0 else 2.0))
 	glow.light_energy = 0.55 if st == PLAYING else (0.0 if off_t > 0.12 else 0.8)
@@ -912,6 +947,7 @@ func _room_tick(dt: float):
 		_mirror_cam(get_viewport().get_camera_3d().global_position if not pan else cam.global_position)
 		rvp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	knob.rotation.z = (trk - 0.5) * 4.4
+	_deck_keys(dt)
 	player.look_enabled = not on_knob and st != ENDED
 	match st:
 		ROOM_WAIT:
@@ -922,9 +958,13 @@ func _room_tick(dt: float):
 		PLAYING:
 			var G: Array = B("テープ.案内")
 			# 2026-11-21 (review): the fast-forward was never told; before 3:30 a clear picture shows it
-			if on_knob: note_lb.text = T(String(G[1].note))
+			# 2026-12-23: how the tape is run comes first, and stays until she has run it once (it only showed on a clear picture, and the
+			# picture is not clear until the knob is found: it was never seen)
+			var can_run: bool = night_n < N330 - 2.0 and not post and G.size() > 2
+			if can_run and not used_ff and room_t - play_room_t > 1.2 and not on_knob and (room_t - play_room_t < 9.0 or e <= 0.2): note_lb.text = T(String(G[2].note))
+			elif on_knob: note_lb.text = T(String(G[1].note))
 			elif e > 0.2: note_lb.text = T(String(G[0].note))
-			elif night_n < N330 and not ff_on and G.size() > 2: note_lb.text = T(String(G[2].note))
+			elif can_run and not ff_on and not rew_on: note_lb.text = T(String(G[2].note))
 			else: note_lb.text = ""
 			if tape_t < 1.6:                     # the key pressed, her eyes go back up to the picture
 				var ku := 1.0 - exp(-dt * 4.0)
@@ -933,14 +973,18 @@ func _room_tick(dt: float):
 			osd_trk.text = ("トラッキング " + "-".repeat(int(trk * 16.0)) + "|" + "-".repeat(16 - int(trk * 16.0))) if on_knob else ""
 			var ns := N0 + int(night_n)
 			stamp.text = "AM %d:%02d:%02d" % [ns / 3600, (ns / 60) % 60, ns % 60]
-			if counter: counter.text = _clock_txt(night_n)
-			osd.text = "早送り" if ff_on else "再生"
-			osd.visible = ff_on or room_t - play_room_t < 4.0 or (tape_t >= 0.0 and tape_t < 4.0 and not post)
+			# 2026-12-23（ユーザー、試作349「時間の表示が二重になっているように感じられる」）: the camcorder's clock is in the picture, and the
+			# same clock ran on the deck under it. While the set is on the deck shows what it is doing; the clock is the picture's
+			if counter: counter.text = "早送り" if ff_on else ("巻戻し" if rew_on else "再生")
+			osd.text = "早送り　▶▶" if ff_on else ("巻戻し　◀◀" if rew_on else "再生　▶")
+			osd.visible = ff_on or rew_on or room_t - play_room_t < 4.0 or (tape_t >= 0.0 and tape_t < 4.0 and not post)
 			_tape_swing(dt)
 			if demo11: _demo11(dt)
 		ENDED:
 			end_t2 += dt
 			note_lb.text = ""
+			if counter and off_t < 0.0: counter.text = "停止"
+			elif counter and rw_t < 0.0: counter.text = _clock_txt(N_END)
 			_rewind_tick(dt)
 			if b11: _b_tick()
 			# her eyes go down to the deck's two keys; the set goes off; her eyes come back up to the glass (試作220)
@@ -1323,6 +1367,34 @@ func _b_face():
 	_b_set_face("e0")
 	print("B11 face states on ", face_mat.resource_name, " rough ", face_mat.roughness, " nrm ", face_mat.normal_enabled)
 
+# 2026-12-23（ユーザー、試作349「ラストショット、もっといい見せ方あるかな？」）: one way, chosen. Before, whoever wound the tape back saw only the
+# deck and the finger, and whoever did not saw only the face: each had half of it. Now both are in one picture. The finger stops
+# on 録画; the key's red lamp comes on, and goes, and comes on; the look rises, slowly, until the dead glass is over the hand, and
+# each time the lamp comes on her face is in the glass, red, as Natsuki had looked up at the small camera's red dot. Black, on the
+# lamp. Then, in the black, one key going down. Which, is not told. --lastold: as it was
+const LAST_AT := 16.6
+var last_old := "--lastold" in OS.get_cmdline_user_args()
+var rec_lamp: OmniLight3D
+var lamp_dot: MeshInstance3D
+var last_click := false
+func _last_tick(rt: float, dt: float):
+	if last_old: return
+	if rec_lamp == null:
+		rec_lamp = OmniLight3D.new(); rec_lamp.light_color = Color(1.0, 0.16, 0.06); rec_lamp.light_energy = 0.0; rec_lamp.omni_range = 1.7; rec_lamp.omni_attenuation = 0.7
+		rec_lamp.shadow_enabled = false; rec_lamp.light_specular = 0.5; rec_lamp.light_volumetric_fog_energy = 0.0; rec_lamp.light_cull_mask = 1 | 2 | MIO_LAYER
+		main.add_child(rec_lamp); rec_lamp.global_position = ROOM + Vector3(REC_X, 0.215, 0.20)
+		lamp_dot = MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.0034; sp.height = 0.0068; lamp_dot.mesh = sp
+		var dm := StandardMaterial3D.new(); dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; dm.albedo_color = Color(0.2, 0.03, 0.02); lamp_dot.material_override = dm
+		lamp_dot.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(lamp_dot); lamp_dot.global_position = ROOM + Vector3(REC_X, 0.1985, 0.1135)
+	var on := 0.0
+	if rt > 8.2: on = 1.0 if fmod(rt - 8.2, 1.4) < 0.8 else 0.0     # LAST_AT falls 0 s into a lit one
+	rec_lamp.light_energy = lerpf(rec_lamp.light_energy, on * float(_arg("d11reclamp", "0.55")), 1.0 - exp(-dt * 22.0))
+	(lamp_dot.material_override as StandardMaterial3D).albedo_color = Color(0.2, 0.03, 0.02).lerp(Color(1.0, 0.30, 0.16), on)
+	var k := smoothstep(8.6, 13.4, rt)
+	if k > 0.0:
+		player.yaw = lerp_angle(deg_to_rad(-8.5), deg_to_rad(float(_arg("d11lastyaw", "-4.0"))), k); player.pitch = deg_to_rad(lerpf(-36.5, float(_arg("d11lastpitch", "-19.0")), k))
+		(player.get_node("Head/Camera") as Camera3D).fov = lerpf(17.0, float(_arg("d11lastfov", "44.0")), k)
+
 func _rewind_tick(dt: float):
 	# from the set going off (her eyes still on the deck, the key lit) until eight seconds after she is in the glass
 	var open := off_t > 0.3 and end_t2 < RW_OPEN + RW_WAIT and rw_t < 0.0
@@ -1339,12 +1411,14 @@ func _rewind_tick(dt: float):
 	if rw_spill: (rw_spill.material_override as ShaderMaterial).set_shader_parameter("a", rw_light.light_energy / 2.2 * float(_arg("d11rwspill", "0.08")))
 	var press := Input.is_key_pressed(KEY_R) or (demo11 and end_t2 > RW_OPEN + float(_arg("d11rwat", "3.0")) and not "--d11norw" in OS.get_cmdline_user_args())
 	if open and press:
-		rw_t = end_t2; cred_at = rw_t + 11.0
+		rw_t = end_t2; cred_at = rw_t + (11.0 if last_old else LAST_AT)
 		if face_tr: face_tr.modulate.a = 0.0
 		Sound.one(self, "tape_clunk", -6.0); Sound.one(self, "tape_hiss", -12.0)
 		print("STORY ch11 rewind t=%.2f" % end_t2)
 	if rw_t < 0.0: return
 	var rt := end_t2 - rw_t
+	if not last_old and rt > LAST_AT + 0.9 and not last_click: last_click = true; Sound.one(self, "tape_clunk", -3.0); print("STORY ch11 a key goes down in the black")
+	if not last_old and rt > 8.6: _last_tick(rt, dt); return
 	# her eyes down to the deck, the counter running back, a stop; the finger comes over 再生 and 録画 and stays
 	var k := 1.0 - exp(-dt * 1.8)
 	player.yaw = lerp_angle(player.yaw, deg_to_rad(-8.5), k); player.pitch = lerp(player.pitch, deg_to_rad(-36.5), k)
@@ -1352,6 +1426,7 @@ func _rewind_tick(dt: float):
 	var back := N330 + 1.0
 	var rk := smoothstep(0.4, 5.0, rt)
 	if counter: counter.text = _clock_txt(lerpf(N_END, back, rk))
+	_last_tick(rt, dt)
 	if rt > 5.0 and not rw_stop_snd: rw_stop_snd = true; Sound.one(self, "tape_clunk", -8.0); print("STORY ch11 rewound to %s" % _clock_txt(back))
 
 func _b_set_face(k: String):

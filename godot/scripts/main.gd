@@ -1642,8 +1642,8 @@ func _shot_tick() -> float:
 static var DEV_STATE := ""   # story.gd _state() to jump to once the chapter is up (第2章 = 第1章's "card2")
 const CHAPTERS := [["序章　夜明け（5時）", "ch0", ""], ["第1章　行きの車", "ch1car", ""], ["第1章　夕方", "ch1", ""], ["第2章　20時（停電から）", "ch1", "card2"],
 	["第2章　21時・22時", "h21", ""], ["第2章　23時の扉", "door", ""], ["第3章　零時〜2時", "ch3", ""],
-	["第4章　3時半", "ch4", ""], ["第5章　地下（4時）", "ch5", ""], ["第6章　片づけ（4時20分）", "ch6", ""], ["証言 一", "i1", ""], ["2時　監督", "ch8", ""], ["証言 二", "i2", ""],
-	["去年の夏", "ch7", ""], ["証言 三", "i3", ""], ["第11章　再生", "ch11", ""]]   # 後半の並び：scripts/order.gd
+	["第4章　3時半", "ch4", ""], ["第5章　地下（4時）", "ch5", ""], ["第6章　片づけ（4時20分）", "ch6", ""], ["証言 一", "i1", ""], ["第7章　監督（2時）", "ch8", ""], ["証言 二", "i2", ""],
+	["第8章　去年の夏", "ch7", ""], ["証言 三", "i3", ""], ["第9章　再生", "ch11", ""]]   # 後半の並び：scripts/order.gd
 const CHAPTER_KEYS := "1234567890ABCDEF"
 static var CH3_AT := ""        # ch3.gd: the part of 第3章 to begin at (the index's 2時半の扉)
 var chap_menu: CanvasLayer = null
@@ -2119,6 +2119,7 @@ func _on_treads(plan_pts: Array) -> Array:
 		out.append(b)
 	return out
 
+var pace := {}
 func walk_to(k: String, plan_pts: Array, done := Callable(), end_yaw = null):
 	if not S.has(k + "_node"): return
 	var ap: AnimationPlayer = S[k + "_node"].find_children("*", "AnimationPlayer", true, false)[0]
@@ -2128,8 +2129,38 @@ func walk_to(k: String, plan_pts: Array, done := Callable(), end_yaw = null):
 		return
 	var pts := []
 	for q in _on_treads(plan_pts): pts.append(b2g([q[0] - 4.8, 6.3 - q[1], q[2]]))
+	if not ARGS.has("leafold"): pts = _round_leaves(_rig_of(k).global_position, pts)
 	if not ARGS.has("cornerold"): pts = _round_corners(pts)
 	walkers[k] = {"pts": pts, "i": 0, "mode": "", "done": done, "ap": ap, "yaw": end_yaw}
+
+# 2026-12-23（ユーザー、試作349「真琴、扉をすり抜ける」、4時の台所から廊下へ）: the cellar door, standing open into the hall, lay across her
+# way out of the kitchen, and she went through its leaf. A way that meets a door standing open goes round the leaf's free edge:
+# points against the leaf are dropped (never the last), and one is put in past its edge. --leafold: as it was
+func _round_leaves(from: Vector3, pts: Array) -> Array:
+	var dn = null
+	for c in get_children():
+		if "npc_open" in c and "doors" in c: dn = c
+	if dn == null: return pts
+	const NEAR := 0.27
+	var out: Array = pts.duplicate()
+	for mi in dn.doors:
+		var d: Dictionary = dn.doors[mi]
+		if not d.is_open or not is_instance_valid(mi): continue
+		var h: Vector3 = (d.pivot as Node3D).global_position; var c: Vector3 = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb().get_center()
+		var H := Vector2(h.x, h.z); var tip := H + (Vector2(c.x, c.z) - H) * 2.0
+		var past := tip + (tip - H).normalized() * 0.34
+		var a: Vector3 = from; var i := 0; var put := false
+		while i < out.size():
+			var b: Vector3 = out[i]
+			if absf(b.y - (c.y - 1.0)) > 0.9 or absf(a.y - (c.y - 1.0)) > 0.9: a = b; i += 1; continue
+			var q := Geometry2D.get_closest_points_between_segments(Vector2(a.x, a.z), Vector2(b.x, b.z), H, tip)
+			if q[0].distance_to(q[1]) >= NEAR or Vector2(a.x, a.z).distance_to(q[1]) < NEAR and i == 0 and Geometry2D.segment_intersects_segment(Vector2(a.x, a.z), Vector2(b.x, b.z), H, tip) == null: a = b; i += 1; continue
+			var b2 := Geometry2D.get_closest_point_to_segment(Vector2(b.x, b.z), H, tip)
+			if not put:
+				put = true; out.insert(i, Vector3(past.x, b.y, past.y)); print("WALK round %s's leaf" % d.key); a = out[i]; i += 1; continue
+			if b2.distance_to(Vector2(b.x, b.z)) < NEAR and i < out.size() - 1: out.remove_at(i); continue
+			a = b; i += 1
+	return out
 
 # 試作339（ユーザー 2026-12-21「歩き方が不自然だったり、モーションが変だったり」; 洗い出し 第3章 0時半 真琴の片足立ち・脚の交差）:
 # a corner of the way was a point: the body went straight on to it and then swung round over ~0.5 s (yaw eased at 5/s)
@@ -2208,6 +2239,8 @@ func _walk_tick(dt: float):
 		# carried her 0.475: a planted foot slid on up the tread by the difference (8 cm a cycle, a fifth of a stride). The way
 		# goes at the clip's own pace, so the foot on a tread stays on it
 		if mode != "walk" and float(J.get("fwd", 0.0)) > 0.1 and not ARGS.has("stairold"): v = float(J.fwd) / float(J.get("dur", 1.0))
+		var pc: float = float(pace.get(k, 1.0)) if mode == "walk" else 1.0   # 2026-12-23: a sick one walks slower, the clip with her (ch5.gd)
+		v *= pc; (w.ap as AnimationPlayer).speed_scale = pc
 		if not ARGS.has("feetold"): v = _stair_feet(k, w, rig, mode, seg, p, v, float(J.get("dur", 1.0)))
 		var step := v * dt
 		if step >= hz:
@@ -2232,6 +2265,7 @@ func _walk_tick(dt: float):
 		rig.global_transform = Transform3D(Basis(Vector3.UP, yaw), draw)
 		(S[k + "_col"] as Node3D).global_position = p
 		if w.i >= w.pts.size():
+			(w.ap as AnimationPlayer).speed_scale = 1.0
 			if w.get("feet") and is_instance_valid(w.feet): w.feet.want = 0.0
 			var ap: AnimationPlayer = w.ap
 			ap.play(stand_of(k), 0.4)

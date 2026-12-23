@@ -17,6 +17,7 @@ var run: MeshInstance3D; var rm: ShaderMaterial
 var crown: CPUParticles3D; var drips: CPUParticles3D; var pat: CPUParticles3D
 var sheen: Array = []
 var dawn: SpotLight3D
+var dawn_h: SpotLight3D
 var fill: OmniLight3D
 var drop_t := -1.0
 
@@ -47,7 +48,10 @@ void fragment() {
 	vec3 b = texture(scr, SCREEN_UV + off).rgb;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
 	float line = smoothstep(0.62, 0.95, n1(UV.x * 9.0 + 3.0 * n1(UV.y * 6.0 - TIME * 16.0))) * smoothstep(0.35, 0.8, n1(UV.y * 14.0 - TIME * 26.0));
-	vec3 c = b * mix(vec3(1.0), ink, inkk) * 0.9 + vec3(0.72, 0.82, 0.92) * (rim * 0.45 + line * 0.55) * (1.0 - inkk * 0.6);
+	// (2026-12-23, first pictures: on the pale steel the clear water was not to be seen) one side of it dark, the other bright
+	float side = dot(NORMAL, vec3(1.0, 0.0, 0.0));
+	float dark = smoothstep(0.15, 0.75, -side) * 0.72 + smoothstep(0.80, 0.98, side) * 0.55;
+	vec3 c = b * mix(vec3(1.0), ink, inkk) * (0.62 - 0.55 * dark) + vec3(0.80, 0.88, 0.96) * (smoothstep(0.25, 0.60, side) * (1.0 - smoothstep(0.62, 0.85, side)) * 0.75 + line * 0.55 + rim * 0.12) * (1.0 - inkk * 0.6);
 	ALBEDO = vec3(0.0); EMISSION = c; ROUGHNESS = 0.05; SPECULAR = 0.8; NORMAL = n;
 	ALPHA = clamp(amount * 3.0, 0.0, 1.0) * mix(1.0, 0.75 + 0.25 * line, broken);
 }
@@ -73,7 +77,7 @@ float wave(vec2 q) {
 	w += 0.8 * (n2(q * 70.0 + vec2(tm * 1.3, -tm * 1.9)) - 0.5) * amount * exp(-d * 3.0);
 	float r = length(q - drn);
 	w += 0.35 * sin(atan(q.y - drn.y, q.x - drn.x) * 5.0 + 34.0 * r + tm * 6.0) * exp(-r * 18.0) * amount;
-	w += sin(d * 150.0 - drop * 34.0) * exp(-pow((d - drop * 0.22) * 28.0, 2.0)) * exp(-drop * 2.2);
+	w += sin(d * 150.0 - drop * 34.0) * exp(-(d - drop * 0.22) * (d - drop * 0.22) * 784.0) * exp(-drop * 2.2);
 	return w;
 }
 void vertex() { p = VERTEX.xz; }
@@ -136,7 +140,8 @@ func _drops(n: int, life: float, r: float) -> CPUParticles3D:
 
 func setup(tap: Vector3, drain_at: Vector3):
 	tp = tap; drain = drain_at; floor_y = drain_at.y
-	var cy := CylinderMesh.new(); cy.top_radius = 0.0085; cy.bottom_radius = 0.0085; cy.height = 1.0; cy.radial_segments = 20; cy.rings = 40; cy.cap_top = false; cy.cap_bottom = false
+	_tap_pipe()
+	var cy := CylinderMesh.new(); cy.top_radius = 0.0100; cy.bottom_radius = 0.0100; cy.height = 1.0; cy.radial_segments = 20; cy.rings = 40; cy.cap_top = false; cy.cap_bottom = false
 	sm = _mat(STREAM_SH); stream = _mi(cy, sm)
 	below = _mi(cy, _mat(STREAM_SH)); (below.material_override as ShaderMaterial).set_shader_parameter("broken", 1.0)
 	var pm := PlaneMesh.new(); pm.size = BOWL; fm = _mat(FILM_SH); film = _mi(pm, fm)
@@ -155,7 +160,7 @@ func setup(tap: Vector3, drain_at: Vector3):
 	var tex := _net()
 	for i in 2:
 		var s := SpotLight3D.new(); s.light_projector = tex; s.light_color = Color(0.78, 0.88, 1.0); s.light_energy = 0.0
-		s.spot_range = 1.1; s.spot_angle = 42.0; s.spot_attenuation = 0.7; s.shadow_enabled = false; s.light_specular = 0.0; s.light_volumetric_fog_energy = 0.0
+		s.spot_range = 1.1; s.spot_angle = 42.0; s.spot_attenuation = 0.7; s.shadow_enabled = false; s.light_specular = 0.0; s.light_volumetric_fog_energy = 0.0; s.light_cull_mask = 0xFFFFF & ~2
 		add_child(s); s.global_position = Vector3(drain.x + (0.05 if i else -0.05), floor_y + 0.02, drain.z)
 		s.look_at(s.global_position + Vector3(0.05 if i else -0.05, 1.0, -0.12 if i else 0.30), Vector3.RIGHT)
 		sheen.append(s)
@@ -165,6 +170,9 @@ func setup(tap: Vector3, drain_at: Vector3):
 	add_child(dawn)
 	dawn.global_position = Vector3(drain.x + 0.42, floor_y + 1.12, drain.z + 0.22)
 	dawn.look_at(Vector3(drain.x - 0.03, floor_y + 0.16, drain.z - 0.06), Vector3.UP)
+	# (seen: her hands in it were one white shape. They take a third of it, by their own layer)
+	dawn_h = dawn.duplicate(); dawn.light_cull_mask = 0xFFFFF & ~2; dawn_h.light_cull_mask = 2; dawn_h.shadow_enabled = false; dawn_h.light_volumetric_fog_energy = 0.0
+	add_child(dawn_h); dawn_h.global_transform = dawn.global_transform
 	fill = OmniLight3D.new(); fill.light_color = Color(0.70, 0.82, 1.0); fill.light_energy = 0.0; fill.omni_range = 0.9; fill.shadow_enabled = false; fill.light_specular = 0.6
 	fill.light_volumetric_fog_energy = 0.0
 	add_child(fill); fill.global_position = Vector3(drain.x, floor_y + 0.55, drain.z + 0.12)
@@ -189,6 +197,34 @@ func _slit() -> ImageTexture:
 			v *= smoothstep(2.0, 26.0, x) * (1.0 - smoothstep(98.0, 126.0, x)); img.set_pixel(x, y, Color(v, v, v))
 	return ImageTexture.create_from_image(img)
 
+# the house's tap is two straight rods (furnish.py furn_tap); this near, a bent pipe over them, with its mouth and its handle
+func _tap_pipe():
+	var x := tp.x; var zb := tp.z + 0.175; var top := tp.y + 0.052
+	var path := [Vector3(x, top - 0.258, zb), Vector3(x, top - 0.045, zb)]
+	for i in 7: var a := PI * 0.5 * i / 6.0; path.append(Vector3(x, top - 0.045 + 0.045 * sin(a), zb - 0.045 + 0.045 * cos(a)))
+	for i in 9: var a := PI * 0.5 * i / 8.0; path.append(Vector3(x, top - 0.032 + 0.032 * cos(a), tp.z + 0.032 - 0.032 * sin(a)))
+	path.append(tp + Vector3(0, -0.001, 0))
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 24
+	for i in path.size():
+		var d: Vector3 = ((path[mini(i + 1, path.size() - 1)] as Vector3) - (path[maxi(i - 1, 0)] as Vector3)).normalized()
+		var u := Vector3.RIGHT; var v := d.cross(u).normalized()
+		var r := 0.0145 if i < path.size() - 4 else 0.0165
+		for j in n + 1:
+			var a := TAU * j / n; var o := u * cos(a) + v * sin(a)
+			st.set_normal(o); st.set_uv(Vector2(float(j) / n, float(i) / path.size())); st.add_vertex((path[i] as Vector3) + o * r)
+	for i in path.size() - 1:
+		for j in n:
+			var a := i * (n + 1) + j; var b := a + n + 1
+			for q in [a, a + 1, b, a + 1, b + 1, b]: st.add_index(q)
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.46, 0.48, 0.50); m.metallic = 0.25; m.roughness = 0.28; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var pipe := MeshInstance3D.new(); pipe.mesh = st.commit(); pipe.material_override = m; pipe.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; get_parent().add_child(pipe)
+	var hb := CylinderMesh.new(); hb.top_radius = 0.019; hb.bottom_radius = 0.021; hb.height = 0.034; hb.radial_segments = 20
+	var h := MeshInstance3D.new(); h.mesh = hb; h.material_override = m; h.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; get_parent().add_child(h)
+	h.global_position = Vector3(x + 0.075, top - 0.241, zb)
+	for k in 2:
+		var bm := BoxMesh.new(); bm.size = Vector3(0.052, 0.008, 0.010); var c := MeshInstance3D.new(); c.mesh = bm; c.material_override = m; h.add_child(c)
+		c.position = Vector3(0, 0.021, 0); c.rotation.y = PI * 0.5 * k + 0.4
+
 func _span(m: MeshInstance3D, a: Vector3, b: Vector3):
 	m.global_transform = Transform3D(Basis.from_scale(Vector3(1.0, maxf(a.y - b.y, 0.001), 1.0)), Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5))
 
@@ -210,7 +246,7 @@ func tick(dt: float, on: bool, wash: float, squeeze := 0.0, fore := Vector3(0, 0
 	bm.set_shader_parameter("amount", on_k * 0.9); bm.set_shader_parameter("ink", Color(0.95, 0.24, 0.10)); bm.set_shader_parameter("inkk", red * 0.85)
 	var hit := (fall if over else meet) - film.global_position
 	fm.set_shader_parameter("hit", Vector2(hit.x, hit.z)); fm.set_shader_parameter("amount", on_k); fm.set_shader_parameter("red", red); fm.set_shader_parameter("tm", t)
-	run.visible = over and on_k > 0.02
+	run.visible = false   # (2026-12-23, seen: its bright threads stood off her sleeve as white flakes; the sleeve's own wet and the drops do it)
 	run.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, fore.normalized())), w + fore.normalized() * 0.05); rm.set_shader_parameter("amount", on_k); rm.set_shader_parameter("red", red * 0.8)
 	crown.global_position = meet; crown.emitting = on_k > 0.5
 	pat.global_position = Vector3(meet.x + hit.x * 0.0, floor_y + 0.016, (fall if over else meet).z); pat.emitting = on_k > 0.5
@@ -220,10 +256,11 @@ func tick(dt: float, on: bool, wash: float, squeeze := 0.0, fore := Vector3(0, 0
 	for i in 2:
 		var s: SpotLight3D = sheen[i]
 		s.rotate_object_local(Vector3.FORWARD, dt * (0.5 if i else -0.37))
-		s.light_energy = on_k * (0.9 + 0.35 * sin(t * (5.1 + 1.7 * i)) * sin(t * 2.3 + i)) * 0.9
+		s.light_energy = on_k * (0.9 + 0.35 * sin(t * (5.1 + 1.7 * i)) * sin(t * 2.3 + i)) * 0.42
 	# the light comes as the red goes
-	dawn.light_energy = move_toward(dawn.light_energy, 1.2 + 5.0 * smoothstep(0.25, 1.0, wash), dt * 1.6)
-	fill.light_energy = move_toward(fill.light_energy, 0.10 + 0.16 * smoothstep(0.2, 1.0, wash), dt * 0.2)
+	dawn.light_energy = move_toward(dawn.light_energy, 0.5 + 1.9 * smoothstep(0.35, 1.0, wash), dt * 1.0)
+	dawn_h.light_energy = dawn.light_energy * 0.30
+	fill.light_energy = move_toward(fill.light_energy, 0.035 + 0.055 * smoothstep(0.2, 1.0, wash), dt * 0.2)
 	if drop_t >= 0.0: drop_t += dt
 	fm.set_shader_parameter("drop", drop_t if drop_t >= 0.0 else 9.0)
 
@@ -238,5 +275,5 @@ func one_drop():
 
 func close():
 	for l in sheen: (l as Light3D).light_energy = 0.0
-	create_tween().tween_property(dawn, "light_energy", 0.0, 6.0); create_tween().tween_property(fill, "light_energy", 0.0, 3.0)
+	create_tween().tween_property(dawn, "light_energy", 0.0, 6.0); create_tween().tween_property(dawn_h, "light_energy", 0.0, 6.0); create_tween().tween_property(fill, "light_energy", 0.0, 3.0)
 	crown.emitting = false; drips.emitting = false; pat.emitting = false

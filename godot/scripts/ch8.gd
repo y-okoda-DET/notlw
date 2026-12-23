@@ -1442,6 +1442,9 @@ func _sky_tick(dt: float):
 		if e.has("note"):
 			_line_row("", String(e.note), 22, "note")
 			var n := String(e.note)
+			if n.contains("下りてくる") and sky_light:   # her phone's light comes down the slope with her, until she slips
+				var upv2 := Vector3(-SLIP_OUT[0], 0.0, -SLIP_OUT[1]).normalized()
+				create_tween().tween_property(sky_light, "global_position", _cam().global_position + upv2 * 2.4 + Vector3(0.8, 1.7, 0), 5.0)
 			if n.contains("下りてくる"): _one("ch8_scramble", -8.0, _cam().global_position + Vector3(-3, 3, 0))
 			if n.contains("滑る"): _one("ch8_slide", -7.0, _cam().global_position + Vector3(-2, 1.5, 1))
 			if n.contains("鈍い"): _one("body_fall", -5.0, _cam().global_position + Vector3(-1.5, 0.3, 1.5)); nat_phone_want = 0.0; if sky_light: create_tween().tween_property(sky_light, "light_energy", 0.0, 0.15)
@@ -1456,9 +1459,6 @@ func _sky_tick(dt: float):
 			var upv := Vector3(-SLIP_OUT[0], 0.0, -SLIP_OUT[1]).normalized()
 			sky_light.global_position = _cam().global_position + upv * 5.5 + Vector3(0, 3.6, 0)
 			create_tween().tween_property(sky_light, "light_energy", 1.6, 1.2)
-		if String(e.text).contains("いま行く"):
-			var upv2 := Vector3(-SLIP_OUT[0], 0.0, -SLIP_OUT[1]).normalized()
-			create_tween().tween_property(sky_light, "global_position", _cam().global_position + upv2 * 2.4 + Vector3(0.8, 1.7, 0), 5.5)
 
 # the tape runs on: three cuts of the same frame (雨と空). Nothing of 三時半 is on it (証言 三「このテープには、映っていません」)
 func _tape_lapse():

@@ -22,11 +22,11 @@ const INDEX := [
 	["第5章", "Chapter 5", "地下（4時）", "The cellar, 4:00", "ch5", "", "r", 0],
 	["第6章", "Chapter 6", "片づけ（4時20分）", "Clearing up, 4:20", "ch6", "", "r", 0],
 	["証言", "Testimony", "一", "I", "i1", "", "", 1],
-	["同じ夜の2時", "The same night", "監督", "2:00, the director", "ch8", "", "", 1],
+	["第7章", "Chapter 7", "監督（同じ夜の2時）", "The director, 2:00 the same night", "ch8", "", "", 1],
 	["証言", "Testimony", "二", "II", "i2", "", "", 1],
-	["一年前", "A year before", "去年の夏", "Last summer", "ch7", "", "", 1],
+	["第8章", "Chapter 8", "去年の夏", "Last summer", "ch7", "", "", 1],
 	["証言", "Testimony", "三", "III", "i3", "", "r", 1],
-	["第11章", "Chapter 11", "再生", "Playback", "ch11", "", "r", 1]]
+	["第9章", "Chapter 9", "再生", "Playback", "ch11", "", "r", 1]]
 # 2026-12-21（ユーザー「その場面をプレイしてもらうことで魅力は伝わるかがやや不安。前提となる体験が抜けている」）: a route
 # row begun from the index first shows one page of her account of what was skipped: her own lines (澪＊) from those scenes,
 # word for word, no new text. Keyed by play + state. After the drive comes 23:00; 2:30 → 3:30 → 4:00 follow one another

@@ -87,7 +87,9 @@ func _process_modification():
 		var ba := sk.find_bone("ball_" + sd)
 		if ba >= 0: sk.set_bone_pose_rotation(ba, sk.get_bone_pose_rotation(ba).slerp(sk.get_bone_rest(ba).basis.get_rotation_quaternion(), k))
 
-func _leg(sk: Skeleton3D, a: int, b: int, c: int, t: Vector3, knee: Vector3):
+func _leg(sk: Skeleton3D, a: int, b: int, c: int, t: Vector3, knee: Vector3): bend(sk, a, b, c, t, knee)
+
+static func bend(sk: Skeleton3D, a: int, b: int, c: int, t: Vector3, knee: Vector3):
 	var A := sk.get_bone_global_pose(a); var B := sk.get_bone_global_pose(b); var C := sk.get_bone_global_pose(c)
 	var l1 := A.origin.distance_to(B.origin); var l2 := B.origin.distance_to(C.origin)
 	var n := t - A.origin; var d := clampf(n.length(), 0.1, (l1 + l2) * 0.999); n = n.normalized()

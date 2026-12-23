@@ -104,6 +104,10 @@ func setup(m):
 				hits += _hits_at(mi, d, d.rest + a * f)
 			if hits < fewest: fewest = hits; best = a
 		d.open = d.rest + best
+	if "--doorlist" in OS.get_cmdline_user_args():   # check only
+		for mi in doors:
+			var c: Vector3 = mi.global_transform * mi.get_aabb().get_center(); var w := _doorway(mi)
+			print("DOORLIST %s hinge=(%.2f,%.2f) leaf=(%.2f,%.2f) way=(%.2f,%.2f) open=%s" % [doors[mi].key, doors[mi].pivot.global_position.x + 4.8, doors[mi].pivot.global_position.z + 6.3, c.x + 4.8, c.z + 6.3, w.x + 4.8, w.z + 6.3, doors[mi].is_open])
 
 # the cellar door's open angle on the hall's side of its wall (plan +y of 5.6, Godot +z): its leaf's middle there
 func _hall_side(mi: MeshInstance3D, d: Dictionary) -> float:

@@ -1043,7 +1043,7 @@ void vertex() {
 	float k = mix(1.0, armk, smoothstep(cuff, cuff + 0.07, hp.z));
 	// 2026-12-06（ユーザー「袖口と肘の形足してみて」）: the cuff a rolled lip, standing a little off the wrist; the sleeve then
 	// widening up the forearm to the elbow, where the wool bunches (rings) and stands out at the back (its point)
-	float lip = exp(-pow((hp.z - (cuff + 0.014)) / 0.010, 2.0));
+	float lz = (hp.z - (cuff + 0.014)) / 0.010; float lip = exp(-lz * lz);   // (pow of a negative is undefined: on some drivers the whole hand was gone)
 	k *= 1.0 + 0.16 * lip;
 	// (same day, ユーザー「肘のところでボコっとカクカク大きくなっていて不自然」: a gentle widening the whole length, no ridges, a small point)
 	float up = smoothstep(0.04, 0.34, hp.z);
@@ -1203,6 +1203,7 @@ func _shoulder(side: float) -> Vector3:
 			v = Vector3(float(p[0]), float(p[1]), float(p[2]))
 	return Vector3(side * v.x, v.y, v.z)
 
+var bowed := false            # bent over the sink, both forearms across the bowl
 func _elbow(h: Node3D, dt: float):
 	if not h.visible or not h.has_meta("sk") or "--oldreach" in OS.get_cmdline_user_args(): return
 	var inst := h.get_child(0) as Node3D
@@ -1233,6 +1234,7 @@ func _elbow(h: Node3D, dt: float):
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--c6wrist="): lim = deg_to_rad(float(a.substr(10)))   # check only
 	if ang > lim: f = d_old.slerp(f, lim / ang).normalized()
+	if bowed: f = d_old   # (2026-12-23) washing, her elbows are out over the counter: the forearms lie as the pose was made, straight at the wrist
 	var want := Quaternion(d_old, f) if d_old.cross(f).length() > 1e-5 else Quaternion()
 	var loc := h.basis.inverse() * Basis(want) * h.basis     # the same turn, in the hand's frame
 	var q0: Quaternion = h.get_meta("bend", Quaternion())
@@ -1411,6 +1413,7 @@ func _hand_claim(h: Node3D):
 # length from the shoulder at most
 const ARM_REACH := 0.60
 func _reach_clamp(h: Node3D, pos: Vector3) -> Vector3:
+	if bowed: return pos   # over the sink her shoulders come forward with her back
 	var sh := _shoulder(-1.0 if h == hand_l else 1.0)
 	var d := pos - sh
 	return sh + d.normalized() * ARM_REACH if d.length() > ARM_REACH else pos
@@ -2524,7 +2527,7 @@ func _sink6():
 	add_child(water_p); water_p.global_position = tp
 	if not "--oldsink" in OS.get_cmdline_user_args():   # 2026-12-23 (#24): scripts/sink.gd
 		sink = load("res://scripts/sink.gd").new(); main.add_child(sink)
-		sink.setup(tp + Vector3(0, -0.02, -0.12), gp(7.425, 7.625, 0.675))
+		sink.setup(tp + Vector3(0, 0.046, -0.095), gp(7.425, 7.625, 0.675))
 
 # 2026-12-23（ユーザー「ここの一連、ビジュアルと動き、リッチにして」）: scripts/sink.gd shows the water, the blood and the light. Here, what
 # her body does: she starts carefully, then scrubs, harder than it needs; half way her hands stop under the water with the tap
@@ -2541,13 +2544,19 @@ func _scrub(dt: float, on: bool):
 	rub += dt * pace * maxf(rub_k, 0.05)
 	var sw := sin(rub) * rub_k
 	var hard := smoothstep(0.12, 0.36, wash) * (1.0 - smoothstep(0.55, 0.9, wash))
-	var along := Vector3(-0.82, 0.0, 0.57)
-	hand_r.position = wash_r + along * (0.026 + 0.012 * hard) * sw + Vector3(-0.0117, -0.0351, -0.0166) + Vector3(-0.00325, -0.010, -0.00475) * sw + Vector3(0, 0.002 * sin(rub * 2.0) * rub_k, 0)
+	var along := Vector3(-0.857, -0.242, 0.455)
+	hand_r.position = wash_r + along * (0.026 + 0.012 * hard) * sw + Vector3(-0.0117, -0.0351, -0.0166) + Vector3(0, 0.002 * sin(rub * 2.0) * rub_k, 0)
 	hand_r.quaternion = wash_q * Quaternion(Vector3(0, 0, 1), deg_to_rad(5.0 + 6.0 * hard) * sin(rub + 0.7) * rub_k)
 	hand_l.position = _reach_clamp(hand_l, wash_l) - along * (0.006 + 0.007 * hard) * sw + Vector3(0, -0.004 * hard * absf(sw), 0)
 	# her shoulders work: the eye goes with them
 	_cam().v_offset = -(0.0016 + 0.0050 * hard) * absf(sw); _cam().h_offset = (0.0012 + 0.0034 * hard) * sin(rub + 0.4) * rub_k
 var wash_q := Quaternion()
+
+func _arm_gone(m: float):
+	for h in [hand_l, hand_r]:
+		for mi in h.get_child(0).find_children("*", "MeshInstance3D", true, false):
+			var sm := (mi as MeshInstance3D).material_override as ShaderMaterial
+			if sm: sm.set_shader_parameter("GONE", m)
 
 func _wash_done():
 	# the tap, the cuff wrung out, the light
@@ -2556,7 +2565,7 @@ func _wash_done():
 	_curl_to(hand_r, 0.25, 0.3); _hand_to(hand_r, tap_at, Vector3(20, 20, 0), 0.6)
 	create_tween().tween_method(func(k: float): _cam().v_offset = lerpf(_cam().v_offset, 0.0, k); _cam().h_offset = lerpf(_cam().h_offset, 0.0, k), 0.0, 1.0, 0.6)
 	_after(0.65, func(): _water(false); create_tween().tween_property(water_p, "volume_db", -60.0, 0.25))
-	_after(1.0, func(): _hand_to(hand_r, wash_r + Vector3(-0.0117, -0.0351, -0.0166), Vector3(30, 35, 0), 0.55); _grip(hand_r, "wash", 0.5))
+	_after(1.0, func(): _hand_to(hand_r, wash_r + Vector3(-0.0117, -0.0351, -0.0166), WASH_RR, 0.55); _grip(hand_r, "wash", 0.5))
 	_after(1.65, func():
 		var q0 := hand_r.quaternion
 		var tw := create_tween()
@@ -2566,15 +2575,17 @@ func _wash_done():
 		tw.tween_callback(func(): squeeze = 0.0))
 	_after(2.9, func(): sink.one_drop()); _after(4.5, func(): sink.one_drop())
 	_after(3.3, func():
-		_hand_away(hand_r, 0.8); _hand_to(hand_l, Vector3(0.07, -0.055, -0.36), Vector3(24, -58, 6), 1.3)   # up into the light that comes in over the sink
+		_hand_away(hand_r, 0.8); _hand_to(hand_l, Vector3(0.10, 0.015, -0.34), Vector3(22, -58, 4), 1.3)   # up into the light that comes in over the sink
 		_ret_after("袖.あと", 12.0))
 	_after(6.9, func():
-		_hand_away(hand_l, 0.9); _lean_back(); sink.close()
+		_hand_away(hand_l, 0.9); _lean_back(); sink.close(); _after(0.9, func(): _arm_gone(0.13); bowed = false)
 		_candle_up()
 		_after(1.0, func(): act = ""; done6["sleeve"] = true))
 
 func _sleeve_press():
 	act = "sleeve"; step = 0; note_lb.text = ""; sleeve_wait = true
+	_arm_gone(0.40)   # the whole forearm is seen here
+	if not "--oldsink" in OS.get_cmdline_user_args(): bowed = true
 	# 2026-12-11（ユーザー、試作321 #19「シンクの外で手を洗うのはちょっとさすがに違和感がある」）: she stood 72 cm back and the
 	# hands were where they are for a look at the sleeve, short of the sink. Up at the counter now (--oldsink: as it was)
 	# The hands ride the eye, so the eye goes where the hands must be: bent over the basin (eye 1.40), looking 60° down, the
@@ -2591,7 +2602,7 @@ func _sleeve_press():
 	_after(1.3, func():
 		# before the water: she looks at it once. The blood has the shape of fingers
 		hand_l.position = Vector3(-0.25, -0.6, -0.3); _curl(hand_l, 0.2)
-		_hand_to(hand_l, Vector3(0.16, -0.10, -0.38), Vector3(15, -55, 0), 1.1)
+		_hand_to(hand_l, Vector3(0.08, 0.02, -0.34), Vector3(18, -58, 12), 1.1)
 		_after(1.4, func():
 			_ret_open("袖.見る")
 			step = 10))
@@ -2602,13 +2613,18 @@ const WASH_PITCH := -60.0
 # The wash pose as fitted put the left wrist 24° under the middle of the eye: out of the picture's foot (half of 44° is 22°).
 # Both hands moved together by (-0.06, 0.08, 0.04) (the reach had held the left one at (0.101, -0.176, -0.405)), so the pose
 # between them is the same, and the wrist is 8° under the middle
-const WASH_L := Vector3(-0.009, -0.051, -0.355)   # and once more by (-0.05, 0.045, 0.01): the hands' far half was still cut by the foot
-const WASH_R := Vector3(-0.01, 0.035, -0.22)
+# 2026-12-23（#24, the arms laid in a lab: /check, her two arms alone): the stained forearm across the picture from the left, the hand open past the
+# water; her right hand comes over it from the right and holds it round, the thumb under. (Before: the right arm lay over the left and hid it)
+const WASH_LR := Vector3(14, -62, 20)
+const WASH_RR := Vector3(16, 58, 30)
+const WASH_L := Vector3(0.07, 0.03, -0.34)
+const WASH_L_OLD := Vector3(-0.009, -0.051, -0.355)   # and once more by (-0.05, 0.045, 0.01): the hands' far half was still cut by the foot
+const WASH_R := Vector3(0.0267, 0.0401, -0.2114)
 func _lean_over():
 	var pt := deg_to_rad(WASH_PITCH)
 	var wl := _reach_clamp(hand_l, WASH_L)
 	var ahead := -wl.y * sin(pt) - wl.z * cos(pt); var below := wl.y * cos(pt) - wl.z * sin(pt)
-	var w := gp(TAP[0], TAP[1], TAP[2]) + Vector3(0, -0.10, -0.12)   # the water, a hand's height over the basin
+	var w := gp(TAP[0], TAP[1], TAP[2]) + Vector3(0, -0.10, -0.095)   # the water, a hand's height over the basin
 	var fwd := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
 	var L: float = clampf((w - player.global_position).dot(fwd) - ahead, 0.0, 0.5)
 	var eh: float = w.y - player.global_position.y - below + 0.12 * L
@@ -2655,8 +2671,8 @@ func _sleeve_tick(dt: float):
 				# the pose as it was fitted (the right hand over the left forearm); she leans over the sink (_sleeve_press) so it falls under the tap
 				wash_l = Vector3(0.16, -0.12, -0.40); wash_r = wash_l + Vector3(-0.06, 0.03, 0.13)
 				if not "--oldsink" in OS.get_cmdline_user_args(): wash_l = WASH_L; wash_r = WASH_R
-				_hand_to(hand_l, wash_l, Vector3(15, -55, 0), 0.5)
-				_hand_to(hand_r, wash_r + Vector3(-0.0117, -0.0351, -0.0166), Vector3(30, 35, 0), 0.5); _grip(hand_r, "wash", 0.45)   # laid over the forearm, the fingers round it, the thumb beside
+				_curl_to(hand_l, 0.45, 0.4); _hand_to(hand_l, wash_l, WASH_LR, 0.5)
+				_hand_to(hand_r, wash_r + Vector3(-0.0117, -0.0351, -0.0166), WASH_RR, 0.5); _grip(hand_r, "wash", 0.45)   # laid over the forearm, the fingers round it, the thumb beside
 				for kk in 3: _fit_dev(hand_r, "wash%d" % kk, [hand_l], 0.6 + 0.02 * kk, wash_r + Vector3(-0.82, 0.0, 0.57) * 0.03 * (kk - 1), true, false, -9.0, true)
 				_after(0.5, func(): wash_q = hand_r.quaternion)
 			if sink:
