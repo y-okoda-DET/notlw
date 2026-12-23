@@ -596,6 +596,7 @@ func _hall_fill_tick(dt: float):
 func _process(dt):
 	t_now += dt; t_stage += dt
 	_hall_fill_tick(dt)
+	_kcam_tick()
 	if follow_kiryu > 0.0:
 		follow_kiryu -= dt
 		var kf := _rig("kiryu")
@@ -775,7 +776,7 @@ func _do(what: String):
 				_put("kiryu", TAKE_AT, _face(TAKE_AT, MIO_WAIT)); main.set_stand("kiryu", "talk/idle", 0.0)
 			else:
 				_put("kiryu", [5.3, 5.25], _face([5.3, 5.25], TAKE_AT)); main.set_stand("kiryu", "talk/idle", 0.0)
-				main.walk_to("kiryu", [[4.95, 4.4, 0.0], [4.45, 3.85, 0.0], [TAKE_AT[0], TAKE_AT[1], 0.0]], Callable(), _face(TAKE_AT, MIO_WAIT))
+				main.walk_to("kiryu", [[4.95, 4.4, 0.0], [4.45, 3.85, 0.0], [TAKE_AT[0], TAKE_AT[1], 0.0]], _kiryu_cam, _face(TAKE_AT, MIO_WAIT))
 		"shake":
 			var y0: float = player.yaw
 			var tw := create_tween()
@@ -1942,7 +1943,7 @@ func _yard_on():
 	var c := car_glow.global_position if car_glow else gp(6.5, -6.0, 0.6)
 	var win := gp(1.5, 0.06, F2 + 1.3)
 	var d := win - c; d.y = 0.0; d = d.normalized()
-	var at := Vector3(c.x - 2.5, c.y, c.z + 0.9)   # beside it, on the house's side, where the window shows her clear of the curtain
+	var at := c + d * 1.9 + Vector3(-0.35, 0, 0)   # before it: against the ground its light falls on she is a dark shape (out on the grass, 2.5 m to the side, she was lost in the grain)
 	d = win - at; d.y = 0.0; d = d.normalized()
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.5, at - Vector3.UP * 6.0); q.exclude = [player.get_rid()]
 	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
@@ -1953,7 +1954,7 @@ func _yard_on():
 	var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]
 	yard_arm = load("res://scripts/reach.gd").new(); yard_arm.side = "r"; yard_arm.w = 1.0; yard_arm.pole = -d * 0.2 + Vector3.DOWN; sk.add_child(yard_arm)
 	for i in 2:   # the sky's light: on her and the car, and in at the window
-		var l := OmniLight3D.new(); l.light_color = Color(0.80, 0.88, 1.0); l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.3
+		var l := OmniLight3D.new(); l.light_color = Color(0.80, 0.88, 1.0); l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.3; l.light_volumetric_fog_energy = 0.0   # (the fog at the glass lit by it washed the whole view flat, and her with it)
 		l.omni_range = 9.0 if i == 0 else 5.0; l.omni_attenuation = 0.6; add_child(l); yard_flash.append(l)
 	yard_flash[0].global_position = at + d * 2.5 + Vector3.UP * 3.2; yard_flash[1].global_position = win + Vector3(0, 0.4, 0.45)
 	get_tree().create_timer(1.6).timeout.connect(func(): Sound.one(self, "thunder2", -9.0, at + Vector3.UP * 12.0))
@@ -1964,7 +1965,7 @@ func _yard_tick(dt: float):
 	yard_t += dt
 	var cyc := fmod(yard_t, 7.0)   # it lightens again, so whoever is slow to the window sees it too
 	var fl := exp(-pow((cyc - 0.35) / 0.05, 2.0)) + 0.7 * exp(-pow((cyc - 0.55) / 0.10, 2.0)) + 0.35 * exp(-pow((cyc - 0.95) / 0.22, 2.0))
-	yard_flash[0].light_energy = 0.10 + 5.0 * fl; yard_flash[1].light_energy = 2.2 * fl
+	yard_flash[0].light_energy = 0.10 + 3.5 * fl; yard_flash[1].light_energy = 0.7 * fl
 	var r := _rig("natsuki"); var b := r.global_basis
 	var up := smoothstep(0.0, 2.2, fmod(yard_t, 5.2)) * (1.0 - smoothstep(2.6, 4.2, fmod(yard_t, 5.2)))   # slow up, and let fall: a tired wave through the rain on the glass
 	yard_arm.target = r.global_position + b * Vector3(-0.30 - 0.12 * up, lerpf(0.80, 1.72, up), 0.10 + 0.22 * up)
@@ -1976,7 +1977,7 @@ func _yard_tick(dt: float):
 	if looking and not yard_seen and (fl > 0.5 or yard_look > 1.5):
 		yard_seen = true; set_flag("yard_seen", true); print("STORY ch3 yard seen")
 		get_tree().create_timer(1.8).timeout.connect(func(): _say_tes(B("二階.窓.人")[0].text))
-	elif (yard_seen and not looking and yard_t > 3.0) or player.global_position.y < F2 - 1.2:
+	elif (yard_seen and yard_t > 3.0 and not (at_win and (-cam.global_basis.z).angle_to(to) < deg_to_rad(52.0))) or player.global_position.y < F2 - 1.2:
 		yard_gone = true; _hide("natsuki"); (main.S.natsuki_node as Node3D).visible = false
 		yard_arm.queue_free()
 		for l in yard_flash: (l as Node).queue_free()
@@ -2355,7 +2356,8 @@ func _kiryu_comes():
 		# the big camera off its tripod (the tripod stays: 第4章)
 		for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):
 			var nm := String(mi.name)
-			if nm.begins_with("vcam_") or nm == "lcd" or nm.begins_with("lcd_") or nm.begins_with("recled"): (mi as Node3D).visible = false
+			if (nm.begins_with("vcam_") or nm == "lcd" or nm.begins_with("lcd_") or nm.begins_with("recled")) and main.ARGS.has("nobigcam"): (mi as Node3D).visible = false
+		_kiryu_cam()
 		# he turns to her where she is (the hall, on her way to the cellar door) and she to him
 		_kiryu_lcd()
 		var me := [5.5, 2.55]; var mio := [player.global_position.x + 4.8, player.global_position.z + 6.3]
@@ -2387,6 +2389,50 @@ func _kiryu_lcd():
 	f.spot_attenuation = 0.8; f.spot_angle_attenuation = 2.0; f.shadow_enabled = false; f.light_volumetric_fog_energy = 0.0; f.light_specular = 0.08
 	main.add_child(f)
 
+# 2026-12-23（docs/仕上げに回す物.md 342「カメラを三脚から外して持って出るはずの桐生の手に、大きいカメラの形が無い」）: it was only
+# hidden from the tripod. It goes from the tripod into his hands now, its lens the way he faces, a palm under it and a hand at
+# its side; at the door his right hand is wanted, and it stays on his left
+var kcam: Node3D
+var kcam_arms := {}
+const KCAM_AT := Vector3(0.0, 1.03, 0.30)
+func _kiryu_cam():
+	if main.ARGS.has("nobigcam") or not main.S.has("kiryu_node"): return
+	var parts := []; var bb := AABB(); var lens := Vector3.INF; var back := Vector3.INF
+	for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name)
+		if not (mi as Node3D).is_visible_in_tree(): continue
+		if nm.begins_with("vcam_") or nm == "lcd" or nm.begins_with("lcd_") or nm.begins_with("recled"):
+			var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			if nm.begins_with("vcam_hood"): lens = a.get_center()
+			if nm.begins_with("vcam_batt") and back == Vector3.INF: back = a.get_center()
+			bb = a if parts.is_empty() else bb.merge(a); parts.append(mi)
+	print("STORY kiryu's camera: ", parts.size(), " parts, ", bb.size, " at ", bb.get_center())
+	if parts.is_empty(): return
+	var r := _rig("kiryu")
+	kcam = Node3D.new(); kcam.name = "kcam"; r.add_child(kcam)
+	var f := (lens - back) if lens != Vector3.INF and back != Vector3.INF else Vector3(0, 0, -1)
+	f.y = 0.0; f = f.normalized()
+	kcam.global_transform = Transform3D(Basis(f.cross(Vector3.UP) * -1.0, Vector3.UP, f), bb.get_center())   # its +z is the lens
+	for mi in parts:
+		if mi.get_parent() in parts: continue
+		var gt: Transform3D = (mi as Node3D).global_transform
+		mi.get_parent().remove_child(mi); kcam.add_child(mi); (mi as Node3D).global_transform = gt
+	var tw := create_tween(); tw.tween_property(kcam, "transform", Transform3D(Basis(Vector3.UP, deg_to_rad(-22.0)) * Basis(Vector3.RIGHT, deg_to_rad(12.0)), KCAM_AT), 0.8).set_trans(Tween.TRANS_SINE)
+	var ksk: Skeleton3D = r.find_children("*", "Skeleton3D", true, false)[0]
+	for s in ["l", "r"]:
+		var h := load("res://scripts/reach.gd").new() as SkeletonModifier3D; h.set("side", s); h.set("target_node", kcam); ksk.add_child(h); kcam_arms[s] = h
+		create_tween().tween_property(h, "w", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
+
+func _kcam_tick():
+	if kcam == null or not is_instance_valid(kcam): return
+	var b := _rig("kiryu").global_basis; var rt := b.x; var fw := b.z   # (his left is +x)
+	for s in kcam_arms:
+		var h: Node = kcam_arms[s]; var sg := 1.0 if s == "l" else -1.0
+		h.offset = rt * sg * (0.02 if s == "l" else 0.075) + Vector3.DOWN * (0.082 if s == "l" else 0.03) - fw * (0.09 if s == "l" else 0.10)
+		h.pole = Vector3.DOWN + rt * sg * 0.35 - fw * 0.2
+		h.close = 0.45
+		if s == "l": h.palm_up = true; h.flat_dir = fw - rt * 0.5
+
 func _kiryu_tally():
 	if not main.S.has("kiryu_node"): return
 	kiryu_tally = Node3D.new()
@@ -2396,14 +2442,17 @@ func _kiryu_tally():
 	dot.material_override = m; kiryu_tally.add_child(dot)
 	var l := OmniLight3D.new(); l.light_color = Color(1, 0.12, 0.04); l.light_energy = 0.4; l.omni_range = 0.25; l.shadow_enabled = false
 	kiryu_tally.add_child(l)
-	_rig("kiryu").add_child(kiryu_tally)
-	kiryu_tally.position = Vector3(0.1, 1.38, 0.22)
+	if is_instance_valid(kcam): kcam.add_child(kiryu_tally); kiryu_tally.position = Vector3(0.03, 0.055, 0.06)   # on the camera, by the lens
+	else: _rig("kiryu").add_child(kiryu_tally); kiryu_tally.position = Vector3(0.1, 1.38, 0.22)
 	Sound.one(self, "dial_tick", -14.0, _rig("kiryu").global_position + Vector3(0, 1.3, 0))
 
 func _kiryu_out():
 	# 2026-11-17 夜（ユーザー「桐生が壁を抜けて出ていく。丁寧に描く」）: he turns the lock, takes the knob, the door comes to him
 	# and he steps back with it (it swung through him before), then out through the open side and along the porch
 	Sound.one(self, "ch3_lock", -8.0, gp(5.0, 0.05, 1.0))
+	if kcam_arms.has("r"):   # the door takes his right hand
+		var h: Node = kcam_arms.r; kcam_arms.erase("r")
+		var tw := create_tween(); tw.tween_property(h, "w", 0.0, 0.35); tw.tween_callback(h.queue_free)
 	# 2026-12-22: the same unbroken movement as Natsuki's at 22時 (scripts/doorout.gd): he pulls it to after him himself
 	var d: Node = load("res://scripts/doorout.gd").new(); add_child(d)
 	d.go(self, "kiryu", func():
@@ -2495,7 +2544,8 @@ func _cellar_z(y: float) -> float:
 # she pushes: her hand on the door; from behind, his on her wrist. The camera stays (the hand comes into the foot of the frame)
 func _kiryu_grab():
 	_set_mission("")
-	for mi in main.S.env_node.find_children("*", "MeshInstance3D", true, false):   # the big camera is off its tripod (第4章: the tripod stays)
+	# (the big camera stays on its tripod till he takes it off in her sight, in the hall: _kiryu_cam)
+	for mi in (main.S.env_node.find_children("*", "MeshInstance3D", true, false) if main.ARGS.has("nobigcam") else []):
 		var nm := String(mi.name)
 		if nm.begins_with("vcam_") or nm == "lcd" or nm.begins_with("lcd_") or nm.begins_with("recled"): (mi as Node3D).visible = false
 	var me := _plan_of(player)

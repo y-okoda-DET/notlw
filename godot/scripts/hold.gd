@@ -10,9 +10,19 @@ var half := Vector3(0.25, 0.10, 0.15)     # the box: half its width (across him)
 var side_w := 1.0
 var w := 1.0
 
-func _ready():
-	if kind == "box" and is_instance_valid(thing):
-		var bb := (thing as MeshInstance3D).get_aabb(); print("HOLD box aabb ", bb, " basis ", thing.global_basis)
+const LIFT := 0.13     # the box at the belly, not at the hips: the arms were too straight to have their hands under it
+
+var set_at := Vector3.INF     # its own place under the chest's bone, before the lift
+
+# the thumb's root turned so it points along `d` (skeleton's frame), its last joint a little further
+func _thumb(sk: Skeleton3D, side: String, d: Vector3, bend: float, ax: Vector3):
+	var a := sk.find_bone("thumb_01_" + side); var b := sk.find_bone("thumb_02_" + side); var c := sk.find_bone("thumb_03_" + side)
+	var g := sk.get_bone_global_pose(a)
+	var now := (sk.get_bone_global_pose(c).origin - g.origin).normalized()
+	sk.set_bone_global_pose(a, Transform3D(Basis(Quaternion(now, d.normalized())) * g.basis, g.origin))
+	for q in [b, c]:
+		var h := sk.get_bone_global_pose(q)
+		sk.set_bone_global_pose(q, Transform3D(Basis(ax.normalized(), deg_to_rad(bend)) * h.basis, h.origin))
 
 func _two(sk: Skeleton3D, side: String, t: Vector3, pole: Vector3):
 	var ua := sk.find_bone("upperarm_" + side); var la := sk.find_bone("lowerarm_" + side); var ha := sk.find_bone("hand_" + side)
@@ -41,14 +51,23 @@ func _hand(sk: Skeleton3D, side: String, f: Vector3, p: Vector3):
 
 # each finger's joints bent toward the palm by these angles (deg)
 func _curl(sk: Skeleton3D, side: String, deg: Array, thumb: Array, p: Vector3, f: Vector3):
+	# absolute: each joint's bone laid at this many degrees from the hand's line toward the palm, whatever the clip had it at
 	var ax := f.cross(p).normalized()     # turning f toward p
 	for fi in ["index", "middle", "ring", "pinky"]:
-		for j in 3:
-			var b := sk.find_bone("%s_0%d_%s" % [fi, j + 1, side])
-			if b < 0: continue
-			# straight first: the finger's own line laid along the hand's, then bent
+		var tot := 0.0
+		for j in 2:
+			var b := sk.find_bone("%s_0%d_%s" % [fi, j + 1, side]); var c := sk.find_bone("%s_0%d_%s" % [fi, j + 2, side])
+			if b < 0 or c < 0: continue
+			tot += float(deg[j])
 			var g := sk.get_bone_global_pose(b)
-			sk.set_bone_global_pose(b, Transform3D(Basis(ax, deg_to_rad(float(deg[j]))) * g.basis, g.origin))
+			var now := (sk.get_bone_global_pose(c).origin - g.origin).normalized()
+			var side_way := ax * now.dot(ax) * 0.5     # the fingers' own spread kept, by half
+			var to := (f.rotated(ax, deg_to_rad(tot)) + side_way).normalized()
+			sk.set_bone_global_pose(b, Transform3D(Basis(Quaternion(now, to)) * g.basis, g.origin))
+		var t := sk.find_bone("%s_03_%s" % [fi, side])
+		if t >= 0:
+			var g := sk.get_bone_pose_rotation(t); var gg := sk.get_bone_global_pose(t)
+			if g.get_angle() < deg_to_rad(float(deg[2])): sk.set_bone_global_pose(t, Transform3D(Basis(ax, deg_to_rad(float(deg[2])) - g.get_angle()) * gg.basis, gg.origin))
 	for j in thumb.size():
 		var b := sk.find_bone("thumb_0%d_%s" % [j + 1, side])
 		if b < 0: continue
@@ -63,6 +82,8 @@ func _process_modification():
 	else: _roll(sk, inv)
 
 func _box(sk: Skeleton3D, inv: Transform3D):
+	if set_at == Vector3.INF: set_at = thing.position
+	thing.position = set_at + (thing.get_parent() as Node3D).global_basis.inverse() * (Vector3.UP * LIFT)
 	var ch := sk.get_bone_global_pose(sk.find_bone("spine_03"))
 	var bb := (thing as MeshInstance3D).get_aabb(); var xf := inv * thing.global_transform
 	var c: Vector3 = xf * bb.get_center()
@@ -93,10 +114,11 @@ func _roll(sk: Skeleton3D, inv: Transform3D):
 	var k := Vector3.ZERO
 	for fi in ["index", "middle", "ring", "pinky"]: k += sk.get_bone_global_pose(sk.find_bone(fi + "_01_r")).origin * 0.25
 	var ac := (sk.get_bone_global_pose(sk.find_bone("index_01_r")).origin - sk.get_bone_global_pose(sk.find_bone("pinky_01_r")).origin).normalized()
-	# the band (5 cm wide, 1.8 cm through) across the palm at the fingers' roots; the ring's middle out past them
-	var bar := k - f * 0.012 + p * 0.040
+	# hung on the hooked fingers: they go through the hole, the band (5 cm wide, 1.8 cm through) lies on them against the palm's heel
+	var bar := k - f * 0.018 + p * 0.047
 	var mid := bar + f * 0.049
-	_curl(sk, "r", [48.0, 62.0, 40.0], [[ac, 28.0], [ac, 18.0]], p, f)
+	_curl(sk, "r", [78.0, 14.0, 40.0], [], p, f)
+	_thumb(sk, "r", p * 0.7 + f * 0.55 + ac * 0.3, 14.0, f.cross(p))
 	var bb := (thing as MeshInstance3D).get_aabb()
 	# the roll's own axis is its short side (Blender's z: Godot's y)
 	var axl := 1 if bb.size.y < bb.size.x * 0.9 else (2 if bb.size.z < bb.size.x * 0.9 else 0)
