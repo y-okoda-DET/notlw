@@ -147,6 +147,14 @@ func _ready():
 			get_tree().create_timer(1.0).timeout.connect(func():
 				_set_rec(false); fixed_cam.global_position = g([TARGET_POS[0], TARGET_POS[1], _rail_z(TARGET_POS[1]) + 0.065]); cam_placed = true
 				player.global_position = Vector3(-0.1, 0.0, -3.3); demo = []; mode = TALK; script_q = [{"do": "rec"}]; _next())
+		if a2 == "--noteat":   # (check, #4: E on the cellar door's notice from where the user stood; the door must stay shut)
+			get_tree().create_timer(1.0).timeout.connect(func():
+				player.global_position = Vector3(0.0, 0.0, 0.14); demo_on = true; demo_i = 0; demo_t = 0.0
+				demo = [["use", "note"], ["wait", 3.0], ["quit"]])
+			get_tree().create_timer(4.5).timeout.connect(func():
+				for c in main.get_children():
+					if "npc_open" in c and "doors" in c:
+						for m in c.doors: if c.doors[m].key == "door_cellar": print("NOTEAT cellar door open=", c.doors[m].is_open, " focus=", focus))
 		if a2.begins_with("--storystate="): call_deferred("_state", a2.substr(13))
 	if main.DEV_STATE != "": call_deferred("_state", main.DEV_STATE); main.DEV_STATE = ""   # 開発用の章選び（main.gd F5）
 
