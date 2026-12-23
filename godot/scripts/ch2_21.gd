@@ -286,7 +286,7 @@ func _process(dt):
 
 # ---------------------------------------------------------------- 22時、鍵のあと（2026-11-20）：玄関わきの細い窓
 # The slit by the front door is not boarded. Through it, in the storm, the car's dome light: her door opens and shuts (the
-# slit brightens once), it stays on a while, then it goes away down the slope. The camera is not taken: E on the slit, when
+# slit brightens), and it stays on. The camera is not taken: E on the slit, when
 # she has turned to it, and on to 23時.
 const SLIT := [4.18, 0.0, 1.1]
 var win_t := 0.0
@@ -309,32 +309,30 @@ func _window22():
 	win_flash = OmniLight3D.new(); win_flash.light_color = Color(1.0, 0.78, 0.5); win_flash.light_energy = 0.0
 	win_flash.omni_range = 1.6; win_flash.omni_attenuation = 1.5; win_flash.shadow_enabled = false; win_flash.light_specular = 0.0
 	main.add_child(win_flash); win_flash.global_position = gp(SLIT[0], SLIT[1] - 0.25, SLIT[2])
-	var tw := create_tween()
-	tw.tween_interval(2.5)
-	tw.tween_callback(func(): Sound.one(self, "car_door", -20.0, win_car))
-	tw.tween_property(win_dome, "light_energy", 3.2, 0.25)
-	tw.parallel().tween_property(win_flash, "light_energy", 0.9, 0.25)
-	tw.tween_property(win_flash, "light_energy", 0.25, 1.2)
-	tw.tween_interval(1.0)
-	tw.tween_callback(func(): Sound.one(self, "car_door", -22.0, win_car))
-	tw.tween_property(win_dome, "light_energy", 1.4, 0.4)
-	tw.parallel().tween_property(win_flash, "light_energy", 0.12, 0.4)
-	tw.tween_interval(9.0)
-	# it goes down the slope: the drive (ch8.gd DRIVE)
-	for q in [[6.4, -5.5], [8.6, -11.0], [10.6, -16.5]]:
-		tw.tween_property(win_dome, "global_position", gp(q[0], q[1], 0.5), 3.0)
-	tw.parallel().tween_property(win_dome, "light_energy", 0.0, 3.0)
-	tw.parallel().tween_property(win_flash, "light_energy", 0.0, 3.0)
+	win_dome.light_energy = 1.0; win_flash.light_energy = 0.35
+	# 2026-12-23（初めて遊んだ人が「小窓の確認で手間取った」）: the light came once, for two seconds, and after a quarter of a minute drove
+	# off for good (the car had stopped going away at 試作313, its light had not): who missed it had nothing left to find. It stays on,
+	# as Mio says it did, and her door opens and shuts again every 12 s until the slit is looked at
+	var tw := create_tween().set_loops()
+	tw.tween_interval(1.2)
+	tw.tween_callback(func(): if stage == "window": Sound.one(self, "car_door", -16.0, win_car))
+	tw.tween_property(win_dome, "light_energy", 3.6, 0.25)
+	tw.parallel().tween_property(win_flash, "light_energy", 1.8, 0.25)
+	tw.tween_interval(2.2)
+	tw.tween_callback(func(): if stage == "window": Sound.one(self, "car_door", -18.0, win_car))
+	tw.tween_property(win_dome, "light_energy", 1.8, 0.4)
+	tw.parallel().tween_property(win_flash, "light_energy", 0.7, 0.4)
+	tw.tween_interval(8.0)
 
 func _slit_looked() -> bool:
 	var cam: Camera3D = player.get_node("Head/Camera")
 	var to := gp(SLIT[0], SLIT[1], SLIT[2]) - cam.global_position
-	return to.length() < 2.6 and (-cam.global_basis.z).angle_to(to) < deg_to_rad(22.0)
+	return to.length() < 3.4 and cam.global_position.x + 4.8 > 3.95 and (-cam.global_basis.z).angle_to(to) < deg_to_rad(28.0)   # (x: not through the living room's wall)
 
 func _window_tick(dt: float):
 	win_t += dt
 	note_lb.text = T(String(D.lines("二十二.細い窓")[0])) if mode == FREE and _slit_looked() else ""
-	if demo21 and mode == FREE and win_t > 4.0:
+	if demo21 and mode == FREE and win_t > (30.0 if "--slitwait" in OS.get_cmdline_user_args() else 4.0):   # (--slitwait: what one who has not found it sees)
 		var cam: Camera3D = player.get_node("Head/Camera")
 		var to := gp(SLIT[0], SLIT[1], SLIT[2]) - cam.global_position
 		var k := 1.0 - exp(-dt * 5.0)
@@ -342,11 +340,11 @@ func _window_tick(dt: float):
 		player.yaw = lerp_angle(player.yaw, atan2(-to.x, -to.z), k)
 		player.pitch = lerpf(player.pitch, asin(clampf(to.normalized().y, -1.0, 1.0)), k)
 		if win_t > 7.0 and _slit_looked(): _window_seen()
-		elif win_t > 14.0: DEMO_FAILS += 1; print("DEMO FAIL h21: cannot look at the slit from ", player.global_position, " look=", rad_to_deg(player.yaw), "/", rad_to_deg(player.pitch), " to=", to); _window_seen()
+		elif win_t > 44.0: DEMO_FAILS += 1; print("DEMO FAIL h21: cannot look at the slit from ", player.global_position, " look=", rad_to_deg(player.yaw), "/", rad_to_deg(player.pitch), " to=", to); _window_seen()
 
 func _window_seen():
 	if stage != "window": return
-	stage = "window_seen"; note_lb.text = ""
+	stage = "window_seen"; note_lb.text = ""; _set_mission("")
 	var q: Array = B("二十二.細い窓"); q.remove_at(0)
 	_start(q)
 
