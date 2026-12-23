@@ -1937,15 +1937,21 @@ var yard_look := 0.0
 var yard_gone := false
 var yard_arm: SkeletonModifier3D
 var yard_flash: Array = []
+const YARD_AT := [4.65, -8.5]   # plan: beside the car, her middle 0.86 m from its nearest point. Nearer the house (4.6, -5.6) the sill and the curtain hid her from anyone not right at the glass
+func _car_rids() -> Array[RID]:
+	var ex: Array[RID] = []
+	for sb in main.S.env_node.find_children("*", "StaticBody3D", true, false):
+		if String(sb.name).begins_with("ext_car") or String(sb.get_parent().name).begins_with("ext_car"): ex.append((sb as StaticBody3D).get_rid())
+	return ex
 func _yard_on():
 	if yard_t >= 0.0 or not main.S.has("natsuki_node") or "--noyard" in OS.get_cmdline_user_args(): return
 	yard_t = 0.0
-	var c := car_glow.global_position if car_glow else gp(6.5, -6.0, 0.6)
 	var win := gp(1.5, 0.06, F2 + 1.3)
-	var d := win - c; d.y = 0.0; d = d.normalized()
-	var at := c + d * 1.9 + Vector3(-0.35, 0, 0)   # before it: against the ground its light falls on she is a dark shape (out on the grass, 2.5 m to the side, she was lost in the grain)
-	d = win - at; d.y = 0.0; d = d.normalized()
-	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.5, at - Vector3.UP * 6.0); q.exclude = [player.get_rid()]
+	# 2026-12-23（ユーザー「車にめり込んでない？」）: 1.9 m from the car's middle was over its back corner, and the ray for the ground
+	# stopped on the car's own box: she stood in the air at the roof's height. On the ground now
+	var at := gp(YARD_AT[0], YARD_AT[1], 0.0)
+	var d := win - at; d.y = 0.0; d = d.normalized()
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.5, at - Vector3.UP * 6.0); q.exclude = _car_rids() + [player.get_rid()]
 	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty(): at.y = (hit.position as Vector3).y
 	var n: Node3D = main.S.natsuki_node; n.visible = true
@@ -1953,10 +1959,10 @@ func _yard_on():
 	var r := _rig("natsuki"); r.visible = true; r.global_transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), at)
 	var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]
 	yard_arm = load("res://scripts/reach.gd").new(); yard_arm.side = "r"; yard_arm.w = 1.0; yard_arm.pole = -d * 0.2 + Vector3.DOWN; sk.add_child(yard_arm)
-	for i in 2:   # the sky's light: on her and the car, and in at the window
+	for i in 2:   # the sky's light: behind her, on the car and the grass, so that she is a dark shape (lit from the house's side she was lost in the grain); and in at the window
 		var l := OmniLight3D.new(); l.light_color = Color(0.80, 0.88, 1.0); l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.3; l.light_volumetric_fog_energy = 0.0   # (the fog at the glass lit by it washed the whole view flat, and her with it)
 		l.omni_range = 9.0 if i == 0 else 5.0; l.omni_attenuation = 0.6; add_child(l); yard_flash.append(l)
-	yard_flash[0].global_position = at + d * 2.5 + Vector3.UP * 3.2; yard_flash[1].global_position = win + Vector3(0, 0.4, 0.45)
+	yard_flash[0].global_position = at - d * 3.0 + Vector3.UP * 2.6; yard_flash[1].global_position = win + Vector3(0, 0.4, 0.45)
 	get_tree().create_timer(1.6).timeout.connect(func(): Sound.one(self, "thunder2", -9.0, at + Vector3.UP * 12.0))
 	print("STORY ch3 someone by the car at plan(%.1f, %.1f)" % [at.x + 4.8, at.z + 6.3])
 
@@ -1965,14 +1971,14 @@ func _yard_tick(dt: float):
 	yard_t += dt
 	var cyc := fmod(yard_t, 7.0)   # it lightens again, so whoever is slow to the window sees it too
 	var fl := exp(-pow((cyc - 0.35) / 0.05, 2.0)) + 0.7 * exp(-pow((cyc - 0.55) / 0.10, 2.0)) + 0.35 * exp(-pow((cyc - 0.95) / 0.22, 2.0))
-	yard_flash[0].light_energy = 0.10 + 3.5 * fl; yard_flash[1].light_energy = 0.7 * fl
+	yard_flash[0].light_energy = 0.4 + 6.0 * fl; yard_flash[1].light_energy = 0.7 * fl
 	var r := _rig("natsuki"); var b := r.global_basis
 	var up := smoothstep(0.0, 2.2, fmod(yard_t, 5.2)) * (1.0 - smoothstep(2.6, 4.2, fmod(yard_t, 5.2)))   # slow up, and let fall: a tired wave through the rain on the glass
 	yard_arm.target = r.global_position + b * Vector3(-0.30 - 0.12 * up, lerpf(0.80, 1.72, up), 0.10 + 0.22 * up)
 	var cam: Camera3D = player.get_node("Head/Camera"); var to: Vector3 = r.global_position + Vector3.UP * 1.3 - cam.global_position
 	var win := gp(1.5, 0.06, F2 + 1.3)
 	var at_win: bool = Vector2(cam.global_position.x - win.x, cam.global_position.z - win.z).length() < 3.4 and player.global_position.y > F2 - 0.5
-	var looking: bool = at_win and (-cam.global_basis.z).angle_to(to) < deg_to_rad(24.0)
+	var looking: bool = at_win and Vector2(cam.global_position.x - win.x, cam.global_position.z - win.z).length() < 1.7 and (-cam.global_basis.z).angle_to(to) < deg_to_rad(32.0)   # (1.7: from farther in, the sill hides her)
 	yard_look = yard_look + dt if looking else 0.0
 	if looking and not yard_seen and (fl > 0.5 or yard_look > 1.5):
 		yard_seen = true; set_flag("yard_seen", true); print("STORY ch3 yard seen")
