@@ -3096,6 +3096,16 @@ func _sleeve_on(p: Node, col := Color(0.3, 0.305, 0.315)) -> Array:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		out.append(mi)
 	return out
+# 2026-12-24: the hand that holds the candle has its whole arm, and the sleeve of it is drawn out along its own line past the
+# picture's edge (ch6.gd ARM_SHADER, LONG). A second sleeve put on at the cut end showed as a post with a round cap when she
+# looked straight down: the arm comes up close under the eye there, and any join in it is seen
+func _fore_whole(arm: Node3D, on := true):
+	for mi in arm.find_children("*", "MeshInstance3D", true, false):
+		var sm := (mi as MeshInstance3D).material_override as ShaderMaterial
+		if not sm: continue
+		sm.set_shader_parameter("GONE", 9.0 if on else 0.13); sm.set_shader_parameter("ENDK", 1.0 if on else 0.72)
+		sm.set_shader_parameter("LONG", 5.0 if on else 0.0); (mi as MeshInstance3D).extra_cull_margin = 1.5 if on else 0.6
+
 func _sleeve_lay(sl: Array, from: Vector3, to: Vector3):
 	var l := maxf(0.1, from.distance_to(to))
 	(sl[0] as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (to - from) / l)) * Basis.from_scale(Vector3(STUMP_R, l, STUMP_R)), (from + to) * 0.5)
