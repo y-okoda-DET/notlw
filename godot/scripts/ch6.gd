@@ -195,8 +195,15 @@ func _candle_tick(dt: float):
 		q.exclude = [(player as CollisionObject3D).get_rid()]
 		var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty() and not "--oldcandle" in OS.get_cmdline_user_args():
-			var dirn: Vector3 = (p - cam.global_position).normalized()
-			p = (hit.position as Vector3) - dirn * 0.09
+			var full := p.distance_to(cam.global_position)
+			c_near = minf(c_near, maxf(0.0, (hit.position as Vector3).distance_to(cam.global_position) - 0.09) / full)
+		# 2026-12-23: drawn straight in toward her eye, the candle came up before the lens, a white post as tall as the picture. It
+		# comes in to her chest and down: as far from her eye as before
+		if c_near < 0.999:
+			var o: Vector3 = p - cam.global_position; var full2 := o.length()
+			var flat := Vector3(o.x, 0.0, o.z) * c_near
+			p = cam.global_position + flat + Vector3(0.0, -sqrt(maxf(0.0, full2 * full2 - flat.length_squared())), 0.0)
+		c_near = move_toward(c_near, 1.0, dt * 1.5)
 		candle.global_transform = Transform3D(Basis(), p)
 	candle_off_now = candle_off_now.lerp(candle_off, 1.0 - exp(-dt * 5.0))
 	var lean := Vector3.ZERO; var best := 99.0
@@ -214,6 +221,7 @@ func _candle_tick(dt: float):
 	var e := 0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3) - 0.07 * k * absf(sin(t_now * 9.0))
 	candle_light.light_energy = 0.0 if candle_out else e * 0.56 / maxf(exp_now, 0.3)
 var candle_off_now := Vector3(0.2, -0.36, -0.42)
+var c_near := 1.0        # how far out she can hold it (a wall before her: less)
 
 func _candle_down(at: Vector3):
 	candle_held = false; c_block = null
