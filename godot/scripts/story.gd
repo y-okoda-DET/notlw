@@ -480,7 +480,7 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 		var rule := ColorRect.new(); rule.color = Color(paper.r, paper.g, paper.b, 0.85)
 		rule.custom_minimum_size = Vector2(26 * u, 2 * u); rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(rule)
-	elif who != "" and kind == "say":   # 試作282（ユーザー「台詞の前に話者の名前が一切表示されないところがある。全体点検して」）: every spoken line carries its name (字幕の決まり。前は話す人が替わったときだけで、同じ人が続くと名前が無かった)
+	elif who != "" and (kind == "say" or kind == "choose"):   # 試作282（ユーザー「台詞の前に話者の名前が一切表示されないところがある。全体点検して」）: every spoken line carries its name (字幕の決まり。前は話す人が替わったときだけで、同じ人が続くと名前が無かった)
 		named[who] = true
 		var w := _label(23); w.text = T(who) + "　"; w.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(w)

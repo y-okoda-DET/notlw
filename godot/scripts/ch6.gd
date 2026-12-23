@@ -1416,7 +1416,9 @@ func _reach_clamp(h: Node3D, pos: Vector3) -> Vector3:
 	if bowed: return pos   # over the sink her shoulders come forward with her back
 	var sh := _shoulder(-1.0 if h == hand_l else 1.0)
 	var d := pos - sh
-	return sh + d.normalized() * ARM_REACH if d.length() > ARM_REACH else pos
+	var most := ARM_REACH + (0.2 if leaning6 else 0.0)   # (leaning over her: the shoulder goes out with the arm)
+	return sh + d.normalized() * most if d.length() > most else pos
+var leaning6 := false
 
 func _hand_to(h: Node3D, pos: Vector3, deg: Vector3, dur := 0.6) -> Tween:
 	_hand_claim(h)
@@ -2178,6 +2180,17 @@ func _blanket_hands():
 		var at := _reach_clamp(h, _in_rig(blanket.edge_at(float(e[1]))) + Vector3(0, 0.03, 0.075))
 		h.position = h.position.lerp(at, 0.55)
 
+# 2026-12-23（ユーザー「毛布をかけるアニメーションが変」）: from her knees the blanket's edge was a good arm's length and more away: the hands
+# stopped short under the picture and the cloth went by itself. She leans over her with her back, as one does, and comes up again after
+func _lean(on: bool, dur := 0.8):
+	leaning6 = on
+	var p := gp(KN[0], KN[1], 0.0); p.y = player.global_position.y
+	if on:
+		var to: Vector3 = blanket.edge_at(0.0) - p; to.y = 0.0
+		p += to.normalized() * minf(0.52, to.length() * 0.62)
+	create_tween().tween_property(player, "global_position", p, dur).set_trans(Tween.TRANS_SINE)
+	_eye(0.80 if on else KNEEL_EYE, dur)
+
 func _phone_in_hand():
 	if phone.get_parent() != hand_r:
 		var gt := phone.global_transform
@@ -2202,13 +2215,15 @@ func _phone_find():
 	var hips := _nat_hips()
 	_go(KN, KNEEL_EYE, hips)
 	_candle_down(gp(5.32, 2.2, 0.0))
-	_after(1.3, func():
+	_after(0.9, func(): _lean(true); _turn_to(blanket.edge_at(0.0), 0.7))
+	_after(1.8, func():
 		# her left hand takes the blanket's edge and turns it back; then her right goes to the pocket
 		_curl(hand_l, 0.8); _curl(hand_r, 0.4)
 		_hand_to(hand_l, _in_rig(blanket.edge_at(-0.25)) + Vector3(0, 0.03, 0.075), Vector3(-10, 10, 0), 0.6)
 		_after(0.65, func(): _blanket_fold(FOLD6, 1.2, [[hand_l, -0.25]]))
 		_after(1.6, func(): _hand_to(hand_r, _in_rig(hips) + Vector3(0.0, 0.10, 0.10), Vector3(-25, 0, 0), 0.9))
 		_after(2.0, func(): _hand_away(hand_l, 0.8))
+		_after(2.4, func(): _lean(false, 1.0))
 		_after(2.7, func():
 			phone.visible = true
 			phone.get_parent().remove_child(phone); hand_r.add_child(phone); phone.transform = _held("phone"); _ang_set(hand_r, GRIPS["phone"])
@@ -2254,18 +2269,19 @@ func _phone_press():
 			# both hands to the turned-back edge, a shoulder's width apart; they close on it and draw it up over her. She leans in
 			# with it, and the look goes with the hands to her shoulder
 			_curl(hand_l, 0.3); _curl(hand_r, 0.3)
-			_turn_to(blanket.edge_at(0.0), 0.7)
-			_after(0.45, func():
+			_turn_to(blanket.edge_at(0.0), 0.7); _lean(true, 0.7)
+			_after(0.6, func():
 				_hand_to(hand_l, _in_rig(blanket.edge_at(-0.42)) + Vector3(0, 0.03, 0.075), Vector3(-10, 10, 0), 0.6)
 				_hand_to(hand_r, _in_rig(blanket.edge_at(0.42)) + Vector3(0, 0.03, 0.075), Vector3(-10, -10, 0), 0.6))
-			_after(1.0, func(): _curl_to(hand_l, 0.9, 0.25); _curl_to(hand_r, 0.9, 0.25))
-			_after(1.3, func():
+			_after(1.15, func(): _curl_to(hand_l, 0.9, 0.25); _curl_to(hand_r, 0.9, 0.25))
+			_after(1.45, func():
 				_blanket_fold(0.0, 1.9, [[hand_l, -0.42], [hand_r, 0.42]])
 				_turn_to(_nat_chest(), 1.9)
 				_after(2.3, func():
 					# 試作313 #29（ユーザー「毛布のかけなおし、元と違ったかけ方になってる」）: back exactly as it lay (its own frame, scale 1),
 					# not whatever the tween and the folds left
 					if blanket: blanket.global_transform = bl_frame; blanket.fold = 0.0
+					leaning6 = false
 					_hand_away(hand_l, 0.7); _hand_away(hand_r, 0.7)
 					_go(KN, STAND_EYE6, _nat_chest() + Vector3(0, 0.4, 0), 1.3)
 					_after(1.4, func():
