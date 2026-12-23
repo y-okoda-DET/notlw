@@ -2205,7 +2205,11 @@ func _lean(on: bool, dur := 0.8):
 func _lean_sleeves():
 	for h in [hand_l, hand_r]:
 		if h == null: continue
-		var on: bool = leaning6 and h.visible
+		var cand: bool = h == c_hand and candle_held and candle.visible   # 2026-12-23: the hand with the candle, as she looks down (ch5.gd _cand_hand)
+		if cand != bool(h.get_meta("whole", false)):
+			h.set_meta("whole", cand)
+			if not leaning6: _arm_gone(9.0 if cand else 0.13, h)
+		var on: bool = (leaning6 or cand) and h.visible
 		if on and not h.has_meta("sleeve"): h.set_meta("sleeve", _sleeve_on(h, Color(0.05, 0.05, 0.055)))   # (as dark as the forearm's end, which goes to black: ARM_SHADER)
 		if not h.has_meta("sleeve"): continue
 		var sl: Array = h.get_meta("sleeve")
@@ -2213,7 +2217,7 @@ func _lean_sleeves():
 		if not on: continue
 		var side := -1.0 if h == hand_l else 1.0
 		var from: Vector3 = (h.get_child(0) as Node3D).global_transform * Vector3(STUMP.x * side, STUMP.y, STUMP.z)
-		_sleeve_lay(sl, from, rig6.global_transform * Vector3(0.2 * side, -0.34, 0.1))
+		_sleeve_lay(sl, from, rig6.global_transform * (_shoulder(side) if cand and not leaning6 else Vector3(0.2 * side, -0.34, 0.1)))
 
 func _phone_in_hand():
 	if phone.get_parent() != hand_r:
@@ -2592,8 +2596,9 @@ func _scrub(dt: float, on: bool):
 	_cam().v_offset = -(0.0016 + 0.0050 * hard) * absf(sw); _cam().h_offset = (0.0012 + 0.0034 * hard) * sin(rub + 0.4) * rub_k
 var wash_q := Quaternion()
 
-func _arm_gone(m: float):
-	for h in [hand_l, hand_r]:
+func _arm_gone(m: float, only: Node3D = null):
+	for h in ([hand_l, hand_r] if only == null else [only]):
+		if only == null: h.set_meta("whole", false)
 		for mi in h.get_child(0).find_children("*", "MeshInstance3D", true, false):
 			var sm := (mi as MeshInstance3D).material_override as ShaderMaterial
 			if sm: sm.set_shader_parameter("GONE", m)
