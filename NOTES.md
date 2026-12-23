@@ -901,3 +901,13 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - pvcap.gd の既定の速さ（--pvfast=3）だと、0時のテープ替えで demo が止まる（contact の CFAST と同じ）。--pvfast=1 にする。第1章の夕方は 1 でも 10 ゲーム秒に 7分かかるので、--play=ch1 --time=dusk から 3 で撮る（テープ替えより前なので止まらない）。
 - pvcap の合図は上から順に一つずつ待つので、通らない台詞（選んだ道で出ない行。例：第3章の「一本目は、巻き戻さずに抜きました」）を合図にすると、それより後が全部撮れない。合図には、どの道でも出る行を使う。
 - 上端の操作の一覧（main.foot）は、撮るコマだけ main.foot.visible=false にすると消える。手に持った絵コンテ（story.board_layer、ch7 の conte_layer）は visible=false にしても毎コマ戻って消えなかった（消すなら story.board_up=false か ch7 の _conte_show(false) を呼ぶ）。
+
+## 2026-12-23 試作349 の感想の直しで分かったこと
+- 人が開いた扉の板をすり抜ける：walk_to の道はまっすぐで、途中に開いている扉（地下の扉は廊下へ出て開く）を知らなかった。main.gd `_round_leaves` が、開いている板をよける点を足す（--leafold で前の形）。
+- 首に頭を載せた人形に見える一番の原因は、Tripo の頭と体の絵の肌の色の段。blender/mend_skin.py が体の絵の肌だけを頭の側に合わせる（build.sh で mend_cloth.py のあと。印は asset.extras.skin）。色みの近さの幅を広げると、夏希の生成りのセーターまで明るくなる（0.052 が限度）。
+- 持ち方・髪・首は、場面で撮らずに素の光の実験台で見ると8秒で回る：書き出した pck を --main-pack にして、`load_resource_pack(RULES_house.pck, false)`、res://assets/dusk/<人>.glb を置いて1枚ずつ撮る。人の足もとは BoneAttachment の下にある物（箱・テープ）の local の Y が上とは限らない（持ち上げるなら毎コマ親の逆行列で）。
+- 指を曲げるときは、いまの角度に足さず、手の線からの角度で決める（夏希の指はもとから 50 度曲がっていて、足すとつぶれた）。reach.gd / hold.gd。
+- Godot 4.4 の Basis に scaled_local は無い（`b * Basis.from_scale(s)`）。
+- シェーダーの pow に負の数を入れると、この作業機では手が消えた（max(x,0) を通す）。
+- 窓の外の人影は、車から離れた草の上では網点に沈んで見えない。車の明かりが当たった地面の前に置くと、黒い形で読める。稲光を窓の近くの光で作ると、霧が光って画が平らになる（light_volumetric_fog_energy = 0）。
+- 確認の画：`--putseq=x,z,yaw,pitch/…` は1回の起動で3秒ずつ場所を変える。会話のあいだは目の向きが台本に取られるので、体を固定しても視線は変わらない。
