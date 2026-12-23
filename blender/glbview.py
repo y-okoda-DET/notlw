@@ -10,6 +10,15 @@ s=bpy.context.scene; s.frame_set(frame)
 if os.environ.get('REST'):
     for o in bpy.data.objects:
         if o.type=='ARMATURE': o.data.pose_position='REST'
+if os.environ.get('CENTER'):   # 2026-12-23: the cameras go round where the body really stands (its place in the glb changed since the numbers were written: half of the four views had it out of the picture)
+    dg=bpy.context.evaluated_depsgraph_get(); xs=[]
+    for o in bpy.data.objects:
+        if o.type!='MESH' or not any(m.type=='ARMATURE' for m in o.modifiers): continue
+        e=o.evaluated_get(dg); xs+=[e.matrix_world@v.co for v in e.to_mesh().vertices]
+    if xs:
+        lo=[min(v[i] for v in xs) for i in range(3)]; hi=[max(v[i] for v in xs) for i in range(3)]
+        n=((lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2); d=[n[i]-T[i] for i in range(3)]
+        T=n; cams=';'.join(','.join('%.3f'%(float(q)+d[i]) for i,q in enumerate(c.split(','))) for c in cams.split(';'))
 w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[1].default_value=.7
 s.view_settings.view_transform='Standard'; lib.area('key',(T[0]-1.5,T[1]-2,T[2]+1.5),T,250,k=5000,size=(2,2)); lib.area('fill',(T[0]+1.5,T[1]-1,T[2]),T,120,k=5000,size=(2,2)); lib.area('top',(T[0],T[1]+1.5,T[2]+2),T,120,k=5000,size=(2,2)); s.render.engine='CYCLES'
 import os
