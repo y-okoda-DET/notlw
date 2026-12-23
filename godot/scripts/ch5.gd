@@ -605,6 +605,9 @@ func _candle():
 	candle = Node3D.new(); candle.name = "ch5_candle"
 	var stick := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.011; cm.bottom_radius = 0.012; cm.height = 0.12
 	stick.mesh = cm; var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.92, 0.9, 0.84); wm.roughness = 0.6
+	# 2026-12-24: the wax glows a little with its own flame. Lit only by what stands about, one and the same candle was a black stick in
+	# the hall and white by the back door, and pale again in 第6章 (its light is over its top and does not reach its side)
+	wm.emission_enabled = true; wm.emission = Color(1.0, 0.60, 0.34); wm.emission_energy_multiplier = 0.30
 	stick.material_override = wm; stick.position.y = 0.06; candle.add_child(stick)
 	var saucer := MeshInstance3D.new(); var sm := CylinderMesh.new(); sm.top_radius = 0.045; sm.bottom_radius = 0.04; sm.height = 0.01
 	saucer.mesh = sm; var sw := StandardMaterial3D.new(); sw.albedo_color = Color(0.85, 0.84, 0.8); saucer.material_override = sw; candle.add_child(saucer)
