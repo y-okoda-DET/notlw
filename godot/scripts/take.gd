@@ -98,7 +98,7 @@ func does(what: String) -> bool:
 		"tripod_give":    # hers to take (E)
 			want_take = true; st.script_q.clear(); st.mode = st.FREE
 			_natsuki_aside()
-			_walk_mio([[-0.05, 3.72, 38.0, -16.0]], 1.5); return true
+			_walk_mio([[0.12, 3.56, 14.0, -6.0], [0.12, 3.62, 33.0, -16.0]], 2.4); return true
 		"zom_again":      # to her on the mark
 			st.script_q.clear(); st.mode = st.FREE; stopped = false; can_swing = true; t_wait = 0.0
 			waiting = true; _lamp(); return true
@@ -248,8 +248,10 @@ func _natsuki_walks() -> bool:
 var nat_ready := false
 func _natsuki_aside():
 	if not _natsuki_walks(): return
-	var r: Node3D = main._rig_of("natsuki"); var p := r.global_position
-	main.walk_to("natsuki", [[p.x + 4.8, p.z + 6.3, p.y], [4.62, 2.78, 0.0], [4.32, 2.95, 0.0]], Callable(), atan2(0.6, -1.0))
+	# the walkway is a metre wide and Mio stood in it: she went through Mio's eye, a face and hair as big as the picture. Mio
+	# steps to the stair's side first, and she goes by along the other wall, half a metre off
+	get_tree().create_timer(0.55).timeout.connect(func():
+		main.walk_to("natsuki", [[4.62, 2.35, 0.0], [4.44, 2.70, 0.0], [4.32, 3.0, 0.0]], Callable(), atan2(0.6, -1.0)))
 
 # 2026-12-23（ユーザー、試作349「大河が酔っ払いみたいというけど、夏希は大河の方をみていないのは不自然」）: she hears him behind her and
 # turns to him (side on to the hall, so her face still reads from Mio's place), and it is him she laughs at
