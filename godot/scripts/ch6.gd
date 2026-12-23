@@ -738,6 +738,7 @@ func _process(dt):
 	_gen_tick(dt)
 	_blanket_tick(dt)
 	if not bl_hands.is_empty() and blanket: _blanket_hands()
+	_lean_sleeves()
 	_dawn_tick(dt)
 	_air_tick(dt)
 	_ret_tick(dt)
@@ -2183,13 +2184,28 @@ func _blanket_hands():
 # 2026-12-23（ユーザー「毛布をかけるアニメーションが変」）: from her knees the blanket's edge was a good arm's length and more away: the hands
 # stopped short under the picture and the cloth went by itself. She leans over her with her back, as one does, and comes up again after
 func _lean(on: bool, dur := 0.8):
-	leaning6 = on
+	if on: leaning6 = true; _arm_gone(0.33)   # (the arms are otherwise not drawn past the cuff: ARM_SHADER)
+	else: _after(dur + 0.4, func(): leaning6 = false; _arm_gone(0.13))
 	var p := gp(KN[0], KN[1], 0.0); p.y = player.global_position.y
 	if on:
 		var to: Vector3 = blanket.edge_at(0.0) - p; to.y = 0.0
 		p += to.normalized() * minf(0.52, to.length() * 0.62)
 	create_tween().tween_property(player, "global_position", p, dur).set_trans(Tween.TRANS_SINE)
 	_eye(0.80 if on else KNEEL_EYE, dur)
+
+# leaning over her, the arms are out far enough for the models' cut ends to be in the picture: the rest of each sleeve
+func _lean_sleeves():
+	for h in [hand_l, hand_r]:
+		if h == null: continue
+		var on: bool = leaning6 and h.visible
+		if on and not h.has_meta("sleeve"): h.set_meta("sleeve", _sleeve_on(h, Color(0.05, 0.05, 0.055)))   # (as dark as the forearm's end, which goes to black: ARM_SHADER)
+		if not h.has_meta("sleeve"): continue
+		var sl: Array = h.get_meta("sleeve")
+		for m in sl: (m as Node3D).visible = on
+		if not on: continue
+		var side := -1.0 if h == hand_l else 1.0
+		var from: Vector3 = (h.get_child(0) as Node3D).global_transform * Vector3(STUMP.x * side, STUMP.y, STUMP.z)
+		_sleeve_lay(sl, from, rig6.global_transform * Vector3(0.2 * side, -0.34, 0.1))
 
 func _phone_in_hand():
 	if phone.get_parent() != hand_r:
@@ -2281,7 +2297,7 @@ func _phone_press():
 					# 試作313 #29（ユーザー「毛布のかけなおし、元と違ったかけ方になってる」）: back exactly as it lay (its own frame, scale 1),
 					# not whatever the tween and the folds left
 					if blanket: blanket.global_transform = bl_frame; blanket.fold = 0.0
-					leaning6 = false
+					leaning6 = false; _arm_gone(0.13)
 					_hand_away(hand_l, 0.7); _hand_away(hand_r, 0.7)
 					_go(KN, STAND_EYE6, _nat_chest() + Vector3(0, 0.4, 0), 1.3)
 					_after(1.4, func():

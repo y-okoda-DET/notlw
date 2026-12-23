@@ -3053,12 +3053,7 @@ func _ham_hand():
 		_ham_fit_fist(arm, grip, Vector3(0, -0.205, 0.035), fore)
 		# 2026-12-23: the model ends at the elbow, and from where she stands now that end was in the picture, a sleeve cut off in the
 		# air. The rest of the sleeve goes on from it to her shoulder, out of the frame at her own side (_ham_pose lays it)
-		var knit := StandardMaterial3D.new(); knit.albedo_color = Color(0.3, 0.305, 0.315); knit.roughness = 0.9
-		var up_m := CylinderMesh.new(); up_m.top_radius = 1.12; up_m.bottom_radius = 1.0; up_m.height = 1.0; up_m.radial_segments = 28; up_m.rings = 1
-		var upper := MeshInstance3D.new(); upper.mesh = up_m; upper.material_override = knit; ham.add_child(upper); upper.top_level = true
-		var jm := SphereMesh.new(); jm.radius = 1.0; jm.height = 2.0
-		var joint := MeshInstance3D.new(); joint.mesh = jm; joint.material_override = knit; ham.add_child(joint); joint.top_level = true
-		ham.set_meta("upper", [arm.get_child(0), upper, joint])
+		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham)])
 	# 試作282（ユーザー「釘にかなづちがヒットしてない。当てて、釘が入り込んでいくようにする」）: the pivot put the grip's origin (the
 	# handle's top) on the nail's head, so the face came down 3.5 cm above it and 3.7 cm into the board. Now the face's
 	# middle (0, hy, -0.0368) is what lands on the head
@@ -3081,6 +3076,22 @@ func _ham_hand():
 const ARM_LAYER := 1 << 19    # the hammer and her arm: lights at arm's length leave this layer out (boarding.gd torch)
 const STUMP := Vector3(0.033, -0.045, 0.297)   # the arm model's cut end (mio_arm_r.glb, in its own frame), and its half width
 const STUMP_R := 0.0505
+
+# the rest of her sleeve, from the arm model's cut end to her shoulder: [upper arm, elbow], in the world
+func _sleeve_on(p: Node, col := Color(0.3, 0.305, 0.315)) -> Array:
+	var knit := StandardMaterial3D.new(); knit.albedo_color = col; knit.roughness = 0.9
+	var up_m := CylinderMesh.new(); up_m.top_radius = 1.12; up_m.bottom_radius = 1.0; up_m.height = 1.0; up_m.radial_segments = 28; up_m.rings = 1
+	var jm := SphereMesh.new(); jm.radius = 1.0; jm.height = 2.0
+	var out := []
+	for m in [up_m, jm]:
+		var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = knit; p.add_child(mi); mi.top_level = true
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		out.append(mi)
+	return out
+func _sleeve_lay(sl: Array, from: Vector3, to: Vector3):
+	var l := maxf(0.1, from.distance_to(to))
+	(sl[0] as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (to - from) / l)) * Basis.from_scale(Vector3(STUMP_R, l, STUMP_R)), (from + to) * 0.5)
+	(sl[1] as Node3D).global_transform = Transform3D(Basis.from_scale(Vector3.ONE * STUMP_R), from)
 
 func _ham_fit_fist(arm: Node3D, grip: Node3D, at: Vector3, fore: Vector3):
 	var sk: Skeleton3D = arm.find_children("*", "Skeleton3D", true, false)[0]
@@ -3176,11 +3187,7 @@ func _ham_pose():
 	if ham.has_meta("upper") and cam:
 		var u: Array = ham.get_meta("upper")
 		var from: Vector3 = (u[0] as Node3D).global_transform * STUMP
-		var cb := cam.global_basis
-		var to: Vector3 = cam.global_position + cb.x * 0.22 - cb.y * 0.32
-		var l := maxf(0.1, from.distance_to(to))
-		(u[1] as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (to - from) / l)) * Basis.from_scale(Vector3(STUMP_R, l, STUMP_R)), (from + to) * 0.5)
-		(u[2] as Node3D).global_transform = Transform3D(Basis.from_scale(Vector3.ONE * STUMP_R), from)
+		_sleeve_lay(u[1], from, cam.global_position + cam.global_basis.x * 0.22 - cam.global_basis.y * 0.32)
 
 func _ham_tick(dt: float):
 	ham_t += dt
