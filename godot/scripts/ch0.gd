@@ -171,6 +171,7 @@ func _lay_her_down():
 	nap.play("walk/walk"); nap.seek(0.3, true); nap.pause()
 	_drops_upto(NPATH.size() - 1)
 	nstate = "stand"
+	nv_off = true   # 2026-12-25: laid down before the picture opens: her voice on the blows is not for here
 	_blow(true)
 	for i in 24: _night(0.05)
 	set_meta("silent_fall", true)   # no sound of her going down: it was an hour and a half ago
