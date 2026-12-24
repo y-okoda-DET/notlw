@@ -439,7 +439,7 @@ const SAY_SIZE := 32.0   # ユーザー 2026-11-11: 32 is the default (46 and 42
 # or done（（ノックの音）（間）（閂の音））is no longer printed: the sound says it. If nothing played its sound around it, the
 # note plays it (NOTE_SFX). Notes with words after the bracket（（声）……ねえ。）and the ［Ｅ …］ prompts stay
 const NOTE_SFX := [["ノック", "knock", -4.0], ["うめき", "ch3_moan", -10.0], ["閂", "ch3_bar", -6.0], ["鍵の音", "lock", -8.0],
-	["扉の閉まる", "door_close", -8.0], ["叩きつけ", "shutter_slam", -4.0], ["咳", "ch3_cough", -8.0], ["足音", "ch3_steps", -10.0],
+	["扉の閉まる", "door_close", -8.0], ["叩きつけ", "shutter_slam", -4.0], ["夏希が咳", "natsuki_cough_door", -8.0], ["扉の向こうで、咳", "natsuki_cough_door", -10.0], ["咳", "ch3_cough", -8.0], ["足音", "ch3_steps", -10.0],
 	["サイレン", "siren_far", -14.0], ["車のドア", "car_door", -14.0], ["倒れ", "ch3_thud", -4.0], ["ずれ", "ch3_thud", -6.0],
 	["鈍い音", "ch3_thud", -4.0], ["裂ける", "tape_rip", -6.0], ["止まる", "generator_stop", -8.0], ["カチッ", "tape_clunk", -6.0],
 	["滑る", "c7_slip", -8.0], ["笑い声", "c7_laugh", -12.0], ["肩で押す", "ch3_rattle", -6.0]]

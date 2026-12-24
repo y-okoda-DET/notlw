@@ -520,6 +520,7 @@ func _process(dt):
 	while li < LINES.size() and clock >= float(LINES[li][0]):
 		_event(LINES[li]); li += 1
 	_night(dt)
+	_nv_tick(dt)
 	_typing(dt)
 	if tape: return
 	mio_shadow.global_position = Vector3(player.global_position.x, player.global_position.y, player.global_position.z)
@@ -558,6 +559,33 @@ func _say(who: String, text: String, testimony := false):
 	var r = _line_row(who, "", SAY_SIZE, "testimony" if testimony else "say")
 	cur_lb = r[1]
 
+# ---------------------------------------------------------------- Natsuki's voice (2026-12-25, 安達優菜さん)
+# The five moans here (ch4_natsuki1..5) and the five lines of the tape (tape_natsuki1..5) are the same person on the same seconds;
+# here they are under the storm, at her mouth, and come nearer with her. A blow cuts what she is saying. After she is down the
+# memory has no sound of her (nothing more is heard); the tape has one weak breath (tape.gd)
+const NV_DB := 0.0
+var nv: Node = null
+var nv_n := 0
+var nv_off := false          # the stills' jump runs through the lines before it: none of them is heard
+func _nv(name: String, db: float):
+	_nv_stop()
+	if nv_off or "--novoice" in OS.get_cmdline_user_args(): return
+	nv = Sound.one(self, name, db, null if tape else _nhead())
+
+func _nv_stop():
+	if is_instance_valid(nv): nv.queue_free()
+	nv = null
+
+func _nv_tick(_dt: float):
+	if is_instance_valid(nv) and nv is AudioStreamPlayer3D: (nv as AudioStreamPlayer3D).global_position = _nhead()
+
+func _nv_blow(head: bool):
+	_nv_stop()
+	if not head and head_hits > 0: return   # (called after the count)
+	var nm := "%s_natsuki_hit_%s" % ["tape" if tape else "ch4", ("head" if head_hits == 1 else "head2") if head else "body"]
+	if nv_off: return
+	get_tree().create_timer(0.05, false).timeout.connect(func(): _nv(nm, -6.0 if head else -8.0))
+
 func _event(e: Array):
 	match e[1]:
 		"do": _do4(e[2])
@@ -565,6 +593,7 @@ func _event(e: Array):
 			if nstate == "down": return          # nothing more is heard
 			if demo4: print("SAY %.1f %s" % [clock, e[2]])
 			_line_row("", T(e[2]), 26, "note"); cur = {}
+			if String(e[2]).contains("うめき") and head_hits == 0: nv_n += 1; _nv("ch4_natsuki%d" % nv_n, NV_DB)
 		"say": _say(e[2], e[3], e[4])
 
 func _do4(what: String):
@@ -1236,11 +1265,13 @@ func _blow(head: bool):
 	Sound.one(self, "hit", -3.0 if head else -7.0, _nhead())   # 試作127: 照準の命中（候補 2026-11-13）
 	print("STORY ch4 hit %s t=%.1f" % ["head" if head else "body", clock])
 	if not head:
+		if nstate in ["walk", "stand"]: _nv_blow(false)
 		if nstate in ["walk", "stand"]:   # a blow to the body: she rocks, and comes on
 			var p := nrig.global_position + (nrig.global_basis * Vector3(0, 0, -1)) * 0.08
 			nrig.global_position = p
 		return
 	head_hits += 1
+	_nv_blow(true)
 	nap.pause(); nwalk = false
 	if head_hits == 1: hit_base = Transform3D(Basis(Vector3.UP, nrig.global_rotation.y), nrig.global_position)
 	nbase = hit_base
@@ -1336,9 +1367,11 @@ func _unhandled_input(e):
 func _jump(t: float):
 	card_t = 0.0
 	if card4: card4.visible = false
+	nv_off = true
 	while li < LINES.size() and float(LINES[li][0]) <= t:
 		clock = float(LINES[li][0]); _event(LINES[li]); li += 1
 		if cur.has("text"): typed = String(cur.text).length(); _type(cur_lb, String(cur.text), int(typed))
+	nv_off = false
 	if door_t >= 0.0: door_t = 10.0
 	# she is where the hour has her
 	if nstate != "out":

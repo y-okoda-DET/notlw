@@ -1204,7 +1204,8 @@ func _dline(e: Dictionary):
 	if demo8: print("SAY %.1f %s" % [d_t, (String(e.who) + "：" + String(e.text)) if e.has("who") else String(e.get("note", ""))])
 	if e.has("note"):
 		_line_row("", String(e.note), 22, "note"); cur = {}
-		if String(e.note).contains("咳"): _one("ch3_cough", -6.0, gp(5.72, -1.05, 1.0))
+		if String(e.note).contains("咳"):   # 2026-12-25: Natsuki's own (安達優菜さん), not the cough that is Makoto's; the note's own sound does not come after it
+			_one("natsuki_cough", -6.0, gp(5.72, -1.05, 1.0)); Sound.last_at["natsuki_cough_door"] = Time.get_ticks_msec()
 		return
 	cur = {"who": e.who, "text": _wrap_row(Tw(String(e.text))), "who_key": WHO_KEY.get(e.who, "")}
 	typed = 0.0

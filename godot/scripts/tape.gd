@@ -117,7 +117,7 @@ var credits_y0 := 0.0
 # 「音楽の冗談」をエンドロールで加工なしで流す。sound/credits_joke.ogg = the user's Menuetto, its first minute)
 # 2026-11-27（ユーザー赤字 #599「タイトルは『NIGHT OF THE LIVING WITNESS』で。あと、入れられるクレジット入れておいて」）: the credits
 # docs/素材とアドオン.md asks for or allows (the staff names are left out until the user gives them)
-const CREDITS_TEXT := "NIGHT OF THE LIVING WITNESS\n\n\n\n中田中\nATARU NAKATA\n\n\n\n澪\n\n夏希\n\n桐生\n\n真琴\n\n大河\n\n陽太\n\n\n\n\nMUSIC\nW. A. Mozart\nEin musikalischer Spass K.522\nII. Menuetto\n\n\n\nSOUND EFFECTS\nOtoLogic\nPixabay\nKrotos\nParallel Minds\nOpenTracks\n\n\n\nTEXTURES & MODELS\nPoly Haven\nambientCG\n\nMOTION\nMixamo\n\n\n\nFONTS\nShippori Mincho B1\nBIZ UDMincho\nDotGothic16\nYomogi\nNoto CJK\nAnton\nSIL Open Font License 1.1\n\n\n\nMADE WITH\nGodot Engine\nBlender"
+const CREDITS_TEXT := "NIGHT OF THE LIVING WITNESS\n\n\n\n中田中\nATARU NAKATA\n\n\n\n澪\n\n夏希\n安達優菜\n\n桐生\n\n真琴\n\n大河\n\n陽太\n\n\n\n\nMUSIC\nW. A. Mozart\nEin musikalischer Spass K.522\nII. Menuetto\n\n\n\nSOUND EFFECTS\nOtoLogic\nPixabay\nKrotos\nParallel Minds\nOpenTracks\n\n\n\nTEXTURES & MODELS\nPoly Haven\nambientCG\n\nMOTION\nMixamo\n\n\n\nFONTS\nShippori Mincho B1\nBIZ UDMincho\nDotGothic16\nYomogi\nNoto CJK\nAnton\nSIL Open Font License 1.1\n\n\n\nMADE WITH\nGodot Engine\nBlender"
 # 2026-12-10（ユーザーが採った「押さなかった人にも結果を残す」）: one line before the title, in the transcript's voice, no strike:
 # not rewound, the tape went back to the families; rewound, it was never found. The two ends say different things the same way
 const LINE_HOLD := 5.0
@@ -1059,6 +1059,7 @@ func _play():
 
 func _end_tape():
 	_tape_close()
+	_nv_stop()
 	st = ENDED; end_t2 = float(get_meta("endat", 0.0))
 	_clear_page(); cur = {}
 	print("STORY ch11 tape end t=%.1f" % tape_t)
@@ -1215,14 +1216,18 @@ func _tape_mio_edge(tgt: Vector3):
 func _blow(head: bool):
 	if not head or head_hits >= 2:   # to the body she rocks; once she is down, the tripod comes down on the boards beside her
 		Sound.one(self, "hit", -9.0, _nhead())
+		if not head and head_hits == 0: _nv_blow(false)
 		print("STORY ch11 blow %s tape_t=%.1f" % ["body" if not head else "again", tape_t])
 		return
 	head_hits += 1
+	_nv_blow(true)
 	nap.pause(); nwalk = false
 	if head_hits == 1: hit_base = Transform3D(Basis(Vector3.UP, nrig.global_rotation.y), nrig.global_position)
 	nbase = hit_base
 	if head_hits == 1: _capture(); nstate = "reel"; reel_t = 0.0
-	else: reel_pose = last_pose.duplicate(true); nstate = "down"; fall_t = 0.0
+	else:
+		reel_pose = last_pose.duplicate(true); nstate = "down"; fall_t = 0.0
+		if not nv_off: get_tree().create_timer(FALL_END + 1.2, false).timeout.connect(func(): if st == PLAYING and not post: _nv("tape_natsuki_down", -10.0))   # one weak breath after the boards
 	print("STORY ch11 blow %d tape_t=%.1f" % [head_hits, tape_t])
 
 # ================================================================ the words, as far as the tracking lets them through
@@ -1241,6 +1246,23 @@ func _event(e: Array):
 			var r = _line_row(e[2], "")
 			tline = {"lb": r[1], "who": e[2], "text": Tw(e[3]), "written": 0.0, "n": 0, "n_all": 0, "n_clear": 0, "sure": e[2] == "澪" and String(e[3]).contains("夏希？")}
 			rrow = {"segs": []}
+			if e[2] == "夏希": nv_n += 1; _nv("tape_natsuki%d" % nv_n, TV_DB)
+
+# her voice goes as the words do: where the tracking loses a word on the page, it is gone from the sound, into the hiss
+const TV_DB := -2.0
+var tv_node: Node = null
+var tv_top := TV_DB
+var tv_cut := 0.0
+func _nv_tick(dt: float):
+	if not is_instance_valid(nv) or not nv is AudioStreamPlayer: return
+	if nv != tv_node: tv_node = nv; tv_top = (nv as AudioStreamPlayer).volume_db; tv_cut = 0.0 if _heard_now() else -34.0
+	tv_cut = move_toward(tv_cut, 0.0 if _heard_now() else -34.0, dt * 260.0)
+	(nv as AudioStreamPlayer).volume_db = tv_top + tv_cut
+
+# the tracking, moment by moment: the dropouts come in clumps, as the radio's did
+func _heard_now() -> bool:
+	var wob := 0.5 + 0.5 * sin(tape_t * 4.7 + 2.0 * sin(tape_t * 1.9)) * sin(tape_t * 0.83 + 1.0)
+	return (1.0 - _err()) + 0.25 * (wob - 0.5) > 0.72
 
 func _typing(dt: float):
 	if not tline.has("lb") or not is_instance_valid(tline.lb): return
@@ -1251,9 +1273,7 @@ func _typing(dt: float):
 	while tline.n < int(tline.written) and tline.n < text.length():
 		var ch := text[tline.n]; tline.n += 1
 		if ch == ZW: _seg("ok", ch); continue
-		# the tracking, moment by moment: the dropouts come in clumps, as the radio's did
-		var wob := 0.5 + 0.5 * sin(tape_t * 4.7 + 2.0 * sin(tape_t * 1.9)) * sin(tape_t * 0.83 + 1.0)
-		var clear: bool = (1.0 - e) + 0.25 * (wob - 0.5) > 0.72
+		var clear: bool = _heard_now()
 		# 試作282（レビュアーの指摘にユーザー賛成「第11章の「……夏希？」は、トラッキングがずれていても必ず聞こえるようにする」）:
 		# Mio's own word at the door comes through whole, whatever the tracking does
 		if tline.get("sure", false): clear = true
@@ -1303,6 +1323,7 @@ func _tape_jump(t: float):
 		nrig.global_transform = Transform3D(Basis(Vector3.UP, atan2(m.x, m.z) if j >= 2 else 0.0), at)
 		_drops_upto(j)
 		nap.play("walk/walk"); nap.seek(0.3, true); nap.pause(); nstate = "stand"
+	nv_off = true
 	while li < LINES.size() and float(LINES[li][0]) <= t + NIGHT_AT:
 		clock = float(LINES[li][0]); tape_t = clock - NIGHT_AT
 		var e: Array = LINES[li]; li += 1
@@ -1313,6 +1334,7 @@ func _tape_jump(t: float):
 			continue
 		_event(e)
 		if tline.has("lb"): tline.written = 999.0; _typing(0.0)
+	nv_off = false
 	if door_t >= 0.0: door_t = 10.0
 	if nstate in ["stand", "walk"] and not placed_n: place.call()
 	tape_t = t; clock = t + NIGHT_AT
