@@ -939,3 +939,10 @@ house4.stairs_up の handrail は真ん中（z 2.295）が plan y 4.215（Y() �
 - 下草は ext_sugi_ug_* の名前で、Godot では杉と同じ扱い（main.gd の ext_sugi*：第1章の影なし、空の補い光の layer 4、描く距離 trees_far、--lite=t）。12m の区画ごとに1つのメッシュにして、原点を区画の中心に置いた（描く距離は原点から測る）。
 - 試作354 の pck に下草だけを重ねて撮る方法：boot.gd で pck を読み、杉が出たら GLTFDocument で ug.glb を足す（/home/claude/ugproj、作り方は /mnt/project-files/下草_2026-12-25/作り方/）。草の形は Blender の家まるごとを組まずに作れる（outside.undergrowth を空の場面で呼ぶ、約10秒）。
 - 色：最初の暗い緑（明るさ .13 前後）は、刷りで地面と同じベタの青になり見えなかった。.3 前後に上げると、夕日の当たる所で橙の網点の草として出る。
+
+## 2026-12-25 夏希の声
+- fps.gd の `_nv(name, db)` が1本ずつ鳴らす（前の声は止まる）。第4章は頭の位置から、第11章は場所なしで、tape.gd の `_heard_now()`（字が欠けるのと同じ式）が偽の間は 34dB 下がる。`--novoice` で全部止まる。
+- 序章（ch0.gd）は fps.gd の舞台で _blow を2回呼んで倒れた形を作る。そのままだと、ゲームの最初の数秒に殴られた声が鳴った。`nv_off = true` で止めた。_blow や _event に音を足すときは、ch0・静止画の _jump・_tape_jump も同じ道を通ることを忘れない。
+- 声の差し替えは godot/sound/ の同じ名前の wav を /mnt/project-files/音/収録_安達優菜/候補/ の物で上書きするだけ。
+- 夏希の咳は NOTE_SFX の「夏希が咳」「扉の向こうで、咳」で natsuki_cough_door に分けた（前は真琴と同じ ch3_cough）。
+- 作業機が入れ替わると $WORK/cache（光の焼き込み）も消え、家の全時刻を焼き直すことになる。
