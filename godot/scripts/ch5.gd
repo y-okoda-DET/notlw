@@ -627,10 +627,19 @@ func _candle():
 	var rim := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.0425; tm.outer_radius = 0.0475; tm.rings = 32; tm.ring_segments = 6
 	rim.mesh = tm; var rw := StandardMaterial3D.new(); rw.albedo_color = Color(0.05, 0.07, 0.16); rw.roughness = 0.5; rim.material_override = rw
 	rim.name = "nocol_rim"; rim.position.y = 0.0045; rim.scale = Vector3(1.0, 0.6, 1.0); candle.add_child(rim)
-	flame = Node3D.new(); flame.position.y = 0.125; candle.add_child(flame)
-	var f := MeshInstance3D.new(); var fm := SphereMesh.new(); fm.radius = 0.007; fm.height = 0.028
-	f.mesh = fm; f.position.y = 0.013
-	var fmat := StandardMaterial3D.new(); fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var wick := MeshInstance3D.new(); var wk := CylinderMesh.new(); wk.top_radius = 0.0012; wk.bottom_radius = 0.0014; wk.height = 0.010; wick.mesh = wk; wick.position.y = 0.124
+	var wkm := StandardMaterial3D.new(); wkm.albedo_color = Color(0.02, 0.02, 0.02); wick.material_override = wkm; wick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; candle.add_child(wick)
+	flame = Node3D.new(); flame.position.y = 0.1285; candle.add_child(flame)
+	# a drop: narrow on the wick, widest low down, drawn to a point (an even oval as thick as the wax was the wax's own end, bent over)
+	var f := MeshInstance3D.new(); var fst := SurfaceTool.new(); fst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fr_ := func(q: float) -> float: return 0.0066 * pow(sin(PI * pow(q, 0.62)), 1.15) + 0.0004 * (1.0 - q)
+	for i in 14:
+		for j in 12:
+			var q0 := i / 14.0; var q1 := (i + 1) / 14.0; var a0 := TAU * j / 12.0; var a1 := TAU * (j + 1) / 12.0
+			var v := func(q: float, a: float) -> Vector3: return Vector3(cos(a) * fr_.call(q), 0.030 * q, sin(a) * fr_.call(q))
+			for c in [v.call(q0, a0), v.call(q1, a0), v.call(q1, a1), v.call(q0, a0), v.call(q1, a1), v.call(q0, a1)]: fst.add_vertex(c)
+	fst.generate_normals(); f.mesh = fst.commit()
+	var fmat := StandardMaterial3D.new(); fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fmat.albedo_color = Color(1.0, 0.78, 0.4); fmat.emission_enabled = true; fmat.emission = Color(1.0, 0.7, 0.3); fmat.emission_energy_multiplier = 4.0
 	f.material_override = fmat; f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flame.add_child(f)
 	candle_light = OmniLight3D.new(); candle_light.light_color = Color(1.0, 0.66, 0.34); candle_light.light_energy = 0.26
@@ -701,10 +710,11 @@ func _candle_tick(dt: float):
 		var wind := gp(1.0, 0.0, 0.0) - gp(0.0, 0.0, 0.0); wind.y = 0.0
 		lean = lean.normalized().lerp(wind.normalized(), g) if lean.length() > 0.001 else wind
 		tilt = lerpf(tilt, 0.62 + 0.12 * sin(t_now * 31.0) + 0.06 * sin(t_now * 47.0), g)   # (never below the level: it hung from the wick like a broken end)
-	var calm := 1.35 if outside and is_instance_valid(hw) and hw.on else 1.0
+	var calm := 1.75 if outside and is_instance_valid(hw) and hw.on else 1.0
 	var wax := (candle.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D   # (outside, the flame apart from its wax)
-	wax.emission_energy_multiplier = 0.30 if calm <= 1.0 else 0.06; wax.albedo_color = Color(0.92, 0.9, 0.84) if calm <= 1.0 else Color(0.42, 0.38, 0.32)
-	flame.scale = Vector3(calm - 0.5 * g, calm * 1.15 + 1.4 * g + 0.4 * g * sin(t_now * 23.0), calm - 0.5 * g)   # drawn out to near three times its length
+	var work: bool = is_instance_valid(hw) and hw.on   # (and at the seam inside)
+	wax.emission_energy_multiplier = 0.04 if work else 0.30; wax.albedo_color = (Color(0.34, 0.30, 0.25) if outside else Color(0.26, 0.23, 0.19)) if work else Color(0.92, 0.9, 0.84)
+	flame.scale = Vector3(calm - 0.45 * g, calm * 1.15 + 1.4 * g + 0.4 * g * sin(t_now * 23.0), calm - 0.45 * g)   # drawn out to near three times its length
 	if is_instance_valid(hw) and hw.on and hw.kind == "peel": flame.scale = Vector3(1.2, 1.6 + 0.7 * hw.open_f, 1.2)
 	var thru := 0.0   # the fourth tape off: the draught goes through the house. It lies down, blue and small, and comes back
 	if is_instance_valid(hw) and hw.on and hw.kind == "peel" and hw.phase == "opened" and hw.last_off(): thru = smoothstep(0.10, 0.35, hw.pt) * (1.0 - smoothstep(1.5, 2.3, hw.pt))
