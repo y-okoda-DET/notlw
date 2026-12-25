@@ -1032,7 +1032,7 @@ func _hands(dt: float):
 					if phase == "off" or i == side:
 						# round the board's end: the fingers in behind it, the thumb on its face
 						var f := (-ud * sg * 0.45 - nn * 0.86 + Vector3.UP * 0.12).normalized()
-						_arm(sd, dt, _over(sd, end - f * 0.095 + ud * sg * 0.006 + shk + nn * (0.004 + (0.02 if not held and phase == "grab" else 0.0) + 0.11 * clampf(slip_t / 0.12, 0.0, 1.0))), f, (ud * sg * 0.62 - nn * 0.15 + Vector3.UP * 0.55 + nn * 0.5).normalized(), 0.46 if held or phase == "off" else 0.30, 0.14)
+						_arm(sd, dt, _over(sd, end - f * 0.095 + ud * sg * 0.006 + Vector3.UP * 0.018 + shk + nn * (0.004 + (0.02 if not held and phase == "grab" else 0.0) + 0.11 * clampf(slip_t / 0.12, 0.0, 1.0))), f, (ud * sg * 0.62 - nn * 0.15 + Vector3.UP * 0.55 + nn * 0.5).normalized(), 0.46 if held or phase == "off" else 0.30, 0.14)
 					else:   # the other by it, its fingers hooked over the board's upper edge: both her hands and her weight are on the end she pulls
 						var e2: Vector3 = b.global_transform * bt0.affine_inverse() * (bt0.origin - ud * sg * (bl * 0.5 - 0.19) + Vector3.UP * bh * 0.5)
 						var f2 := (Vector3.UP * 0.88 - nn * 0.42 - ud * sg * 0.20).normalized()
