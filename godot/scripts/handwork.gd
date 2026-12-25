@@ -1044,9 +1044,9 @@ func _hands(dt: float):
 					roll.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), c) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R - 2.4 * cut_k), Vector3.ZERO)
 					_arm("r", dt, c - fw * 0.105 + Vector3.UP * 0.045, fw, bw.rotated(fw, -0.9 * cut_k), 0.60, 0.5); _roll_in("r")
 				elif phase == "press":   # the flat of the hand, the fingers lying along the strip
-					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.42)   # (white on the white light it had no fingers)
+					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.85)   # (all of it on the dark strip: half past its end, on the light, it had no fingers)
 					var fp := (-x * 0.90 - nn * 0.24 - Vector3.UP * 0.16).normalized()
-					_arm("r", dt, P(ru, rv) - fp * 0.085 + nn * (0.046 if held else 0.078) + Vector3.UP * 0.052, fp, (nn * 0.72 + Vector3.UP * 0.62).normalized(), 0.08, 0.25)
+					_arm("r", dt, P(ru, rv) - fp * 0.150 + nn * (0.046 if held else 0.078) + Vector3.UP * 0.052, fp, (nn * 0.72 + Vector3.UP * 0.62).normalized(), 0.08, 0.25)
 				else:   # the sleeve's heel along the wood, the forearm lying behind it
 					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 1.15)
 					var fs := (-x * 0.78 - nn * 0.50 - Vector3.UP * 0.12).normalized()
