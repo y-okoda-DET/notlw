@@ -470,7 +470,7 @@ func _candle_tick(dt: float):
 	if candle_at != Vector3.INF: candle_set = candle_at
 	candle.global_position = (r.global_transform * Vector3(0.0, 0.88, 0.27)).lerp(candle_set, smoothstep(0.0, 1.0, candle_k))   # 試作304（#22「ロウソクの皿を掌で支える」）: lower, before her chest, not at her chin
 	# while Mio tapes by her she holds the flame up to the slit, at the near end: it leans as long as anything comes in
-	var by: bool = not trace.is_empty() and is_instance_valid(hw) and hw.on and trace.gq.key == "g1" and mk_at == "g1"
+	var by: bool = not trace.is_empty() and is_instance_valid(hw) and hw.on and trace.gq.key == "g1" and mk_at == "g1" and not main.walking("makoto")
 	candle_up = move_toward(candle_up, 1.0 if by and not hw.leaving else 0.0, dt / 0.9)
 	if candle_up > 0.0 and is_instance_valid(hw):
 		if by: candle_up_at = hw.P(0.16, 0.10, 0.14)
@@ -1418,10 +1418,12 @@ func _trace_start(gq: Dictionary):
 	if not trace.is_empty(): return
 	var sn := _slit_of(gq); var s: Dictionary = sn[0]; var n: Vector3 = sn[1]
 	trace = {"gq": gq}; note_lb.text = ""
-	if gq.key == "g1" and mk_at == "g1": main.turn_person("makoto", PI - 0.15)   # to the wall, her right hand by the slit's end
 	_hand_work().quit_cb = func(): trace = {}; note_lb.text = ""; gq["half"] = hw.strips   # (she stood back: what holds stays on)
 	_hand_work().expo = {"g1": 0.45, "g3": 0.5}.get(gq.key, 1.0)
 	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.15}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
+	if gq.key == "g1" and mk_at == "g1":   # a step in to the wall by the slit's near end: from where she waits her arm is 14 cm short of it
+		var bp: Vector3 = hw.P(-0.12, 0.0, 0.37)
+		main.walk_to("makoto", [[bp.x + 4.8, bp.z + 6.3, 0.0]], Callable(), PI - 0.15)
 	print("STORY slit %s len=%.2f h=%.3f y=%.2f" % [gq.key, hw.L, hw.h, (s.s0 as Vector3).y])
 
 # check only: --hwtest=g1|g3|g5|front: her hands at that gap at once
@@ -1442,7 +1444,7 @@ func _hw_test():
 		if k == "front": _front_try_start(); return
 		if k in ["g1", "g5"]:   # she stands by with the candle, as in play
 			var w1: Array = MK_WAY[k]; var a1: Array = w1[w1.size() - 1]
-			candle.visible = true; _candle_put(Vector3.INF, true); _put("makoto", a1, _face(a1, _gap_at(k))); mk_at = k
+			candle.visible = true; _candle_put(Vector3.INF, true); _put("makoto", a1, _face(a1, _gap_at(k))); main.phones(false, ["makoto"]); mk_at = k
 		for gq in gaps:
 			if gq.key == k:
 				var to: Vector3 = (gq.at as Vector3) - player.get_node("Head/Camera").global_position
