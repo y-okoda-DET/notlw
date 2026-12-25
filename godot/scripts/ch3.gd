@@ -1105,7 +1105,7 @@ func _swap_tick(dt: float):
 func _near_gap() -> Dictionary:
 	var cam: Camera3D = player.get_node("Head/Camera")
 	for gq in gaps:
-		if gq.sealed or gq.key != _next_gap() or gq.key in MK_SEALS: continue
+		if gq.sealed or gq.key in MK_SEALS or gq.key != _next_gap() and not (gq.key == "g3" and _mk_busy()): continue
 		var to: Vector3 = (gq.at as Vector3) - cam.global_position
 		if _aim_ok(to, 1.9, 32.0): return gq   # 試作281 (story.gd _aim_ok)
 	return {}
@@ -1196,6 +1196,7 @@ func _gap(k: String) -> Dictionary:
 
 var mk_wind := ""
 func _makoto_follow(_dt: float):
+	if mk_say != "" and mode == FREE: var ks := mk_say; mk_say = ""; _makoto_seal(ks); return
 	if mode != FREE or main.walking("makoto") or mk_tape.has("take"): return
 	var k := _next_gap()
 	if _mk_busy() and mk_wind != "g3":
@@ -1218,7 +1219,8 @@ func _makoto_follow(_dt: float):
 		mk_at = k; mk_going = ""
 		if k in MK_SEALS: _turn_plan("makoto", [float(last[0]) - float(_gap_n(k)[0]), float(last[1]) - float(_gap_n(k)[1])], 0.6)
 		else: _turn_plan("makoto", _gap_at(k), 0.6)
-		if k in MK_SEALS: _makoto_seal(k))
+		if k in MK_SEALS: mk_say = k)
+var mk_say := ""               # hers to say when Mio's hands are free (she got there while Mio was at the front door)
 
 # 2026-12-10（ユーザーが採った「作業の長さを詰める」）: of the five, Mio tapes the living room, the kitchen and the back door; the
 # dining room and the vent Makoto tapes herself (真琴「こっちは、私が。」). 第5章 still peels all five: Mio takes off the ones she
@@ -1416,6 +1418,7 @@ func _trace_start(gq: Dictionary):
 	if not trace.is_empty(): return
 	var sn := _slit_of(gq); var s: Dictionary = sn[0]; var n: Vector3 = sn[1]
 	trace = {"gq": gq}; note_lb.text = ""
+	if gq.key == "g1" and mk_at == "g1": main.turn_person("makoto", PI - 0.15)   # to the wall, her right hand by the slit's end
 	_hand_work().quit_cb = func(): trace = {}; note_lb.text = ""; gq["half"] = hw.strips   # (she stood back: what holds stays on)
 	_hand_work().expo = {"g1": 0.45, "g3": 0.5}.get(gq.key, 1.0)
 	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.15}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
@@ -1477,12 +1480,15 @@ func _front_try_start():
 	var s := {"s0": Vector3(FRONT_DOOR[0] - 4.8 - 0.43, 0.024, y_door), "s1": Vector3(FRONT_DOOR[0] - 4.8 + 0.43, 0.024, y_door), "h": 0.020}
 	ftry = {"on": true}; note_lb.text = ""
 	_front_slit(s.s0, s.s1)
-	_hand_work().begin_lay({"player": front_wind}, s, Vector3(0, 0, 1), 0.25, _front_try_end, true)
+	_hand_work().expo = 1.0; hw.keep_wet = front_tries
+	hw.quit_cb = func(): front_tries = hw.keep_wet; ftry = {}; note_lb.text = ""; front_slit.visible = true
+	hw.begin_lay({"player": front_wind}, s, Vector3(0, 0, 1), 0.25, _front_try_end, true)
 
 func _front_shut():   # the light under the door goes with what is open
 	if ftry.is_empty() or not is_instance_valid(front_slit): return
 	front_slit.visible = hw.open_f > 0.02 or not hw.on
 
+var front_tries := 0
 func _front_try_end():
 	if is_instance_valid(front_slit): front_slit.visible = true
 	ftry = {}; note_lb.text = ""   # (the fallen strips stay on the tiles)
