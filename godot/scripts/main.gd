@@ -1571,6 +1571,7 @@ func _wear():
 		# 2026-11-28（試作298の感想10「床、変な汚れに見える」、二階）: the worn path through a doorway is wood worn pale on the
 		# boards downstairs; on the upstairs carpet the same image read as a dark spill. Not on the upper floor
 		if k == "floor" and float(d.c[2]) > 2.0 and not ARGS.has("wearup"): continue
+		if k.begins_with("crew_") and (String(TIME).begins_with("y") or play.begins_with("ch7")): continue   # 2026-12-25 撮影隊の跡（ユーザー「OK」）: this year's crew put them up, not last summer's
 		if not tex.has(k): tex[k] = load("res://assets/wear/%s.png" % k)
 		var dc := Decal.new()
 		dc.texture_albedo = tex[k]

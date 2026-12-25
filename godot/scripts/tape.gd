@@ -133,7 +133,10 @@ func _end_line():
 	print("STORY ch11 end line: ", end_lb.text)
 func _credits():
 	var cl := CanvasLayer.new(); cl.layer = 23; add_child(cl)
-	credits = Label.new(); credits.text = CREDITS_TEXT; credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 2026-12-25: the importer keeps the table's keys as written ("\\n" in two letters), so a text with line breaks never found
+	# its English and the credits stayed Japanese. Asked for by the key as it is written there
+	var key := CREDITS_TEXT.c_escape(); var en := String(TranslationServer.translate(key))
+	credits = Label.new(); credits.text = en.c_unescape() if TranslationServer.get_locale().begins_with("en") else CREDITS_TEXT; credits.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	credits.add_theme_font_override("font", Type.card()); credits.add_theme_font_size_override("font_size", 30)
 	credits.add_theme_color_override("font_color", Color(0.86, 0.85, 0.80))
 	var vs := get_viewport().get_visible_rect().size
