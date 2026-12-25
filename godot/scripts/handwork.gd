@@ -529,7 +529,12 @@ func _slit(dt: float):
 	if lamp: lamp.light_energy = lamp_e * smoothstep(0.0, 1.0, lean) * (1.0 + shake) * (1.0 - hush)
 	for s in strips: if not s.get("gone", false) or not s.has("set"): _ribbon(s)
 
-func _glow_at(e: int) -> float: return (float(glow_v[maxi(e - 1, 0)]) + float(glow_v[mini(e, glow_v.size() - 1)])) * 0.5
+func _glow_at(e: int) -> float:
+	if corner > 0.0:   # (on the tall one, near her eye, one piece's step was seen)
+		var v := 0.0
+		for j in range(-2, 2): v += float(glow_v[clampi(e + j, 0, glow_v.size() - 1)])
+		return v * 0.25
+	return (float(glow_v[maxi(e - 1, 0)]) + float(glow_v[mini(e, glow_v.size() - 1)])) * 0.5
 
 func _spill_at(e: int) -> float:
 	var v := 0.0
@@ -564,7 +569,9 @@ func _ribbon(s: Dictionary):
 		var row := []
 		for a in 3:   # bowed across, too, where the wind has it
 			var hw := TW * 0.5 + (0.007 if corner > 0.0 else 0.0)   # (across a corner it has to reach the frame)
-			row.append(P(c.x + ac.x * hw * (a - 1), c.y + ac.y * hw * (a - 1), w + (lo * 0.006 - corner * 0.75 * (1.0 - lo) if a == 1 else 0.0)))
+			var pt3 := P(c.x + ac.x * hw * (a - 1), c.y + ac.y * hw * (a - 1), w + (lo * 0.006 - corner * 0.75 * (1.0 - lo) if a == 1 else 0.0))
+			if corner > 0.0 and ac.y * (a - 1) * cam_side().dot(vd) > 0.0: pt3 += (cam_side() + nn) * 0.018   # (and to lie up its side: a pale line of the frame left bare looked like light still coming in)
+			row.append(pt3)
 		rows.append(row)
 	var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_sheet(stl, rows)
@@ -948,7 +955,7 @@ func _hands(dt: float):
 			else: _arm("r", dt, P(ru, rv, 0.03) - (fr - nn * 0.35).normalized() * 0.145 + nn * 0.03, (fr - nn * 0.35).normalized(), (nn + Vector3.UP * 0.4).normalized(), 0.35)
 			if is_instance_valid(hold_l):   # the candle on her left palm, by the seam: its flame goes over as the seam opens
 				var hx := (P(ru, rv) - cc.global_position).dot(x)
-				var at := cc.global_position + x * clampf(hx - 0.26, -0.35, -0.27) - y * (0.205 + 0.05 * smoothstep(-0.05, -0.25, hx)) - cc.global_basis.z * 0.44
+				var at := cc.global_position + x * clampf(hx - 0.26, -0.35, -0.27) - y * (0.176 + 0.05 * smoothstep(-0.05, -0.25, hx)) - cc.global_basis.z * 0.44
 				hold_p = at if hold_p == Vector3.INF else hold_p.lerp(at, 1.0 - exp(-dt * 5.0))
 				hold_l.global_transform = Transform3D(Basis(), hold_p)
 				var ff := (-nn + x * 0.35).normalized()

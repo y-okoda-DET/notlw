@@ -474,7 +474,7 @@ func _candle_tick(dt: float):
 	var by: bool = not trace.is_empty() and is_instance_valid(hw) and hw.on and trace.gq.key == "g1" and mk_at == "g1" and not main.walking("makoto")
 	candle_up = move_toward(candle_up, 1.0 if by and not hw.leaving else 0.0, dt / 0.9)
 	if candle_up > 0.0 and is_instance_valid(hw):
-		if by: candle_up_at = hw.P(0.20, 0.110, 0.15)
+		if by: candle_up_at = hw.P(0.16, 0.110, 0.15)
 		candle.global_position = candle.global_position.lerp(candle_up_at, smoothstep(0.0, 1.0, candle_up))
 	if candle_hands.is_empty() and main.S.has("makoto_node"):
 		var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
@@ -1429,7 +1429,7 @@ func _trace_start(gq: Dictionary):
 	_hand_work().expo = {"g1": 0.45, "g3": 0.5, "g5": 0.55}.get(gq.key, 1.0)
 	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.07}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
 	if gq.key == "g1" and mk_at == "g1":   # a step in to the wall by the slit's near end: from where she waits her arm is 14 cm short of it
-		var bp: Vector3 = hw.P(0.02, 0.0, 0.42)
+		var bp: Vector3 = hw.P(-0.12, 0.0, 0.40)
 		main.walk_to("makoto", [[bp.x + 4.8, bp.z + 6.3, 0.0]], Callable(), PI - 0.15)
 	print("STORY slit %s len=%.2f h=%.3f y=%.2f" % [gq.key, hw.L, hw.h, (s.s0 as Vector3).y])
 
