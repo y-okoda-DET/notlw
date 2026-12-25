@@ -85,6 +85,7 @@ const WAYS := ["hard", "split", "slip", "loose"]
 var slipped := false
 var flap := false              # (set for one of them) the first end laid comes up once in a gust
 var flapped := false
+var flap_far := false
 var flame_u := 9.0             # where along the slit another holds a candle to it (9: no one)
 var strain := 0
 var swap := 0.0                # the board: her hands on their way from one end to the other
@@ -219,7 +220,9 @@ func begin_lay(gq: Dictionary, s: Dictionary, n: Vector3, lamp_k: float, then: C
 		if wiped.is_empty() or keep_wet < 1:
 			wiped = []; wiped.resize(int(ceil(L / 0.05))); wiped.fill(0.0)
 		tries = keep_wet
-		if tries > 0: _go("wipe")   # (she stood back from it once: on from there)
+		var wsum := 0.0
+		for w0 in wiped: wsum += float(w0)
+		if tries > 0 and wsum / maxi(1, wiped.size()) <= 0.86: _go("wipe")   # (she stood back from it once: on from there)
 		wet_mi = _wet_sheet(); st.add_child(wet_mi)
 	if wind: wind.global_position = mid; if wind.stream and not wind.playing: wind.play()
 
@@ -365,7 +368,7 @@ func _follow(dt: float):
 		var o0 := (cam_b.origin - P(L * 0.5, 0.0)).dot(ud)
 		cam_b.origin += ud * (to - o0) * (1.0 - exp(-dt * (5.0 if kind == "peel" else 2.5))); return
 	if kind != "lay": return
-	var y := P(clampf(ru, 0.34, L - 0.42) if phase != "sealed" else L + 0.02, 0.0).y + 0.18 * float(phase != "sealed")   # (shut: up to where she cut it)
+	var y := P(clampf(ru, 0.15, L - 0.42) if phase != "sealed" else L + 0.02, 0.0).y + 0.18 * float(phase != "sealed")   # (shut: up to where she cut it)
 	cam_b.origin.y = lerpf(cam_b.origin.y, y, 1.0 - exp(-dt * 3.0))
 
 func _gust(dt: float):
@@ -384,8 +387,8 @@ func _new_strip(u: float, v: float) -> Dictionary:
 	if corner > 0.0 or kind == "wet": (mi.material_override as StandardMaterial3D).albedo_color = PALE if kind != "wet" else Color(0.16, 0.16, 0.17)   # (on the dark door the same grey was lost)
 	return {"u0": u, "v0": v, "u1": u, "v1": v, "press": PackedFloat32Array(), "mi": mi, "layer": strips.size()}
 
-const GLUE := Color(0.33, 0.33, 0.34)
-const PALE := Color(0.31, 0.31, 0.33)
+const GLUE := Color(0.36, 0.36, 0.37)
+const PALE := Color(0.19, 0.19, 0.20)
 static func tape_mat() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.185, 0.185, 0.195); m.roughness = 0.82; m.metallic = 0.0; m.metallic_specular = 0.25; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
@@ -450,7 +453,7 @@ func _lay(dt: float, d: Vector2):
 				var done := 0
 				for x in cur.press: if x >= 1.0: done += 1
 				if float(done) / (cur.press as PackedFloat32Array).size() > 0.6:
-					flap = false; flapped = true; flap_done = true; gust_on = true; gust = 1.0; gust_t = 1.6
+					flap = false; flapped = true; flap_far = Vector2(ru - float(cur.u0), 0.0).length() < ln * 0.5; flap_done = true; gust_on = true; gust = 1.0; gust_t = 1.6
 					var p2: PackedFloat32Array = cur.press; var far: bool = Vector2(ru - float(cur.u0), 0.0).length() < ln * 0.5
 					for i in p2.size():
 						var si := ln * i / (p2.size() - 1)
@@ -611,21 +614,27 @@ func _ribbon(s: Dictionary):
 		var k := float(i) / n; var c := Vector2(float(s.u0), float(s.v0)) + dir * ln * k
 		var lo := 0.0; var end_c := 0.0
 		if corner > 0.0 and i == 0 and c.x < 0.04: c.x = -0.055   # (down to the floor)
+		if corner > 0.0: c.x = minf(c.x, L - 0.022)   # (cut under the head of the frame: run into it, the end was a row of steps)
 		if pulling: lo = k
 		else:
 			if kind == "peel" and pr[i] <= 0.0: rows.append([]); continue
 			for j in range(-2, 3): lo += (1.0 - pr[clampi(i + j, 0, n)]) * [0.1, 0.2, 0.4, 0.2, 0.1][j + 2]
 			end_c = lo * smoothstep(0.82, 1.0, k)
-		var w := base
+		var w := base; var tw_up := 0.0
 		if pulling: w += ROLL_R * 0.55 * k * k + (0.001 if taut else 0.004) * gust * absf(sin(t * 14.0 + k * 9.0)) * sin(PI * k)
 		else:
 			# under her hand it cannot stand higher than the hand: her fingers went into the strip and one came out of it alone
 			var und := 0.0 if s != cur or phase != "press" else 1.0 - smoothstep(0.10, 0.17, absf(ln * k - absf(ru - float(s.u0)) - 0.03))
+			var up := 0.0   # the end the wind has had: it stands off the boards and turns over
+			if flapped and s == cur and phase == "press":
+				up = lo * smoothstep(0.22, 0.0, ln * (1.0 - k) if flap_far else ln * k)
+				w += up * (0.045 + 0.018 * sin(t * 11.0)); c += ac * up * (0.030 + 0.012 * sin(t * 7.0))
+			tw_up = up
 			w += lo * (0.012 + (0.010 + 0.028 * gust) * absf(sin(t * 8.0 - k * 7.0))) * (1.0 - 0.75 * und) + end_c * 0.03 * (1.0 - und)
 		var row := []
 		for a in 3:   # bowed across, too, where the wind has it
 			var hw := TW * 0.5 + (0.0 if corner <= 0.0 else 0.013 * smoothstep(0.02, 0.14, ln * (1.0 - k)) if pulling else 0.007)   # (across a corner it has to reach the frame)
-			var pt3 := P(c.x + ac.x * hw * (a - 1), c.y + ac.y * hw * (a - 1), w + (lo * 0.006 - corner * 0.75 * (1.0 - lo) if a == 1 else 0.0))
+			var pt3 := P(c.x + ac.x * hw * (a - 1), c.y + ac.y * hw * (a - 1), w + tw_up * 0.022 * (a - 1) + (lo * 0.006 - corner * 0.75 * (1.0 - lo) if a == 1 else 0.0))
 			if corner > 0.0 and ac.y * (a - 1) * cam_side().dot(vd) > 0.0: pt3 += (cam_side() + nn) * (0.050 * smoothstep(0.02, 0.14, ln * (1.0 - k)) if pulling else 0.046) + nn * 0.005   # (and to lie up its side: a pale line of the frame left bare looked like light still coming in)
 			row.append(pt3)
 		rows.append(row)
@@ -747,12 +756,13 @@ func _let_fall(rows: Array, lead := 0.0):
 	if kind == "wet":   # its shadow under it, as when it was up
 		sh = MeshInstance3D.new(); var em := StandardMaterial3D.new(); em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; em.albedo_color = Color(0.012, 0.014, 0.018); em.cull_mode = BaseMaterial3D.CULL_DISABLED
 		sh.material_override = em; sh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(sh)
-	var gy := _ground() + 0.004; var to := []; var at := Vector3(loop_h.x, gy, loop_h.z) + nn * (0.10 if kind != "wet" else 0.15); var an := randf_range(-0.5, 0.5); var pc: Vector3 = rows[0][1]
+	var gy := _ground() + 0.004; var to := []; var at := Vector3(loop_h.x, gy, loop_h.z) + nn * (0.10 if kind != "wet" else 0.13); var arc := 0.0; var ph0 := randf_range(0.0, 1.2); var an := randf_range(-0.5, 0.5); var pc: Vector3 = rows[0][1]
 	for q in rows:
 		var c: Vector3 = q[1]; var st1 := c.distance_to(pc); pc = c; an += st1 * randf_range(-5.0, 6.0)
-		an = clampf(an, -0.30, 0.38) if kind != "wet" else clampf(an, -0.09, 0.05)   # (along the door: the shoes stand a hand farther out)
+		arc += st1; an = clampf(an, -0.30, 0.38) if kind != "wet" else 0.34 * sin(arc * 8.5 + ph0) - 0.05   # (along the door, in a slack wave: straight, it was a batten; the shoes stand a hand farther out)
 		var fw := (ud if absf(ud.y) < 0.7 else Vector3.UP.cross(nn)) * cos(an) + nn * sin(an); fw.y = 0.0; at += fw.normalized() * st1
 		var ac := fw.normalized().cross(Vector3.UP) * TW * 0.5; var up := Vector3.UP * randf_range(0.0, 0.012)
+		if kind == "wet": var tq := smoothstep(0.52, 0.66, float(to.size()) / rows.size()); ac = ac.rotated(fw.normalized(), PI * tq); up = Vector3.UP * (0.006 + 0.026 * sin(PI * tq))   # (once turned over on itself)
 		to.append([at - ac + up, at + up, at + ac + up * 0.3])
 	var low := 9.0
 	for q in rows: low = minf(low, (q[1] as Vector3).y)
@@ -766,7 +776,7 @@ func _let_fall(rows: Array, lead := 0.0):
 		var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES); _sheet(stl, now); stl.generate_normals(); mi.mesh = stl.commit()
 		if sh:
 			var st2 := SurfaceTool.new(); st2.begin(Mesh.PRIMITIVE_TRIANGLES)
-			_sheet(st2, now.map(func(q): var m3: Vector3 = q[1]; return [m3 + (q[0] - m3) * 1.35 - Vector3.UP * 0.003, m3 - Vector3.UP * 0.003, m3 + (q[2] - m3) * 1.35 - Vector3.UP * 0.003])); sh.mesh = st2.commit()
+			_sheet(st2, now.map(func(q): var m3: Vector3 = q[1]; return [m3 + (q[0] - m3) * 1.12 - Vector3.UP * 0.003, m3 - Vector3.UP * 0.003, m3 + (q[2] - m3) * 1.12 - Vector3.UP * 0.003])); sh.mesh = st2.commit()
 		, 0.0, 0.62 + lead, 0.62 + lead)
 	st.get_tree().create_timer(0.55 + lead * 0.6).timeout.connect(func(): if is_instance_valid(mi): Sound.one(st, "ch3_blanket", -20.0, at))
 
@@ -791,11 +801,12 @@ func _loop(fr: Vector2, adv: Vector2, off: float) -> Array:
 	var k := minf(1.0, off / 0.16)
 	var p0 := P(fr.x, fr.y, 0.002); var av := ud * adv.x + vd * adv.y; var ac := (ud * -adv.y + vd * adv.x) * TW * 0.5
 	loop_h = p0 + av * (0.02 + 0.10 * k + ahead * 0.6) + nn * (0.015 + 0.10 * k)
-	var p1 := p0 - av * 0.018 * k + nn * 0.034 * k   # (a round fold, not a corner)
+	var p1 := p0 - av * 0.026 * k + nn * 0.052 * k   # (a round fold, not a corner)
 	var rows := []
 	for i in 17:
 		var q := i / 16.0; var c := p0 * (1 - q) * (1 - q) + p1 * 2.0 * q * (1 - q) + loop_h * q * q
-		rows.append([c - ac * (1.0 - 0.35 * q), c + nn * 0.003 * sin(PI * q), c + ac * (1.0 - 0.35 * q)])
+		var sk := av * 0.016 * sin(PI * minf(1.0, q * 1.6))   # (drawn down, not straight back: the fold lies aslant)
+		rows.append([c - ac * (1.0 - 0.35 * q) - sk, c + nn * 0.004 * sin(PI * q), c + ac * (1.0 - 0.35 * q) + sk])
 	# what is off already hangs from her fingers, curling on its glue
 	var hang := clampf(off - 0.20, 0.0, 0.62)
 	if hang > 0.02:
@@ -981,7 +992,7 @@ func _mk_arm(sd: String) -> Dictionary:
 		while n2 != root: rel = n2.transform * rel; n2 = n2.get_parent()
 		sm.set_shader_parameter("to_hand", Projection(rel)); sm.set_shader_parameter("from_hand", Projection(rel.affine_inverse()))
 		(m as MeshInstance3D).material_override = sm
-	sm.set_shader_parameter("cuff", CH6.CUFF_Z); sm.set_shader_parameter("skin", 0.62 if kind != "wet" else 1.15)   # (the hands bright, the sleeves dark: both were the tiles' own tone)
+	sm.set_shader_parameter("cuff", CH6.CUFF_Z); sm.set_shader_parameter("skin", 0.62 if kind != "wet" else 0.55)   # (the hands bright, the sleeves dark: both were the tiles' own tone)
 	st._fore_whole(root)   # one sleeve from the cuff out of the picture (a second one put on at the elbow showed as a plain pipe with a seam)
 	if sd == "r":
 		var fl := OmniLight3D.new(); fl.light_cull_mask = st.ARM_LAYER; fl.shadow_enabled = false; fl.light_color = Color(0.9, 0.86, 0.8); fl.light_energy = 0.9 if corner > 0.0 else 0.4; fl.omni_range = 2.0; fl.omni_attenuation = 1.2; fl.light_volumetric_fog_energy = 0.0
@@ -1044,11 +1055,11 @@ func _hands(dt: float):
 					roll.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), c) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R - 2.4 * cut_k), Vector3.ZERO)
 					_arm("r", dt, c - fw * 0.105 + Vector3.UP * 0.045, fw, bw.rotated(fw, -0.9 * cut_k), 0.60, 0.5); _roll_in("r")
 				elif phase == "press":   # the flat of the hand, the fingers lying along the strip
-					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.85)   # (all of it on the dark strip: half past its end, on the light, it had no fingers)
+					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.48)   # (all of it on the dark strip: half past its end, on the light, it had no fingers)
 					var fp := (-x * 0.90 - nn * 0.24 - Vector3.UP * 0.16).normalized()
 					_arm("r", dt, P(ru, rv) - fp * 0.150 + nn * (0.046 if held else 0.078) + Vector3.UP * 0.052, fp, (nn * 0.72 + Vector3.UP * 0.62).normalized(), 0.08, 0.25)
 				else:   # the sleeve's heel along the wood, the forearm lying behind it
-					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 1.15)
+					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.55)
 					var fs := (-x * 0.78 - nn * 0.50 - Vector3.UP * 0.12).normalized()
 					_arm("r", dt, P(ru, 0.045) + nn * (0.052 if held else 0.09) + Vector3.UP * 0.03 + x * 0.05, fs, (Vector3.UP * 0.75 + nn * 0.5).normalized(), 0.30, 0.3)
 				if phase == "wipe": _palm("l", dt, P(-0.03, 0.27), true, fl)   # open on the door, to lean on
@@ -1065,7 +1076,7 @@ func _hands(dt: float):
 				if phase != "roll": _palm("l", dt, P((maxf(float(cur.u0) - (0.16 if ru - float(cur.u0) < 0.30 else 0.0), ru - 0.36) if way > 0.0 else minf(float(cur.u0) + (0.16 if float(cur.u0) - ru < 0.30 else 0.0), ru + 0.36)) if tall else float(cur.u0), float(cur.v0)) + ud * way * 0.042 * smoothstep(0.12, 0.24, absf(ru - float(cur.u0))) - fl * 0.055 - x * (-0.004 if tall else 0.012), true, fl)
 				else: _palm("l", dt, P(ru, rv) - x * 0.16 - Vector3.UP * 0.10, false, fl)
 			elif phase in ["press", "wipe"]:
-				if corner > 0.0: (arms.r.sm as ShaderMaterial).set_shader_parameter("skin", lerpf(0.62, 0.13, smoothstep(0.0, 0.35, shove)))   # (against the light that comes out under it: both white, they were one shape)
+				if corner > 0.0: (arms.r.sm as ShaderMaterial).set_shader_parameter("skin", lerpf(0.30, 0.13, smoothstep(0.0, 0.35, shove)))   # (against the light that comes out under it: both white, they were one shape)
 				_palm("r", dt, P(ru, rv) + nn * (0.055 * maxf(0.0, _jolt()) + (0.014 * gust * absf(sin(t * 8.0)) if gust_on and open_f > 0.05 else 0.0)), held, fr if not tall else (Vector3.UP * 0.95 - x * 0.12).normalized())
 				_palm("l", dt, P(float(cur.u0), float(cur.v0)) - fl * 0.055 - x * 0.012 if phase == "press" and not flapped and absf(ru - float(cur.u0)) > 0.20 else P(ru, rv) - x * 0.24 - Vector3.UP * 0.13, false, fl)
 			else:   # she takes her hands away and listens
@@ -1086,7 +1097,7 @@ func _hands(dt: float):
 		"board":
 			var b := boards[mini(bi, boards.size() - 1)] as Node3D
 			for sd in ["l", "r"]:   # (the candle lights the boards and the hand by it alike: near it the hand goes darker, or it is lost on them)
-				if arms[sd].p != Vector3.INF and is_instance_valid(st.candle): (arms[sd].sm as ShaderMaterial).set_shader_parameter("skin", lerpf(0.24, 0.42, smoothstep(0.62, 1.0, (arms[sd].p as Vector3).distance_to((st.candle as Node3D).global_position))))
+				if arms[sd].p != Vector3.INF and is_instance_valid(st.candle): (arms[sd].sm as ShaderMaterial).set_shader_parameter("skin", lerpf(0.24, 0.42, smoothstep(0.62, 1.0, (arms[sd].p as Vector3).distance_to((st.candle as Node3D).global_position))) + (0.24 if bi >= 1 else 0.0))
 			if phase in ["grab", "off"] and bi < boards.size():   # (while they talk through the window too: her hands stay on the next one)
 				var off := (b.global_position - bt0.origin)
 				var shk := (ud * sin(t * 43.0) + Vector3.UP * sin(t * 37.0 + 1.0)) * 0.0035 * pull * pull   # (how hard she is drawing)
@@ -1122,7 +1133,7 @@ func _hand_shade():
 	if shades.is_empty():
 		var sh := Shader.new(); sh.code = """shader_type spatial;
 render_mode unshaded, blend_mul, depth_draw_never, shadows_disabled, fog_disabled;
-void fragment() { float d = length((UV - 0.5) * 2.0); ALBEDO = vec3(mix(0.45, 1.0, smoothstep(0.35, 1.0, d))); }"""
+void fragment() { float d = length((UV - 0.5) * 2.0); ALBEDO = vec3(mix(0.34, 1.0, smoothstep(0.35, 1.0, d))); }"""
 		for i in 2:
 			var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.115, 0.16); mi.mesh = q; var m := ShaderMaterial.new(); m.shader = sh; mi.material_override = m
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; st.add_child(mi); shades.append(mi)
