@@ -344,6 +344,7 @@ func tick(dt: float):
 	if kind != "board": _slit(dt)
 	else: _board_light(dt)
 	_hands(dt)
+	if kind == "wet" and on: _hand_shade()   # (the same by the floor: hand, wet light and tiles were one tone)
 	if kind == "board" and on: _hand_shade()   # (after the hands: a frame late it stood beside them)
 	if leaving and lean <= 0.0: _finish()
 
@@ -559,8 +560,8 @@ func _slit(dt: float):
 		for q in strips: if is_instance_valid(q.mi): for e in (q.mi as Node).get_children(): (e as Node3D).visible = phase == "sealed"
 		if phase == "sealed":   # (and the tape a sheet on it, a tone up from the dark stile)
 			for q in strips:
-				if is_instance_valid(q.mi): (q.mi.material_override as StandardMaterial3D).albedo_color = PALE.lerp(Color(0.34, 0.34, 0.35), smoothstep(0.0, 0.8, pt))
-		fill.light_energy = move_toward(fill.light_energy, 0.17 if phase == "sealed" else 0.0, dt * 0.8); fill.global_position = P(L - 0.16, 0.0) - cam_side() * 0.20 + nn * 0.42
+				if is_instance_valid(q.mi): (q.mi.material_override as StandardMaterial3D).albedo_color = PALE.lerp(Color(0.22, 0.22, 0.23), smoothstep(0.0, 0.8, pt))
+		fill.light_energy = move_toward(fill.light_energy, 0.28 if phase == "sealed" else 0.0, dt * 0.9); fill.global_position = P(L - 0.16, 0.0) - cam_side() * 0.20 + nn * 0.42
 	var sum := 0.0; var mid := 0.0; spill.resize(glow.size())
 	for b in glow.size():
 		var op := _open_at(b); var sp := 0.0; sum += op; mid += op * (b + 0.5)
@@ -646,7 +647,7 @@ func _ribbon(s: Dictionary):
 		for a in 3:   # bowed across, too, where the wind has it
 			var hw := TW * 0.5 + (0.0 if corner <= 0.0 else 0.004 * smoothstep(0.02, 0.14, ln * (1.0 - k)) if pulling else 0.002)   # (across a corner it has to reach the frame)
 			var pt3 := P(c.x + ac.x * hw * (a - 1), c.y + ac.y * hw * (a - 1), w + tw_up * 0.022 * (a - 1) + (lo * 0.006 - corner * 0.75 * (1.0 - lo) if a == 1 else 0.0))
-			if corner > 0.0 and ac.y * (a - 1) * cam_side().dot(vd) > 0.0: pt3 += (cam_side() + nn) * (0.028 * smoothstep(0.02, 0.14, ln * (1.0 - k)) if pulling else 0.026) + nn * 0.005   # (and to lie up its side: a pale line of the frame left bare looked like light still coming in)
+			if corner > 0.0 and ac.y * (a - 1) * cam_side().dot(vd) > 0.0: pt3 += (cam_side() + nn) * (0.020 * smoothstep(0.02, 0.14, ln * (1.0 - k)) if pulling else 0.020) + nn * 0.005   # (and to lie up its side: a pale line of the frame left bare looked like light still coming in)
 			if corner > 0.0 and c.x > L - 0.03: pt3 += ud * 0.013 * (a - 1) * (1.0 if ac.y * cam_side().dot(vd) > 0.0 else -1.0)   # (torn off aslant)
 			row.append(pt3)
 		rows.append(row)
@@ -975,22 +976,19 @@ func _board_light(dt: float):
 func _splinter():
 	var nl := MeshInstance3D.new(); var nm := CylinderMesh.new(); nm.top_radius = 0.0065; nm.bottom_radius = 0.0065; nm.height = 0.005; nl.mesh = nm
 	var nmt := StandardMaterial3D.new(); nmt.albedo_color = Color(0.05, 0.05, 0.055); nmt.roughness = 0.5; nl.material_override = nmt; st.add_child(nl)
-	nl.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), bt0.origin + ud * (bl * 0.5 - 0.105 + 0.008) + nn * 0.016)   # the nail that holds them
+	nl.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), bt0.origin + ud * (bl * 0.5 - 0.105 + 0.008) + nn * 0.016)   # the nail, left in the wall
 	var b := boards[bi] as MeshInstance3D; var c := bt0.origin + ud * (bl * 0.5 - 0.075)
 	var m: Material = b.get_active_material(0)
-	var ys := [-0.44]; for i in 6: ys.append(float(ys[i]) + [0.05, 0.19, 0.08, 0.27, 0.11, 0.18][i] * randf_range(0.85, 1.05))
-	for i in 11:
+	for i in 5:   # (the slivers that fly. What the nail kept of the board is gone: small, in the candle, it was read as fingers or a brush)
 		var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var keep := i < 6   # what stays under the nail has split along the grain: slivers side by side, each its own width and length
-		var w: float = (float(ys[i + 1]) - float(ys[i])) * bh * 0.5 if keep else randf_range(0.002, 0.005); var ln: float = [0.022, 0.010, 0.046, 0.018, 0.034, 0.012][i] * randf_range(0.8, 1.25) if keep else randf_range(0.03, 0.08); var th := randf_range(0.007, 0.010) if keep else 0.002
-		var tip := w * randf_range(-0.5, 0.5); var tw := w * (0.55 if ln < 0.02 else 0.12)
+		var w := randf_range(0.002, 0.005); var ln := randf_range(0.03, 0.08); var th := 0.002
+		var tip := w * randf_range(-0.5, 0.5); var tw := w * 0.12
 		var q := [Vector3(0, -w, 0), Vector3(0, w, 0), Vector3(-ln, tip + tw, 0), Vector3(-ln, tip - tw, 0)]
 		for f in [[q[0], q[1], q[2], th, th, th * 0.4], [q[0], q[2], q[3], th, th * 0.4, th * 0.4], [q[0], q[3], q[3], th, th * 0.4, -th], [q[0], q[3], q[0], th, -th, -th], [q[1], q[1], q[2], th, -th, th * 0.4], [q[2], q[1], q[2], th * 0.4, -th, -th]]:
 			for k in 3: stl.set_uv(Vector2((f[k] as Vector3).x * 2.0, (f[k] as Vector3).y * 4.0)); stl.add_vertex((f[k] as Vector3) + Vector3(0, 0, f[k + 3]))
 		stl.generate_normals()
 		var mi := MeshInstance3D.new(); mi.mesh = stl.commit(); mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; st.add_child(mi)
 		var bs := Basis(ud, Vector3.UP, ud.cross(Vector3.UP))
-		if keep: mi.global_transform = Transform3D(bs, c + ud * 0.018 + Vector3.UP * bh * (float(ys[i]) + float(ys[i + 1])) * 0.5); continue
 		var from := c + Vector3.UP * randf_range(-0.05, 0.05) + nn * 0.02
 		mi.global_transform = Transform3D(bs, from)
 		var v := nn * randf_range(0.5, 1.3) + ud * randf_range(-0.5, 0.7) + Vector3.UP * randf_range(0.2, 1.0); var sp := Vector3(randf(), randf(), randf()).normalized()
@@ -1098,7 +1096,7 @@ func _hands(dt: float):
 					roll.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), c) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R - 2.4 * cut_k), Vector3.ZERO)
 					_arm("r", dt, c - fw * 0.105 + Vector3.UP * 0.045, fw, bw.rotated(fw, -0.9 * cut_k), 0.60, 0.5); _roll_in("r")
 				elif phase == "press":   # the flat of the hand, the fingers lying along the strip
-					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.25); (arms.l.sm as ShaderMaterial).set_shader_parameter("skin", 0.34)   # (all of it on the dark strip: half past its end, on the light, it had no fingers)
+					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.42); (arms.l.sm as ShaderMaterial).set_shader_parameter("skin", 0.34)   # (all of it on the dark strip: half past its end, on the light, it had no fingers)
 					var fp := (-x * 0.90 - nn * 0.24 - Vector3.UP * 0.16).normalized()
 					_arm("r", dt, P(ru, rv) - fp * 0.150 + nn * (0.046 if held else 0.078) + Vector3.UP * 0.052, fp, (nn * 0.72 + Vector3.UP * 0.62).normalized(), 0.08, 0.25)
 				else:   # the sleeve's heel along the wood, the forearm lying behind it
@@ -1108,6 +1106,7 @@ func _hands(dt: float):
 				if phase == "wipe": _palm("l", dt, P(-0.03, 0.27), true, fl)   # open on the door, to lean on
 				else: _arm("l", dt, (P(float(cur.u0), float(cur.v0)) if phase in ["pull", "cut", "press"] and cur != null and ru - float(cur.u0) > 0.18 else P(clampf(ru - 0.30, -0.12, L), 0.03) + nn * 0.10) + ud * 0.035 - fwl * 0.135, fwl, bw, 0.14)
 			elif phase in ["roll", "pull", "cut"]:
+				if corner > 0.0: (arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.30)   # (white by the light, it had no fingers)
 				var c := P(ru, rv, ROLL_R + (0.022 if phase == "roll" else 0.004)) + _cut_off()
 				roll.global_transform = Transform3D(Basis(ud, 0.42 if tall else 0.55) * Basis(ud, nn, ud.cross(nn)), c + nn * 0.010) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R - 2.4 * cut_k), Vector3.ZERO)
 				# her right hand round the roll from below, the thumb through it
@@ -1126,7 +1125,9 @@ func _hands(dt: float):
 				_arm("r", dt, P(L * 0.5, 0.0) + x * 0.30 - y * 0.30 + nn * 0.16, fr, nn, 0.35); _arm("l", dt, P(L * 0.5, 0.0) - x * 0.30 - y * 0.30 + nn * 0.16, fl, nn, 0.35)
 		"peel":
 			if phase == "peel":
-				_arm("r", dt, loop_h - (Vector3.UP * 0.74 - x * 0.42 - nn * 0.38).normalized() * 0.106 + nn * 0.020 - x * 0.016, (Vector3.UP * 0.74 - x * 0.42 - nn * 0.38).normalized(), (nn * 0.80 + Vector3.UP * 0.42 + x * 0.30).normalized(), 0.46, 0.62)   # (thumb and finger on the end, seen: end on, it was a fist under the strip)
+				# the hand on its edge, the thumb's side to her eye: thumb and forefinger shut on the end (back up, four fingertips stood before a strip that ran behind them)
+				var fp := (Vector3.UP * 0.62 - x * 0.62 - nn * 0.30).normalized(); var bp := (x * 0.66 + Vector3.UP * 0.52 + nn * 0.34).normalized()
+				_arm("r", dt, loop_h - fp * 0.098 + bp * 0.026, fp, bp, 0.62, 0.70)
 			else: _arm("r", dt, P(ru, rv, 0.03) - (fr - nn * 0.35).normalized() * 0.145 + nn * 0.03, (fr - nn * 0.35).normalized(), (nn + Vector3.UP * 0.4).normalized(), 0.35)
 			if is_instance_valid(hold_l):   # the candle on her left palm, by the seam: its flame goes over as the seam opens
 				var hx := (P(ru, rv) - cc.global_position).dot(x)
@@ -1146,16 +1147,11 @@ func _hands(dt: float):
 				var shk := (ud * sin(t * 43.0) + Vector3.UP * sin(t * 37.0 + 1.0)) * 0.0035 * pull * pull   # (how hard she is drawing)
 				for i in 2:
 					var sg := -1.0 if i == 0 else 1.0; var sd := "l" if i == 0 else "r"
-					var end := b.global_transform * bt0.affine_inverse() * (bt0.origin + ud * sg * bl * 0.5)
-					if phase == "off":
-						# round the board's end: the fingers in behind it, the thumb on its face
-						var f := (-ud * sg * 0.45 - nn * 0.86 + Vector3.UP * 0.12).normalized()
-						_arm(sd, dt, _over(sd, end - f * 0.095 - ud * sg * 0.026 + Vector3.UP * 0.018 + shk + nn * (-0.034 + (0.02 if not held and phase == "grab" else 0.0) + 0.11 * clampf(slip_t / 0.12, 0.0, 1.0))), f, (ud * sg * 0.62 - nn * 0.15 + Vector3.UP * 0.55 + nn * 0.5).normalized(), 0.80 if held or phase == "off" else 0.45, 0.02)
-					else:   # the other by it, its fingers hooked over the board's upper edge: both her hands and her weight are on the end she pulls
-						# (the one at the end the same way, by the end's corner: gone round behind the end it showed no finger, a wedge with no hand)
-						var e2: Vector3 = b.global_transform * bt0.affine_inverse() * (bt0.origin + (ud * sg * (bl * 0.5 - 0.062) if i == side else -ud * sg * (bl * 0.5 - 0.215)) + Vector3.UP * bh * 0.5)
-						var f2 := (Vector3.UP * 0.88 - nn * 0.42 - ud * sg * (0.20 if i != side else 0.10)).normalized()
-						_arm(sd, dt, _over(sd, e2 - f2 * 0.072 + shk + nn * (0.034 + (0.02 if not held else 0.0) + (0.11 * clampf(slip_t / 0.12, 0.0, 1.0) if i == side else 0.0))), f2, (nn * 0.85 + Vector3.UP * 0.35).normalized(), 0.52 if held else 0.40, 0.3)
+					# one by the other, the fingers hooked over the board's upper edge (and so while it comes away in her hands): both hands and her weight on the end she pulls
+					# (the one at the end the same way, by the end's corner: gone round behind the end it showed no finger, a wedge with no hand)
+					var e2: Vector3 = b.global_transform * bt0.affine_inverse() * (bt0.origin + (ud * sg * (bl * 0.5 - 0.062) if i == side else -ud * sg * (bl * 0.5 - 0.215)).lerp(ud * sg * 0.24, smoothstep(0.0, 0.25, pt) if phase == "off" else 0.0) + Vector3.UP * bh * 0.5)
+					var f2 := (Vector3.UP * 0.88 - nn * 0.42 - ud * sg * (0.20 if i != side else 0.10)).normalized()
+					_arm(sd, dt, _over(sd, e2 - f2 * 0.072 + shk + nn * (0.034 + (0.02 if not held and phase == "grab" else 0.0) + (0.11 * clampf(slip_t / 0.12, 0.0, 1.0) if i == side else 0.0))), f2, (nn * 0.85 + Vector3.UP * 0.35).normalized(), 0.52 if held or phase == "off" else 0.40, 0.3)
 			else:
 				_arm("r", dt, P(L * 0.5, 0.0) + x * 0.26 - y * 0.40 + nn * 0.22, fr, nn, 0.4); _arm("l", dt, P(L * 0.5, 0.0) - x * 0.26 - y * 0.40 + nn * 0.22, fl, nn, 0.4)
 
@@ -1175,11 +1171,18 @@ var shades: Array = []
 func _hand_shade():
 	if shades.is_empty():
 		var sh := Shader.new(); sh.code = """shader_type spatial;
-render_mode unshaded, blend_mul, depth_draw_never, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_mul, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
 void fragment() { float d = length((UV - 0.5) * 2.0); ALBEDO = vec3(mix(0.34, 1.0, smoothstep(0.35, 1.0, d))); }"""
 		for i in 2:
 			var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.115, 0.16); mi.mesh = q; var m := ShaderMaterial.new(); m.shader = sh; mi.material_override = m
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; st.add_child(mi); shades.append(mi)
+	if kind == "wet":
+		var a: Dictionary = arms.r; (shades[1] as Node3D).visible = false; var mi: MeshInstance3D = shades[0]
+		mi.visible = phase == "press" and a.p != Vector3.INF and lean > 0.8 and not leaving
+		if mi.visible:
+			var c: Vector3 = (a.p as Vector3) + (a.f as Vector3) * 0.085; c += nn * (0.014 - (c - o).dot(nn)) - Vector3.UP * 0.004
+			mi.global_transform = Transform3D(Basis(ud.normalized() * 2.5, Vector3.UP * 1.0, ud.cross(Vector3.UP)), c)
+		return
 	var ok: bool = (phase == "grab" or phase == "off" and pt < 0.5) and swap <= 0.0 and not leaving and lean > 0.8 and bi < boards.size()
 	for i in 2:
 		var a: Dictionary = arms["l" if i == 0 else "r"]; var mi: MeshInstance3D = shades[i]; mi.visible = ok and a.p != Vector3.INF and phase == "grab"

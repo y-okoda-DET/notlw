@@ -1102,11 +1102,11 @@ void fragment() {
 	// tone edge to edge, a flat slab. Cloth round an arm darkens where it turns away (its sides), and the light is on its top
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float cw = rim * smoothstep(cuff + 0.050, cuff + 0.018, hp.z) * step(cuff - 0.004, hp.z);   // the cuff's turned edge: black, it cut the hand from the arm
-	c *= (1.0 - 0.55 * smoothstep(0.25, 0.95, fr) * (1.0 - cw)) * (1.0 + 1.0 * cw * smoothstep(0.15, 0.7, fr));
+	c *= (1.0 - 0.55 * smoothstep(0.25, 0.95, fr) * (1.0 - cw)) * 1.0;
 	c *= mix(max(skin * (1.0 - 0.8 * (1.0 - skin) * smoothstep(0.35, 0.8, fr) * 2.0), 0.75 * skin * smoothstep(-0.055, -0.015, hp.z)), 1.0, smoothstep(cuff - 0.01, cuff + 0.01, hp.z));
 	// 2026-12-06（ユーザー「腕が全部棒に見える」）: in the candle's light the sleeve was one smooth pale tube. Wool, darker than the
 	// hand and darker still toward the elbow, out of the light; folds round it, more of them where the arm bends
-	float sl = smoothstep(cuff + 0.02, cuff + 0.08, hp.z);
+	float sl = max(smoothstep(cuff + 0.02, cuff + 0.08, hp.z), rim * smoothstep(cuff - 0.004, cuff + 0.006, hp.z));   // (rim: the cuff as dark as the sleeve: paler, it was a bare wrist)
 	float along = smoothstep(0.06, 0.32, hp.z);
 	float aa = atan(hp.x, hp.y);
 	float fold = 0.5 + 0.5 * sin(hp.z * (70.0 + 50.0 * along) + aa * 2.0 + vn(vec2(hp.z * 16.0, aa * 1.3)) * 4.0);
@@ -1116,7 +1116,7 @@ void fragment() {
 	c *= 1.0 - smoothstep(GONE - 0.07, GONE, hp.z);
 	if (hp.z > GONE) discard;
 	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = mix(0.15, 0.04, sl);
-	EMISSION = vec3(0.050, 0.046, 0.042) * rim * smoothstep(cuff - 0.016, cuff - 0.006, hp.z) * (1.0 - smoothstep(cuff + 0.016, cuff + 0.030, hp.z));
+	EMISSION = vec3(0.013, 0.012, 0.011) * rim * smoothstep(cuff - 0.016, cuff - 0.006, hp.z) * (1.0 - smoothstep(cuff + 0.016, cuff + 0.030, hp.z));
 }
 """
 var sleeve_l: ShaderMaterial
