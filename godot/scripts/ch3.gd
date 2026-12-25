@@ -1434,6 +1434,7 @@ func _trace_start(gq: Dictionary):
 	trace = {"gq": gq}; note_lb.text = ""
 	_hand_work().quit_cb = func(): trace = {}; note_lb.text = ""; gq["half"] = hw.strips   # (she stood back: what holds stays on)
 	_hand_work().expo = {"g1": 0.45, "g3": 0.5, "g5": 0.55}.get(gq.key, 1.0)
+	hw.flame_u = 0.16 if gq.key == "g1" and mk_at == "g1" else 9.0
 	hw.flap = gq.key == "g3" and not gq.has("half"); hw.flapped = false   # (the one she does alone: the wind has it off once under her hand)
 	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.07}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
 	if gq.key == "g1" and mk_at == "g1":   # a step in to the wall by the slit's near end: from where she waits her arm is 14 cm short of it

@@ -704,11 +704,14 @@ func _candle_tick(dt: float):
 	wax.emission_energy_multiplier = 0.30 if calm <= 1.0 else 0.06; wax.albedo_color = Color(0.92, 0.9, 0.84) if calm <= 1.0 else Color(0.42, 0.38, 0.32)
 	flame.scale = Vector3(calm - 0.5 * g, calm * 1.15 + 1.4 * g + 0.4 * g * sin(t_now * 23.0), calm - 0.5 * g)   # drawn out to near three times its length
 	if is_instance_valid(hw) and hw.on and hw.kind == "peel": flame.scale = Vector3(1.2, 1.6 + 0.7 * hw.open_f, 1.2)
+	var thru := 0.0   # the fourth tape off: the draught goes through the house. It lies down, blue and small, and comes back
+	if is_instance_valid(hw) and hw.on and hw.kind == "peel" and hw.phase == "opened" and hw.peel_n == 4: thru = smoothstep(0.10, 0.35, hw.pt) * (1.0 - smoothstep(1.5, 2.3, hw.pt))
+	if thru > 0.0: tilt = lerpf(tilt, 1.35, thru); flame.scale = flame.scale.lerp(Vector3(0.55, 0.5 + 0.25 * sin(t_now * 37.0), 0.55), thru)
 	if lean.length() > 0.001:
 		var ax := Vector3.UP.cross(lean.normalized()).normalized()
 		flame.basis = (Basis(ax, tilt) if ax.length() > 0.5 else Basis()) * Basis.from_scale(flame.scale)
 	candle_light.light_energy = 0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3) - 0.07 * k * absf(sin(t_now * 9.0)) - 0.16 * g * absf(sin(t_now * 19.0))
-	if is_instance_valid(hw) and hw.on and hw.kind == "peel": candle_light.light_energy *= 0.5   # (a hand's length from the boards: at its full the wall went as pale as the wax)
+	if is_instance_valid(hw) and hw.on and hw.kind == "peel": candle_light.light_energy *= 0.5 * (1.0 - 0.8 * thru)   # (a hand's length from the boards: at its full the wall went as pale as the wax)
 
 # ---------------------------------------------------------------- the generator: heard all night, now heard as the cause
 func _gen_fore():
@@ -805,7 +808,7 @@ func _begin(st: String):
 			stage = "peel"; candle.visible = true; candle_held = true; main.clock_at(4, 10)
 			_below_start()
 			get_tree().create_timer(5.0).timeout.connect(_cellar_mine)   # (after Makoto's ＞makoto_cellar has set it ajar: 4 s)
-			get_tree().create_timer(9.0).timeout.connect(func(): if peeled_n == 0 and not mk_fell: _peel_mission())
+			get_tree().create_timer(9.0).timeout.connect(func(): if peeled_n == 0 and not mk_fell and not outside: _peel_mission())
 		"end":
 			_end_scene()
 
@@ -1263,9 +1266,10 @@ func _hw_test():
 	for a in OS.get_cmdline_user_args():
 		if not a.begins_with("--hwtest="): continue
 		stage = "peel"; _clear_page(); cur = {}; script_q = []; mode = FREE; page_clear_t = -1.0
-		if a.substr(9) == "peel":
+		if a.substr(9) in ["peel", "peel4"]:   # (peel4: as the last of the four)
 			player.global_position = gp(2.6, 0.75, 0.0); look_k = "tape"; player.yaw = 0.0
 			var gq := _gap("g1"); hw_gap = gq; _hand_work().begin_peel(gq, gq.slit, Vector3(0, 0, 1), gq.strips, 0.03, _peeled.bind(gq)); hw.quit_cb = func(): gq.strips = hw.strips
+			if a.substr(9) == "peel4": gq.pn = 4; hw.peel_n = 4
 		else:
 			_cwin_ready(); outside = true; player.global_position = gp(11.2, 6.45, -1.75); player.yaw = PI * 0.5; player.eye_height = 1.0
 			_hand_work().begin_boards(boards5.slice(0), Vector3(1, 0, 0), func(_i: int): _board_off(), func(): pass)
@@ -1709,13 +1713,20 @@ func _try_do(what: String):
 			get_tree().create_timer(3.0).timeout.connect(func(): if stage == "done": _begin("end"))
 
 func _blood_on(n: Node3D, k: int):
-	var m := MeshInstance3D.new(); var bx := BoxMesh.new()
-	bx.size = Vector3(0.026, 0.05 + 0.03 * k, 0.02 + 0.012 * k); m.mesh = bx
-	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.32, 0.03, 0.03, 0.55 + 0.12 * k); mt.roughness = 0.35
+	# 2026-12-25（九回目の採点）: a red box in the middle of the board could not be read in the print. Where she took hold of the one
+	# above: four fingers' drag at each end, darker and longer with every board, near black (the print's darkest)
+	var ab := (n as MeshInstance3D).get_aabb() if n is MeshInstance3D else AABB(Vector3.ZERO, Vector3(0.02, 0.14, 0.6))
+	var gb := n.global_transform * ab; var c := gb.get_center(); var hz := gb.size.z * 0.5
+	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.085, 0.006, 0.006, 0.62 + 0.11 * k); mt.roughness = 0.5
 	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.material_override = mt
-	n.add_child(m)   # 2026-11-21 (review): on the board, so it goes with the board when that comes off
-	m.global_position = n.global_position + Vector3(0.008, 0.035, randf_range(-0.12, 0.12))
+	for sd in [-1.0, 1.0]:
+		for f in 4:
+			var ln: float = (0.030 + 0.016 * k) * [0.8, 1.2, 1.0, 0.6][f] * randf_range(0.85, 1.2)
+			var m := MeshInstance3D.new(); var bx := CapsuleMesh.new(); bx.radius = 0.0052 + 0.0008 * k; bx.height = maxf(ln, 0.02); bx.radial_segments = 10; bx.rings = 3; m.mesh = bx
+			m.material_override = mt; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.add_child(m)   # 2026-11-21 (review): on the board, so it goes with the board when that comes off
+			var at := Vector3(gb.end.x + 0.0006, gb.end.y - 0.022 - 0.021 * f, c.z + sd * (hz - 0.035 - ln * 0.5 - 0.006 * absf(f - 1.5)))
+			m.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5 + sd * 0.16 * (f - 1.5) + randf_range(-0.10, 0.10)).scaled(Vector3(0.16, 1.0, 1.0)), at + Vector3(0.0, randf_range(-0.004, 0.004), sd * randf_range(-0.016, 0.006)))   # (fanned as fingers are)
 
 # ---------------------------------------------------------------- the cellar: heard, not seen
 func _below_start():
