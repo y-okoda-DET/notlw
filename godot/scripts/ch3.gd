@@ -1411,11 +1411,11 @@ func _slit_of(gq: Dictionary) -> Array:
 	var n := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
 	# the back door's edge is the corner between the leaf (x 9.98) and the frame that stands 5 cm out before it: the tape goes across it
 	if gq.key == "g5": n = Vector3(-1.0, 0.0, -1.0).normalized()
-	return [{"s0": gp(9.962, 5.320, 0.06), "s1": gp(9.962, 5.320, 1.88), "h": 0.014, "corner": 0.024} if gq.key == "g5" else preload("res://scripts/handwork.gd").find_slit(main.S.env_node, gq.at, n), n]
+	return [{"s0": gp(9.962, 5.320, 0.06), "s1": gp(9.962, 5.320, 1.975), "h": 0.014, "corner": 0.024} if gq.key == "g5" else preload("res://scripts/handwork.gd").find_slit(main.S.env_node, gq.at, n), n]
 
 # 2026-12-25: a slit no one has shut shows its light all the while, so that she sees where to go next, and what she left
 func _lights_tick(dt: float):
-	gen_far_db = (-15.0 if player.global_position.y < 1.5 else -25.0) + 1.1 * mini(sealed_n, 5)
+	gen_far_db = (-15.0 if player.global_position.y < 1.5 else -25.0) + 1.1 * mini(sealed_n, 5) + (2.5 if sealed_n >= 5 else 0.0)
 	for gq in gaps:
 		if gq.sealed:
 			if gq.has("hl"): gq.hl.other_end(); (gq.hl as Node).queue_free(); gq.erase("hl")
@@ -1508,11 +1508,14 @@ func _front_shut():   # the light under the door goes with what is open
 	front_slit.visible = hw.open_f > 0.02 or not hw.on
 
 var front_tries := 0
+func _front_said() -> Array:   # (Makoto's word on it only from beside her: come here first, she is still at a window)
+	var near: bool = player.global_position.distance_to(_rig("makoto").global_position) < 4.0
+	return B("目張り.玄関").filter(func(l): return near or l.get("testimony", false) or l.get("who", "") != "真琴")
 func _front_try_end():
 	if is_instance_valid(front_slit): front_slit.visible = true
 	ftry = {}; note_lb.text = ""   # (the fallen strips stay on the tiles)
 	front_seen = true
-	var q: Array = B("目張り.玄関")
+	var q: Array = _front_said()
 	if sealed_n >= 5: q.append_array(B("目張り.終わり"))
 	_start(q)
 
@@ -2696,12 +2699,12 @@ func _press():
 					_front_try_start(); return
 				if not ftry.is_empty(): return
 				if sealed_n >= 5:
-					var q: Array = [] if front_seen else B("目張り.玄関")
+					var q: Array = [] if front_seen else _front_said()
 					q.append_array(B("目張り.終わり"))
 					front_seen = true
 					_start(q)
 				elif not front_seen:
-					front_seen = true; _start(B("目張り.玄関"))
+					front_seen = true; _start(_front_said())
 				return
 			if _looking_at(gp(5.5, 5.62, 1.0), 1.8, 25.0) and not cellar_said:
 				cellar_said = true; talk_with = "makoto"; _start(B("目張り.地下の扉")); return

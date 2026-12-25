@@ -690,6 +690,8 @@ func _candle_tick(dt: float):
 	var k := clampf((2.2 - best) / 1.5, 0.0, 1.0)
 	if is_instance_valid(hw) and hw.on and hw.kind == "peel":   # the seam under her hand: over it goes, more with every hand's breadth that is off
 		lean = hw.P(hw.open_u, 0.0) - candle.global_position; lean -= hw.nn * lean.dot(hw.nn) * 0.6; k = hw.open_f * (0.75 + 0.45 * hw.gust)
+	if outside and boards_off > 0 and is_instance_valid(hw) and hw.on and hw.kind == "board":   # what is open draws: with every board more, the flame goes over to the window
+		lean = gp(CWIN[0], CWIN[1], CWIN[2]) - candle.global_position; k = 0.22 + 0.16 * boards_off
 	lean.y = 0.0
 	var tilt := 0.9 * k + 0.05 * sin(t_now * 13.0) * (0.3 + k)
 	# 試作281（ユーザー「ろうそくの火をなびかせる案」）: outside, the gust lays the flame over along the wall and draws it long and
@@ -705,7 +707,7 @@ func _candle_tick(dt: float):
 	flame.scale = Vector3(calm - 0.5 * g, calm * 1.15 + 1.4 * g + 0.4 * g * sin(t_now * 23.0), calm - 0.5 * g)   # drawn out to near three times its length
 	if is_instance_valid(hw) and hw.on and hw.kind == "peel": flame.scale = Vector3(1.2, 1.6 + 0.7 * hw.open_f, 1.2)
 	var thru := 0.0   # the fourth tape off: the draught goes through the house. It lies down, blue and small, and comes back
-	if is_instance_valid(hw) and hw.on and hw.kind == "peel" and hw.phase == "opened" and hw.peel_n == 4: thru = smoothstep(0.10, 0.35, hw.pt) * (1.0 - smoothstep(1.5, 2.3, hw.pt))
+	if is_instance_valid(hw) and hw.on and hw.kind == "peel" and hw.phase == "opened" and hw.last_off(): thru = smoothstep(0.10, 0.35, hw.pt) * (1.0 - smoothstep(1.5, 2.3, hw.pt))
 	if thru > 0.0: tilt = lerpf(tilt, 1.35, thru); flame.scale = flame.scale.lerp(Vector3(0.55, 0.5 + 0.25 * sin(t_now * 37.0), 0.55), thru)
 	if lean.length() > 0.001:
 		var ax := Vector3.UP.cross(lean.normalized()).normalized()
@@ -1269,7 +1271,7 @@ func _hw_test():
 		if a.substr(9) in ["peel", "peel4"]:   # (peel4: as the last of the four)
 			player.global_position = gp(2.6, 0.75, 0.0); look_k = "tape"; player.yaw = 0.0
 			var gq := _gap("g1"); hw_gap = gq; _hand_work().begin_peel(gq, gq.slit, Vector3(0, 0, 1), gq.strips, 0.03, _peeled.bind(gq)); hw.quit_cb = func(): gq.strips = hw.strips
-			if a.substr(9) == "peel4": gq.pn = 4; hw.peel_n = 4
+			if a.substr(9) == "peel4": gq.pn = 4; hw.peel_n = 4; hw.peel_off = 3
 		else:
 			_cwin_ready(); outside = true; player.global_position = gp(11.2, 6.45, -1.75); player.yaw = PI * 0.5; player.eye_height = 1.0
 			_hand_work().begin_boards(boards5.slice(0), Vector3(1, 0, 0), func(_i: int): _board_off(), func(): pass)
@@ -1594,6 +1596,34 @@ func _cwin_ready():
 	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pane.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	main.add_child(pane); pane.global_position = gp(10.12, CWIN[1], CWIN[2]); pane.rotation.y = PI * 0.5
 	pane_m.set_shader_parameter("lit", 0.35)
+	# the exhaust, out at the top of the window as the boards come off it
+	fumes = CPUParticles3D.new(); fumes.emitting = false; fumes.amount = 26; fumes.lifetime = 3.4; fumes.local_coords = false
+	fumes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; fumes.emission_box_extents = Vector3(0.01, 0.05, 0.22)
+	fumes.direction = gp(1.0, 0.0, 0.6) - gp(0.0, 0.0, 0.0); fumes.spread = 14.0; fumes.initial_velocity_min = 0.10; fumes.initial_velocity_max = 0.22; fumes.gravity = Vector3(0.0, 0.10, 0.0)
+	fumes.scale_amount_min = 0.8; fumes.scale_amount_max = 1.5
+	var sc := Curve.new(); sc.add_point(Vector2(0.0, 0.35)); sc.add_point(Vector2(1.0, 1.0)); fumes.scale_amount_curve = sc
+	var gr := Gradient.new(); gr.offsets = PackedFloat32Array([0.0, 0.18, 1.0]); gr.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]); fumes.color_ramp = gr
+	var fq := QuadMesh.new(); fq.size = Vector2(0.30, 0.30); var fsh := Shader.new(); fsh.code = FUME_SH; fume_m = ShaderMaterial.new(); fume_m.shader = fsh; fq.material = fume_m; fumes.mesh = fq
+	fumes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fumes.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	main.add_child(fumes); fumes.global_position = gp(CWIN[0] + 0.05, CWIN[1], CWIN[2] + 0.10)
+
+var fumes: CPUParticles3D
+var fume_m: ShaderMaterial
+const FUME_SH := """shader_type spatial;
+render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+uniform float amt = 0.0;
+varying float sd;
+void vertex() { sd = float(INSTANCE_ID % 17) * 3.1;
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0, 0, 0), vec4(0, length(MODEL_MATRIX[1].xyz), 0, 0), vec4(0, 0, 1, 0), vec4(0, 0, 0, 1)); }
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+void fragment() {
+	float r = length(UV - 0.5) * 2.0; float n = 0.6 * vn(UV * 4.0 + sd) + 0.4 * vn(UV * 9.0 - sd);
+	ALBEDO = vec3(0.62, 0.52, 0.44); ALPHA = amt * COLOR.a * smoothstep(1.0, 0.1, r + (n - 0.5) * 0.9);
+}
+"""
 
 var pane_m: ShaderMaterial
 const PANE_SH := """shader_type spatial;
@@ -1608,7 +1638,18 @@ void fragment() {
 	float fog = 0.75 + 0.25 * vn(UV * vec2(9.0, 5.0));
 	float run = smoothstep(0.55, 0.8, vn(vec2(UV.x * 26.0, UV.y * 1.5)));       // where the wet has run down
 	float edge = smoothstep(0.0, 0.05, UV.x) * smoothstep(1.0, 0.95, UV.x) * smoothstep(0.0, 0.07, UV.y) * smoothstep(1.0, 0.93, UV.y);
-	ALBEDO = vec3(1.0, 0.62, 0.30) * (b * fog * (1.0 - 0.35 * run) + 0.05) * lit * edge;
+	vec3 col = vec3(1.0, 0.62, 0.30) * (b * fog * (1.0 - 0.35 * run) + 0.05) * lit * edge;
+	// a corner of it is out: broken straight from point to point, the black of the cellar behind, the break catching the bulb
+	vec2 q = (UV - vec2(0.20, 0.78)) * vec2(0.60, 0.40); float an = atan(q.y, q.x) / 6.28318 * 9.0; float i0 = floor(an);
+	float m0 = mod(i0, 9.0); float m1 = mod(i0 + 1.0, 9.0);
+	float r0 = mod(m0, 2.0) < 0.5 ? 0.075 + 0.05 * h2(vec2(m0, 3.0)) : 0.21 + 0.10 * h2(vec2(m0, 3.0)); float r1 = mod(m1, 2.0) < 0.5 ? 0.075 + 0.05 * h2(vec2(m1, 3.0)) : 0.21 + 0.10 * h2(vec2(m1, 3.0));   // points in, points out
+	float fa = fract(an); float w = 6.28318 / 9.0;   // (a straight edge between the two points, not an arc)
+	float hole = length(q) - r0 * r1 * sin(w) / (r0 * sin(fa * w) + r1 * sin((1.0 - fa) * w));
+	float crack = 1.0; for (int c = 0; c < 9; c++) { if (c % 2 == 0) continue; float ca = (float(c) + 0.15 * sin(length(q) * 60.0 + float(c))) * w; crack = min(crack, dot(q, vec2(cos(ca), sin(ca))) > 0.0 ? abs(dot(q, vec2(-sin(ca), cos(ca)))) : 1.0); }
+	col *= mix(0.12, 1.0, smoothstep(0.0008, 0.0026, crack + 0.004 * step(0.40, length(q))));
+	col = mix(vec3(0.030, 0.018, 0.010) * lit, col, step(0.0, hole));
+	col += vec3(1.0, 0.86, 0.66) * smoothstep(0.0045, 0.0015, abs(hole)) * edge * lit * 0.9;
+	ALBEDO = col;
 }
 """
 
@@ -1622,6 +1663,7 @@ func _board_off():
 	var nb = _board_now()
 	if nb and boards_off >= 1: _blood_on(nb as Node3D, boards_off)
 	gen_want = minf(gen_want + 4.0, -6.0)
+	if fumes: fumes.emitting = true; create_tween().tween_property(fume_m, "shader_parameter/amt", 0.32 + 0.12 * boards_off, 0.8)
 	if cwin_light: create_tween().tween_property(cwin_light, "light_energy", 0.8 * boards_off, 0.6); create_tween().tween_property(pane_m, "shader_parameter/lit", 0.35 + 0.25 * boards_off, 0.6)
 	# out here the window's lines are the cellar's: the stair's steps go by unheard
 	while below_i < BELOW.size() and int(BELOW[below_i][0]) <= _progress(): below_i += 1
