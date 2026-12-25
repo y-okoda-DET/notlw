@@ -1106,7 +1106,7 @@ void fragment() {
 	c *= mix(max(skin * (1.0 - 0.8 * (1.0 - skin) * smoothstep(0.35, 0.8, fr) * 2.0), 0.75 * skin * smoothstep(-0.055, -0.015, hp.z)), 1.0, smoothstep(cuff - 0.01, cuff + 0.01, hp.z));
 	// 2026-12-06（ユーザー「腕が全部棒に見える」）: in the candle's light the sleeve was one smooth pale tube. Wool, darker than the
 	// hand and darker still toward the elbow, out of the light; folds round it, more of them where the arm bends
-	float sl = max(smoothstep(cuff + 0.02, cuff + 0.08, hp.z), rim * smoothstep(cuff - 0.004, cuff + 0.006, hp.z));   // (rim: the cuff as dark as the sleeve: paler, it was a bare wrist)
+	float sl = max(smoothstep(cuff + 0.02, cuff + 0.08, hp.z), min(rim, 1.0) * smoothstep(cuff - 0.004, cuff + 0.006, hp.z)); c *= 1.0 - 0.8 * max(rim - 1.0, 0.0) * smoothstep(cuff - 0.004, cuff + 0.006, hp.z) * (1.0 - smoothstep(cuff + 0.05, cuff + 0.11, hp.z));   // (rim: the cuff as dark as the sleeve: paler, it was a bare wrist)
 	float along = smoothstep(0.06, 0.32, hp.z);
 	float aa = atan(hp.x, hp.y);
 	float fold = 0.5 + 0.5 * sin(hp.z * (70.0 + 50.0 * along) + aa * 2.0 + vn(vec2(hp.z * 16.0, aa * 1.3)) * 4.0);

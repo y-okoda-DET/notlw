@@ -279,8 +279,8 @@ func _finish():
 	for sd in arms: (arms[sd].root as Node).queue_free()
 	arms = {}
 	if corner > 0.0: for q in strips: if is_instance_valid(q.mi): for e in (q.mi as Node).get_children(): (e as Node3D).visible = false
-	for n in [cc, roll, lamp, wet_mi, fill]: if is_instance_valid(n): (n as Node).queue_free()
-	roll = null; wet_mi = null; fill = null; st.note_lb.anchor_left = 0.075
+	for n in [cc, roll, lamp, wet_mi, fill, fill2]: if is_instance_valid(n): (n as Node).queue_free()
+	roll = null; wet_mi = null; fill = null; fill2 = null; st.note_lb.anchor_left = 0.075
 	for q in shades: if is_instance_valid(q): (q as Node).queue_free()
 	shades = []
 	for g in glow: if is_instance_valid(g): (g as Node).queue_free()
@@ -562,6 +562,8 @@ func _slit(dt: float):
 			for q in strips:
 				if is_instance_valid(q.mi): (q.mi.material_override as StandardMaterial3D).albedo_color = PALE.lerp(Color(0.22, 0.22, 0.23), smoothstep(0.0, 0.8, pt))
 		fill.light_energy = move_toward(fill.light_energy, 0.28 if phase == "sealed" else 0.0, dt * 0.9); fill.global_position = P(L - 0.16, 0.0) - cam_side() * 0.20 + nn * 0.42
+		if fill2 == null: fill2 = fill.duplicate(); st.add_child(fill2)
+		fill2.light_energy = fill.light_energy; fill2.global_position = P(L - 0.62, 0.0) - cam_side() * 0.12 + nn * 0.34   # (and lower down: it went black under the join)
 	var sum := 0.0; var mid := 0.0; spill.resize(glow.size())
 	for b in glow.size():
 		var op := _open_at(b); var sp := 0.0; sum += op; mid += op * (b + 0.5)
@@ -625,7 +627,7 @@ func _ribbon(s: Dictionary):
 	for i in n + 1:
 		var k := float(i) / n; var c := Vector2(float(s.u0), float(s.v0)) + dir * ln * k
 		var lo := 0.0; var end_c := 0.0
-		if corner > 0.0 and i == 0 and c.x < 0.04: c.x = -0.055   # (down to the floor)
+		if corner > 0.0 and i == 0 and c.x < 0.04: c.x = -0.030   # (to a finger off the floor: run into it, the end was a black stain)
 		if corner > 0.0: c.x = minf(c.x, L - 0.016)   # (cut under the head of the frame: run into it, the end was a row of steps)
 		if pulling: lo = k
 		else:
@@ -773,6 +775,7 @@ func _peel(dt: float, d: Vector2):
 
 var hold_p := Vector3.INF
 var fill: OmniLight3D
+var fill2: OmniLight3D
 var shoved := false
 var flap_done := false
 var shove := 0.0               # the back door pushed in, once
@@ -802,11 +805,11 @@ func _let_fall(rows: Array, lead := 0.0):
 		arc += st1; an = clampf(an, -0.30, 0.38) if kind != "wet" else 0.34 * sin(arc * 8.5 + ph0) - 0.05   # (along the door, in a slack wave: straight, it was a batten; the shoes stand a hand farther out)
 		var fw := (ud if absf(ud.y) < 0.7 else Vector3.UP.cross(nn)) * cos(an) + nn * sin(an); fw.y = 0.0; at += fw.normalized() * st1
 		var ac := fw.normalized().cross(Vector3.UP) * TW * 0.5; var up := Vector3.UP * randf_range(0.0, 0.012)
-		if kind == "wet":   # (its last hand's breadth rolled up on its glue)
+		if kind == "wet":   # (its last hand's breadth turned back on itself in one round: rolled tight, it was a small box)
 			var ov := arc - (tot - 0.115)
 			if ov > 0.0:
 				if cur_at == Vector3.INF: cur_at = at; cur_fw = fw.normalized()
-				var rr := 0.021 - 0.05 * ov; var th := ov / 0.021; at = cur_at + cur_fw * rr * sin(th); up = Vector3.UP * (0.021 - rr * cos(th)); ac = cur_fw.cross(Vector3.UP) * TW * 0.5
+				var rr := 0.034; var th := minf(ov / rr, 2.5); at = cur_at + cur_fw * (rr * sin(th) + maxf(0.0, ov - 2.5 * rr) * cos(2.5)); up = Vector3.UP * (rr - rr * cos(th) + maxf(0.0, ov - 2.5 * rr) * sin(2.5)); ac = cur_fw.cross(Vector3.UP) * TW * 0.5
 		to.append([at - ac + up, at + up, at + ac + up * (0.3 if cur_at == Vector3.INF else 1.0)])
 	var low := 9.0
 	for q in rows: low = minf(low, (q[1] as Vector3).y)
@@ -1007,8 +1010,8 @@ func _board_pose(k: float):
 	var c := bt0.origin
 	var e := smoothstep(0.0, 1.0, k)
 	var tilt := 0.42 * maxf(float(outs[0]), float(outs[1])) * (1.0 - smoothstep(0.0, 0.4, k))   # its upper edge comes to her first: the nails are seen behind it
-	var pos := c + nn * (float(a[0]) + float(a[1])) * 0.5 + nn * 0.20 * sin(PI * minf(e, 0.75)) - Vector3.UP * (c.y - _ground() - 0.02) * smoothstep(0.55, 1.0, k) + ud * 0.34 * e * (1 if bi % 2 == 0 else -1)
-	b.global_transform = Transform3D(Basis(nn, sag * (1.0 - e) + 0.25 * e) * Basis(Vector3.UP, yaw) * Basis(ud, tilt + 1.45 * smoothstep(0.10, 0.55, k)) * bt0.basis, pos)
+	var pos := c + nn * (float(a[0]) + float(a[1])) * 0.5 + nn * 0.20 * sin(PI * minf(e, 0.75)) - Vector3.UP * (c.y - _ground() - 0.02) * smoothstep(0.55, 1.0, k) + ud * 0.12 * e * (1 if bi % 2 == 0 else -1)
+	b.global_transform = Transform3D(Basis(nn, sag * (1.0 - e) + 0.25 * e) * Basis(Vector3.UP, yaw) * Basis(ud, tilt + 1.45 * smoothstep(0.42, 0.90, k)) * bt0.basis, pos)
 
 func _ground() -> float: return player.global_position.y
 
@@ -1039,7 +1042,7 @@ func _mk_arm(sd: String) -> Dictionary:
 		var fl := OmniLight3D.new(); fl.light_cull_mask = st.ARM_LAYER; fl.shadow_enabled = false; fl.light_color = Color(0.9, 0.86, 0.8); fl.light_energy = 0.9 if corner > 0.0 else 0.4; fl.omni_range = 2.0; fl.omni_attenuation = 1.2; fl.light_volumetric_fog_energy = 0.0
 		cc.add_child(fl); fl.position = Vector3(-0.25, 0.3, 0.05)
 	return {"root": root, "sk": sk, "hb": hb, "sm": sm, "hr": sk.get_bone_pose_rotation(hb), "s": to.basis.orthonormalized(), "sg": 1.0 if sd == "r" else -1.0,
-		"axes": root.get_meta("axes"), "p": Vector3.INF, "f": Vector3.UP, "b": nn, "c": 0.3}
+		"axes": root.get_meta("axes"), "fore": range(sk.get_bone_count()).filter(func(i): return sk.get_bone_name(i).begins_with("index")), "p": Vector3.INF, "f": Vector3.UP, "b": nn, "c": 0.3}
 
 # the hand: its wrist, the way the fingers point, the way its back faces, how far closed; the forearm falls away to her elbow
 func _arm(sd: String, dt: float, wrist: Vector3, f: Vector3, back: Vector3, curl: float, thumb := -1.0):
@@ -1066,6 +1069,7 @@ func _arm(sd: String, dt: float, wrist: Vector3, f: Vector3, back: Vector3, curl
 	sk.set_bone_pose_rotation(hb, (pg.inverse() * s.inverse() * rel * s * pg * Basis(a.hr as Quaternion)).get_rotation_quaternion())
 	for x in a.axes:   # [bone, rest, axis, how much of the curl, thumb]
 		var am: float = float(a.c) if not bool(x[4]) or thumb < 0.0 else thumb
+		if a.has("pinch") and not bool(x[4]): am = 0.40 if a.fore.has(x[0]) else 0.95   # (the forefinger out to the thumb, the other three shut)
 		sk.set_bone_pose_rotation(x[0], (x[1] as Quaternion) * Quaternion(x[2], am * float(x[3])))
 
 # the roll is in the hand: where the hand comes after, the roll comes after with it
@@ -1115,7 +1119,7 @@ func _hands(dt: float):
 					_arm("l", dt, c - fl * 0.082 + nn * 0.046 - x * 0.012, (fl - nn * 0.22).normalized(), (nn - x * 0.35).normalized().rotated(fl, 0.9 * cut_k), 0.72, 0.5); _roll_in("l")
 					_palm("r", dt, P(float(cur.u0), float(cur.v0)) - fr * 0.055 + x * 0.012, true, fr); return
 				_arm("r", dt, c - fr * 0.082 + nn * 0.046 + x * 0.012, (fr - nn * 0.22).normalized(), (nn + x * 0.35).normalized().rotated(fr, -0.9 * cut_k), 0.72, 0.5); _roll_in("r")
-				if phase != "roll": _palm("l", dt, P((maxf(float(cur.u0) - (0.16 if ru - float(cur.u0) < 0.30 else 0.0), ru - 0.36) if way > 0.0 else minf(float(cur.u0) + (0.16 if float(cur.u0) - ru < 0.30 else 0.0), ru + 0.36)) if tall else float(cur.u0), float(cur.v0)) + ud * way * 0.042 * smoothstep(0.12, 0.24, absf(ru - float(cur.u0))) - fl * 0.055 - x * (-0.004 if tall else 0.012), true, fl)
+				if phase != "roll": _palm("l", dt, P((maxf(float(cur.u0) - (0.02 if ru - float(cur.u0) < 0.30 else 0.0), ru - 0.36) if way > 0.0 else minf(float(cur.u0) + (0.02 if float(cur.u0) - ru < 0.30 else 0.0), ru + 0.36)) if tall else float(cur.u0), float(cur.v0)) + ud * way * 0.042 * smoothstep(0.12, 0.24, absf(ru - float(cur.u0))) - fl * 0.055 - x * (lerpf(0.050, -0.004, smoothstep(0.24, 0.36, absf(ru - float(cur.u0)))) if tall else 0.012), true, fl)   # (at the start by the strip's side, on the leaf: under the roll it was out of the picture)
 				else: _palm("l", dt, P(ru, rv) - x * 0.16 - Vector3.UP * 0.10, false, fl)
 			elif phase in ["press", "wipe"]:
 				if corner > 0.0: (arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.12)   # (against the light that comes out under it: both white, they were one shape)
@@ -1127,7 +1131,7 @@ func _hands(dt: float):
 			if phase == "peel":
 				# the hand on its edge, the thumb's side to her eye: thumb and forefinger shut on the end (back up, four fingertips stood before a strip that ran behind them)
 				var fp := (Vector3.UP * 0.62 - x * 0.62 - nn * 0.30).normalized(); var bp := (x * 0.66 + Vector3.UP * 0.52 + nn * 0.34).normalized()
-				_arm("r", dt, loop_h - fp * 0.098 + bp * 0.026, fp, bp, 0.62, 0.70)
+				_arm("r", dt, loop_h - fp * 0.098 + bp * 0.026, fp, bp, 0.62, 0.62); arms.r["pinch"] = true; (arms.r.sm as ShaderMaterial).set_shader_parameter("rim", 1.7)   # (the candle is on her cuff)
 			else: _arm("r", dt, P(ru, rv, 0.03) - (fr - nn * 0.35).normalized() * 0.145 + nn * 0.03, (fr - nn * 0.35).normalized(), (nn + Vector3.UP * 0.4).normalized(), 0.35)
 			if is_instance_valid(hold_l):   # the candle on her left palm, by the seam: its flame goes over as the seam opens
 				var hx := (P(ru, rv) - cc.global_position).dot(x)

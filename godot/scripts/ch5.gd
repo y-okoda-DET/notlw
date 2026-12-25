@@ -700,7 +700,7 @@ func _candle_tick(dt: float):
 	if g > 0.01:
 		var wind := gp(1.0, 0.0, 0.0) - gp(0.0, 0.0, 0.0); wind.y = 0.0
 		lean = lean.normalized().lerp(wind.normalized(), g) if lean.length() > 0.001 else wind
-		tilt = lerpf(tilt, 0.80 + 0.12 * sin(t_now * 31.0) + 0.06 * sin(t_now * 47.0), g)   # (never below the level: it hung from the wick like a broken end)
+		tilt = lerpf(tilt, 0.62 + 0.12 * sin(t_now * 31.0) + 0.06 * sin(t_now * 47.0), g)   # (never below the level: it hung from the wick like a broken end)
 	var calm := 1.35 if outside and is_instance_valid(hw) and hw.on else 1.0
 	var wax := (candle.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D   # (outside, the flame apart from its wax)
 	wax.emission_energy_multiplier = 0.30 if calm <= 1.0 else 0.06; wax.albedo_color = Color(0.92, 0.9, 0.84) if calm <= 1.0 else Color(0.42, 0.38, 0.32)
