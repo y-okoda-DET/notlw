@@ -3049,7 +3049,11 @@ func _ham_hand():
 		_ham_fit_fist(arm, grip, Vector3(0, -0.205, 0.035), fore)
 		# 2026-12-23: the model ends at the elbow, and from where she stands now that end was in the picture, a sleeve cut off in the
 		# air. The rest of the sleeve goes on from it to her shoulder, out of the frame at her own side (_ham_pose lays it)
-		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham)])
+		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham, Color(0.15, 0.155, 0.165))])
+		# 2026-12-25: a step nearer the nail, the light by her eye burnt the fist white and the grey sleeve went into the boards' own grey
+		for mi in arm.find_children("*", "MeshInstance3D", true, false):
+			var sm := (mi as MeshInstance3D).get_active_material(0)
+			if sm is BaseMaterial3D: var dk := sm.duplicate() as BaseMaterial3D; dk.albedo_color = (sm as BaseMaterial3D).albedo_color * Color(0.76, 0.74, 0.72); (mi as MeshInstance3D).material_override = dk
 	# 試作282（ユーザー「釘にかなづちがヒットしてない。当てて、釘が入り込んでいくようにする」）: the pivot put the grip's origin (the
 	# handle's top) on the nail's head, so the face came down 3.5 cm above it and 3.7 cm into the board. Now the face's
 	# middle (0, hy, -0.0368) is what lands on the head
@@ -3064,7 +3068,7 @@ func _ham_hand():
 	if camn:
 		var fill := OmniLight3D.new(); fill.name = "arm_fill"
 		fill.light_cull_mask = ARM_LAYER; fill.shadow_enabled = false
-		fill.light_color = Color(0.86, 0.88, 0.95); fill.light_energy = 0.55; fill.omni_range = 2.2; fill.omni_attenuation = 1.2
+		fill.light_color = Color(0.86, 0.88, 0.95); fill.light_energy = 0.42; fill.omni_range = 2.2; fill.omni_attenuation = 1.2
 		ham.add_child(fill); fill.top_level = true   # (stays by her eye while the hammer swings)
 		fill.global_position = camn.global_position + camn.global_basis.y * 0.25 - camn.global_basis.x * 0.2
 	_ham_pose()

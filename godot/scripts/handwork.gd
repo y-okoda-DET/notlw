@@ -372,7 +372,7 @@ func _gust(dt: float):
 # ================================================================ laying
 func _new_strip(u: float, v: float) -> Dictionary:
 	var mi := MeshInstance3D.new(); mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; mi.material_override = tape_mat(); st.add_child(mi)
-	if corner > 0.0 or kind == "wet": (mi.material_override as StandardMaterial3D).albedo_color = PALE if kind != "wet" else Color(0.54, 0.54, 0.56)   # (on the dark door the same grey was lost)
+	if corner > 0.0 or kind == "wet": (mi.material_override as StandardMaterial3D).albedo_color = PALE if kind != "wet" else Color(0.43, 0.43, 0.45)   # (on the dark door the same grey was lost)
 	return {"u0": u, "v0": v, "u1": u, "v1": v, "press": PackedFloat32Array(), "mi": mi, "layer": strips.size()}
 
 const PALE := Color(0.36, 0.36, 0.38)

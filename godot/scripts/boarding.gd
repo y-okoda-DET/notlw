@@ -501,7 +501,7 @@ func _nail_tick(dt: float, held: bool):
 	if nail_cur.is_empty(): return
 	if float(nail_cur.sunk) <= 0.0: nail_cur.p = aim   # not in yet: the nail goes where she puts it
 	_nail_pose(nail_cur)
-	_eye_to(Vector2(bd.s, bd.h).lerp(aim, 0.45))   # (all the way to the end turned her head 45° along the wall)
+	_eye_to(Vector2(bd.s, bd.h).lerp(aim, 0.85))   # (she stands before the nail now (2026-12-25): at 0.45, from there, the nail and her hammer were at the edge of the picture)
 	match swing:
 		"ready":
 			ang = move_toward(ang, 14.0, dt * 60.0)
