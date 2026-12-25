@@ -1304,7 +1304,7 @@ func _mk_tape_tick(dt: float):
 		var roll := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.046; cy.bottom_radius = 0.046; cy.height = 0.048
 		roll.mesh = cy; roll.material_override = mk_hw.tape_mat(); roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); mk_tape.roll = roll
 		# a little of the candle on her hand, on her alone: it was the wall's own blue, and what it held could not be told
-		var hl2 := OmniLight3D.new(); hl2.light_color = Color(1.0, 0.82, 0.62); hl2.omni_range = 0.30; hl2.light_energy = 0.7; hl2.shadow_enabled = false; hl2.light_specular = 0.0; hl2.light_cull_mask = 1 << 11; hl2.light_volumetric_fog_energy = 0.0; add_child(hl2); mk_tape.hl2 = hl2; roll.tree_exiting.connect(hl2.queue_free)
+		var hl2 := OmniLight3D.new(); hl2.light_color = Color(1.0, 0.82, 0.62); hl2.omni_range = 0.26; hl2.light_energy = 0.38; hl2.shadow_enabled = false; hl2.light_specular = 0.0; hl2.light_cull_mask = 1 << 11; hl2.light_volumetric_fog_energy = 0.0; add_child(hl2); mk_tape.hl2 = hl2; roll.tree_exiting.connect(hl2.queue_free)
 		for gi in (main.S.makoto_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 11
 		mk_tape.strip = null; mk_tape.snd = 0.0
 		if mk_turn == null:

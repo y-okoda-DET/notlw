@@ -384,7 +384,7 @@ func _new_strip(u: float, v: float) -> Dictionary:
 	if corner > 0.0 or kind == "wet": (mi.material_override as StandardMaterial3D).albedo_color = PALE if kind != "wet" else Color(0.16, 0.16, 0.17)   # (on the dark door the same grey was lost)
 	return {"u0": u, "v0": v, "u1": u, "v1": v, "press": PackedFloat32Array(), "mi": mi, "layer": strips.size()}
 
-const GLUE := Color(0.42, 0.42, 0.43)
+const GLUE := Color(0.33, 0.33, 0.34)
 const PALE := Color(0.31, 0.31, 0.33)
 static func tape_mat() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.185, 0.185, 0.195); m.roughness = 0.82; m.metallic = 0.0; m.metallic_specular = 0.25; m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -550,7 +550,7 @@ func open_places() -> Array:
 func _slit(dt: float):
 	if corner > 0.0 and cc:   # shut: the leaf's last board is seen to be a board (black, it looked like the gap still open)
 		if fill == null: fill = OmniLight3D.new(); fill.light_color = Color(1.0, 0.86, 0.70); fill.omni_range = 0.95; fill.light_energy = 0.0; fill.shadow_enabled = false; fill.light_specular = 0.0; fill.light_volumetric_fog_energy = 0.0; st.add_child(fill)
-		fill.light_energy = move_toward(fill.light_energy, 0.55 if phase == "sealed" else 0.0, dt * 0.8); fill.global_position = P(L - 0.16, 0.0) - cam_side() * 0.20 + nn * 0.42
+		fill.light_energy = move_toward(fill.light_energy, 0.17 if phase == "sealed" else 0.0, dt * 0.8); fill.global_position = P(L - 0.16, 0.0) - cam_side() * 0.20 + nn * 0.42
 	var sum := 0.0; var mid := 0.0; spill.resize(glow.size())
 	for b in glow.size():
 		var op := _open_at(b); var sp := 0.0; sum += op; mid += op * (b + 0.5)
@@ -747,7 +747,7 @@ func _let_fall(rows: Array, lead := 0.0):
 	if kind == "wet":   # its shadow under it, as when it was up
 		sh = MeshInstance3D.new(); var em := StandardMaterial3D.new(); em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; em.albedo_color = Color(0.012, 0.014, 0.018); em.cull_mode = BaseMaterial3D.CULL_DISABLED
 		sh.material_override = em; sh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(sh)
-	var gy := _ground() + 0.004; var to := []; var at := Vector3(loop_h.x, gy, loop_h.z) + nn * (0.10 if kind != "wet" else 0.075); var an := randf_range(-0.5, 0.5); var pc: Vector3 = rows[0][1]
+	var gy := _ground() + 0.004; var to := []; var at := Vector3(loop_h.x, gy, loop_h.z) + nn * (0.10 if kind != "wet" else 0.15); var an := randf_range(-0.5, 0.5); var pc: Vector3 = rows[0][1]
 	for q in rows:
 		var c: Vector3 = q[1]; var st1 := c.distance_to(pc); pc = c; an += st1 * randf_range(-5.0, 6.0)
 		an = clampf(an, -0.30, 0.38) if kind != "wet" else clampf(an, -0.09, 0.05)   # (along the door: the shoes stand a hand farther out)
@@ -1044,9 +1044,11 @@ func _hands(dt: float):
 					roll.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), c) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R - 2.4 * cut_k), Vector3.ZERO)
 					_arm("r", dt, c - fw * 0.105 + Vector3.UP * 0.045, fw, bw.rotated(fw, -0.9 * cut_k), 0.60, 0.5); _roll_in("r")
 				elif phase == "press":   # the flat of the hand, the fingers lying along the strip
+					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.42)   # (white on the white light it had no fingers)
 					var fp := (-x * 0.90 - nn * 0.24 - Vector3.UP * 0.16).normalized()
 					_arm("r", dt, P(ru, rv) - fp * 0.085 + nn * (0.046 if held else 0.078) + Vector3.UP * 0.052, fp, (nn * 0.72 + Vector3.UP * 0.62).normalized(), 0.08, 0.25)
 				else:   # the sleeve's heel along the wood, the forearm lying behind it
+					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 1.15)
 					var fs := (-x * 0.78 - nn * 0.50 - Vector3.UP * 0.12).normalized()
 					_arm("r", dt, P(ru, 0.045) + nn * (0.052 if held else 0.09) + Vector3.UP * 0.03 + x * 0.05, fs, (Vector3.UP * 0.75 + nn * 0.5).normalized(), 0.30, 0.3)
 				if phase == "wipe": _palm("l", dt, P(-0.03, 0.27), true, fl)   # open on the door, to lean on
