@@ -87,6 +87,7 @@ var knock := 0.0
 
 # the eye
 var cc: Camera3D
+var expo := 1.0                # how much of the room's light is left on the boards when she stands before them (her own shadow)
 var cam_b := Transform3D()
 var cam0 := Vector3.ZERO
 var lean := 0.0
@@ -177,7 +178,7 @@ func _enter(k: String, eye: Vector3, at: Vector3, fv := 54.0):
 	on = true; kind = k; t = 0.0; gave_up = false; leaving = false; lean = 0.0; need_release = true; mv = Vector2.ZERO; told = {}; gust_t = 1.4; gust_on = false
 	var pc: Camera3D = player.get_node("Head/Camera")
 	cc = Camera3D.new(); cc.name = "hands_eye"; cc.near = 0.02; cc.fov = pc.fov; cc.far = pc.far; cc.cull_mask = pc.cull_mask
-	st.add_child(cc); cc.global_transform = pc.global_transform; cc.make_current()
+	st.add_child(cc); cc.global_transform = pc.global_transform; cc.make_current(); cc.attributes = CameraAttributesPractical.new()
 	cam_b = Transform3D(Basis(), eye).looking_at(at, Vector3.UP); cam0 = eye; fov_b = fv
 	player.look_enabled = false; player.move_enabled = false; player.velocity = Vector3.ZERO
 	for sd in ["r", "l"]: arms[sd] = _mk_arm(sd)
@@ -287,6 +288,8 @@ func tick(dt: float):
 	if not leaving: _follow(dt)
 	cc.global_transform = pc.global_transform.interpolate_with(cam_b, e); cc.fov = lerpf(pc.fov, fov_b, e)
 	if not cc.current and e > 0.0: cc.make_current()
+	var ex := lerpf(1.0, expo, e); (cc.attributes as CameraAttributesPractical).exposure_multiplier = ex
+	if not glow.is_empty(): ((glow[0] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("gain", 1.0 / ex)   # (the slit's light comes from outside: it keeps its strength)
 	var key: bool = Input.is_key_pressed(KEY_E) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if not key: need_release = false
 	held = key and not need_release and not leaving
@@ -921,12 +924,13 @@ instance uniform float glow = 1.0;
 instance uniform float spill = 0.0;
 instance uniform float open_h = 0.02;   // metres
 uniform float tall = 0.24;
+uniform float gain = 1.0;
 void fragment() {
 	float d = abs(UV.y - 0.5) * tall;
 	float core = smoothstep(open_h * 0.5, open_h * 0.2, d);
 	float hw = max(open_h * 1.2, 0.03); float halo = exp(-d * d * 7.0 / (hw * hw)) * 0.22;
 	float wash = exp(-d * d / (0.042 * 0.042)) * 0.75 * spill * smoothstep(tall * 0.5, tall * 0.35, d);
-	ALBEDO = vec3(0.72, 0.80, 1.0) * ((core * 1.5 + halo) * glow + wash);
+	ALBEDO = gain * vec3(0.72, 0.80, 1.0) * ((core * 1.5 + halo) * glow + wash);
 }
 """
 func _mk_glow():

@@ -473,7 +473,7 @@ func _candle_tick(dt: float):
 	var by: bool = not trace.is_empty() and is_instance_valid(hw) and hw.on and trace.gq.key == "g1" and mk_at == "g1"
 	candle_up = move_toward(candle_up, 1.0 if by and not hw.leaving else 0.0, dt / 0.9)
 	if candle_up > 0.0 and is_instance_valid(hw):
-		if by: candle_up_at = hw.P(0.12, 0.05, 0.14)
+		if by: candle_up_at = hw.P(0.16, 0.10, 0.14)
 		candle.global_position = candle.global_position.lerp(candle_up_at, smoothstep(0.0, 1.0, candle_up))
 	if candle_hands.is_empty() and main.S.has("makoto_node"):
 		var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
@@ -1196,7 +1196,7 @@ func _gap(k: String) -> Dictionary:
 
 var mk_wind := ""
 func _makoto_follow(_dt: float):
-	if mode != FREE or main.walking("makoto"): return
+	if mode != FREE or main.walking("makoto") or mk_tape.has("take"): return
 	var k := _next_gap()
 	if _mk_busy() and mk_wind != "g3":
 		mk_wind = "g3"; var p3: AudioStreamPlayer3D = _gap("g3").player; p3.volume_db = -6.0
@@ -1231,6 +1231,7 @@ const MK_SEALS := ["g2", "g4"]
 # the wall was worked out and thrown away), and her arm was drawn out to the boards from there. Now she goes up to the wall and
 # faces it; the candle stays in her right palm; the left hand sets the end down, draws the roll along the slit with her chest
 # turning after it, tears it off with a jerk, and goes back along the strip with the flat of the palm
+const STAND := {"g2": [1.13, 6.1, 0.745]}   # where she stands the candle while she tapes (plan): the dining table's near corner. Elsewhere it stays in her hand
 var mk_tape := {}   # {gq, t, wait, ...}
 var mk_hw: Node     # her own strips (handwork.gd: only its drawing of a strip; Mio's hands may be at another gap meanwhile)
 var mk_turn: Node      # bend.gd
@@ -1245,10 +1246,22 @@ func _mk_tape_tick(dt: float):
 	if mk_tape.is_empty(): return
 	var gq: Dictionary = mk_tape.gq
 	var r := _rig("makoto")
-	if gq.sealed or r == null:
+	if (gq.sealed and not mk_tape.has("take")) or r == null:
 		if is_instance_valid(mk_hw): mk_hw.other_end()
 		mk_tape = {}; return
 	var nn := Vector3(gq.n[0], 0.0, gq.n[1])
+	if mk_tape.has("take"):   # done: round to the table, and the candle back in her hand
+		if main.walking("makoto"): return
+		if not mk_tape.take:
+			mk_tape.take = true; _candle_put(Vector3.INF)
+		if candle_k <= 0.0: mk_tape = {}
+		return
+	if float(mk_tape.t) < 0.0 and STAND.has(gq.key) and not mk_tape.get("stood", false):   # the candle on the table first: it is behind her
+		if mode != FREE or main.walking("makoto"): return
+		var sp := gp(STAND[gq.key][0], STAND[gq.key][1], STAND[gq.key][2])
+		if not mk_tape.has("faced"): mk_tape.faced = true; main.turn_person("makoto", atan2(sp.x - r.global_position.x, sp.z - r.global_position.z)); return
+		main.phones(false, ["makoto"]); _candle_put(sp); mk_tape.stood = true; return
+	if float(mk_tape.t) < 0.0 and mk_tape.get("stood", false) and candle_k < 1.0: return
 	if float(mk_tape.t) < 0.0:
 		# her line was said to Mio: back to the wall first
 		if mode != FREE or main.walking("makoto"): return
@@ -1285,8 +1298,6 @@ func _mk_tape_tick(dt: float):
 			sk.add_child(mk_turn)
 			if not candle_hands.is_empty(): sk.move_child(mk_turn, (candle_hands[0] as Node).get_index())
 		print("STORY makoto tape %s L=%.2f a=%.2f b=%.2f off=%.2f" % [gq.key, mk_hw.L, mk_tape.a, mk_tape.b, absf((r.global_position - mk_hw.o).dot(nn))])
-		var sp := _stand_place(r.global_position, r.global_position + lf * span * (n_p - 1))
-		if sp != Vector3.INF and candle_at == Vector3.INF: mk_tape.stood = true; _candle_put(sp)
 		mk_tape.go = true; mk_hw.other_begin(); mk_hw.lit = true
 	if mk_tape.get("go", false):   # to where this strip is laid from
 		if not mk_tape.get("sent", false):
@@ -1297,7 +1308,7 @@ func _mk_tape_tick(dt: float):
 				var q3: Vector3 = r.global_position + dv
 				main.walk_to("makoto", [[q3.x + 4.8, q3.z + 6.3, 0.0]], Callable(), atan2(-nn.x, -nn.z))
 				return
-		if main.walking("makoto") or mk_tape.get("stood", false) and candle_k < 1.0: return
+		if main.walking("makoto"): return
 		mk_tape.go = false; mk_tape.sent = false
 	mk_tape.t += dt; mk_hw.t += dt; mk_hw.other_tick(dt, "pull" if float(mk_tape.t) < 3.25 else "press")
 	var t: float = mk_tape.t
@@ -1343,28 +1354,13 @@ func _mk_tape_tick(dt: float):
 		return
 	if t > t5:
 		(mk_tape.roll as Node).queue_free(); mk_hw.other_end()
-		if mk_tape.get("stood", false): _candle_put(Vector3.INF)
-		mk_tape = {}; mk_turn.yaw = 0.0; mk_turn.side = 0.0
+		if mk_tape.get("stood", false):
+			mk_tape = {"gq": gq, "take": false, "t": 0.0}
+			var cp := gp(STAND[gq.key][0], STAND[gq.key][1], 0.0); main.turn_person("makoto", atan2(cp.x - r.global_position.x, cp.z - r.global_position.z))
+		else: mk_tape = {}
+		mk_turn.yaw = 0.0; mk_turn.side = 0.0
 		_seal(gq, true); (gq.tape as Node3D).visible = false; sealed_n += 1
 		if sealed_n >= 5: _start(B("目張り.五つ"))
-
-# a flat thing within her reach, at a table's height, to stand the candle on (INF: none, and it stays in her hand)
-func _stand_place(at: Vector3, end_: Vector3) -> Vector3:
-	var best := Vector3.INF; var bd := 0.95; var sp: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
-	var ex := [player.get_rid()]
-	if main.S.has("makoto_col") and is_instance_valid(main.S.makoto_col): ex.append((main.S.makoto_col as CollisionObject3D).get_rid())
-	for i in 16:
-		for rr in [0.45, 0.6, 0.75, 0.9]:
-			var p: Vector3 = at + Vector3(cos(i * TAU / 16.0), 0.0, sin(i * TAU / 16.0)) * rr; var ok := true; var y := 0.0
-			for o4 in [Vector3.ZERO, Vector3(0.06, 0, 0), Vector3(-0.06, 0, 0), Vector3(0, 0, 0.06), Vector3(0, 0, -0.06)]:
-				var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, at.y + 1.25, p.z) + o4, Vector3(p.x, at.y + 0.55, p.z) + o4); q.exclude = ex
-				var hit: Dictionary = sp.intersect_ray(q)
-				if hit.is_empty() or (hit.normal as Vector3).y < 0.95 or o4 != Vector3.ZERO and absf((hit.position as Vector3).y - y) > 0.01: ok = false; break
-				if o4 == Vector3.ZERO: y = (hit.position as Vector3).y
-			var far := maxf(rr, Vector2(p.x - end_.x, p.z - end_.z).length())   # (she reaches it from where she begins and from where she ends)
-			if ok and far < bd: bd = far; best = Vector3(p.x, y + 0.006, p.z)
-	print("STORY makoto candle ", "stands %.2f %.2f y=%.2f" % [best.x + 4.8, best.z + 6.3, best.y] if best != Vector3.INF else "in hand")
-	return best
 
 func _wall_between(a: Vector3, b: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(a, b); q.exclude = [player.get_rid()]
@@ -1421,7 +1417,8 @@ func _trace_start(gq: Dictionary):
 	var sn := _slit_of(gq); var s: Dictionary = sn[0]; var n: Vector3 = sn[1]
 	trace = {"gq": gq}; note_lb.text = ""
 	_hand_work().quit_cb = func(): trace = {}; note_lb.text = ""; gq["half"] = hw.strips   # (she stood back: what holds stays on)
-	_hand_work().begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.15}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
+	_hand_work().expo = {"g1": 0.45, "g3": 0.5}.get(gq.key, 1.0)
+	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.15}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
 	print("STORY slit %s len=%.2f h=%.3f y=%.2f" % [gq.key, hw.L, hw.h, (s.s0 as Vector3).y])
 
 # check only: --hwtest=g1|g3|g5|front: her hands at that gap at once

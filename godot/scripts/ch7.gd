@@ -962,9 +962,22 @@ func _back_porch():
 	rv_porch = OmniLight3D.new(); rv_porch.light_color = Color(1.0, 0.85, 0.6); rv_porch.light_energy = 0.9; rv_porch.omni_range = 5.0
 	main.add_child(rv_porch); rv_porch.global_position = pb.global_position + Vector3(0.25, -0.1, 0)
 	rv_fill = Node3D.new(); main.add_child(rv_fill)
+	# the earth of this night is darkened for the car's lamps in front (main.gd _night_ground); behind there are none, and it was
+	# one black sheet: here it is as light as the storm's (t02)
+	var seen := {}
+	for mi in main.S.env_node.find_children("ext_*", "MeshInstance3D", true, false):
+		for i in (mi as MeshInstance3D).get_surface_override_material_count():
+			var gm := (mi as MeshInstance3D).get_surface_override_material(i) as ShaderMaterial
+			if gm == null or seen.has(gm) or not gm.get_shader_parameter("col") is Color: continue
+			seen[gm] = true; var c: Color = gm.get_shader_parameter("col"); gm.set_shader_parameter("col", Color(c.r * 5.2, c.g * 5.5, c.b * 5.7, c.a))
 	for q in RV_FILL:
 		var l := OmniLight3D.new(); l.light_color = Color(0.72, 0.84, 1.0); l.light_energy = q[3]; l.omni_range = 6.5; l.omni_attenuation = 0.8
 		l.shadow_enabled = false; l.light_specular = 0.0; rv_fill.add_child(l); l.global_position = gp(q[0], q[1], q[2])
+		# the earth is dark (main.gd _night_ground) and was black under these: a pool of its own on the ground, straight down, that
+		# only grazes the wall
+		var dn := SpotLight3D.new(); dn.light_color = Color(1.0, 0.88, 0.68) if q == RV_FILL[1] else Color(0.74, 0.85, 1.0); dn.light_energy = 4.0
+		dn.spot_range = 8.0; dn.spot_angle = 60.0; dn.spot_angle_attenuation = 0.6; dn.spot_attenuation = 0.7; dn.shadow_enabled = false; dn.light_specular = 0.1
+		rv_fill.add_child(dn); dn.global_position = gp(q[0], q[1], q[2] + 0.6); dn.global_basis = Basis(Vector3.RIGHT, -PI * 0.5)
 
 func _ravine_tick(_dt: float):
 	if not ravine_on: return
