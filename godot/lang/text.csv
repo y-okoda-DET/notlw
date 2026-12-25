@@ -275,7 +275,7 @@
 "REFINE %s %s 残り %.1fmm%s\n\t\""%s\"": %s,","REFINE %s %s 残り %.1fmm%s\n\t\""%s\"": %s,","REFINE %s %s 残り %.1fmm%s\n\t\""%s\"": %s,"
 "［Ｓ　離れる］","［Ｓ　離れる］","[S  Step back]"
 "［マウス　テープを　すき間の端へ　　Ｅ（押したまま）　貼りはじめる］","［マウス　テープを　すき間の端へ　　Ｅ（押したまま）　貼りはじめる］","[Mouse  Bring the tape to the end of the gap   E (hold)  Start taping]"
-"［マウス　すき間にそって　引く　　離して　切る］","［マウス　すき間にそって　引く　　離して　切る］","[Mouse  Draw it along the gap   Release to cut]"
+"［マウス　すき間にそって　引く　　Ｅを離して　切る］","［マウス　すき間にそって　引く　　Ｅを離して　切る］","[Mouse  Draw it along the gap   Release E to cut]"
 "［Ｅ（押したまま）マウス　てのひらで　押さえていく］","［Ｅ（押したまま）マウス　てのひらで　押さえていく］","[E (hold) + Mouse  Press it down with your palm]"
 "［Ｅ（押したまま）マウス　袖で　拭く］","［Ｅ（押したまま）マウス　袖で　拭く］","[E (hold) + Mouse  Wipe with your sleeve]"
 "［Ｅ（押したまま）端を　つまんで　　マウス　付いているほうへ　引く］","［Ｅ（押したまま）端を　つまんで　　マウス　付いているほうへ　引く］","[E (hold)  Pinch the end   Mouse  Pull toward the part still stuck]"

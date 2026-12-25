@@ -1365,7 +1365,7 @@ func _mk_tape_tick(dt: float):
 		mk_turn.yaw = 0.0; mk_turn.side = 0.0; (mk_tape.roll as Node3D).visible = false; mk_tape.go = true
 		return
 	if t > t5:
-		(mk_tape.roll as Node).queue_free(); mk_hw.other_end()
+		(mk_tape.roll as Node).queue_free(); SEAL_STRIPS[String(gq.key)] = mk_hw.record(); mk_hw.other_end()   # (hers too are peeled as she laid them)
 		if mk_tape.get("stood", false):
 			mk_tape = {"gq": gq, "take": false, "t": 0.0}
 			var cp := gp(STAND[gq.key][0], STAND[gq.key][1], 0.0); main.turn_person("makoto", atan2(cp.x - r.global_position.x, cp.z - r.global_position.z))
@@ -1433,9 +1433,9 @@ func _trace_start(gq: Dictionary):
 	var sn := _slit_of(gq); var s: Dictionary = sn[0]; var n: Vector3 = sn[1]
 	trace = {"gq": gq}; note_lb.text = ""
 	_hand_work().quit_cb = func(): trace = {}; note_lb.text = ""; gq["half"] = hw.strips   # (she stood back: what holds stays on)
-	_hand_work().expo = {"g1": 0.45, "g3": 0.5, "g5": 0.55}.get(gq.key, 1.0)
+	_hand_work().expo = {"g1": 0.45, "g3": 0.42, "g5": 0.55}.get(gq.key, 1.0)
 	hw.flame_u = 0.16 if gq.key == "g1" and mk_at == "g1" else 9.0
-	hw.flap = gq.key == "g3" and not gq.has("half"); hw.flapped = false   # (the one she does alone: the wind has it off once under her hand)
+	hw.flap = gq.key == "g3" and not hw.flap_done; hw.flapped = false   # (the one she does alone: the wind has it off once under her hand)
 	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.07}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
 	if gq.key == "g1" and mk_at == "g1":   # a step in to the wall by the slit's near end: from where she waits her arm is 14 cm short of it
 		var bp: Vector3 = hw.P(-0.12, 0.0, 0.40)
@@ -1499,7 +1499,7 @@ func _front_try_start():
 	var s := {"s0": Vector3(FRONT_DOOR[0] - 4.8 - 0.43, y0, y_door), "s1": Vector3(FRONT_DOOR[0] - 4.8 + 0.43, y0, y_door), "h": 0.018}
 	ftry = {"on": true}; note_lb.text = ""
 	_front_slit(s.s0, s.s1)
-	_hand_work().expo = 1.0; hw.keep_wet = front_tries
+	_hand_work().expo = 1.0; hw.flap = false; hw.flapped = false; hw.flame_u = 9.0; hw.keep_wet = front_tries
 	hw.quit_cb = func(): front_tries = hw.keep_wet; ftry = {}; note_lb.text = ""; front_slit.visible = true
 	hw.begin_lay({"player": front_wind}, s, Vector3(0, 0, 1), 0.25, _front_try_end, true)
 
@@ -2873,7 +2873,7 @@ func _demo_tick(dt):
 			player.pitch = lerpf(player.pitch, asin(clampf(to2.normalized().y, -1.0, 1.0)), k2)
 			if dwait > 1.2 and mode == FREE and not gq.sealed and trace.is_empty(): _press()
 			if gq.sealed and mode == FREE: done = true
-			if dwait > 70.0: _dfail("gap %s: cannot seal (Mio %s, candle %s)" % [s[1], _plan_of(player), _plan_of(candle) if candle else []]); _seal(gq); sealed_n += 1; done = true   # (40: 25 was cut fine — the talk after g3 runs long, and her boards by hand make its seam a little longer)
+			if dwait > 110.0: _dfail("gap %s: cannot seal (Mio %s, candle %s)" % [s[1], _plan_of(player), _plan_of(candle) if candle else []]); _seal(gq); sealed_n += 1; done = true   # (40: 25 was cut fine — the talk after g3 runs long, and her boards by hand make its seam a little longer)
 		"open":
 			if dn: dn.open_key(s[1])
 			print("DEMO open %s at plan(%.2f, %.2f) y=%.2f" % [s[1], player.global_position.x + 4.8, player.global_position.z + 6.3, player.global_position.y])

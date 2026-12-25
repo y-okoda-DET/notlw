@@ -700,7 +700,7 @@ func _candle_tick(dt: float):
 	if g > 0.01:
 		var wind := gp(1.0, 0.0, 0.0) - gp(0.0, 0.0, 0.0); wind.y = 0.0
 		lean = lean.normalized().lerp(wind.normalized(), g) if lean.length() > 0.001 else wind
-		tilt = lerpf(tilt, 1.02 + 0.12 * sin(t_now * 31.0) + 0.06 * sin(t_now * 47.0), g)   # (never below the level: it hung from the wick like a broken end)
+		tilt = lerpf(tilt, 0.80 + 0.12 * sin(t_now * 31.0) + 0.06 * sin(t_now * 47.0), g)   # (never below the level: it hung from the wick like a broken end)
 	var calm := 1.35 if outside and is_instance_valid(hw) and hw.on else 1.0
 	var wax := (candle.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D   # (outside, the flame apart from its wax)
 	wax.emission_energy_multiplier = 0.30 if calm <= 1.0 else 0.06; wax.albedo_color = Color(0.92, 0.9, 0.84) if calm <= 1.0 else Color(0.42, 0.38, 0.32)
@@ -1354,6 +1354,8 @@ func _peeled(gq: Dictionary):
 	var q: Array = []
 	if gq.key == "g5": q = B("はがす.勝手口.最後" if peeled_n == 5 else "はがす.勝手口")
 	elif peeled_n == 1: q = B("はがす.一つ目")
+	elif peeled_n in [2, 3]:   # from under the floor, the cellar's door: twice, then once, and weaker. No one says anything of it
+		for i in (2 if peeled_n == 2 else 1): get_tree().create_timer(1.6 + 0.9 * i).timeout.connect(func(): Sound.one(self, "knock_weak", -5.0 if peeled_n <= 2 else -11.0, gp(CWIN[0] - 2.6, CWIN[1], -1.2)))
 	if auto5: q.append_array(B("はがす.勝手口.最後"))
 	if peeled_n == 5:
 		q.append_array(B("はがす.五つ目"))
