@@ -53,6 +53,7 @@ var ru := 0.0; var rv := 0.0   # the hand
 var glow: Array = []; var glow_v: Array = []
 var spill := PackedFloat32Array()
 var lit := false               # the slit's light was there before she came to it, and stays when she goes (other_*)
+var open_u := 0.0              # where along it most is open
 var open_f := 1.0              # how much of the slit is open
 var laid := 0
 var tries := 0
@@ -242,7 +243,10 @@ func _keep_pressed(s: Dictionary):
 func _stand_back():
 	gave_up = true
 	if kind == "wet": keep_wet = tries
-	if phase == "press" and cur != null: _keep_pressed(cur)
+	if kind == "wet":   # nothing holds on wet wood, pressed or not
+		for s in strips: if not s.get("gone", false): _drop(s, false)
+	elif phase == "press" and cur != null: _keep_pressed(cur)
+	if kind == "lay" and open_places().is_empty(): gave_up = false   # (it is shut all the same)
 	if phase == "grab": pull = 0.0; _board_pose(0.0); (boards[bi] as Node).set_meta("half", [bt0, outs.duplicate(), slipped])
 	cur = null; _leave()
 
@@ -270,7 +274,7 @@ func mouse(rel: Vector2): mv += rel
 
 func note() -> String:
 	if not on or leaving or lean < 0.9: return ""
-	if int(used.get("peelpeel" if phase == "find" else kind + phase, 0)) > 1 and pt < 5.0: return ""   # (known by now; it comes back to a hand that stands still)
+	if int(used.get("peelpeel" if phase == "find" else ("lay" + phase if kind == "wet" and phase != "wipe" else kind + phase), 0)) > 1 and pt < 5.0: return ""   # (known by now; it comes back to a hand that stands still)
 	var back: String = "" if pt < 5.0 else "  " + st.T("［Ｓ　離れる］")
 	return _note_of() + back if _note_of() != "" else ""
 
@@ -309,6 +313,7 @@ func tick(dt: float):
 		"peel": _peel(dt, d)
 		"board": _board(dt, d)
 	if kind != "board": _slit(dt)
+	else: _board_light(dt)
 	_hands(dt)
 	if leaving and lean <= 0.0: _finish()
 
@@ -325,7 +330,7 @@ func _follow(dt: float):
 		var want := cam0 + ud * sg * 0.19 + nn * (0.06 * pull + 0.05 * float(outs[side]))
 		cam_b.origin = cam_b.origin.lerp(want, 1.0 - exp(-dt * 3.0)); return
 	if kind in ["lay", "peel"] and absf(ud.y) < 0.7:   # and along a window's she leans a little after her hand
-		var to := (clampf(ru, 0.0, L) - L * 0.5) * (0.42 if kind == "peel" else 0.22)
+		var to := (clampf(ru, 0.0, L) - L * 0.5) * (0.64 if kind == "peel" else 0.22)
 		var o0 := (cam_b.origin - P(L * 0.5, 0.0)).dot(ud)
 		cam_b.origin += ud * (to - o0) * (1.0 - exp(-dt * 2.5)); return
 	if kind != "lay": return
@@ -389,6 +394,9 @@ func _lay(dt: float, d: Vector2):
 					if pr[i] < 1.0: got += 1.0 - pr[i]
 					pr[i] = minf(1.0, pr[i] + dt * 9.0)
 				if pr[i] < 1.0: full = false
+			if got > 0.0 and not full:   # nothing is open any more: what lies past the slit's end is smoothed down with it
+				cur.press = pr
+				if open_places().is_empty(): pr.fill(1.0); full = true
 			cur.press = pr
 			if held and off < 0.055 and (Vector2(ru, rv) - was).length() > 0.0005:
 				snd_t += (Vector2(ru, rv) - was).length()
@@ -400,7 +408,7 @@ func _lay(dt: float, d: Vector2):
 				if pt > 2.2:
 					for s in strips: if not s.get("gone", false): _drop(s, true)   # (all of them: it does not hold on wet wood)
 					_go("lost")
-			elif pt > 1.3: _leave()
+			elif pt > 2.3: _leave()   # (the quiet: nothing is said over it)
 		"lost":
 			if pt > 1.9: _leave()
 		"falls":
@@ -479,10 +487,12 @@ func _slit(dt: float):
 		var g := glow[b] as MeshInstance3D
 		g.visible = float(glow_v[b]) > 0.004
 		g.set_instance_shader_parameter("glow", float(glow_v[b]) * (0.65 + 0.45 * gust + 0.06 * sin(t * 7.0 + b)) * (1.0 if lit else smoothstep(0.0, 0.7, lean)))
-		g.set_instance_shader_parameter("spill", float(spill[b]) * (0.45 + 0.75 * gust) * (0.85 + 0.15 * sin(t * 9.0 - b * 0.8)))
+		# (what comes out at a strip's edges thins toward its ends: cut off square it was a white box)
+		g.set_instance_shader_parameter("spill", Vector2(_spill_at(b), _spill_at(b + 1)) * (0.45 + 0.75 * gust) * (0.85 + 0.15 * sin(t * 9.0 - b * 0.8)))
 		for c in g.get_children():
 			for k in ["glow", "spill"]: (c as MeshInstance3D).set_instance_shader_parameter(k, g.get_instance_shader_parameter(k))
 	open_f = sum / maxi(1, glow.size())
+	if sum > 0.0: open_u = mid / sum / glow.size() * L
 	if wind:
 		# the narrower it is, the higher it whistles; shut, it stops at once
 		var v := lerpf(-24.0, -5.0, sqrt(open_f)) + 4.0 * (gust - 0.6) if open_f > 0.0 else -80.0
@@ -493,6 +503,11 @@ func _slit(dt: float):
 	var shake := (0.55 * sin(t * 11.0) * sin(t * 6.3 + 1.0) + 0.25 * sin(t * 23.0)) * open_f * gust
 	if lamp: lamp.light_energy = lamp_e * smoothstep(0.0, 1.0, lean) * (1.0 + shake)
 	for s in strips: if not s.get("gone", false) or not s.has("set"): _ribbon(s)
+
+func _spill_at(e: int) -> float:
+	var v := 0.0
+	for j in range(-2, 2): v += float(spill[e + j]) if e + j >= 0 and e + j < spill.size() else 0.0
+	return v * 0.25
 
 func _under(s: Dictionary, u: float) -> bool: return u > minf(float(s.u0), float(s.u1)) and u < maxf(float(s.u0), float(s.u1))
 
@@ -745,7 +760,16 @@ func _board(dt: float, d: Vector2):
 			if not lines_wait: _leave()
 
 # the wood gives at the nail, not the nail in the wall: a torn end stays there, and chips fly
+func _board_light(dt: float):
+	if not is_instance_valid(lamp): return
+	lamp.shadow_enabled = false; lamp.omni_range = 2.2
+	lamp.global_position = bt0.origin + nn * 0.62 - ud * 0.30 - Vector3.UP * 0.42   # (from where the candle stands, on the face of what she holds)
+	lamp.light_energy = move_toward(lamp.light_energy, (0.55 if phase == "off" else 0.10 + 0.22 * maxf(float(outs[0]), float(outs[1])) if phase == "grab" else 0.0) * (0.9 + 0.1 * sin(t * 11.0)), dt * 1.6)
+
 func _splinter():
+	var nl := MeshInstance3D.new(); var nm := CylinderMesh.new(); nm.top_radius = 0.0065; nm.bottom_radius = 0.0065; nm.height = 0.005; nl.mesh = nm
+	var nmt := StandardMaterial3D.new(); nmt.albedo_color = Color(0.05, 0.05, 0.055); nmt.roughness = 0.5; nl.material_override = nmt; st.add_child(nl)
+	nl.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), bt0.origin + ud * (bl * 0.5 - 0.105 + 0.045) + nn * 0.016)   # the nail that holds them
 	var b := boards[bi] as MeshInstance3D; var c := bt0.origin + ud * (bl * 0.5 - 0.075)
 	var m: Material = b.get_active_material(0)
 	var ys := [-0.44]; for i in 6: ys.append(float(ys[i]) + [0.05, 0.19, 0.08, 0.27, 0.11, 0.18][i] * randf_range(0.85, 1.05))
@@ -860,8 +884,9 @@ func _hands(dt: float):
 				elif phase == "press": _arm("r", dt, P(ru, rv) - fw * (0.158 if held else 0.185), fw, bw, 0.12)
 				else:   # the sleeve's heel along the wood, the forearm lying behind it
 					var fs := (-x * 0.78 - nn * 0.50 - Vector3.UP * 0.12).normalized()
-					_arm("r", dt, P(ru, 0.045) + nn * (0.052 if held else 0.09) + Vector3.UP * 0.02 + x * 0.03, fs, (Vector3.UP * 0.75 + nn * 0.5).normalized(), 0.75, 0.6)
-				_arm("l", dt, (P(float(cur.u0), float(cur.v0)) if phase in ["pull", "press"] and cur != null and ru - float(cur.u0) > 0.18 else P(clampf(ru - 0.30, -0.12, L), 0.03) + nn * 0.10) - fwl * 0.16, fwl, bw, 0.14)
+					_arm("r", dt, P(ru, 0.045) + nn * (0.052 if held else 0.09) + Vector3.UP * 0.03 + x * 0.05, fs, (Vector3.UP * 0.75 + nn * 0.5).normalized(), 0.30, 0.3)
+				if phase == "wipe": _palm("l", dt, P(clampf(ru - 0.26, 0.02, L), 0.17), true, fl)   # open on the door, to lean on
+				else: _arm("l", dt, (P(float(cur.u0), float(cur.v0)) if phase in ["pull", "press"] and cur != null and ru - float(cur.u0) > 0.18 else P(clampf(ru - 0.30, -0.12, L), 0.03) + nn * 0.10) - fwl * 0.16, fwl, bw, 0.14)
 			elif phase in ["roll", "pull"]:
 				var c := P(ru, rv, ROLL_R + (0.004 if phase == "pull" else 0.022))
 				roll.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)) * Basis(Vector3.BACK, 0.0), c) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R), Vector3.ZERO)
@@ -955,7 +980,7 @@ func _wet_sheet() -> MeshInstance3D:
 const GLOW_SH := """shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 instance uniform float glow = 1.0;
-instance uniform float spill = 0.0;
+instance uniform vec2 spill = vec2(0.0);   // at its left and its right
 instance uniform float open_h = 0.02;   // metres
 uniform float tall = 0.24;
 uniform float gain = 1.0;
@@ -963,7 +988,7 @@ void fragment() {
 	float d = abs(UV.y - 0.5) * tall;
 	float core = smoothstep(open_h * 0.5, open_h * 0.2, d);
 	float hw = max(open_h * 1.2, 0.03); float halo = exp(-d * d * 7.0 / (hw * hw)) * 0.22;
-	float wash = exp(-d * d / (0.042 * 0.042)) * 0.75 * spill * smoothstep(tall * 0.5, tall * 0.35, d);
+	float wash = exp(-d * d / (0.042 * 0.042)) * 0.75 * mix(spill.x, spill.y, UV.x) * smoothstep(tall * 0.5, tall * 0.35, d);
 	ALBEDO = gain * vec3(0.72, 0.80, 1.0) * ((core * 1.5 + halo) * glow + wash);
 }
 """
@@ -986,12 +1011,12 @@ func _mk_glow():
 # the frame's face
 func _corner_glow(g: MeshInstance3D, m: Material, seg: float):
 	var face := Vector3(-1, 0, 0); var side := Vector3(0, 0, 1)
-	g.global_transform = Transform3D(Basis(ud, side, ud.cross(side)), g.global_position + nn * 0.001 - face * 0.014)
+	g.global_transform = Transform3D(Basis(ud, side, ud.cross(side)), g.global_position + nn * 0.001 - face * 0.014 - side * 0.010); g.set_instance_shader_parameter("open_h", 0.028)   # (its core lies on the leaf, by the frame)
 	var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for q in [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]:
-		stl.set_uv(Vector2(0.5, 0.5 + 0.5 * q[1])); stl.add_vertex(Vector3(q[0] * seg * 0.51, q[1] * 0.12, 0))
+		stl.set_uv(Vector2(0.5 + 0.5 * q[0], 0.5 + 0.5 * q[1])); stl.add_vertex(Vector3(q[0] * seg * 0.51, q[1] * 0.12, 0))
 	var c := MeshInstance3D.new(); c.mesh = stl.commit(); c.material_override = m; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	g.add_child(c); c.global_position = g.global_position + face * 0.052 + side * 0.002
+	g.add_child(c); c.global_position = g.global_position + face * 0.052 + side * 0.012
 	c.set_instance_shader_parameter("open_h", 0.002); c.set_instance_shader_parameter("glow", 0.0)
 
 func _pitch(p: Node, a: float, b: float):

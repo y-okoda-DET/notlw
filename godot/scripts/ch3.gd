@@ -473,7 +473,7 @@ func _candle_tick(dt: float):
 	var by: bool = not trace.is_empty() and is_instance_valid(hw) and hw.on and trace.gq.key == "g1" and mk_at == "g1" and not main.walking("makoto")
 	candle_up = move_toward(candle_up, 1.0 if by and not hw.leaving else 0.0, dt / 0.9)
 	if candle_up > 0.0 and is_instance_valid(hw):
-		if by: candle_up_at = hw.P(0.16, 0.10, 0.14)
+		if by: candle_up_at = hw.P(0.07, 0.135, 0.14)
 		candle.global_position = candle.global_position.lerp(candle_up_at, smoothstep(0.0, 1.0, candle_up))
 	if candle_hands.is_empty() and main.S.has("makoto_node"):
 		var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
@@ -1195,7 +1195,9 @@ func _gap(k: String) -> Dictionary:
 	return {}
 
 var mk_wind := ""
+var mk_ask := false
 func _makoto_follow(_dt: float):
+	if mk_ask and mode == FREE and mk_tape.is_empty() and not main.walking("makoto"): mk_ask = false; talk_with = "makoto"; _start(B("目張り.問い")); return
 	if mk_say != "" and mode == FREE: var ks := mk_say; mk_say = ""; _makoto_seal(ks); return
 	if mode != FREE or main.walking("makoto") or mk_tape.has("take"): return
 	var k := _next_gap()
@@ -1302,6 +1304,7 @@ func _mk_tape_tick(dt: float):
 		print("STORY makoto tape %s L=%.2f a=%.2f b=%.2f off=%.2f" % [gq.key, mk_hw.L, mk_tape.a, mk_tape.b, absf((r.global_position - mk_hw.o).dot(nn))])
 		mk_tape.go = true; mk_hw.other_begin(); mk_hw.lit = true
 	if mk_tape.get("go", false):   # to where this strip is laid from
+		mk_hw.t += dt; mk_hw.other_tick(dt, "roll")   # (what she has not come to yet goes on shining)
 		if not mk_tape.get("sent", false):
 			mk_tape.sent = true
 			var want: float = (float(mk_tape.a) + float(mk_tape.b)) * 0.5 - float(mk_tape.sg) * 0.12
@@ -1419,10 +1422,10 @@ func _trace_start(gq: Dictionary):
 	var sn := _slit_of(gq); var s: Dictionary = sn[0]; var n: Vector3 = sn[1]
 	trace = {"gq": gq}; note_lb.text = ""
 	_hand_work().quit_cb = func(): trace = {}; note_lb.text = ""; gq["half"] = hw.strips   # (she stood back: what holds stays on)
-	_hand_work().expo = {"g1": 0.45, "g3": 0.5}.get(gq.key, 1.0)
-	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.15}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
+	_hand_work().expo = {"g1": 0.45, "g3": 0.5, "g5": 0.55}.get(gq.key, 1.0)
+	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.07}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
 	if gq.key == "g1" and mk_at == "g1":   # a step in to the wall by the slit's near end: from where she waits her arm is 14 cm short of it
-		var bp: Vector3 = hw.P(-0.12, 0.0, 0.37)
+		var bp: Vector3 = hw.P(-0.21, 0.0, 0.41)
 		main.walk_to("makoto", [[bp.x + 4.8, bp.z + 6.3, 0.0]], Callable(), PI - 0.15)
 	print("STORY slit %s len=%.2f h=%.3f y=%.2f" % [gq.key, hw.L, hw.h, (s.s0 as Vector3).y])
 
@@ -1515,7 +1518,8 @@ func _seal_done(gq: Dictionary):
 	var q: Array = []
 	if gq.key == "g5": q.append_array(B("目張り.勝手口"))
 	else: q.append_array(B("目張り.貼った.%d" % mini(mio_n, 2)))
-	if mio_n == 2: q.append_array(B("目張り.問い"))
+	if mio_n == 2 and not mk_tape.is_empty(): mk_ask = true   # (she is at the dining room's, her face to the wall: she asks when she has done)
+	elif mio_n == 2: q.append_array(B("目張り.問い"))
 	if sealed_n >= 5: q.append_array(B("目張り.五つ"))
 	_start(q)
 
@@ -2730,10 +2734,10 @@ func _demo_script():
 	# 零時半: five gaps, the cellar door once, the front last (routes laid on the --ch3map of the house: the narrow
 	# way past the lamp stand at x 4.3, the dining table, the open kitchen door)
 	steps.append(["walk", [[4.6, 4.2], [4.1, 3.7], [3.6, 3.7], [2.7, 2.8], [2.7, 0.7], [2.6, 0.6]]]); steps.append(["gap", "g1"])
-	steps.append(["walk", [[2.6, 3.5], [0.7, 5.4], [0.7, 6.0], [0.5, 6.2]]])   # g2: Makoto tapes it
+	steps.append(["walk", [[2.6, 3.5], [1.0, 4.3], [0.8, 4.7]]])   # g2: Makoto tapes it (seen from the room's near end: between the wall and the table she has the way)
 	# 試作334: Makoto now stays at the dining room's gap (her own) while Mio goes on to the kitchen: round her, not through
 	# where she stands (plan 1.25, 5.1): down the west side and through the opening into the living room
-	steps.append(["walk", [[0.45, 5.6], [0.5, 5.0], [0.95, 4.3], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 5.9], [5.8, 6.2], [6.5, 6.2], [7.4, 7.1]]]); steps.append(["gap", "g3"])
+	steps.append(["walk", [[0.95, 4.3], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 5.9], [5.8, 6.2], [6.5, 6.2], [7.4, 7.1]]]); steps.append(["gap", "g3"])
 	steps.append(["walk", [[7.4, 6.8], [7.9, 6.3], [9.4, 6.3], [9.5, 6.2]]])   # g4: Makoto tapes it
 	steps.append(["walk", [[9.5, 4.9]]]); steps.append(["gap", "g5"])
 	steps.append(["walk", [[8.2, 4.9], [6.9, 6.2], [5.7, 6.2], [5.5, 6.3]]]); steps.append(["aim", gp(5.5, 5.62, 1.0)]); steps.append(["press"]); steps.append(["wait_free"])

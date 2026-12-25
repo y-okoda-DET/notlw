@@ -1262,7 +1262,7 @@ func _type(lb: Label, cps := 22.0, hold := 1.4):
 	while t * cps < n:
 		await get_tree().process_frame
 		if not is_instance_valid(lb): return
-		t += get_process_delta_time() * demo_k
+		t += minf(get_process_delta_time(), 0.25) * demo_k
 		if skip: skip = false; break
 		lb.visible_characters = mini(n, int(t * cps))
 	lb.visible_characters = -1
@@ -1273,7 +1273,7 @@ func _hold(sec: float):
 	skip = false
 	while t < sec:
 		await get_tree().process_frame
-		t += get_process_delta_time() * demo_k
+		t += minf(get_process_delta_time(), 0.25) * demo_k
 		if skip: skip = false; break
 
 func _unhandled_input(e):
@@ -1685,7 +1685,7 @@ func _card(arg: String):
 	var rows := [[p[0].strip_edges(), 46, 40], [p[1].strip_edges() if p.size() > 1 else "", 150, 0]]
 	var c: ColorRect = Main.make_card(self, rows, Type.card())
 	print("SAY （カード）%s" % rows[1][0])
-	await get_tree().process_frame; await get_tree().process_frame
+	for i in Main.CARD_SETTLE: await get_tree().process_frame   # (試作361 #8: the long first frames of loading do not count as the card's time)
 	if Main.COVER and is_instance_valid(Main.COVER): Main.COVER.queue_free()
 	Main.COVER = null
 	await _hold(CARD_SEC)

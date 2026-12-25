@@ -81,14 +81,14 @@ const SWAP := [
 	["Ｅ（左クリック）", "Ａ"], ["ＷＡＳＤ", "左スティック"], ["Ｗ／Ｓ", "十字キー"], ["右クリック", "ＬＴ"], ["右ボタン", "ＬＴ"],
 	["左クリック", "ＲＴ"], ["ホイール", "ＬＢ／ＲＢ"], ["マウス", "右スティック"], ["Ｔａｂ", "ビュー"], ["Tab", "ビュー"],
 	["　　Ｆ１２ 画面の保存", ""], ["Ｆ１２ 画面の保存", ""], ["　Ｅｓｃ マウス解放", ""], ["Ｅｓｃ マウス解放", ""],
-	["Ｅ", "Ａ"], ["Ｆ（", "Ｙ（"], ["Ｒ　", "Ｘ　"], ["Ｗ　", "左スティック　"], ["Ｗ ", "左スティック "], ["Ｓ ", "左スティック "], ["Ｑ", "Ｂ"],
+	["Ｅ", "Ａ"], ["Ｆ（", "Ｙ（"], ["Ｒ　", "Ｘ　"], ["Ｗ　", "左スティック　"], ["Ｗ ", "左スティック "], ["Ｓ ", "左スティック "], ["［Ｓ　", "［左スティック下　"], ["Ｑ", "Ｂ"],
 ]
 # 試作339（やること一覧 2-01④「パッドのボタンの置き換え表に英語」）: the same for the English lines (lang/text.csv en)
 const SWAP_EN := [
 	["    F12  Screenshot", ""], ["   F12  Screenshot", ""], ["F12  Screenshot", ""], ["   Esc  Free the mouse", ""], ["Esc  Free the mouse", ""],
 	["E (left click)", "A"], ["WASD", "Left stick"], ["W/S", "D-pad"], ["Right click", "LT"], ["Right button", "LT"],
 	["Left click", "RT"], ["Wheel", "LB/RB"], ["Mouse", "Right stick"], ["the mouse", "the right stick"], ["Tab  ", "View  "],
-	["[E", "[A"], ["   E  ", "   A  "], ["Hold E", "Hold A"], ["[F (", "[Y ("], ["[R  ", "[X  "], ["[W ", "[Left stick "], ["[Q", "[B"],
+	["[E", "[A"], ["   E  ", "   A  "], ["Hold E", "Hold A"], ["[F (", "[Y ("], ["[R  ", "[X  "], ["[W ", "[Left stick "], ["[Q", "[B"], ["[S  ", "[Left stick down  "],
 ]
 static func swap(s: String) -> String:
 	if not active: return s

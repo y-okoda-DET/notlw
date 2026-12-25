@@ -689,7 +689,7 @@ func _candle_tick(dt: float):
 	if fr.distance_to(candle.global_position) < best: best = fr.distance_to(candle.global_position); lean = fr - candle.global_position
 	var k := clampf((2.2 - best) / 1.5, 0.0, 1.0)
 	if is_instance_valid(hw) and hw.on and hw.kind == "peel":   # the seam under her hand: over it goes, more with every hand's breadth that is off
-		lean = -hw.nn; k = sqrt(hw.open_f) * (0.45 + 0.55 * hw.gust)
+		lean = hw.P(hw.open_u, 0.0) - candle.global_position; lean -= hw.nn * lean.dot(hw.nn) * 0.6; k = sqrt(hw.open_f) * (0.45 + 0.55 * hw.gust)
 	lean.y = 0.0
 	var tilt := 0.9 * k + 0.05 * sin(t_now * 13.0) * (0.3 + k)
 	# 試作281（ユーザー「ろうそくの火をなびかせる案」）: outside, the gust lays the flame over along the wall and draws it long and
