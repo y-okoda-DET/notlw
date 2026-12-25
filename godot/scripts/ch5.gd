@@ -689,7 +689,7 @@ func _candle_tick(dt: float):
 	if fr.distance_to(candle.global_position) < best: best = fr.distance_to(candle.global_position); lean = fr - candle.global_position
 	var k := clampf((2.2 - best) / 1.5, 0.0, 1.0)
 	if is_instance_valid(hw) and hw.on and hw.kind == "peel":   # the seam under her hand: over it goes, more with every hand's breadth that is off
-		lean = hw.P(hw.open_u, 0.0) - candle.global_position; lean -= hw.nn * lean.dot(hw.nn) * 0.6; k = sqrt(hw.open_f) * (0.45 + 0.55 * hw.gust)
+		lean = hw.P(hw.open_u, 0.0) - candle.global_position; lean -= hw.nn * lean.dot(hw.nn) * 0.6; k = hw.open_f * (0.75 + 0.45 * hw.gust)
 	lean.y = 0.0
 	var tilt := 0.9 * k + 0.05 * sin(t_now * 13.0) * (0.3 + k)
 	# 試作281（ユーザー「ろうそくの火をなびかせる案」）: outside, the gust lays the flame over along the wall and draws it long and
@@ -700,9 +700,10 @@ func _candle_tick(dt: float):
 		lean = lean.normalized().lerp(wind.normalized(), g) if lean.length() > 0.001 else wind
 		tilt = lerpf(tilt, 1.35 + 0.2 * sin(t_now * 31.0) + 0.1 * sin(t_now * 47.0), g)
 	flame.scale = Vector3(1.0 - 0.3 * g, 1.0 + 1.8 * g + 0.4 * g * sin(t_now * 23.0), 1.0 - 0.3 * g)   # drawn out to near three times its length
+	if is_instance_valid(hw) and hw.on and hw.kind == "peel": flame.scale = Vector3(1.2, 1.6 + 0.7 * hw.open_f, 1.2)
 	if lean.length() > 0.001:
 		var ax := Vector3.UP.cross(lean.normalized()).normalized()
-		flame.basis = (Basis(ax, tilt) if ax.length() > 0.5 else Basis()).scaled(flame.scale)
+		flame.basis = (Basis(ax, tilt) if ax.length() > 0.5 else Basis()) * Basis.from_scale(flame.scale)
 	candle_light.light_energy = 0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3) - 0.07 * k * absf(sin(t_now * 9.0)) - 0.16 * g * absf(sin(t_now * 19.0))
 	if is_instance_valid(hw) and hw.on and hw.kind == "peel": candle_light.light_energy *= 0.5   # (a hand's length from the boards: at its full the wall went as pale as the wax)
 

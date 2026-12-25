@@ -97,6 +97,7 @@ var door_pos := Vector3.ZERO
 var knock_ts: Array = []
 var gaps := []                 # {key, at (Godot), player, sealed, tape}
 var sealed_n := 0
+var gen_far_db := -15.0        # (sound.gd) the more she shuts, the more the engine under the floor is what is left to hear
 var mio_n := 0                  # the ones she taped herself (2026-12-10: three of the five)
 var seal_order: Array = []     # 第5章 peels them in this order
 var front_seen := false
@@ -439,7 +440,7 @@ func _candle():
 	candle = Node3D.new(); candle.name = "ch3_candle"
 	var stick := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.011; cm.bottom_radius = 0.012; cm.height = 0.12
 	stick.mesh = cm; var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.92, 0.9, 0.84); wm.roughness = 0.6
-	wm.emission_enabled = true; wm.emission = Color(1.0, 0.60, 0.34); wm.emission_energy_multiplier = 0.30   # (as in 第5章: lit from behind the same candle was a black stick)
+	wm.emission_enabled = true; wm.emission = Color(1.0, 0.60, 0.34); wm.emission_energy_multiplier = 0.20   # (as in 第5章: lit from behind the same candle was a black stick)
 	stick.material_override = wm; stick.position.y = 0.06; candle.add_child(stick)
 	var saucer := MeshInstance3D.new(); var sm := CylinderMesh.new(); sm.top_radius = 0.045; sm.bottom_radius = 0.04; sm.height = 0.01
 	saucer.mesh = sm; var sw := StandardMaterial3D.new(); sw.albedo_color = Color(0.85, 0.84, 0.8); saucer.material_override = sw; candle.add_child(saucer)
@@ -488,7 +489,7 @@ func _candle_tick(dt: float):
 		# 2026-11-28（ユーザー試作298 #26「真琴の右手は下からお皿を支えて」）: the wrist below the saucer's near edge, the palm up
 		# under it (reach.gd palm_up); it held the saucer's rim from the side
 		# 試作304（#22「ロウソクの皿を掌で支える」）: the hand flat under it (flat_dir), the wrist a palm's length back
-		candle_hands[0].offset = b * Vector3(-0.01, -0.04, _arg_f("--wristback=", -0.075))   # right: under the saucer, the near side
+		candle_hands[0].offset = b * Vector3(-0.01, lerpf(-0.04, -0.028, candle_up), _arg_f("--wristback=", -0.075))   # right: under the saucer, the near side
 		candle_hands[0].flat_dir = b * Vector3(0.15, 0.0, 1.0)
 		candle_hands[0].palm_up = not "--nopalmup" in OS.get_cmdline_user_args()
 		candle_hands[0].palm_sign = _arg_f("--palmsign=", -1.0)   # (flat_dir: checked on a still, 試作304)
@@ -527,8 +528,9 @@ func _candle_tick(dt: float):
 		to.y = 0.0
 		if to.length() > 0.01:
 			var k := clampf((best.volume_db + 32.0) / 26.0, 0.0, 1.0) * (1.0 - bd / 1.6)
-			var lean := (0.25 + 0.35 * k) * (1.0 + 0.15 * sin(t_now * 9.0))
+			var lean: float = (0.25 + 0.35 * k + candle_up * 0.45 * (hw.open_f if is_instance_valid(hw) else 0.0)) * (1.0 + 0.15 * sin(t_now * 9.0))
 			flame.basis = Basis(Vector3.UP.cross(to.normalized()).normalized(), lean) * flame.basis
+	flame.basis *= Basis.from_scale(Vector3.ONE.lerp(Vector3(1.25, 1.9, 1.25), candle_up))   # (held up to be read: it is the sign of what still comes in)
 	candle_light.light_energy = (0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)) * candle_far * (1.0 - 0.5 * candle_up)
 	candle_light.omni_range = 2.6 * lerpf(1.0, 1.7, clampf((candle_far - 1.0) / 1.6, 0.0, 1.0))
 
@@ -1409,6 +1411,7 @@ func _slit_of(gq: Dictionary) -> Array:
 
 # 2026-12-25: a slit no one has shut shows its light all the while, so that she sees where to go next, and what she left
 func _lights_tick(dt: float):
+	gen_far_db = (-15.0 if player.global_position.y < 1.5 else -25.0) + 1.1 * mini(sealed_n, 5)
 	for gq in gaps:
 		if gq.sealed:
 			if gq.has("hl"): gq.hl.other_end(); (gq.hl as Node).queue_free(); gq.erase("hl")
@@ -2974,8 +2977,11 @@ func _front_slit(s0: Vector3, s1: Vector3):
 	front_slit.global_position = s0.lerp(s1, 0.5) + Vector3(0, -0.014, -0.008)
 	# a little of it on the tiles inside: the band the gap lets in
 	var band := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(s0.distance_to(s1), 0.12); band.mesh = pm
-	var bmat := StandardMaterial3D.new(); bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; bmat.albedo_color = Color(0.22, 0.28, 0.42, 0.6); band.material_override = bmat
+	# (it goes out away from the door and toward its ends: a plain band read as a sheet of blue glass on the tiles)
+	var bsh := Shader.new(); bsh.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+void fragment() { float k = exp(-UV.y * 4.5) * (1.0 - UV.y) * smoothstep(0.0, 0.14, UV.x) * smoothstep(1.0, 0.86, UV.x); ALBEDO = vec3(0.22, 0.28, 0.42) * k; }"""
+	var bmat := ShaderMaterial.new(); bmat.shader = bsh; band.material_override = bmat
 	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; front_slit.add_child(band)
 	band.position = Vector3(0, -0.006, 0.065)
 
