@@ -52,6 +52,7 @@ var cur = null
 var ru := 0.0; var rv := 0.0   # the hand
 var glow: Array = []; var glow_v: Array = []
 var spill := PackedFloat32Array()
+var lit := false               # the slit's light was there before she came to it, and stays when she goes (other_*)
 var open_f := 1.0              # how much of the slit is open
 var laid := 0
 var tries := 0
@@ -76,6 +77,7 @@ var lines_wait := false
 # fingers and has to be taken again, the last goes all at once when its first end is out
 const WAYS := ["hard", "split", "slip", "loose"]
 var slipped := false
+var slip_t := 0.0
 
 # the wind comes in gusts
 var gust := 0.3
@@ -171,6 +173,7 @@ func _frame(s: Dictionary, n: Vector3):
 	elif ud.y < -0.7: o = s.s1; ud = -ud
 
 func _enter(k: String, eye: Vector3, at: Vector3, fv := 54.0):
+	_note_pool(2.6)   # (white letters over pale tape and boards)
 	on = true; kind = k; t = 0.0; gave_up = false; leaving = false; lean = 0.0; need_release = true; mv = Vector2.ZERO; told = {}; gust_t = 1.4; gust_on = false
 	var pc: Camera3D = player.get_node("Head/Camera")
 	cc = Camera3D.new(); cc.name = "hands_eye"; cc.near = 0.02; cc.fov = pc.fov; cc.far = pc.far; cc.cull_mask = pc.cull_mask
@@ -204,7 +207,7 @@ func begin_peel(gq: Dictionary, s: Dictionary, n: Vector3, old: Array, lamp_k: f
 	var mid := P(L * 0.5, 0.0)
 	_enter("peel", mid + nn * maxf(0.60, L * 0.62) + Vector3.UP * 0.12, mid, 54.0)
 	_mk_glow(); for b in glow_v.size(): glow_v[b] = 0.0
-	hold_p = Vector3.INF
+	hold_p = Vector3.INF; peel_n += 1; torn = false
 	ru = L; rv = 0.0; cur = null
 	_go("find")
 	if wind: wind.global_position = mid; if wind.stream and not wind.playing: wind.play()
@@ -215,13 +218,33 @@ func _go(p: String): phase = p; pt = 0.0
 
 func _leave(): leaving = true; _go("leave")
 
+# the longest run her palm has been over holds; the rest she tears off
+func _keep_pressed(s: Dictionary):
+	var pr: PackedFloat32Array = s.press; var n := pr.size() - 1; var a := 0; var best := [0, -1]
+	for i in n + 2:
+		if i <= n and pr[i] >= 1.0: continue
+		if i - 1 - a > int(best[1]) - int(best[0]): best = [a, i - 1]
+		a = i + 1
+	if int(best[1]) - int(best[0]) < 3: _drop(s, false); strips.erase(s); return
+	if int(best[1]) - int(best[0]) == n: return
+	var p0 := Vector2(float(s.u0), float(s.v0)); var d := Vector2(float(s.u1), float(s.v1)) - p0
+	var q0 := p0 + d * float(best[0]) / n; var q1 := p0 + d * float(best[1]) / n
+	s.u0 = q0.x; s.v0 = q0.y; s.u1 = q1.x; s.v1 = q1.y
+	pr = PackedFloat32Array(); pr.resize(maxi(2, int(ceil(_len(s) / STEP))) + 1); pr.fill(1.0); s.press = pr
+	Sound.one(st, "ch3_tape", -7.0, P(q1.x, q1.y)); cur = null; _ribbon(s)
+
 func _stand_back():
 	gave_up = true
-	if phase == "press" and cur != null and (cur.press as PackedFloat32Array).has(0.0): _drop(cur, false); strips.erase(cur)   # (only laid across, not pressed: the wind has it)
-	if phase == "grab": (boards[bi] as Node3D).global_transform = bt0; Sound.one(st, "ch3_thud", -14.0, P(ru, rv))
+	if phase == "press" and cur != null: _keep_pressed(cur)
+	if phase == "grab": pull = 0.0; _board_pose(0.0); (boards[bi] as Node).set_meta("half", [bt0, outs.duplicate(), slipped])
 	cur = null; _leave()
 
+func _note_pool(k: float):
+	var sf: Node = st.note_lb.get_node_or_null("soft")
+	if sf: sf.set("kk", k)
+
 func _finish():
+	_note_pool(2.0 if bool(preload("res://scripts/title.gd").pref("subs", false)) else 1.0)
 	on = false; phase = ""
 	for sd in arms: (arms[sd].root as Node).queue_free()
 	arms = {}
@@ -440,12 +463,12 @@ func _slit(dt: float):
 	for b in glow.size():
 		var op := _open_at(b); var sp := 0.0; sum += op; mid += op * (b + 0.5)
 		# under a strip not pressed yet the light comes out at both its edges and washes over the boards; her palm shuts it
-		if op > 0.0 and cur != null and phase in ["pull", "press"] and not cur.get("gone", false) and _under(cur, (b + 0.5) * L / glow.size()): op *= 0.45; sp = 1.0
+		if op > 0.0 and cur != null and phase in ["pull", "press"] and not cur.get("gone", false) and _under(cur, (b + 0.5) * L / glow.size()): op *= 0.45; sp = 0.4 if kind == "wet" else 1.0
 		spill[b] = move_toward(float(spill[b]), sp, dt * 6.0)
 		glow_v[b] = move_toward(float(glow_v[b]), op, dt * 5.0)
 		var g := glow[b] as MeshInstance3D
 		g.visible = float(glow_v[b]) > 0.004
-		g.set_instance_shader_parameter("glow", float(glow_v[b]) * (0.65 + 0.45 * gust + 0.06 * sin(t * 7.0 + b)) * smoothstep(0.0, 0.7, lean))
+		g.set_instance_shader_parameter("glow", float(glow_v[b]) * (0.65 + 0.45 * gust + 0.06 * sin(t * 7.0 + b)) * (1.0 if lit else smoothstep(0.0, 0.7, lean)))
 		g.set_instance_shader_parameter("spill", float(spill[b]) * (0.45 + 0.75 * gust) * (0.85 + 0.15 * sin(t * 9.0 - b * 0.8)))
 	open_f = sum / maxi(1, glow.size())
 	if wind:
@@ -456,7 +479,7 @@ func _slit(dt: float):
 		if sum > 0.0: wind.global_position = P(mid / sum / glow.size() * L, 0.0)
 	# the candle by her: it shakes with what comes through, and stands still when nothing does
 	var shake := (0.55 * sin(t * 11.0) * sin(t * 6.3 + 1.0) + 0.25 * sin(t * 23.0)) * open_f * gust
-	lamp.light_energy = lamp_e * smoothstep(0.0, 1.0, lean) * (1.0 + shake)
+	if lamp: lamp.light_energy = lamp_e * smoothstep(0.0, 1.0, lean) * (1.0 + shake)
 	for s in strips: if not s.get("gone", false) or not s.has("set"): _ribbon(s)
 
 func _under(s: Dictionary, u: float) -> bool: return u > minf(float(s.u0), float(s.u1)) and u < maxf(float(s.u0), float(s.u1))
@@ -490,7 +513,11 @@ func _ribbon(s: Dictionary):
 		rows.append(row)
 	var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_sheet(stl, rows)
-	if kind == "peel" and s.has("free"): _sheet(stl, s.free)
+	if kind == "peel" and s.has("f0"):
+		for e in [1, -1]:
+			if s == cur and phase == "peel" and e == end_sg: _sheet(stl, s.get("hand", [])); continue
+			var fe: float = float(s.f1) if e > 0 else float(s.f0); var of := ln - fe if e > 0 else fe
+			if of > 0.02: _sheet(stl, _hang(Vector2(float(s.u0), float(s.v0)) + dir * fe, dir * e, of))
 	stl.generate_normals(); (s.mi as MeshInstance3D).mesh = stl.commit()
 
 func _sheet(stl: SurfaceTool, rows: Array):
@@ -526,7 +553,8 @@ func _peel(dt: float, d: Vector2):
 			else: ahead = move_toward(ahead, 0.0, dt * 0.5)
 			# the glue holds, gives a little all at once, and holds again
 			var give := 0.0
-			if pull > 0.0: give = minf(ahead, dt * (0.35 + 2.6 * ahead)); pull -= give
+			var easy := 2.4 if peel_n == 3 and _len(cur) - (float(cur.f1) - float(cur.f0)) > 0.15 else 1.0
+			if pull > 0.0: give = minf(ahead, dt * (0.35 + 2.6 * ahead) * easy); pull -= give / easy
 			elif ahead > 0.045: pull = randf_range(0.05, 0.11); _pitch(Sound.one(st, "tape_rip" if randf() < 0.25 else "ch3_tape", -11.0, P(ru, rv)), 0.8, 1.05)
 			if give > 0.0:
 				ahead -= give * 0.75
@@ -541,7 +569,8 @@ func _peel(dt: float, d: Vector2):
 			var fr := Vector2(float(cur.u0), float(cur.v0)) + dir * f
 			ru = fr.x; rv = fr.y
 			var off := ln - f if end_sg > 0 else f
-			cur["free"] = _loop(fr, -dir * end_sg, off)
+			cur["hand"] = _loop(fr, -dir * end_sg, off)
+			if peel_n == 2 and not torn and off > maxf(0.30, ln * 0.45) and float(cur.f1) - float(cur.f0) > 0.2: _tear(cur, f); return
 			if float(cur.f1) - float(cur.f0) < 0.02:
 				Sound.one(st, "tape_rip", -6.0, P(ru, rv)); (cur.mi as Node).queue_free(); strips.erase(cur); cur = null; used["peelpeel"] = int(used.get("peelpeel", 0)) + 1
 				_go("find" if not strips.is_empty() else "opened"); need_release = need_release or not auto
@@ -550,6 +579,26 @@ func _peel(dt: float, d: Vector2):
 			if pt > 1.5: _leave()
 
 var hold_p := Vector3.INF
+var peel_n := 0                # which seam of the night's: the second tears short in her hand, the third lets go all at once
+var torn := false
+# it tears off short: what she had is in her hand, then on the floor; the rest still holds and has to be picked up again
+func _tear(s: Dictionary, f: float):
+	torn = true; Sound.one(st, "tape_rip", -4.0, P(ru, rv))
+	var mi := MeshInstance3D.new(); mi.material_override = tape_mat(); mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; st.add_child(mi)
+	var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES); _sheet(stl, s.get("hand", [])); stl.generate_normals(); mi.mesh = stl.commit()
+	var fall := loop_h.y - player.global_position.y - 0.02
+	mi.create_tween().tween_method(func(k: float): mi.position = Vector3(0, -fall * k * k, 0) + nn * 0.10 * k, 0.0, 1.0, 0.7)
+	var ln := _len(s); var p0 := Vector2(float(s.u0), float(s.v0)); var d := (Vector2(float(s.u1), float(s.v1)) - p0) / ln
+	var a: float = float(s.f0); var b: float = float(s.f1)
+	if end_sg > 0: b = f; s.u1 = (p0 + d * f).x; s.v1 = (p0 + d * f).y
+	else: a = 0.0; b -= f; s.u0 = (p0 + d * f).x; s.v0 = (p0 + d * f).y
+	s.f0 = a; s.f1 = b; s.erase("hand"); s.erase("end")
+	var pr := PackedFloat32Array(); pr.resize(maxi(2, int(ceil(_len(s) / STEP))) + 1); pr.fill(1.0)
+	for i in pr.size():
+		var si := _len(s) * i / (pr.size() - 1)
+		if si > b + 0.001 or si < a - 0.001: pr[i] = 0.0
+	s.press = pr; cur = null; need_release = not auto; used["peelpeel"] = 0; _go("find")
+
 var loop_h := Vector3.ZERO     # where her fingers have the end
 # the end already off, folded back over what still holds, up to her fingers
 func _loop(fr: Vector2, adv: Vector2, off: float) -> Array:
@@ -568,8 +617,22 @@ func _loop(fr: Vector2, adv: Vector2, off: float) -> Array:
 		for i in range(1, 11):
 			var q := i / 10.0 * hang; var tw := q * 3.2 + 0.25 * sin(t * 3.1 + q * 5.0)
 			var c := loop_h - Vector3.UP * q * (1.0 - 0.25 * q) + sw * q + (av * sin(q * 9.0) + nn * (1.0 - cos(q * 9.0))) * 0.022
-			var a2 := (ac * cos(tw) + nn * ac.length() * sin(tw)) * 0.9
-			rows.append([c - a2, c, c + a2])
+			rows.append(_across(c, ac, av, q, tw))
+	return rows
+
+# a tape that hangs shows its flat side: within a few centimetres it has turned from across the slit to across the fall
+func _across(c: Vector3, ac: Vector3, av: Vector3, q: float, tw: float) -> Array:
+	var k := smoothstep(0.0, 0.07, q); var a2 := (ac.normalized().slerp((av * cos(tw * 0.35) + nn * sin(tw * 0.35)).normalized(), k)).normalized() * TW * 0.5
+	return [c - a2, c + nn * 0.002, c + a2]
+
+# an end she has let go of: it folds off the boards where it still holds, and hangs down the wall, stirred by what comes in
+func _hang(fr: Vector2, adv: Vector2, off: float) -> Array:
+	var p0 := P(fr.x, fr.y, 0.002); var av := (ud * adv.x + vd * adv.y).normalized(); var ac := (ud * -adv.y + vd * adv.x).normalized() * TW * 0.5
+	var ln := minf(off, 0.72); var rows := [[p0 - ac, p0, p0 + ac]]
+	for i in range(1, 15):
+		var q := i / 14.0 * ln; var b := smoothstep(0.0, 0.10, q)
+		var c := p0 - av * minf(q, 0.05) * (1.0 - 0.5 * b) + nn * (0.012 + 0.028 * b + 0.02 * q * (1.0 + gust * sin(t * 3.4 - q * 6.0))) - Vector3.UP * maxf(0.0, q - 0.03) + av * 0.03 * q * sin(t * 2.3 - q * 4.0)
+		rows.append(_across(c, ac, av, q, 0.8 * sin(q * 5.0 + t * 0.9)))
 	return rows
 
 # ================================================================ boards
@@ -586,7 +649,9 @@ func begin_boards(nodes: Array, n: Vector3, after: Callable, then: Callable):
 func _board_take():
 	if bi >= boards.size(): _go("done"); return
 	var b := boards[bi] as MeshInstance3D
-	bt0 = b.global_transform; outs = [0.0, 0.0]; pull = 0.0; side = 0; slipped = false
+	bt0 = b.global_transform; outs = [0.0, 0.0]; pull = 0.0; side = 0; slipped = false; slip_t = 0.0
+	if b.has_meta("half"):   # she left it with an end out: it is as she left it
+		var hf: Array = b.get_meta("half"); bt0 = hf[0]; outs = hf[1]; slipped = hf[2]; b.remove_meta("half"); side = 1 if float(outs[0]) >= 1.0 else 0
 	var q: AABB = bt0 * b.get_aabb(); bl = absf(q.size.dot(ud.abs()))
 	bh = minf(q.size.y, 0.16); var c := q.get_center()
 	ru = (c - o).dot(ud) - bl * 0.5; rv = c.y - o.y
@@ -605,8 +670,8 @@ func _way() -> String: return WAYS[clampi(WAYS.size() - boards.size() + bi, 0, W
 func _board(dt: float, d: Vector2):
 	match phase:
 		"grab":
-			if lines_wait: pull = move_toward(pull, 0.0, dt * 3.0)
-			else:
+			if lines_wait: pull = move_toward(pull, 0.0, dt * 3.0); need_release = not auto   # (the key that moved the lines on is not her hands)
+			elif slip_t <= 0.0:
 				# until she has hold of it, the mouse takes her hands to one end or the other
 				if not held and outs[side] <= 0.0 and absf(d.x) > 0.004 and outs[1 - side] < 1.0: side = 1 if d.x > 0.0 else 0
 				if held: pull = clampf(pull - d.y * 5.0 + absf(d.x) * 1.0, 0.0, 1.0)
@@ -621,16 +686,18 @@ func _board(dt: float, d: Vector2):
 						"loose": v *= 1.3 if float(outs[1 - side]) < 1.0 else 7.0
 					outs[side] = float(outs[side]) + dt * v
 					if _way() == "slip" and not slipped and float(outs[side]) > 0.55:   # wet fingers: it is out of her hands, and springs back
-						slipped = true; outs[side] = 0.30; pull = 0.0; need_release = not auto; pt = 0.0
+						slipped = true; slip_t = 0.22; pull = 0.0; need_release = not auto; pt = 0.0; used["boardgrab"] = 0   # (and the words come back: take hold again)
 						Sound.one(st, "ch3_thud", -9.0, P(ru, rv)); Sound.one(st, "ch3_blanket", -8.0, P(ru, rv))
 					snd_t += dt * (1.0 + 2.0 * v)
 					if snd_t > 0.42: snd_t = 0.0; _pitch(Sound.one(st, "creak3", -13.0 + 9.0 * float(outs[side]), P(ru, rv)), 0.85, 1.25)
 				if float(outs[side]) >= 1.0:
 					outs[side] = 1.0; pull = 0.0; need_release = not auto
 					Sound.one(st, "ch3_thud", -10.0, P(ru, rv)); Sound.one(st, "creak4", -4.0 if _way() == "split" else -12.0, P(ru, rv))
+					if _way() == "split" and side == 1: _splinter()
 					used["boardgrab"] = int(used.get("boardgrab", 0)) + 1
 					if float(outs[1 - side]) >= 1.0: _go("off")
 					else: side = 1 - side; pt = 0.0
+			if slip_t > 0.0: slip_t -= dt; outs[side] = move_toward(float(outs[side]), 0.28, dt * 1.6)
 			_board_pose(0.0)
 		"off":
 			_board_pose(minf(1.0, pt / 1.1))
@@ -642,6 +709,26 @@ func _board(dt: float, d: Vector2):
 				_board_take()
 		"done":
 			if not lines_wait: _leave()
+
+# the wood gives at the nail, not the nail in the wall: a torn end stays there, and chips fly
+func _splinter():
+	var b := boards[bi] as MeshInstance3D; var c := bt0.origin + ud * (bl * 0.5 - 0.075)
+	var m: Material = b.get_active_material(0)
+	for i in 7:
+		var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var keep := i < 3; var ln := randf_range(0.05, 0.10) if keep else randf_range(0.03, 0.07); var w := bh * 0.16 if keep else 0.006; var th := 0.016 if keep else 0.004
+		var q := [Vector3(0, -w, 0), Vector3(0, w, 0), Vector3(-ln, w * randf_range(-0.9, 0.9), 0)]
+		for f in [[q[0], q[1], q[2], th, th, th * 0.5], [q[2], q[1], q[0], -th, -th, -th], [q[0], q[2], q[2], th, th * 0.5, -th], [q[1], q[1], q[2], th, -th, th * 0.5]]:
+			for k in 3: stl.set_uv(Vector2((f[k] as Vector3).x * 2.0, (f[k] as Vector3).y * 4.0)); stl.add_vertex((f[k] as Vector3) + Vector3(0, 0, f[k + 3]))
+		stl.generate_normals()
+		var mi := MeshInstance3D.new(); mi.mesh = stl.commit(); mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; st.add_child(mi)
+		var bs := Basis(ud, Vector3.UP, ud.cross(Vector3.UP))
+		if keep: mi.global_transform = Transform3D(bs, c + ud * 0.055 + Vector3.UP * bh * (i - 1) * 0.30); continue
+		var from := c + Vector3.UP * randf_range(-0.05, 0.05) + nn * 0.02
+		mi.global_transform = Transform3D(bs, from)
+		var v := nn * randf_range(0.5, 1.3) + ud * randf_range(-0.5, 0.7) + Vector3.UP * randf_range(0.2, 1.0); var sp := Vector3(randf(), randf(), randf()).normalized()
+		var tm := randf_range(0.5, 0.7)
+		mi.create_tween().tween_method(func(x: float): mi.global_transform = Transform3D(Basis(sp, x * 14.0) * bs, Vector3((from + v * x).x, maxf(_ground() + 0.004, from.y + v.y * x - 4.9 * x * x), (from + v * x).z)), 0.0, tm, tm)
 
 # each end off the wall by what its nail has given; then the whole board out in her hands, and down
 func _board_pose(k: float):
@@ -726,7 +813,19 @@ func _hands(dt: float):
 	if is_instance_valid(roll): roll.visible = phase in ["roll", "pull"] and not leaving
 	match kind:
 		"lay", "wet":
-			if phase in ["roll", "pull"]:
+			var fw := (-nn * 0.80 - Vector3.UP * 0.50 - x * 0.16).normalized(); var bw := (Vector3.UP * 0.85 - nn * 0.35).normalized()   # by the floor: from above, the fingers at the wood, the wrist clear of the tiles
+			var fwl := (-nn * 0.80 - Vector3.UP * 0.50 + x * 0.20).normalized()
+			if kind == "wet" and phase in ["roll", "pull", "press", "wipe"]:
+				if phase in ["roll", "pull"]:
+					var c := P(ru, rv, ROLL_R + (0.004 if phase == "pull" else 0.022)); c.y = maxf(c.y, player.global_position.y + TW * 0.5 + 0.004)
+					roll.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), c) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R), Vector3.ZERO)
+					_arm("r", dt, c - fw * 0.105 + Vector3.UP * 0.045, fw, bw, 0.60, 0.5)
+				elif phase == "press": _arm("r", dt, P(ru, rv) - fw * (0.158 if held else 0.185), fw, bw, 0.12)
+				else:   # the sleeve's heel along the wood, the forearm lying behind it
+					var fs := (-x * 0.78 - nn * 0.50 - Vector3.UP * 0.12).normalized()
+					_arm("r", dt, P(ru, 0.045) + nn * (0.052 if held else 0.09) + Vector3.UP * 0.02 + x * 0.03, fs, (Vector3.UP * 0.75 + nn * 0.5).normalized(), 0.75, 0.6)
+				_arm("l", dt, (P(float(cur.u0), float(cur.v0)) if phase in ["pull", "press"] and cur != null and ru - float(cur.u0) > 0.18 else P(clampf(ru - 0.30, -0.12, L), 0.03) + nn * 0.10) - fwl * 0.16, fwl, bw, 0.14)
+			elif phase in ["roll", "pull"]:
 				var c := P(ru, rv, ROLL_R + (0.004 if phase == "pull" else 0.022))
 				roll.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)) * Basis(Vector3.BACK, 0.0), c) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R), Vector3.ZERO)
 				# her right hand round the roll from below, the thumb through it
@@ -760,13 +859,23 @@ func _hands(dt: float):
 					if phase == "off" or i == side:
 						# round the board's end: the fingers in behind it, the thumb on its face
 						var f := (-ud * sg * 0.75 - nn * 0.62 + Vector3.UP * 0.1).normalized()
-						_arm(sd, dt, end - f * 0.046 + nn * (0.016 + (0.02 if not held and phase == "grab" else 0.0)), f, (ud * sg * 0.62 - nn * 0.15 + Vector3.UP * 0.55 + nn * 0.5).normalized(), 0.45 if held or phase == "off" else 0.28, 0.25)
+						_arm(sd, dt, end - f * 0.046 + nn * (0.016 + (0.02 if not held and phase == "grab" else 0.0) + 0.11 * clampf(slip_t / 0.12, 0.0, 1.0)), f, (ud * sg * 0.62 - nn * 0.15 + Vector3.UP * 0.55 + nn * 0.5).normalized(), 0.45 if held or phase == "off" else 0.28, 0.25)
 					else:   # the other by it, under the board's lower edge: both her hands and her weight are on the end she pulls
 						var e2: Vector3 = b.global_transform * bt0.affine_inverse() * (bt0.origin - ud * sg * (bl * 0.5 - 0.17)) - Vector3.UP * bh * 0.5
 						var f2 := (Vector3.UP * 0.62 - nn * 0.62 - ud * sg * 0.25).normalized()
 						_arm(sd, dt, e2 - f2 * 0.080 + nn * (0.022 + (0.02 if not held else 0.0)), f2, (nn * 0.62 + Vector3.UP * 0.55).normalized(), 0.62 if held else 0.40, 0.35)
 			else:
 				_arm("r", dt, P(L * 0.5, 0.0) + x * 0.26 - y * 0.40 + nn * 0.22, fr, nn, 0.4); _arm("l", dt, P(L * 0.5, 0.0) - x * 0.26 - y * 0.40 + nn * 0.22, fl, nn, 0.4)
+
+# ================================================================ another's strips on a slit (Makoto's, ch3.gd): the light, and how it goes
+# (also the light of a slit no one is at: from before she comes to it, and after she has peeled it)
+func other_begin(): lit = false; lean = 0.0; strips = []; cur = null; phase = "roll"; _mk_glow()
+func other_tick(dt: float, ph: String):
+	phase = ph; gust = 0.55 + 0.35 * sin(t * 1.7); lean = move_toward(lean, 1.0, dt / 1.2); _slit(dt)
+func other_show(on_: bool): for g in glow: (g as Node3D).visible = on_
+func other_end():
+	for g in glow: if is_instance_valid(g): (g as Node).queue_free()
+	glow = []; glow_v = []; strips = []; cur = null
 
 # ================================================================ things
 func _mk_roll():

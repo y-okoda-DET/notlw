@@ -512,7 +512,7 @@ var hw: Node
 func _hand_work() -> Node:
 	if not is_instance_valid(hw):
 		hw = preload("res://scripts/handwork.gd").new(); hw.name = "handwork"; add_child(hw); hw.setup(self)
-	hw.auto = demo_on
+	hw.auto = demo_on; hw.lit = true
 	return hw
 
 # the hand on the back door's frame, low, from outside: a palm and fingers pressed flat to push up off the step.
@@ -583,6 +583,19 @@ func _hand():
 	# projects along its -Y into the jamb (plan +x); the picture's up is the wall's up
 	dc.global_basis = Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0)).orthonormalized()
 
+# what she has opened stays open to the eye: the line of light, when she has stood back and when she comes by again
+func _lights_tick(dt: float):
+	for gq in gaps:
+		if not gq.has("slit") or player.global_position.distance_to(gq.at) > 10.0: continue
+		var half: bool = not gq.peeled and (gq.get("strips", []) as Array).any(func(x): return x.has("f0")) 
+		if not gq.peeled and not half: continue
+		if not gq.has("hl"):
+			var hl: Node = preload("res://scripts/handwork.gd").new(); add_child(hl); hl.setup(self)
+			hl._frame(gq.slit, Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()); hl.other_begin(); hl.lean = 1.0; hl.kind = "peel"; gq["hl"] = hl
+		if is_instance_valid(hw) and hw.on and hw_gap == gq: gq.hl.other_show(false); continue
+		gq.hl.strips = [] if gq.peeled else gq.strips; gq.hl.t += dt; gq.hl.other_tick(dt, "roll")
+
+var hw_gap := {}
 func _peel(gq: Dictionary, quiet := false):
 	if gq.peeled: return
 	gq.peeled = true
@@ -691,6 +704,7 @@ func _candle_tick(dt: float):
 		var ax := Vector3.UP.cross(lean.normalized()).normalized()
 		flame.basis = (Basis(ax, tilt) if ax.length() > 0.5 else Basis()).scaled(flame.scale)
 	candle_light.light_energy = 0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3) - 0.07 * k * absf(sin(t_now * 9.0)) - 0.16 * g * absf(sin(t_now * 19.0))
+	if is_instance_valid(hw) and hw.on and hw.kind == "peel": candle_light.light_energy *= 0.5   # (a hand's length from the boards: at its full the wall went as pale as the wax)
 
 # ---------------------------------------------------------------- the generator: heard all night, now heard as the cause
 func _gen_fore():
@@ -1247,13 +1261,14 @@ func _hw_test():
 		stage = "peel"; _clear_page(); cur = {}; script_q = []; mode = FREE; page_clear_t = -1.0
 		if a.substr(9) == "peel":
 			player.global_position = gp(2.6, 0.75, 0.0); look_k = "tape"; player.yaw = 0.0
-			var gq := _gap("g1"); _hand_work().begin_peel(gq, gq.slit, Vector3(0, 0, 1), gq.strips, 0.10, _peeled.bind(gq)); hw.quit_cb = func(): gq.strips = hw.strips
+			var gq := _gap("g1"); hw_gap = gq; _hand_work().begin_peel(gq, gq.slit, Vector3(0, 0, 1), gq.strips, 0.03, _peeled.bind(gq)); hw.quit_cb = func(): gq.strips = hw.strips
 		else:
 			_cwin_ready(); outside = true; player.global_position = gp(11.2, 6.45, -1.75); player.yaw = PI * 0.5; player.eye_height = 1.0
 			_hand_work().begin_boards(boards5.slice(0), Vector3(1, 0, 0), func(_i: int): _board_off(), func(): pass)
 
 func _peel_tick(dt: float):
 	if not hw_tested: _hw_test()
+	_lights_tick(dt)
 	if is_instance_valid(hw) and hw.on:   # her hands are at a tape or a board
 		idle_t = 0.0; note_lb.text = hw.note() if mode == FREE else ""
 		hw.lines_wait = mode != FREE
@@ -1294,7 +1309,7 @@ func _press_peel():
 			idle_t = 0.0
 			if gq.key != "g5" and gq.has("strips"):   # her hands at it; what follows comes when it is off (_peeled)
 				note_lb.text = ""
-				_hand_work().begin_peel(gq, gq.slit, Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized(), gq.strips, 0.10, _peeled.bind(gq)); hw.quit_cb = func(): gq.strips = hw.strips
+				hw_gap = gq; _hand_work().begin_peel(gq, gq.slit, Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized(), gq.strips, 0.03, _peeled.bind(gq)); hw.quit_cb = func(): gq.strips = hw.strips
 				return
 			_peeled(gq)
 		"back":
