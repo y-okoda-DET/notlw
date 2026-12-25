@@ -1303,9 +1303,6 @@ func _mk_tape_tick(dt: float):
 		mk_tape.a = parts[0][0]; mk_tape.b = parts[0][1]
 		var roll := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.046; cy.bottom_radius = 0.046; cy.height = 0.048
 		roll.mesh = cy; roll.material_override = mk_hw.tape_mat(); roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); mk_tape.roll = roll
-		# a little of the candle on her hand, on her alone: it was the wall's own blue, and what it held could not be told
-		var hl2 := OmniLight3D.new(); hl2.light_color = Color(1.0, 0.82, 0.62); hl2.omni_range = 0.26; hl2.light_energy = 0.20; hl2.shadow_enabled = false; hl2.light_specular = 0.0; hl2.light_cull_mask = 1 << 11; hl2.light_volumetric_fog_energy = 0.0; add_child(hl2); mk_tape.hl2 = hl2; roll.tree_exiting.connect(hl2.queue_free)
-		for gi in (main.S.makoto_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 11
 		mk_tape.strip = null; mk_tape.snd = 0.0
 		if mk_turn == null:
 			mk_turn = load("res://scripts/bend.gd").new(); var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
@@ -1347,7 +1344,6 @@ func _mk_tape_tick(dt: float):
 	mk_turn.yaw = move_toward(mk_turn.yaw, 0.55 * q * w, dt * 0.8); mk_turn.side = move_toward(mk_turn.side, 0.12 * q * w, dt * 0.25)
 	var roll2: Node3D = mk_tape.roll
 	roll2.global_transform = Transform3D(Basis(mk_hw.ud, nn, mk_hw.ud.cross(nn)) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, u / 0.046), p + nn * (off - 0.005))
-	(mk_tape.hl2 as Node3D).global_position = (mk_tape.hand as Vector3) + nn * 0.16 - Vector3.UP * 0.02
 	roll2.visible = t > t1 * 0.35 and t < t3 + 0.12
 	if t >= t1 and mk_tape.strip == null:
 		mk_tape.strip = mk_hw._new_strip(a, 0.0); mk_hw.strips.append(mk_tape.strip); Sound.one(self, "ch3_tape", -4.0, p)

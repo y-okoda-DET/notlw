@@ -278,7 +278,7 @@ func _finish():
 	on = false; phase = ""
 	for sd in arms: (arms[sd].root as Node).queue_free()
 	arms = {}
-	if corner > 0.0: for q in strips: if is_instance_valid(q.mi): (q.mi as MeshInstance3D).layers = 1; for e in (q.mi as Node).get_children(): (e as Node3D).visible = false
+	if corner > 0.0: for q in strips: if is_instance_valid(q.mi): for e in (q.mi as Node).get_children(): (e as Node3D).visible = false
 	for n in [cc, roll, lamp, wet_mi, fill]: if is_instance_valid(n): (n as Node).queue_free()
 	roll = null; wet_mi = null; fill = null; st.note_lb.anchor_left = 0.075
 	for q in shades: if is_instance_valid(q): (q as Node).queue_free()
@@ -390,7 +390,7 @@ func _new_strip(u: float, v: float) -> Dictionary:
 	return {"u0": u, "v0": v, "u1": u, "v1": v, "press": PackedFloat32Array(), "mi": mi, "layer": strips.size()}
 
 const GLUE := Color(0.31, 0.31, 0.32)
-const GLUE_F := Color(0.40, 0.40, 0.41)
+const GLUE_F := Color(0.33, 0.33, 0.34)
 const PALE := Color(0.19, 0.19, 0.20)
 static func tape_mat() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.185, 0.185, 0.195); m.roughness = 0.82; m.metallic = 0.0; m.metallic_specular = 0.25; m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -556,8 +556,10 @@ func open_places() -> Array:
 func _slit(dt: float):
 	if corner > 0.0 and cc:   # shut: the leaf's last board is seen to be a board (black, it looked like the gap still open)
 		if fill == null: fill = OmniLight3D.new(); fill.light_color = Color(1.0, 0.86, 0.70); fill.omni_range = 0.95; fill.light_energy = 0.0; fill.shadow_enabled = false; fill.light_specular = 0.0; fill.light_volumetric_fog_energy = 0.0; st.add_child(fill)
-		fill.light_cull_mask = 0xFFFFF & ~(1 << 12)
-		for q in strips: if is_instance_valid(q.mi): (q.mi as MeshInstance3D).layers = 1 << 12 if phase == "sealed" else 1; for e in (q.mi as Node).get_children(): (e as Node3D).visible = phase == "sealed"   # (the strip itself stays dark: lit too, it was one more board)
+		for q in strips: if is_instance_valid(q.mi): for e in (q.mi as Node).get_children(): (e as Node3D).visible = phase == "sealed"
+		if phase == "sealed":   # (and the tape a sheet on it, a tone up from the dark stile)
+			for q in strips:
+				if is_instance_valid(q.mi): (q.mi.material_override as StandardMaterial3D).albedo_color = PALE.lerp(Color(0.34, 0.34, 0.35), smoothstep(0.0, 0.8, pt))
 		fill.light_energy = move_toward(fill.light_energy, 0.17 if phase == "sealed" else 0.0, dt * 0.8); fill.global_position = P(L - 0.16, 0.0) - cam_side() * 0.20 + nn * 0.42
 	var sum := 0.0; var mid := 0.0; spill.resize(glow.size())
 	for b in glow.size():
@@ -575,6 +577,10 @@ func _slit(dt: float):
 			(c as MeshInstance3D).visible = cur == null or cur.get("gone", false) or not phase in ["pull", "cut", "press"] or not _under(cur, (b + 0.5) * L / glow.size())   # (the light on the frame came through the strip's fold)
 			for k in ["glow", "spill"]: (c as MeshInstance3D).set_instance_shader_parameter(k, g.get_instance_shader_parameter(k))
 	open_f = sum / maxi(1, glow.size())
+	if is_instance_valid(wet_mi):
+		var oa := PackedFloat32Array(); oa.resize(40)
+		for b in mini(40, glow.size()): oa[b] = clampf(float(glow_v[b]) + float(spill[b]), 0.0, 1.0)
+		(wet_mi.material_override as ShaderMaterial).set_shader_parameter("open_a", oa); (wet_mi.material_override as ShaderMaterial).set_shader_parameter("nb", mini(40, glow.size()))
 	if sum > 0.0: open_u = mid / sum / glow.size() * L
 	if wind:
 		# the narrower it is, the higher it whistles; shut, it stops at once
@@ -638,9 +644,9 @@ func _ribbon(s: Dictionary):
 			w += lo * (0.012 + (0.010 + 0.028 * gust) * absf(sin(t * 8.0 - k * 7.0))) * (1.0 - 0.75 * und) + end_c * 0.03 * (1.0 - und)
 		var row := []
 		for a in 3:   # bowed across, too, where the wind has it
-			var hw := TW * 0.5 + (0.0 if corner <= 0.0 else 0.013 * smoothstep(0.02, 0.14, ln * (1.0 - k)) if pulling else 0.007)   # (across a corner it has to reach the frame)
+			var hw := TW * 0.5 + (0.0 if corner <= 0.0 else 0.004 * smoothstep(0.02, 0.14, ln * (1.0 - k)) if pulling else 0.002)   # (across a corner it has to reach the frame)
 			var pt3 := P(c.x + ac.x * hw * (a - 1), c.y + ac.y * hw * (a - 1), w + tw_up * 0.022 * (a - 1) + (lo * 0.006 - corner * 0.75 * (1.0 - lo) if a == 1 else 0.0))
-			if corner > 0.0 and ac.y * (a - 1) * cam_side().dot(vd) > 0.0: pt3 += (cam_side() + nn) * (0.050 * smoothstep(0.02, 0.14, ln * (1.0 - k)) if pulling else 0.046) + nn * 0.005   # (and to lie up its side: a pale line of the frame left bare looked like light still coming in)
+			if corner > 0.0 and ac.y * (a - 1) * cam_side().dot(vd) > 0.0: pt3 += (cam_side() + nn) * (0.028 * smoothstep(0.02, 0.14, ln * (1.0 - k)) if pulling else 0.026) + nn * 0.005   # (and to lie up its side: a pale line of the frame left bare looked like light still coming in)
 			if corner > 0.0 and c.x > L - 0.03: pt3 += ud * 0.013 * (a - 1) * (1.0 if ac.y * cam_side().dot(vd) > 0.0 else -1.0)   # (torn off aslant)
 			row.append(pt3)
 		rows.append(row)
@@ -976,7 +982,7 @@ func _splinter():
 	for i in 11:
 		var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var keep := i < 6   # what stays under the nail has split along the grain: slivers side by side, each its own width and length
-		var w: float = (float(ys[i + 1]) - float(ys[i])) * bh * 0.5 if keep else randf_range(0.002, 0.005); var ln: float = [0.035, 0.012, 0.115, 0.03, 0.075, 0.018][i] * randf_range(0.8, 1.25) if keep else randf_range(0.03, 0.08); var th := randf_range(0.007, 0.010) if keep else 0.002
+		var w: float = (float(ys[i + 1]) - float(ys[i])) * bh * 0.5 if keep else randf_range(0.002, 0.005); var ln: float = [0.022, 0.010, 0.046, 0.018, 0.034, 0.012][i] * randf_range(0.8, 1.25) if keep else randf_range(0.03, 0.08); var th := randf_range(0.007, 0.010) if keep else 0.002
 		var tip := w * randf_range(-0.5, 0.5); var tw := w * (0.55 if ln < 0.02 else 0.12)
 		var q := [Vector3(0, -w, 0), Vector3(0, w, 0), Vector3(-ln, tip + tw, 0), Vector3(-ln, tip - tw, 0)]
 		for f in [[q[0], q[1], q[2], th, th, th * 0.4], [q[0], q[2], q[3], th, th * 0.4, th * 0.4], [q[0], q[3], q[3], th, th * 0.4, -th], [q[0], q[3], q[0], th, -th, -th], [q[1], q[1], q[2], th, -th, th * 0.4], [q[2], q[1], q[2], th * 0.4, -th, -th]]:
@@ -1029,7 +1035,7 @@ func _mk_arm(sd: String) -> Dictionary:
 		while n2 != root: rel = n2.transform * rel; n2 = n2.get_parent()
 		sm.set_shader_parameter("to_hand", Projection(rel)); sm.set_shader_parameter("from_hand", Projection(rel.affine_inverse()))
 		(m as MeshInstance3D).material_override = sm
-	sm.set_shader_parameter("cuff", CH6.CUFF_Z); sm.set_shader_parameter("skin", 0.62 if kind != "wet" else 0.55)   # (the hands bright, the sleeves dark: both were the tiles' own tone)
+	sm.set_shader_parameter("cuff", CH6.CUFF_Z); sm.set_shader_parameter("rim", 1.0); sm.set_shader_parameter("skin", 0.62 if kind != "wet" else 0.55)   # (the hands bright, the sleeves dark: both were the tiles' own tone)
 	st._fore_whole(root)   # one sleeve from the cuff out of the picture (a second one put on at the elbow showed as a plain pipe with a seam)
 	if sd == "r":
 		var fl := OmniLight3D.new(); fl.light_cull_mask = st.ARM_LAYER; fl.shadow_enabled = false; fl.light_color = Color(0.9, 0.86, 0.8); fl.light_energy = 0.9 if corner > 0.0 else 0.4; fl.omni_range = 2.0; fl.omni_attenuation = 1.2; fl.light_volumetric_fog_energy = 0.0
@@ -1092,7 +1098,7 @@ func _hands(dt: float):
 					roll.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), c) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R - 2.4 * cut_k), Vector3.ZERO)
 					_arm("r", dt, c - fw * 0.105 + Vector3.UP * 0.045, fw, bw.rotated(fw, -0.9 * cut_k), 0.60, 0.5); _roll_in("r")
 				elif phase == "press":   # the flat of the hand, the fingers lying along the strip
-					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.34); (arms.l.sm as ShaderMaterial).set_shader_parameter("skin", 0.34)   # (all of it on the dark strip: half past its end, on the light, it had no fingers)
+					(arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.25); (arms.l.sm as ShaderMaterial).set_shader_parameter("skin", 0.34)   # (all of it on the dark strip: half past its end, on the light, it had no fingers)
 					var fp := (-x * 0.90 - nn * 0.24 - Vector3.UP * 0.16).normalized()
 					_arm("r", dt, P(ru, rv) - fp * 0.150 + nn * (0.046 if held else 0.078) + Vector3.UP * 0.052, fp, (nn * 0.72 + Vector3.UP * 0.62).normalized(), 0.08, 0.25)
 				else:   # the sleeve's heel along the wood, the forearm lying behind it
@@ -1120,7 +1126,7 @@ func _hands(dt: float):
 				_arm("r", dt, P(L * 0.5, 0.0) + x * 0.30 - y * 0.30 + nn * 0.16, fr, nn, 0.35); _arm("l", dt, P(L * 0.5, 0.0) - x * 0.30 - y * 0.30 + nn * 0.16, fl, nn, 0.35)
 		"peel":
 			if phase == "peel":
-				_arm("r", dt, loop_h - (Vector3.UP * 0.74 - x * 0.42 - nn * 0.38).normalized() * 0.128 + nn * 0.016, (Vector3.UP * 0.74 - x * 0.42 - nn * 0.38).normalized(), (nn * 0.80 + Vector3.UP * 0.42 + x * 0.30).normalized(), 0.46, 0.62)   # (thumb and finger on the end, seen: end on, it was a fist under the strip)
+				_arm("r", dt, loop_h - (Vector3.UP * 0.74 - x * 0.42 - nn * 0.38).normalized() * 0.106 + nn * 0.020 - x * 0.016, (Vector3.UP * 0.74 - x * 0.42 - nn * 0.38).normalized(), (nn * 0.80 + Vector3.UP * 0.42 + x * 0.30).normalized(), 0.46, 0.62)   # (thumb and finger on the end, seen: end on, it was a fist under the strip)
 			else: _arm("r", dt, P(ru, rv, 0.03) - (fr - nn * 0.35).normalized() * 0.145 + nn * 0.03, (fr - nn * 0.35).normalized(), (nn + Vector3.UP * 0.4).normalized(), 0.35)
 			if is_instance_valid(hold_l):   # the candle on her left palm, by the seam: its flame goes over as the seam opens
 				var hx := (P(ru, rv) - cc.global_position).dot(x)
@@ -1205,6 +1211,9 @@ const WET_SH := """shader_type spatial;
 render_mode blend_mix, depth_draw_never;
 uniform float a = 0.62;
 uniform vec2 size = vec2(0.8, 0.13);
+uniform float open_a[40];   // how far the slit is open, piece by piece: what is shut has no light to shine in the wet
+uniform int nb = 0;
+uniform bool flip = false;
 float n1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 127.1) * 43758.5), fract(sin((i + 1.0) * 127.1) * 43758.5), f); }
 void fragment() {
 	float x = UV.x * size.x; float y = (1.0 - UV.y);
@@ -1220,13 +1229,14 @@ void fragment() {
 	float drop = smoothstep(1.0, 0.4, length(vec2(px / 0.0022, dy / (dy > 0.0 ? 0.008 : 0.003))));
 	float tail = smoothstep(0.0016, 0.0004, px) * step(0.0, dy) * smoothstep(0.05, 0.0, dy) * 0.5;
 	float shine = clamp(sheen * e * 0.55 + (drop + tail) * step(y, top), 0.0, 1.0) * smoothstep(0.0, 0.10, UV.x) * smoothstep(1.0, 0.90, UV.x) * a / 0.62;
+	if (nb > 0) { float ux = clamp(((flip ? 1.0 - UV.x : UV.x) * size.x - 0.05) / (size.x - 0.10), 0.0, 0.999); shine *= mix(0.10, 1.0, open_a[int(ux * float(nb))]); }
 	ALBEDO = vec3(0.02, 0.02, 0.025); EMISSION = vec3(0.62, 0.74, 0.95) * shine * 0.9; ROUGHNESS = 0.08; SPECULAR = 0.9; ALPHA = max(a * e, shine * 0.85);
 }
 """
 func _wet_sheet() -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(L + 0.1, 0.13); mi.mesh = q
 	var sh := Shader.new(); sh.code = WET_SH; var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("a", 0.62); m.set_shader_parameter("size", q.size)
-	mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.set_shader_parameter("flip", ud.cross(vd).dot(nn) <= 0.0)
 	mi.ready.connect(func(): mi.global_transform = Transform3D(Basis(ud, vd, ud.cross(vd)) if ud.cross(vd).dot(nn) > 0.0 else Basis(-ud, vd, -ud.cross(vd)), P(L * 0.5, 0.035, 0.0004)))
 	return mi
 

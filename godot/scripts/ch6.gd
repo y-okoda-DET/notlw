@@ -1039,6 +1039,7 @@ uniform float cuff = 0.02;     // metres up the arm from the wrist where the clo
 uniform float stain = 0.0;
 uniform float wash = 0.0;
 uniform float wet = 0.0;
+uniform float rim = 0.0;    // handwork.gd
 uniform float skin = 1.0;    // <1: the bare hand darker, its edges darker still (against pale boards the print lost the hand: handwork.gd)
 varying vec3 hp;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1100,8 +1101,9 @@ void fragment() {
 	// 2026-11-29（ユーザー、試作300 #18「スマホを夏希から取る時の腕、箱に見える」）: near the eye the sleeve was one even
 	// tone edge to edge, a flat slab. Cloth round an arm darkens where it turns away (its sides), and the light is on its top
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	c *= 1.0 - 0.55 * smoothstep(0.25, 0.95, fr);
-	c *= mix(skin * (1.0 - 0.8 * (1.0 - skin) * smoothstep(0.35, 0.8, fr) * 2.0), 1.0, smoothstep(cuff - 0.01, cuff + 0.01, hp.z));
+	float cw = rim * smoothstep(cuff + 0.050, cuff + 0.018, hp.z) * step(cuff - 0.004, hp.z);   // the cuff's turned edge: black, it cut the hand from the arm
+	c *= (1.0 - 0.55 * smoothstep(0.25, 0.95, fr) * (1.0 - cw)) * (1.0 + 1.0 * cw * smoothstep(0.15, 0.7, fr));
+	c *= mix(max(skin * (1.0 - 0.8 * (1.0 - skin) * smoothstep(0.35, 0.8, fr) * 2.0), 0.75 * skin * smoothstep(-0.055, -0.015, hp.z)), 1.0, smoothstep(cuff - 0.01, cuff + 0.01, hp.z));
 	// 2026-12-06（ユーザー「腕が全部棒に見える」）: in the candle's light the sleeve was one smooth pale tube. Wool, darker than the
 	// hand and darker still toward the elbow, out of the light; folds round it, more of them where the arm bends
 	float sl = smoothstep(cuff + 0.02, cuff + 0.08, hp.z);
@@ -1114,6 +1116,7 @@ void fragment() {
 	c *= 1.0 - smoothstep(GONE - 0.07, GONE, hp.z);
 	if (hp.z > GONE) discard;
 	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = mix(0.15, 0.04, sl);
+	EMISSION = vec3(0.050, 0.046, 0.042) * rim * smoothstep(cuff - 0.016, cuff - 0.006, hp.z) * (1.0 - smoothstep(cuff + 0.016, cuff + 0.030, hp.z));
 }
 """
 var sleeve_l: ShaderMaterial
