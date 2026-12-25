@@ -194,7 +194,7 @@ func _only_if(es: Array) -> Array:
 
 # a ＞name that is only a mark in the night's record (said_nail, talked_kiryu_1am, ...): set it, and say it was one
 const FLAG_DOS := ["said_nail", "talked_kiryu_1am", "said_rule", "guestbook_hidden", "went_out_4am", "hands_cut", "tried", "tape_seen",
-	"stay_watch", "stay_knock", "stay_air"]   # 試作281: 零時半、玄関に残る訳（証言一で拾う）
+	"stay_watch", "stay_knock", "stay_air", "promise_told", "promise_later", "promise_quiet"]   # 試作281: 零時半、玄関に残る訳（証言一で拾う）
 func _flag_do(d: String) -> bool:
 	if d in FLAG_DOS: set_flag(d); return true
 	return false
@@ -1190,6 +1190,8 @@ func _start(entries: Array):
 	radio_up = false
 	_next()
 
+var falter_next := false      # ＞falter: her next line stops once, at its 「……」, before she can go on
+const FALTER := 0.8
 var nod_hold := false
 var hush_next := false
 func _next():
@@ -1223,6 +1225,7 @@ func _next():
 				nod_hold = false
 				if mode != END: _next())
 			return
+		if d == "falter": falter_next = true; _next(); return
 		_do(d)
 		# 試作277（ユーザー「首を振ってから「そっか」にする」「首を振ってから、真琴の台詞を表示」）：首を振る・うなずくは、
 		# 振り終えてから次の行へ。The head's shake or nod is over before the next line comes.
@@ -1252,6 +1255,10 @@ func _next():
 	if ch2 and cur.who_key != "": talk_with = cur.who_key
 	var r2 = _line_row(cur.who, "", SAY_SIZE, "testimony" if cur.get("testimony", false) else "say")
 	cur_lb = r2[1]
+	if falter_next:
+		falter_next = false
+		var fi := maxi(String(cur.text).find("……", 1), String(cur.text).find("…", 1))   # (the English has one)
+		if fi > 0: cur["falter"] = fi; cur["falter_t"] = FALTER
 	if hush_next: hush_next = false; cur["hush"] = true   # it stays a while alone (_talk_tick)
 
 # 試作281（別のスレッド「選ぶ行は人物と明るい所を避けた位置に」：車の明るい窓、零時半の真琴の胸）: when the choices come,
@@ -1536,6 +1543,8 @@ func _talk_tick(dt):
 	if cur.has("text"):
 		var n: int = String(cur.text).length()
 		if typed < n:
+			if cur.has("falter") and typed >= float(cur.falter) + 1.0 and float(cur.falter_t) > 0.0:
+				cur["falter_t"] = float(cur.falter_t) - dt; return
 			typed = min(float(n), typed + dt * (20.0 if cur.get("testimony", false) else 24.0))
 			_type(cur_lb, String(cur.text), int(typed))
 			read_t = -2.5 if cur.get("hush", false) else 0.0

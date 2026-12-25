@@ -25,6 +25,11 @@ var DOOR_LOOKS := []
 var looked := 0
 var dlook := {}                # the answer being typed: {lb, text, typed}
 var li := 0
+const OFF_LEN := 11.3          # the silence after 「……澪は？」 to 「……わかった。」 (58.2 -> 69.5)
+const OFF_WARP := 26.0         # the orange plate's buckle at its end, px at 1080
+var off_t0 := -1.0             # when that silence began (-1: not in it)
+var off_clock := 0.0
+var long_next := false         # the next silence is the long one (「入れて」 was offered)
 var silence := {}              # the open （沈黙） line: {lb, t0}
 var silent_total := 0.0
 var lean_tw: Tween
@@ -141,12 +146,42 @@ func _process(dt):
 		var secs := t_now - float(silence.t0)
 		(silence.lb as Label).text = T("（沈黙・%s秒）") % num(int(secs))
 		want = Vector2(-0.85, 0.53) * min(secs * 0.55, 9.0)
-	slip = want if want.length() > slip.length() else slip.move_toward(want, dt * 40.0)
-	if main.PRINT_V == 2 and main.riso: main.riso.set_shader_parameter("slip", slip)
+	# 2026-12-26（ユーザー「23時の沈黙で、版がずれて画がゆがむ」）: in the long silence after 「……澪は？」 the orange plate goes on
+	# leaving the blue (46 px at its end, as in the PV of 12-22) and from the fourth second it buckles. Saying 「入れて」, or
+	# a hand on the lock, does not bring it back; Natsuki's 「……わかった。」 does, at once
+	var warp := 0.0
+	if off_t0 >= 0.0:
+		var os := t_now - off_t0
+		off_clock += dt
+		want = Vector2(-0.85, 0.53) * maxf(minf(os * 0.55, 9.0), 46.0 * pow(clampf(os / OFF_LEN, 0.0, 1.0), 1.6))
+		warp = OFF_WARP * smoothstep(3.6, OFF_LEN, os)
+		slip = want
+	else: slip = want if want.length() > slip.length() else slip.move_toward(want, dt * 40.0)
+	if main.PRINT_V == 2 and main.riso:
+		main.riso.set_shader_parameter("slip", slip)
+		if off_t0 >= 0.0: main.riso.set_shader_parameter("bare", _bare_skin())
+		main.riso.set_shader_parameter("warp", warp); main.riso.set_shader_parameter("warp_t", off_clock)
 	_update_looks()
 	if t_now >= TB_TURN: _taiga_back(t_now > TB_TURN + 1.5)
 	if tb: tb.bow = move_toward(tb.bow, 1.0 if gap_left >= 0.0 and t_now > gap_left + 2.0 else 0.0, dt * 0.35)
 	_gap_tick(dt)
+
+# Taiga's head and hands in the frame, for the print (riso2.gdshader bare): uv, radius over the frame's height, 1 = in it
+func _bare_skin() -> PackedVector4Array:
+	var out := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+	if not main.S.has("taiga_node"): return out
+	var sk: Skeleton3D = (main.S.taiga_node as Node).find_children("*", "Skeleton3D", true, false)[0]
+	var cam := get_viewport().get_camera_3d(); var vp := get_viewport().get_visible_rect().size
+	var i := 0
+	for b in [["head", 0.24], ["hand_l", 0.24], ["hand_r", 0.24]]:
+		var bi := sk.find_bone(b[0])
+		if bi >= 0:
+			var at: Vector3 = sk.global_transform * sk.get_bone_global_pose(bi).origin
+			if not cam.is_position_behind(at):
+				var c := cam.unproject_position(at)
+				out[i] = Vector4(c.x / vp.x, c.y / vp.y, cam.unproject_position(at + cam.global_basis.y * float(b[1])).distance_to(c) / vp.y, 1.0)
+		i += 1
+	return out
 
 # ---------------------------------------------------------------- 2026-11-20 12時28分（ユーザー「もう一つの形にする」）: the lock
 # Between 8 and 68 s she can go to the lock and turn it (once). Taiga throws his weight on the door as it gives and locks it
@@ -280,6 +315,8 @@ func _event(e: Array):
 			var r = _line_row("澪", "（沈黙）")
 			silence = {"lb": r[1], "t0": t_now}
 			cur = {}
+			if long_next and not "--slip9" in OS.get_cmdline_user_args(): off_t0 = t_now   # (--slip9: check only, as it was)
+			long_next = false
 		"note":
 			_close_silence()
 			_line_row("", e[2], 22, "note"); cur = {}
@@ -302,7 +339,7 @@ func _event(e: Array):
 			var ro = _line_row("", T("入れて"), SAY_SIZE, "choose")
 			(ro[0] as Control).modulate.a = 1.0
 			(ro[1] as Label).add_theme_color_override("font_color", paper)
-			offer = {"row": ro[0], "t0": t_now}
+			offer = {"row": ro[0], "t0": t_now}; long_next = true
 		"offer_end":
 			if offer.has("row") and is_instance_valid(offer.row):
 				var tw := create_tween(); tw.tween_property(offer.row, "modulate:a", 0.0, 0.6); tw.tween_callback((offer.row as Node).queue_free)
@@ -320,6 +357,7 @@ func _event(e: Array):
 			_show_end()
 		_:
 			_close_silence()
+			if off_t0 >= 0.0 and e[1] == "夏希": off_t0 = -1.0; slip = Vector2.ZERO
 			cur = {"who": e[1], "text": _wrap_row(Tw(e[2])), "who_key": WHO_KEY.get(e[1], ""), "testimony": e.size() > 3 and e[3] == "testimony"}
 			typed = 0.0
 			var r = _line_row(e[1], "", SAY_SIZE, "testimony" if cur.testimony else "say")

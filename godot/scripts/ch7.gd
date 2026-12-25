@@ -72,6 +72,7 @@ var drunk := 0.0               # 0..1
 var limp := 0.0                # 0..1
 var watch: Node3D
 var watch_up := false
+var watch_band := []           # the band's materials (_watch_night)
 var watch_k := 0.0
 var watch_lit := false
 var watch_said := false
@@ -1068,6 +1069,7 @@ uniform float dbg = 0.0;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
 uniform vec4 albedo_col : source_color = vec4(1.0);
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
+uniform float night = 0.0;                                          // 2026-12-26 the watch, by its own light (_watch_show): see below
 uniform float use_normal = 0.0;                                     // the mesh's space to the arm's (the wrist's) frame
 varying vec3 p;
 float h1(vec3 q) { return fract(sin(dot(q, vec3(12.9898, 78.233, 37.719)) + seed) * 43758.5453); }
@@ -1085,7 +1087,10 @@ void fragment() {
 	float f = fbm(p * 38.0);
 	// 試作232（全体レビュー7「陽太の手が白い手袋のように見え、血糊とラテックスの傷に読めない」）: more of the hand coated, a
 	// latex gash across the back of the hand (a raised pale-pink lip round a dark split), and the skin itself a shade down
-	float coat = smoothstep(0.52 - 0.30 * along, 0.57 - 0.30 * along, f) * hand;
+	// 2026-12-26（レビュー「陽太の手がちぎれて見える」）: in the dark a coat this dark printed as the black of the road, and only
+	// the clean back of the hand was left. There the skin shows between the patches out to the nails, and the blood is lit
+	float cth = 0.52 - 0.30 * along + night * (0.02 + 0.20 * clamp(along, 0.0, 1.0));
+	float coat = smoothstep(cth, cth + 0.05, f) * hand;
 	float gx = p.x * 1.0 + (p.z + 0.07) * 0.55;
 	float gash = step(0.0, p.y) * smoothstep(0.012, 0.004, abs(gx)) * smoothstep(0.02, 0.05, along) * smoothstep(0.75, 0.55, along);
 	float lip = step(0.0, p.y) * smoothstep(0.022, 0.012, abs(gx)) * (1.0 - gash) * smoothstep(0.02, 0.05, along) * smoothstep(0.75, 0.55, along);
@@ -1103,11 +1108,12 @@ void fragment() {
 	if (use_normal > 0.5) NORMAL_MAP = texture(normal_tex, UV).rgb;
 	float wet = smoothstep(0.7, 0.85, fbm(p * 70.0 + 3.0));
 	vec3 blood = mix(vec3(0.15, 0.003, 0.002), vec3(0.26, 0.005, 0.003), wet);   // linear (sRGB about 0.42 and 0.55 red)
+	blood *= 1.0 + 2.2 * night;
 	a *= 0.97;
 	vec3 skin = base * 0.8;
 	skin = mix(skin, vec3(0.55, 0.3, 0.28), lip * 0.8);
 	ALBEDO = mix(skin, blood, a);
-	ALBEDO = mix(ALBEDO, vec3(0.05, 0.002, 0.002), gash);
+	ALBEDO = mix(ALBEDO, mix(vec3(0.05, 0.002, 0.002), vec3(0.30, 0.03, 0.025), night), gash);
 	if (dbg > 0.5) ALBEDO = vec3(fract(p.x * 20.0), fract(-p.z * 6.67), step(0.0, p.y));
 	ROUGHNESS = mix(0.8, mix(0.35, 0.12, wet), a);
 	SPECULAR = mix(0.5, 0.6, a);
@@ -1239,6 +1245,13 @@ func _watch():
 		var sx := 0.065; var sy := 0.072; var sz := 0.114
 		var bw := Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)) * Basis.from_scale(Vector3(sx, sy, sz))
 		ww.transform = Transform3D(bw, wc - bw * Vector3(0, 0.5, 0))
+		for bm in ww.find_children("*", "MeshInstance3D", true, false):
+			for si in (bm as MeshInstance3D).mesh.get_surface_count():
+				var bo := (bm as MeshInstance3D).get_active_material(si) as BaseMaterial3D
+				if bo == null: continue
+				var bd := bo.duplicate() as BaseMaterial3D
+				bd.set_meta("own", bd.albedo_color); bd.set_meta("tex", bd.albedo_texture); watch_band.append(bd)
+				(bm as MeshInstance3D).set_surface_override_material(si, bd)
 		dial_y = wc.y + 0.35 * sz + 0.0008
 	else:
 		var strap := MeshInstance3D.new(); var sm := TorusMesh.new(); sm.inner_radius = 0.0335; sm.outer_radius = 0.0375; sm.rings = 48; sm.ring_segments = 8
@@ -1288,6 +1301,18 @@ const WATCH_Z := 0.014   # 2026-11-27（赤字 #542「手の方に寄ってる�
 # 試作232: at -0.17 the hand stood at the picture's foot, the face cut off by the frame's edge (y02). Up into the lower third
 const WATCH_POS := Vector3(-0.035, -0.075, -0.25)   # 試作281: nearer the eye, the face bigger in the frame
 const WATCH_DEG := Vector3(0, -82, -58)
+# the hand and the band as they read in the dark: the black band went into the black behind it and cut the wrist through
+func _watch_night(k: float):
+	for mi in hand_l.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if watch.is_ancestor_of(m): continue
+		for si in m.mesh.get_surface_count():
+			var sm := m.get_active_material(si) as ShaderMaterial
+			if sm: sm.set_shader_parameter("night", k)
+	for m2 in watch_band:
+		(m2 as BaseMaterial3D).albedo_color = (m2.get_meta("own") as Color).lerp(Color(0.36, 0.34, 0.32), k)
+		(m2 as BaseMaterial3D).albedo_texture = m2.get_meta("tex") if k < 0.5 else null
+
 func _watch_show(on: bool):
 	if watch == null or watch_up == on: return
 	watch_up = on
@@ -1297,6 +1322,7 @@ func _watch_show(on: bool):
 		_hand_to(hand_l, WATCH_POS, WATCH_DEG, 0.45)
 		# in the dark he presses the light: the face goes green
 		var night := part != "ch7"
+		_watch_night(1.0 if night and not "--c7watch0" in OS.get_cmdline_user_args() else 0.0)
 		seg_mat.emission_enabled = night; seg_mat.emission = Color(0.35, 0.95, 0.55); seg_mat.emission_energy_multiplier = 0.0
 		if night: create_tween().tween_property(seg_mat, "emission_energy_multiplier", 0.75, 0.15).set_delay(0.5)
 	else:

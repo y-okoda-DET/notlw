@@ -1151,7 +1151,9 @@ func _do(what: String):
 			script_q.clear()
 			get_tree().create_timer(1.5).timeout.connect(_end_card)
 		"mk_cough": Sound.one(self, "ch3_cough", -9.0, gp(5.5, 4.0, ZBASE + 1.0))
-		"mk_fall": _mk_fall()
+		"mk_fall": _mk_fall(gp(CWIN[0] - 1.2, CWIN[1], CWIN[2]) if outside else Vector3.INF)
+		"promise": promise_t = 0.0
+		"promise_end": promise_t = -1.0
 		"try_down", "try_cough", "try_back", "down_failed": _try_do(what)
 		_: super._do(what)
 
@@ -1685,9 +1687,31 @@ func _board_off():
 		pass   # (the mission comes with 外.板.四's last line: 地下へ、行こうとしました)
 	var q: Array = B("外.板." + ["一", "二", "三", "四"][boards_off - 1])
 	if mk_fell:   # she fell already (地下.五, called down to from inside): no voice, and none of Mio's to her; only the generator
-		q = q.filter(func(e): return not String(e.get("who", "")).begins_with("真琴") and not (String(e.get("who", "")) == "澪" and not e.get("testimony", false)) and not String(e.get("note", "")).contains("咳") and not String(e.get("note", "")).contains("倒れる"))
-	elif boards_off == 3: get_tree().create_timer(9.0).timeout.connect(func(): _mk_fall(gp(CWIN[0] - 1.2, CWIN[1], CWIN[2])))   # (the fall at the end of 外.板.三)
+		q = q.filter(func(e): return not e.has("choose") and not String(e.get("do", "")) in ["promise", "promise_end", "mk_fall"] and not String(e.get("who", "")).begins_with("真琴") and not (String(e.get("who", "")) == "澪" and not e.get("testimony", false)) and not String(e.get("note", "")).contains("咳") and not String(e.get("note", "")).contains("倒れる"))
+	set_flag("said_accident", has_flag("said:事故だったんだよ。"))
 	_start(q)
+
+# ---------------------------------------------------------------- 2026-12-26 the promise (【外.板.三】, 【地下.五】)
+# Makoto begins to ask of last year again and cannot finish. Mio has two answers, or none: the seconds she says nothing are
+# counted on the page as at the door at 23:00, and at the eighth the answers go and Makoto falls. She never answers.
+const PROMISE_SEC := 8.0
+var promise_t := -1.0          # (-1: no such question)
+var promise_lb: Label
+
+func _promise_tick(dt: float):
+	promise_t += dt
+	if promise_lb == null or not is_instance_valid(promise_lb):
+		var r = _line_row("澪", "（沈黙）")
+		promise_lb = r[1]
+		for lb in choice_lbs: ((lb as Control).get_parent() as Control).modulate.a = 1.0
+	promise_lb.text = T("（沈黙・%s秒）") % num(int(promise_t))
+	if promise_t < PROMISE_SEC: return
+	promise_t = -1.0; set_flag("promise_quiet"); print("STORY ch5 promise quiet t=%.1f" % t_now)
+	for lb in choice_lbs:
+		var row := (lb as Control).get_parent() as Control
+		var tw := row.create_tween(); tw.tween_property(row, "modulate:a", 0.0, 0.25); tw.tween_callback(row.queue_free)
+	choice_lbs = []; cur = {}
+	_next()
 
 # ---------------------------------------------------------------- 2026-11-29 第5章の作り直し（ユーザーの答え、決定事項）
 var tried_down := false
@@ -1717,6 +1741,7 @@ func _call_down():
 	elif said_below.has("まだ"): Sound.one(self, "ch3_cough", -12.0, gp(5.5, 4.0, ZBASE + 1.0)); return   # once said: only her cough comes up
 	if k == "地下.まだ": said_below["まだ"] = true
 	print("STORY ch5 call %s peeled=%d t=%.1f" % [k, peeled_n, t_now])
+	set_flag("said_accident", has_flag("said:事故だったんだよ。"))
 	_start(B(k))
 
 func _mk_fall(at: Vector3 = Vector3.INF):
@@ -1836,6 +1861,13 @@ func _talk_tick(dt):
 		if silence_t >= silence_len: silence_t = -1.0; _next()
 		return
 	if cur.is_empty() and hold: return
+	if promise_t >= 0.0 and cur.has("choose") and not cur.get("chosen", false):
+		if demo_on:   # (the unattended run: --promise=tell|later|quiet)
+			var pa := "tell"
+			for a in OS.get_cmdline_user_args():
+				if a.begins_with("--promise="): pa = a.substr(10)
+			if pa != "quiet" and promise_t > 2.5: choice_idx = 0 if pa == "tell" else 1; _show_choice(); promise_t = -1.0; _choose(); return
+		_promise_tick(dt); return
 	if _voice_on() and typed >= float(String(cur.get("text", "")).length()): read_t = 0.0   # she is still saying it
 	super._talk_tick(dt)
 

@@ -81,6 +81,8 @@ var blanket: MeshInstance3D
 var nat_phone: OmniLight3D
 var nat_phone_want := 0.0
 var nat_rim: OmniLight3D
+var nat_to: FaceTo
+var nat_face_e := 0.3        # (0.9 burnt her face to bare paper, the eyes with it)
 var nat_head_ba: BoneAttachment3D
 const NAT_HAIR_LAYER := 1 << 12
 var knocks := 0
@@ -119,6 +121,32 @@ class Shake extends SkeletonModifier3D:
 			if pair[0] < 0: continue
 			var p := sk.get_bone_global_pose(pair[0])
 			sk.set_bone_global_pose(pair[0], Transform3D(Basis(up_sk, a * pair[1]) * p.basis, p.origin))
+
+# her face turned up to the one she speaks to (the camera at his eye): the talk clips hold the head bent, and from his height
+# her fringe came down over her eyes
+class FaceTo extends SkeletonModifier3D:
+	var cam: Camera3D
+	var rig: Node3D
+	var k := 0.0               # 0 the clip's own head, 1 to the camera
+	const MOST := 0.45         # rad, the most the neck gives
+	func _process_modification():
+		var sk := get_skeleton()
+		if sk == null or cam == null or k < 0.001: return
+		var hb := sk.find_bone("head"); var nb := sk.find_bone("neck_01")
+		if hb < 0 or nb < 0: return
+		var inv := sk.global_basis.inverse()
+		var p := sk.get_bone_global_pose(hb)
+		var front := (p.basis * sk.get_bone_global_rest(hb).basis.inverse() * (inv * rig.global_basis.z)).normalized()
+		var eyes := sk.global_transform * p.origin + Vector3.UP * 0.09
+		var to := (inv * (cam.global_position - eyes)).normalized()
+		var ax := front.cross(to)
+		if ax.length() < 0.001: return
+		var a := minf(front.angle_to(to), MOST) * k
+		ax = ax.normalized()
+		var n := sk.get_bone_global_pose(nb)
+		sk.set_bone_global_pose(nb, Transform3D(Basis(ax, a * 0.35) * n.basis, n.origin))
+		p = sk.get_bone_global_pose(hb)
+		sk.set_bone_global_pose(hb, Transform3D(Basis(ax, a * 0.65) * p.basis, p.origin))
 
 func _ready():
 	player = main.player
@@ -923,7 +951,7 @@ func _do(what: String):
 		"car_door":
 			_one("car_door", -6.0, car_at)
 			_natsuki_out()
-			_after(3.0, func(): if stage == "car": zoom_want = 0.5)
+			_after(3.0, func(): if stage == "car": zoom_want = 0.85)   # 2026-12-26: 0.5 -> 0.85, so that her eyes are more than a dot or two of the print
 		"to_knock":
 			stage = "to_knock"; t_stage = 0.0; player.look_enabled = true; zoom_want = 0.0
 			clock = 2.0 * 3600.0 + 29.0 * 60.0 + 30.0
@@ -1722,16 +1750,21 @@ func _process(dt):
 			if nat_calm == null:   # 試作297（赤字 #23）: the sway kept, at about half
 				var sk8: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
 				nat_calm = load("res://scripts/calm.gd").new(); nat_calm.k = 0.8; sk8.add_child(nat_calm)
+				if not "--c8face0" in OS.get_cmdline_user_args():   # (check only: as it was)
+					nat_to = FaceTo.new(); nat_to.cam = _cam(); nat_to.rig = main._rig_of("natsuki"); sk8.add_child(nat_to)
 			nat_calm.active = true
+			if nat_to: nat_to.k = move_toward(nat_to.k, 1.0, dt * 0.9)
 			# her face: the camera's lamp, as far as it reaches her (it lit the ground and left her a shape against the car)
 			if nat_face == null:
 				nat_face = OmniLight3D.new(); nat_face.light_color = Color(1.0, 0.86, 0.68); nat_face.omni_range = 1.1; nat_face.omni_attenuation = 1.2
-				nat_face.shadow_enabled = false; nat_face.light_specular = 0.1; nat_face.light_cull_mask = 1 << 15
+				nat_face.shadow_enabled = false; nat_face.light_specular = 0.1 if "--c8face0" in OS.get_cmdline_user_args() else 0.0   # 2026-12-26: this light stands before her face, and her wet hair's sheen (_ready) threw it back as a white disc in the middle of the fringe. The sheen from above and behind (nat_rim) stays
+				nat_face.light_cull_mask = 1 << 15
 				for gi in (main.S.natsuki_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 15
 				add_child(nat_face)
 			var hd: Vector3 = main._rig_of("natsuki").global_position + Vector3(0, 1.45, 0)
 			nat_face.global_position = hd + (_cam().global_position - hd).normalized() * 0.6
-			nat_face.light_energy = move_toward(nat_face.light_energy, 0.9 * cam_light.light_energy / 0.55, dt)
+			nat_face.light_energy = move_toward(nat_face.light_energy, nat_face_e * cam_light.light_energy / 0.55, dt)
+	if stage != "car" and nat_to and nat_to.k > 0.0: nat_to.k = move_toward(nat_to.k, 0.0, dt * 1.2)
 	if stage != "car" and nat_calm and nat_calm.active:
 		nat_calm.active = false
 		var nap0: Array = (main.S.natsuki_node as Node).find_children("*", "AnimationPlayer", true, false)

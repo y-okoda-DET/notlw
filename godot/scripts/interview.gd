@@ -136,10 +136,11 @@ func _read_script():
 			cond = l.substr(1, l.find("］") - 1); l2 = l.substr(l.find("］") + 1)
 		if l2.begins_with("・") and not last_pick.is_empty():
 			var parts := l2.substr(1).split("｜")
-			last_card = {"text": parts[0].strip_edges(), "truth": true, "lie": "", "reply": [], "cond": cond}
+			last_card = {"text": parts[0].strip_edges(), "truth": true, "lie": "", "say": "", "reply": [], "cond": cond}
 			for k in range(1, parts.size()):
 				var p := parts[k].strip_edges()
 				if p.begins_with("嘘"): last_card.truth = false; last_card.lie = p.substr(2) if p.length() > 2 else "?"
+				elif p.begins_with("声="): last_card.say = p.substr(2).strip_edges()
 			(last_pick.cards as Array).append(last_card); continue
 		last_card = {}
 		var e := _entry(l)
@@ -1300,6 +1301,7 @@ var picking := false
 var pick_go := false
 var pick_idx := 0
 var pick_rows: Array = []         # [{card, lb}]
+const FALTER := 0.8               # s she stops at the 「……」 of a true answer
 var said_whole_once := false      # (レビュー④) the note on holding the key goes once a line has been said whole
 var demo_hesitate := false        # --ivhesitate: the unattended run lets go half way through the first answer (check stills)
 var hesitated := false
@@ -1418,17 +1420,26 @@ func _pick(e: Dictionary):
 			if lie: ppl.mio.fist_to = 1.0; ppl.mio.tense = 1.0
 			else: ppl.mio.tense = 0.2
 		if ppl.has("kikite"): ppl.kikite.look_to = Vector2.ZERO
-		lb2 = _say_row("澪", String(card.text))
+		# 2026-12-26（ユーザー「澪は、嘘のときだけ言いよどまない」）: on the cards no answer has a 「……」. In her mouth a true answer that
+		# weighs stops once, at its 「……」 (｜声=…), the key held or not; a lie runs to its end
+		var said: String = String(card.say) if String(card.say) != "" else String(card.text)
+		lb2 = _say_row("澪", said)
 		n = lb2.text.length()
 		lb2.visible_characters = 0
 		if not said_whole_once: note_lb.text = T("［Ｅ（押したまま）　言う］")
 		var t := 0.0
 		var started := false
 		var let_go := false
+		var stop_at := lb2.text.find("…", 1) if String(card.say) != "" else -1
+		var stop_t := FALTER
 		var fresh := true        # the key that chose is still down: it does not count until it has been let go once
 		while t * 20.0 < n:
 			await get_tree().process_frame
 			var down := demo or _speak_held()
+			if stop_at > 0 and stop_t > 0.0 and lb2.visible_characters > stop_at:
+				stop_t -= get_process_delta_time() * demo_k
+				if stop_t <= 0.0 and not down: started = false   # let go while she stood still: she has not given it up; the key goes on with it
+				continue
 			if fresh:
 				if not down or demo: fresh = false
 				continue
@@ -1451,7 +1462,7 @@ func _pick(e: Dictionary):
 			continue
 		break
 	said_whole_once = true; note_lb.text = ""; hush = ""
-	print("SAY 澪：%s" % String(card.text))
+	print("SAY 澪：%s" % (String(card.say) if String(card.say) != "" else String(card.text)))
 	print("IV answer %s %s" % ["嘘=" + String(card.lie) if lie else "本当", String(card.text).substr(0, 12)])
 	lb2.visible_characters = -1
 	if lie: _cut("澪_拳")   # 2026-11-22（全体レビュー 2）: the fist was never in a picture; it closes here, seen

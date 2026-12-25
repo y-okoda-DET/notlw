@@ -30,6 +30,9 @@ uniform float dodge = 0.45;        // night print: how far each part of the shee
 uniform float dodge_target = 0.30; // the mean it aims for, before the shoulder
 uniform float dodge_max = 1.8;
 uniform vec2 slip = vec2(0.0);     // 段階1 扉の場面: the second plate slips off register while Mio says nothing (px at 1080)
+uniform float warp = 0.0;          // 23時の扉の沈黙だけ（door.gd）: the orange plate alone also buckles, by up to this many px at 1080
+uniform float warp_t = 0.0;        // and slowly changes its shape by this clock (s)
+uniform vec4 bare[3];               // where someone's bare skin is in the frame then: uv, how wide (of the frame's height), 1 = in use
 uniform float face_grain = 1.0;    // 試作289：肌の上で粒を弱める仕組み。ユーザー「前の方がいい」（2026-11-25 20:43）で 1.0（弱めない）に戻した
 uniform float cloth_blue = 0.0;    // 試作293（レビュー 2026-11-26 直し1「ろうそくの真琴が裸に見える」）: the night print gives pale things lit by a warm
                                    // light (a white sweater, white paint: warm 0.45..0.66) a light blue screen, so they part from skin (warm 0.70+)
@@ -147,6 +150,14 @@ vec2 cover(vec2 uv, float g) {
 	return coverage_night(c, scan(textureLod(screen_tex, uv, 5.0).rgb * gl));
 }
 
+// how the wet orange sheet buckles: a few broad waves across the frame, -1..1
+vec2 buckle(vec2 uv) {
+	vec2 q = uv * vec2(3.2, 2.2);
+	float a = sin(q.y * 2.6 + warp_t * 0.55) + 0.6 * sin(q.x * 2.1 - warp_t * 0.4) + 0.4 * sin((q.x + q.y) * 3.3 + warp_t * 0.3);
+	float b = sin(q.x * 2.3 + warp_t * 0.45) + 0.6 * sin(q.y * 2.9 - warp_t * 0.5);
+	return vec2(a, b * 0.7) * 0.5;
+}
+
 void fragment() {
 	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
 	vec3 src = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
@@ -165,8 +176,18 @@ void fragment() {
 		float cl = (cloth_blue > 0.0 && look > 0.5 && look < 1.5) ? cloth(SCREEN_UV) * cloth_blue : 0.0;
 		cov.x = max(cov.x, cl * 0.26);   // a light blue screen on it
 		vec2 mis = vec2(-3.0, 2.0) * k + slip * k + (vec2(hash(vec2(frame, 1.7)), hash(vec2(frame, 9.1))) - 0.5) * 3.0 * k;
+		if (warp > 0.0) mis += buckle(SCREEN_UV) * warp * k;
 		vec2 uvb = SCREEN_UV - mis / res;
-		float covb = cover(uvb, g).y * (1.0 - 0.25 * cl);   // and less of the warm plate: a pale thing, not skin
+		uvb = 1.0 - abs(1.0 - abs(uvb));   // past the frame's edge the plate folds back (held at the edge it drew a band of streaks)
+		vec2 covs = cover(uvb, g);
+		float covb = covs.y * (1.0 - 0.25 * cl);   // and less of the warm plate: a pale thing, not skin
+		// far off register, the ink of a black shirt or a wall's shadow lands on a bare neck or wrist as a solid red edge, and
+		// reads as blood: there it is left out but for a thin screen of dots
+		float far = smoothstep(4.0, 12.0, length(slip) + warp);
+		if (far > 0.0) for (int i = 0; i < 3; i++) if (bare[i].w > 0.5) {
+			float r = length((SCREEN_UV - bare[i].xy) * vec2(res.x / res.y, 1.0)) / max(bare[i].z, 0.001);
+			covb *= 1.0 - 0.85 * far * smoothstep(1.0, 0.75, r) * smoothstep(0.75, 0.5, cov.x);
+		}
 		// grain the size of a dot, re-drawn every print
 		float sk = skin(SCREEN_UV);
 		float gk = mix(1.0, face_grain, sk);

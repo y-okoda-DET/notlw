@@ -8,6 +8,7 @@ What the game strips before it looks a line up (so the key must not have it eith
   - the speaker 名前： (with ＊ = the testimony, →相手 = whom they turn to)
   - in the choices of a chapter, the ？
   - in the interview: the ・ of a card, the marks after ｜ (本当／嘘=…), a // note at the end of a line
+    （｜声=…: the words as she says them aloud, where they differ from the card: a line of its own)
   - in 第6章: × (struck out) and ↩ (a row put back) at the head
   - %s: the game puts 右 or 左 in before it looks the line up, so each is a key of its own
 """
@@ -64,6 +65,8 @@ def lines():
                 if '→' in who: who, e['to'] = who.split('→', 1)
                 e['who'] = who
             e['text'] = s
+            for x in e['mark'].split('｜'):
+                if x.startswith('声='): yield dict(e, kind='line', who='澪', text=x[2:].strip(), mark='')
             if '%s' in s:
                 for a in PCT_ARGS: yield dict(e, text=s.replace('%s', a))
             else:
