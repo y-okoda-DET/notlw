@@ -439,6 +439,7 @@ func _candle():
 	candle = Node3D.new(); candle.name = "ch3_candle"
 	var stick := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.011; cm.bottom_radius = 0.012; cm.height = 0.12
 	stick.mesh = cm; var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.92, 0.9, 0.84); wm.roughness = 0.6
+	wm.emission_enabled = true; wm.emission = Color(1.0, 0.60, 0.34); wm.emission_energy_multiplier = 0.30   # (as in 第5章: lit from behind the same candle was a black stick)
 	stick.material_override = wm; stick.position.y = 0.06; candle.add_child(stick)
 	var saucer := MeshInstance3D.new(); var sm := CylinderMesh.new(); sm.top_radius = 0.045; sm.bottom_radius = 0.04; sm.height = 0.01
 	saucer.mesh = sm; var sw := StandardMaterial3D.new(); sw.albedo_color = Color(0.85, 0.84, 0.8); saucer.material_override = sw; candle.add_child(saucer)
@@ -464,7 +465,7 @@ var candle_up_at := Vector3.ZERO
 var head_rc: Node
 func _candle_tick(dt: float):
 	candle_k = move_toward(candle_k, 1.0 if candle_at != Vector3.INF else 0.0, dt / 0.9)
-	for rc in candle_hands: rc.w = move_toward(rc.w, 1.0 if (candle and candle.visible and candle_k < 0.98) else 0.0, dt * 3.0)
+	for rc in candle_hands: rc.w = move_toward(rc.w, 1.0 if (candle and candle.visible and candle_k < 0.6) else 0.0, dt * 3.5)
 	if candle == null or not candle.visible: return
 	var r := _rig("makoto")
 	if candle_at != Vector3.INF: candle_set = candle_at
@@ -473,7 +474,7 @@ func _candle_tick(dt: float):
 	var by: bool = not trace.is_empty() and is_instance_valid(hw) and hw.on and trace.gq.key == "g1" and mk_at == "g1" and not main.walking("makoto")
 	candle_up = move_toward(candle_up, 1.0 if by and not hw.leaving else 0.0, dt / 0.9)
 	if candle_up > 0.0 and is_instance_valid(hw):
-		if by: candle_up_at = hw.P(0.22, 0.110, 0.14)
+		if by: candle_up_at = hw.P(0.20, 0.110, 0.15)
 		candle.global_position = candle.global_position.lerp(candle_up_at, smoothstep(0.0, 1.0, candle_up))
 	if candle_hands.is_empty() and main.S.has("makoto_node"):
 		var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
@@ -1382,7 +1383,10 @@ func _wind_for(k: String):
 			p.volume_db = -6.0
 			if p.stream and not p.playing: p.play(randf() * 4.0)
 		else:
-			p.volume_db = -60.0; p.stop()
+			# 2026-12-25 夜（採点6回目）: the others are not silent. The whole house whistles at half past twelve, and each one she
+			# shuts is one voice less; until then only the next one was heard, and shutting it brought the next one on
+			p.volume_db = -23.0
+			if p.stream and not p.playing: p.play(randf() * 4.0)
 
 # ---------------------------------------------------------------- 手の仕事：0時半の目張り（2026-12-25 作り直し、handwork.gd）
 # 試作282・297・311・321・333・360 と直してきた遊び（一定の速さで伸びる帯、短い帯の重ね貼り、速く引くとしわ）はやめた。
@@ -1425,7 +1429,7 @@ func _trace_start(gq: Dictionary):
 	_hand_work().expo = {"g1": 0.45, "g3": 0.5, "g5": 0.55}.get(gq.key, 1.0)
 	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.07}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
 	if gq.key == "g1" and mk_at == "g1":   # a step in to the wall by the slit's near end: from where she waits her arm is 14 cm short of it
-		var bp: Vector3 = hw.P(-0.10, 0.0, 0.42)
+		var bp: Vector3 = hw.P(0.02, 0.0, 0.42)
 		main.walk_to("makoto", [[bp.x + 4.8, bp.z + 6.3, 0.0]], Callable(), PI - 0.15)
 	print("STORY slit %s len=%.2f h=%.3f y=%.2f" % [gq.key, hw.L, hw.h, (s.s0 as Vector3).y])
 

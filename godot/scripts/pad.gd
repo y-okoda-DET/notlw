@@ -78,6 +78,8 @@ func _wheel(b: MouseButton):
 
 # the prompts: a line that tells which key to press says the pad's button instead, while the pad is what she last touched
 const SWAP := [
+	# (a hand that holds and moves: the trigger, not Ａ. The thumb is on the stick)
+	["［Ｅ（押したまま）マウス", "［ＲＴ（押したまま）右スティック"], ["［Ｅ（押したまま）端を", "［ＲＴ（押したまま）端を"], ["［Ｅ（押したまま）板の端", "［ＲＴ（押したまま）板の端"], ["Ｅ（押したまま）　貼りはじめる", "ＲＴ（押したまま）　貼りはじめる"],
 	["Ｅ（左クリック）", "Ａ"], ["ＷＡＳＤ", "左スティック"], ["Ｗ／Ｓ", "十字キー"], ["右クリック", "ＬＴ"], ["右ボタン", "ＬＴ"],
 	["左クリック", "ＲＴ"], ["ホイール", "ＬＢ／ＲＢ"], ["マウス", "右スティック"], ["Ｔａｂ", "ビュー"], ["Tab", "ビュー"],
 	["　　Ｆ１２ 画面の保存", ""], ["Ｆ１２ 画面の保存", ""], ["　Ｅｓｃ マウス解放", ""], ["Ｅｓｃ マウス解放", ""],
@@ -85,6 +87,7 @@ const SWAP := [
 ]
 # 試作339（やること一覧 2-01④「パッドのボタンの置き換え表に英語」）: the same for the English lines (lang/text.csv en)
 const SWAP_EN := [
+	["[E (hold) + Mouse", "[RT (hold) + Right stick"], ["[E (hold)  Pinch", "[RT (hold)  Pinch"], ["[E (hold)  Grab", "[RT (hold)  Grab"], ["E (hold)  Start", "RT (hold)  Start"],
 	["    F12  Screenshot", ""], ["   F12  Screenshot", ""], ["F12  Screenshot", ""], ["   Esc  Free the mouse", ""], ["Esc  Free the mouse", ""],
 	["E (left click)", "A"], ["WASD", "Left stick"], ["W/S", "D-pad"], ["Right click", "LT"], ["Right button", "LT"],
 	["Left click", "RT"], ["Wheel", "LB/RB"], ["Mouse", "Right stick"], ["the mouse", "the right stick"], ["Tab  ", "View  "],

@@ -1278,6 +1278,7 @@ func _peel_tick(dt: float):
 		elif candle_held and candle.visible:
 			candle_held = false; candle_down = true
 			var at: Vector3 = gp(10.44, 6.90, 0.0) if outside else hw.P(hw.L * 0.5, 0.0) + hw.nn * 0.30 + hw.cam_side() * 0.58
+			if outside: at -= hw.nn * 0.12 + hw.ud * 0.10   # (clear of the words at the foot of the picture)
 			at.y = player.global_position.y + 0.008; candle.global_transform = Transform3D(Basis(), at)
 		hw.tick(dt)
 		if outside: player.eye_height = move_toward(player.eye_height, 1.0, dt * 1.6)

@@ -60,6 +60,7 @@ var tries := 0
 var wiped: Array = []
 var wet_mi: MeshInstance3D
 var ahead := 0.0
+var way := 1.0                 # which way she draws it: +1 to the right (or up)
 var stick := 0.0               # the roll has caught: how far her hand must be ahead of it before it lets go
 var run := 0.0                 # and how much runs off before it catches again
 var end_sg := 1                # peel: which end she took (+1 the far end, -1 the near)
@@ -376,19 +377,21 @@ func _lay(dt: float, d: Vector2):
 			ru = clampf(ru + d.x, -0.05, L + 0.05); rv = clampf(rv + d.y, -0.10, 0.10)
 			if held and lean >= 1.0:
 				cur = _new_strip(ru, rv); strips.append(cur); used["layroll"] = int(used.get("layroll", 0)) + 1
-				Sound.one(st, "ch3_tape", -12.0, P(ru, rv)); ahead = 0.0; stick = 0.0; run = randf_range(0.14, 0.30); _go("pull")
+				Sound.one(st, "ch3_tape", -12.0, P(ru, rv)); ahead = 0.0; stick = 0.0; way = 1.0; run = randf_range(0.14, 0.30); _go("pull")
 		"pull":
 			# the roll does not run by itself: it lags behind her hand, sticks now and then until she draws harder, and what lies loose
 			# already is a sail (in a gust it holds her back, and lifts)
 			var a := Vector2(float(cur.u0), float(cur.v0)); var gk := clampf((gust - 0.3) / 0.7, 0.0, 1.0); var sail := gk * smoothstep(0.15, 0.6, _len(cur))
-			ahead = clampf(ahead + d.x, 0.0, 0.14) if d.x >= 0.0 or ahead > 0.0 else 0.0
+			if absf(ru - a.x) > 0.012 or absf(d.x) > 0.0005: way = signf(ru - a.x) if absf(ru - a.x) > 0.012 else signf(d.x)   # (from either end)
+			var dx := d.x * way
+			ahead = clampf(ahead + dx, 0.0, 0.14) if dx >= 0.0 or ahead > 0.0 else 0.0
 			var go := 0.0
 			if stick > 0.0: if ahead > stick: stick = 0.0; run = randf_range(0.14, 0.34); _pitch(Sound.one(st, "ch3_tape", -9.0, P(ru, rv)), 0.80, 0.90)
 			if stick <= 0.0:
 				go = minf(ahead, dt * (0.25 + 9.0 * ahead) * (1.0 - 0.45 * sail)); ahead -= go; run -= go
 				if run <= 0.0: stick = randf_range(0.022, 0.045)
-			if d.x < 0.0 and ahead <= 0.0: go = d.x
-			var q := Vector2(ru, rv) + Vector2(go, d.y * 0.45 + dt * 0.035 * sail * sin(t * 7.0)).limit_length(dt * 1.5)   # (the slit leads her hand: up and down it goes less than half as far)
+			if dx < 0.0 and ahead <= 0.0: go = dx
+			var q := Vector2(ru, rv) + Vector2(go * way, d.y * 0.45 + dt * 0.035 * sail * sin(t * 7.0)).limit_length(dt * 1.5)   # (the slit leads her hand: up and down it goes less than half as far)
 			if (q - a).length() > SPAN: q = a + (q - a).normalized() * SPAN
 			var went := (q - Vector2(ru, rv)).length()
 			ru = clampf(q.x, -0.06, L + 0.06); rv = clampf(q.y, -0.12, 0.12)
@@ -506,8 +509,8 @@ func _slit(dt: float):
 		spill[b] = move_toward(float(spill[b]), sp, dt * 6.0)
 		glow_v[b] = move_toward(float(glow_v[b]), op, dt * 5.0)
 		var g := glow[b] as MeshInstance3D
-		g.visible = float(glow_v[b]) > 0.004
-		g.set_instance_shader_parameter("glow", float(glow_v[b]) * (0.65 + 0.45 * gust + 0.06 * sin(t * 7.0 + b)) * (1.0 if lit else smoothstep(0.0, 0.7, lean)))
+		g.visible = maxf(_glow_at(b), _glow_at(b + 1)) > 0.004
+		g.set_instance_shader_parameter("glow", Vector2(_glow_at(b), _glow_at(b + 1)) * (0.65 + 0.45 * gust + 0.06 * sin(t * 7.0 + b)) * (1.0 if lit else smoothstep(0.0, 0.7, lean)))
 		# (what comes out at a strip's edges thins toward its ends: cut off square it was a white box)
 		g.set_instance_shader_parameter("spill", Vector2(_spill_at(b), _spill_at(b + 1)) * (0.45 + 0.75 * gust) * (0.85 + 0.15 * sin(t * 9.0 - b * 0.8)))
 		for c in g.get_children():
@@ -517,6 +520,7 @@ func _slit(dt: float):
 	if wind:
 		# the narrower it is, the higher it whistles; shut, it stops at once
 		var v := lerpf(-24.0, -5.0, sqrt(open_f)) + 4.0 * (gust - 0.6) if open_f > 0.0 else -80.0
+		if open_f > 0.0: wind.volume_db = maxf(wind.volume_db, -34.0)   # (the moment it is open it is heard)
 		wind.volume_db = move_toward(wind.volume_db, v, dt * (160.0 if open_f <= 0.0 else 40.0))
 		wind.pitch_scale = 1.0 + 0.55 * (1.0 - sqrt(open_f))
 		if sum > 0.0: wind.global_position = P(mid / sum / glow.size() * L, 0.0)
@@ -524,6 +528,8 @@ func _slit(dt: float):
 	var shake := (0.55 * sin(t * 11.0) * sin(t * 6.3 + 1.0) + 0.25 * sin(t * 23.0)) * open_f * gust
 	if lamp: lamp.light_energy = lamp_e * smoothstep(0.0, 1.0, lean) * (1.0 + shake) * (1.0 - hush)
 	for s in strips: if not s.get("gone", false) or not s.has("set"): _ribbon(s)
+
+func _glow_at(e: int) -> float: return (float(glow_v[maxi(e - 1, 0)]) + float(glow_v[mini(e, glow_v.size() - 1)])) * 0.5
 
 func _spill_at(e: int) -> float:
 	var v := 0.0
@@ -557,7 +563,8 @@ func _ribbon(s: Dictionary):
 		else: w += lo * (0.012 + (0.010 + 0.028 * gust) * absf(sin(t * 8.0 - k * 7.0))) + end_c * 0.03
 		var row := []
 		for a in 3:   # bowed across, too, where the wind has it
-			row.append(P(c.x + ac.x * TW * 0.5 * (a - 1), c.y + ac.y * TW * 0.5 * (a - 1), w + (lo * 0.006 - corner * 0.75 * (1.0 - lo) if a == 1 else 0.0)))
+			var hw := TW * 0.5 + (0.007 if corner > 0.0 else 0.0)   # (across a corner it has to reach the frame)
+			row.append(P(c.x + ac.x * hw * (a - 1), c.y + ac.y * hw * (a - 1), w + (lo * 0.006 - corner * 0.75 * (1.0 - lo) if a == 1 else 0.0)))
 		rows.append(row)
 	var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_sheet(stl, rows)
@@ -796,7 +803,7 @@ func _board_light(dt: float):
 func _splinter():
 	var nl := MeshInstance3D.new(); var nm := CylinderMesh.new(); nm.top_radius = 0.0065; nm.bottom_radius = 0.0065; nm.height = 0.005; nl.mesh = nm
 	var nmt := StandardMaterial3D.new(); nmt.albedo_color = Color(0.05, 0.05, 0.055); nmt.roughness = 0.5; nl.material_override = nmt; st.add_child(nl)
-	nl.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), bt0.origin + ud * (bl * 0.5 - 0.105 + 0.045) + nn * 0.016)   # the nail that holds them
+	nl.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)), bt0.origin + ud * (bl * 0.5 - 0.105 + 0.008) + nn * 0.016)   # the nail that holds them
 	var b := boards[bi] as MeshInstance3D; var c := bt0.origin + ud * (bl * 0.5 - 0.075)
 	var m: Material = b.get_active_material(0)
 	var ys := [-0.44]; for i in 6: ys.append(float(ys[i]) + [0.05, 0.19, 0.08, 0.27, 0.11, 0.18][i] * randf_range(0.85, 1.05))
@@ -811,7 +818,7 @@ func _splinter():
 		stl.generate_normals()
 		var mi := MeshInstance3D.new(); mi.mesh = stl.commit(); mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; st.add_child(mi)
 		var bs := Basis(ud, Vector3.UP, ud.cross(Vector3.UP))
-		if keep: mi.global_transform = Transform3D(bs, c + ud * 0.055 + Vector3.UP * bh * (float(ys[i]) + float(ys[i + 1])) * 0.5); continue
+		if keep: mi.global_transform = Transform3D(bs, c + ud * 0.018 + Vector3.UP * bh * (float(ys[i]) + float(ys[i + 1])) * 0.5); continue
 		var from := c + Vector3.UP * randf_range(-0.05, 0.05) + nn * 0.02
 		mi.global_transform = Transform3D(bs, from)
 		var v := nn * randf_range(0.5, 1.3) + ud * randf_range(-0.5, 0.7) + Vector3.UP * randf_range(0.2, 1.0); var sp := Vector3(randf(), randf(), randf()).normalized()
@@ -891,7 +898,7 @@ func _arm(sd: String, dt: float, wrist: Vector3, f: Vector3, back: Vector3, curl
 
 # the tear: a short hard turn of the wrist, up and off the boards, then down out of the way
 var cut_k := 0.0
-func _cut_off() -> Vector3: return ud * 0.045 * cut_k + vd * 0.05 * sin(PI * minf(cut_k, 1.0)) + nn * 0.05 * cut_k
+func _cut_off() -> Vector3: return ud * 0.045 * way * cut_k + vd * 0.05 * sin(PI * minf(cut_k, 1.0)) + nn * 0.05 * cut_k
 
 func _palm(sd: String, dt: float, at: Vector3, press: bool, f: Vector3):
 	# flat on the wood: the middle of the palm on the place, a finger's width over it when she only looks for it
@@ -923,6 +930,10 @@ func _hands(dt: float):
 				var c := P(ru, rv, ROLL_R + (0.022 if phase == "roll" else 0.004)) + _cut_off()
 				roll.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)) * Basis(Vector3.BACK, 0.0), c) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R - 2.4 * cut_k), Vector3.ZERO)
 				# her right hand round the roll from below, the thumb through it
+				# (drawn to the left it is the left hand's, and the right one holds the end: her arms do not cross)
+				if way < 0.0 and phase != "roll" and not tall:
+					_arm("l", dt, c - fl * 0.082 + nn * 0.046 - x * 0.012, (fl - nn * 0.22).normalized(), (nn - x * 0.35).normalized().rotated(fl, 0.9 * cut_k), 0.72, 0.5)
+					_palm("r", dt, P(float(cur.u0), float(cur.v0)) - fr * 0.055 + x * 0.012, true, fr); return
 				_arm("r", dt, c - fr * 0.082 + nn * 0.046 + x * 0.012, (fr - nn * 0.22).normalized(), (nn + x * 0.35).normalized().rotated(fr, -0.9 * cut_k), 0.72, 0.5)
 				if phase != "roll": _palm("l", dt, P(maxf(float(cur.u0), ru - 0.23) if tall else float(cur.u0), float(cur.v0)) - fl * 0.055 - x * 0.012, true, fl)
 				else: _palm("l", dt, P(ru, rv) - x * 0.16 - Vector3.UP * 0.10, false, fl)
@@ -937,7 +948,7 @@ func _hands(dt: float):
 			else: _arm("r", dt, P(ru, rv, 0.03) - (fr - nn * 0.35).normalized() * 0.145 + nn * 0.03, (fr - nn * 0.35).normalized(), (nn + Vector3.UP * 0.4).normalized(), 0.35)
 			if is_instance_valid(hold_l):   # the candle on her left palm, by the seam: its flame goes over as the seam opens
 				var hx := (P(ru, rv) - cc.global_position).dot(x)
-				var at := cc.global_position + x * clampf(hx - 0.22, -0.33, -0.24) - y * (0.205 + 0.05 * smoothstep(-0.05, -0.25, hx)) - cc.global_basis.z * 0.44
+				var at := cc.global_position + x * clampf(hx - 0.26, -0.35, -0.27) - y * (0.205 + 0.05 * smoothstep(-0.05, -0.25, hx)) - cc.global_basis.z * 0.44
 				hold_p = at if hold_p == Vector3.INF else hold_p.lerp(at, 1.0 - exp(-dt * 5.0))
 				hold_l.global_transform = Transform3D(Basis(), hold_p)
 				var ff := (-nn + x * 0.35).normalized()
@@ -980,15 +991,15 @@ func _hand_shade():
 render_mode unshaded, blend_mul, depth_draw_never, shadows_disabled, fog_disabled;
 void fragment() { float d = length((UV - 0.5) * 2.0); ALBEDO = vec3(mix(0.22, 1.0, smoothstep(0.25, 1.0, d))); }"""
 		for i in 2:
-			var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.17, 0.23); mi.mesh = q; var m := ShaderMaterial.new(); m.shader = sh; mi.material_override = m
+			var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.15, 0.21); mi.mesh = q; var m := ShaderMaterial.new(); m.shader = sh; mi.material_override = m
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; st.add_child(mi); shades.append(mi)
-	var ok: bool = phase == "grab" and not lines_wait and not leaving and lean > 0.8 and bi < boards.size()
+	var ok: bool = (phase == "grab" and not lines_wait or phase == "off" and pt < 0.7) and not leaving and lean > 0.8 and bi < boards.size()
 	for i in 2:
-		var a: Dictionary = arms["l" if i == 0 else "r"]; var mi: MeshInstance3D = shades[i]; mi.visible = ok and a.p != Vector3.INF and i != side
+		var a: Dictionary = arms["l" if i == 0 else "r"]; var mi: MeshInstance3D = shades[i]; mi.visible = ok and a.p != Vector3.INF
 		if not mi.visible: continue
 		var b := boards[bi] as MeshInstance3D; var th := absf((bt0 * b.get_aabb()).size.dot(nn.abs())) * 0.5
 		var tf := b.global_transform * bt0.affine_inverse(); var c: Vector3 = (a.p as Vector3) + (a.f as Vector3) * 0.045 + ud * 0.022 - Vector3.UP * 0.012
-		var lc: Vector3 = tf.affine_inverse() * c; lc += nn * ((bt0.origin - lc).dot(nn) + th + 0.0015)
+		var lc: Vector3 = tf.affine_inverse() * c; var al := (lc - bt0.origin).dot(ud); lc += ud * (clampf(al, -bl * 0.5 + 0.055, bl * 0.5 - 0.055) - al); lc += nn * ((bt0.origin - lc).dot(nn) + th + 0.0015)
 		mi.global_transform = tf * Transform3D(Basis(ud, Vector3.UP, ud.cross(Vector3.UP)), lc)
 
 func _mk_roll():
@@ -1030,7 +1041,7 @@ func _wet_sheet() -> MeshInstance3D:
 # the storm's light through the slit
 const GLOW_SH := """shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-instance uniform float glow = 1.0;
+instance uniform vec2 glow = vec2(1.0);   // at its left and its right
 instance uniform vec2 spill = vec2(0.0);   // at its left and its right
 instance uniform float open_h = 0.02;   // metres
 uniform float tall = 0.24;
@@ -1040,7 +1051,7 @@ void fragment() {
 	float core = smoothstep(open_h * 0.5, open_h * 0.2, d);
 	float hw = max(open_h * 1.2, 0.03); float halo = exp(-d * d * 7.0 / (hw * hw)) * 0.22;
 	float wash = exp(-d * d / (0.042 * 0.042)) * 0.75 * mix(spill.x, spill.y, UV.x) * smoothstep(tall * 0.5, tall * 0.35, d);
-	ALBEDO = gain * vec3(0.72, 0.80, 1.0) * ((core * 1.5 + halo) * glow + wash);
+	ALBEDO = gain * vec3(0.72, 0.80, 1.0) * ((core * 1.5 + halo) * mix(glow.x, glow.y, UV.x) + wash);
 }
 """
 func _mk_glow():
@@ -1053,7 +1064,7 @@ func _mk_glow():
 		var g := MeshInstance3D.new(); g.mesh = q; g.material_override = m
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; st.add_child(g)
 		g.global_transform = Transform3D(Basis(ud, vd, ud.cross(vd)), P((b + 0.5) * seg, 0.0, -0.001))
-		g.set_instance_shader_parameter("glow", 0.0); g.set_instance_shader_parameter("open_h", clampf(h, 0.008, 0.075))
+		g.set_instance_shader_parameter("glow", Vector2.ZERO); g.set_instance_shader_parameter("open_h", clampf(h, 0.008, 0.075))
 		if corner > 0.0: _corner_glow(g, m, seg)
 		glow.append(g); glow_v.append(1.0)
 
@@ -1068,7 +1079,7 @@ func _corner_glow(g: MeshInstance3D, m: Material, seg: float):
 		stl.set_uv(Vector2(0.5 + 0.5 * q[0], 0.5 + 0.5 * q[1])); stl.add_vertex(Vector3(q[0] * seg * 0.51, q[1] * 0.12, 0))
 	var c := MeshInstance3D.new(); c.mesh = stl.commit(); c.material_override = m; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	g.add_child(c); c.global_position = g.global_position + face * 0.052 + side * 0.012
-	c.set_instance_shader_parameter("open_h", 0.002); c.set_instance_shader_parameter("glow", 0.0)
+	c.set_instance_shader_parameter("open_h", 0.002); c.set_instance_shader_parameter("glow", Vector2.ZERO)
 
 func _pitch(p: Node, a: float, b: float):
 	if p is AudioStreamPlayer3D: (p as AudioStreamPlayer3D).pitch_scale = randf_range(a, b)
