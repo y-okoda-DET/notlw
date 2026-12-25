@@ -698,8 +698,11 @@ func _candle_tick(dt: float):
 	if g > 0.01:
 		var wind := gp(1.0, 0.0, 0.0) - gp(0.0, 0.0, 0.0); wind.y = 0.0
 		lean = lean.normalized().lerp(wind.normalized(), g) if lean.length() > 0.001 else wind
-		tilt = lerpf(tilt, 1.35 + 0.2 * sin(t_now * 31.0) + 0.1 * sin(t_now * 47.0), g)
-	flame.scale = Vector3(1.0 - 0.3 * g, 1.0 + 1.8 * g + 0.4 * g * sin(t_now * 23.0), 1.0 - 0.3 * g)   # drawn out to near three times its length
+		tilt = lerpf(tilt, 1.02 + 0.12 * sin(t_now * 31.0) + 0.06 * sin(t_now * 47.0), g)   # (never below the level: it hung from the wick like a broken end)
+	var calm := 1.35 if outside and is_instance_valid(hw) and hw.on else 1.0
+	var wax := (candle.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D   # (outside, the flame apart from its wax)
+	wax.emission_energy_multiplier = 0.30 if calm <= 1.0 else 0.06; wax.albedo_color = Color(0.92, 0.9, 0.84) if calm <= 1.0 else Color(0.42, 0.38, 0.32)
+	flame.scale = Vector3(calm - 0.5 * g, calm * 1.15 + 1.4 * g + 0.4 * g * sin(t_now * 23.0), calm - 0.5 * g)   # drawn out to near three times its length
 	if is_instance_valid(hw) and hw.on and hw.kind == "peel": flame.scale = Vector3(1.2, 1.6 + 0.7 * hw.open_f, 1.2)
 	if lean.length() > 0.001:
 		var ax := Vector3.UP.cross(lean.normalized()).normalized()

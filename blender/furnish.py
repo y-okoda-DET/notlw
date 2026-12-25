@@ -170,15 +170,17 @@ def living(M):
     # tapered legs, three filled seat cushions, three back cushions leaning back, rolled arms. And 20 cm further back
     # (east): the two who sit on it at 21:00 (Mixamo's sitting talk) had their feet in the low table (ユーザー「めりこまない」)
     fx0, fx1, fy0, fy1 = 2.9, 3.75, .75, 2.75
-    soft('furn_sofabase', fx0 + .02, fy0 + .02, fx1, fy1 - .02, .11, .4, M['sofa'], r=.035)
+    # 2026-12-25（ユーザー、試作360 #12「大河の顔と腕、変」）: the seat stood at 53 cm and the two who sit on it (hips at 44 and 49 cm)
+    # were in it to the waist: a shirt, a green cushion, and knees. At 44 cm, a sofa's own height, they sit on it
+    soft('furn_sofabase', fx0 + .02, fy0 + .02, fx1, fy1 - .02, .11, .33, M['sofa'], r=.035)
     soft('furn_sofaback', fx1 - .17, fy0 + .05, fx1, fy1 - .05, .38, .8, M['sofa'], r=.05)
     for (a, b) in ((fy0, fy0 + .19), (fy1 - .19, fy1)):
         soft('furn_sofaarm', fx0 + .01, a, fx1, b, .11, .62, M['sofa'], r=.075)
     cw = (fy1 - fy0 - .38) / 3
     for i in range(3):   # seat cushions, filled, a finger's gap between them
         a = fy0 + .19 + i * cw
-        soft('furn_sofaseat', fx0 + .03, a + .006, fx1 - .17, a + cw - .006, .38, .51, M['sofa'], r=.045, puff=.025)
-        soft('furn_sofabackc', fx1 - .33, a + .01, fx1 - .15, a + cw - .01, .5, .9, M['sofa'], r=.07, puff=.0, tilt=.17)
+        soft('furn_sofaseat', fx0 + .03, a + .006, fx1 - .17, a + cw - .006, .30, .425, M['sofa'], r=.045, puff=.018)
+        soft('furn_sofabackc', fx1 - .33, a + .01, fx1 - .15, a + cw - .01, .415, .86, M['sofa'], r=.07, puff=.0, tilt=.17)
     for (x, y) in ((fx0 + .06, fy0 + .06), (fx1 - .06, fy0 + .06), (fx0 + .06, fy1 - .06), (fx1 - .06, fy1 - .06)):
         o = prim('cone', 'furn_sofaleg', loc=(X(x), Y(y), .055), scale=(.022, .022, .055), mat=M['walnut'], vertices=10, radius1=.65, radius2=1.0, depth=2.0)
     collide(fx0, fy0, fx1, fy1, 0, .9)

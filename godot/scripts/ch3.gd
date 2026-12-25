@@ -1144,6 +1144,7 @@ func _seal_tick(dt: float):
 func _mk_seal_looked() -> bool:
 	var r: Node3D = main._rig_of("makoto")
 	if r == null or not r.visible or main.walking("makoto"): return false
+	if not mk_tape.is_empty(): return false   # (her hands are full, and what there is to ask her is about the candle)
 	return _looking_at(r.global_position + Vector3(0, 1.3, 0), 2.4, 20.0)
 
 func _makoto_near(p: Vector3) -> bool:
@@ -1200,7 +1201,10 @@ func _gap(k: String) -> Dictionary:
 var mk_wind := ""
 var mk_ask := false
 func _makoto_follow(_dt: float):
-	if mk_ask and mode == FREE and mk_tape.is_empty() and not main.walking("makoto"): mk_ask = false; talk_with = "makoto"; _start(B("目張り.問い")); return
+	# 2026-12-25（八回目の採点）: she praised Mio's hands through two walls, and went straight on to last year. She says it when she has
+	# come through the kitchen past Mio's strip, has done the vent, and they stand together again
+	if mk_ask and mode == FREE and mk_tape.is_empty() and mk_say == "" and _gap("g4").sealed and not main.walking("makoto") and _rig("makoto").global_position.distance_to(player.global_position) < 3.4:
+		mk_ask = false; talk_with = "makoto"; var qa: Array = B("目張り.貼った.2"); qa.append_array(B("目張り.問い")); _start(qa); return
 	if mk_say != "" and mode == FREE: var ks := mk_say; mk_say = ""; _makoto_seal(ks); return
 	if mode != FREE or main.walking("makoto") or mk_tape.has("take"): return
 	var k := _next_gap()
@@ -1430,6 +1434,7 @@ func _trace_start(gq: Dictionary):
 	trace = {"gq": gq}; note_lb.text = ""
 	_hand_work().quit_cb = func(): trace = {}; note_lb.text = ""; gq["half"] = hw.strips   # (she stood back: what holds stays on)
 	_hand_work().expo = {"g1": 0.45, "g3": 0.5, "g5": 0.55}.get(gq.key, 1.0)
+	hw.flap = gq.key == "g3" and not gq.has("half"); hw.flapped = false   # (the one she does alone: the wind has it off once under her hand)
 	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.07}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
 	if gq.key == "g1" and mk_at == "g1":   # a step in to the wall by the slit's near end: from where she waits her arm is 14 cm short of it
 		var bp: Vector3 = hw.P(-0.12, 0.0, 0.40)
@@ -1489,7 +1494,8 @@ func _trace_end():
 var ftry := {}
 func _front_try_start():
 	var y_door: float = FRONT_DOOR[1] + 0.06 - 6.3
-	var s := {"s0": Vector3(FRONT_DOOR[0] - 4.8 - 0.43, 0.024, y_door), "s1": Vector3(FRONT_DOOR[0] - 4.8 + 0.43, 0.024, y_door), "h": 0.020}
+	var y0 := -0.18 + 0.026   # the door's foot, on the sill: the entrance is 18 cm below the hall (at 0.024 the light came through the middle of a plank)
+	var s := {"s0": Vector3(FRONT_DOOR[0] - 4.8 - 0.43, y0, y_door), "s1": Vector3(FRONT_DOOR[0] - 4.8 + 0.43, y0, y_door), "h": 0.018}
 	ftry = {"on": true}; note_lb.text = ""
 	_front_slit(s.s0, s.s1)
 	_hand_work().expo = 1.0; hw.keep_wet = front_tries
@@ -1524,11 +1530,10 @@ func _seal_done(gq: Dictionary):
 	talk_with = "makoto"
 	var q: Array = []
 	if gq.key == "g5": q.append_array(B("目張り.勝手口"))
-	else: q.append_array(B("目張り.貼った.%d" % mini(mio_n, 2)))
-	if mio_n == 2 and not mk_tape.is_empty(): mk_ask = true   # (she is at the dining room's, her face to the wall: she asks when she has done)
-	elif mio_n == 2: q.append_array(B("目張り.問い"))
+	elif mio_n == 1: q.append_array(B("目張り.貼った.1"))
+	if mio_n == 2: mk_ask = true   # (she is at the dining room's: the kitchen is left to its quiet)
 	if sealed_n >= 5: q.append_array(B("目張り.五つ"))
-	_start(q)
+	if not q.is_empty(): _start(q)
 
 func _wind_tick(dt: float):
 	for k in wind_dim.keys():
