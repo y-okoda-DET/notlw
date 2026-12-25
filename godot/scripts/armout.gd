@@ -39,7 +39,7 @@ func _build(sk: Skeleton3D):
 	for m in sk.find_children("*", "MeshInstance3D", true, false): if (m as MeshInstance3D).skin and (m as MeshInstance3D).mesh: key += str((m as MeshInstance3D).mesh.get_rid().get_id()) + ","
 	arms = []
 	for sd in ["l", "r"]:
-		var a := {"ua": sk.find_bone("upperarm_" + sd), "la": sk.find_bone("lowerarm_" + sd), "ha": sk.find_bone("hand_" + sd), "k": sk.find_bone("middle_01_" + sd), "off": Vector3.ZERO, "sd": sd}
+		var a := {"ua": sk.find_bone("upperarm_" + sd), "la": sk.find_bone("lowerarm_" + sd), "ha": sk.find_bone("hand_" + sd), "k": sk.find_bone("middle_01_" + sd), "off": Vector3.ZERO, "pole": Vector3.ZERO, "sd": sd}
 		if a.ua < 0 or a.la < 0 or a.ha < 0: tb = {}; return
 		arms.append(a)
 	if tables.has(key): tb = tables[key]; return
@@ -112,10 +112,10 @@ func _process_modification():
 		var g1 := sk.get_bone_global_pose(a.ua); var g2 := sk.get_bone_global_pose(a.la); var g3 := sk.get_bone_global_pose(a.ha)
 		var S := g1.origin; var E := g2.origin; var W := g3.origin
 		var K: Vector3 = sk.get_bone_global_pose(a.k).origin - W if a.k >= 0 else Vector3.ZERO
-		var l1 := S.distance_to(E); var l2 := E.distance_to(W); var w := W; var e := E
-		for it in 4:
-			var worst := 0.0; var push := Vector3.ZERO
-			for q in [[0.45, 0.0, tb.fore], [0.7, 0.0, tb.fore], [0.95, 0.0, float(tb.fore) * 0.85], [1.0, 0.8, 0.016 / sc], [1.0, 1.6, 0.012 / sc]]:
+		var l1 := S.distance_to(E); var l2 := E.distance_to(W); var w := W; var e := E; var pole := E
+		for it in 6:
+			var worst := 0.0; var push := Vector3.ZERO; var wq := 1.0
+			for q in [[0.08, 0.0, tb.fore], [0.25, 0.0, tb.fore], [0.45, 0.0, tb.fore], [0.7, 0.0, tb.fore], [0.95, 0.0, float(tb.fore) * 0.85], [1.0, 0.8, 0.016 / sc], [1.0, 1.6, 0.012 / sc]]:
 				var p: Vector3 = e.lerp(w, q[0]) + K * float(q[1])
 				for b in tb.body:
 					var bd: Dictionary = tb.body[b]; var l: Vector3 = (inv[b] as Transform3D) * p; var h: float = l.dot(bd.ax) / float(bd.len)
@@ -123,14 +123,18 @@ func _process_modification():
 					var f: Vector3 = l - (bd.ax as Vector3) * l.dot(bd.ax); var r := f.length()
 					if r < 0.004: continue
 					var dp: float = (_r(bd, h, atan2(f.dot(bd.y), f.dot(bd.x))) + float(q[2]) - TOUCH / sc - r) * smoothstep(-0.15, 0.05, h) * (1.0 - smoothstep(0.95, 1.15, h))
-					if dp > worst: worst = dp; push = (fw[b] as Transform3D).basis.orthonormalized() * (f / r) * dp / maxf(0.5, float(q[0]))
+					if dp > worst: worst = dp; wq = float(q[0]); push = (fw[b] as Transform3D).basis.orthonormalized() * (f / r) * dp
 			if worst < 0.001: break
-			w += push
+			# an elbow that rests on a thigh (sitting, leaning forward): it swings out round the line shoulder-wrist, and what
+			# that cannot give is lifted at the wrist's end too
+			if wq < 0.5: pole += push / (1.0 - wq)
+			w += push / maxf(0.5, wq) if wq >= 0.4 else push * 0.35
 			if (w - W).length() > FAR / sc: w = W + (w - W).normalized() * FAR / sc
-			e = _elbow(S, E, w, l1, l2)
-		a.off = (a.off as Vector3).lerp(w - W, kk)
-		if (a.off as Vector3).length() < 0.0008: continue
-		w = W + (a.off as Vector3) * amount; e = _elbow(S, E, w, l1, l2)
+			if (pole - E).length() > FAR / sc: pole = E + (pole - E).normalized() * FAR / sc
+			e = _elbow(S, pole, w, l1, l2)
+		a.off = (a.off as Vector3).lerp(w - W, kk); a.pole = (a.pole as Vector3).lerp(pole - E, kk)
+		if (a.off as Vector3).length() + (a.pole as Vector3).length() < 0.0008: continue
+		w = W + (a.off as Vector3) * amount; e = _elbow(S, E + (a.pole as Vector3) * amount, w, l1, l2)
 		var hd := (w - e).normalized()
 		sk.set_bone_global_pose(a.ua, Transform3D(Basis(Quaternion((E - S).normalized(), (e - S).normalized())) * g1.basis, S))
 		g2 = sk.get_bone_global_pose(a.la)

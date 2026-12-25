@@ -171,7 +171,7 @@ func _enter(k: String, eye: Vector3, at: Vector3, fv := 54.0):
 	player.look_enabled = false; player.move_enabled = false; player.velocity = Vector3.ZERO
 	for sd in ["r", "l"]: arms[sd] = _mk_arm(sd)
 	lamp = OmniLight3D.new(); lamp.light_color = Color(1.0, 0.76, 0.48); lamp.omni_range = 1.5; lamp.omni_attenuation = 1.3; lamp.light_energy = 0.0
-	lamp.shadow_enabled = false; lamp.light_specular = 0.15; lamp.light_volumetric_fog_energy = 0.0; st.add_child(lamp)
+	lamp.shadow_enabled = true; lamp.shadow_blur = 1.6; lamp.light_specular = 0.15; lamp.light_volumetric_fog_energy = 0.0; st.add_child(lamp)
 	lamp.global_position = at + nn * 0.42 - Vector3.UP * 0.22 + cam_b.basis.x * 0.34
 
 # gq: the gap (its wind player); s: find_slit; n: into the room
@@ -293,7 +293,7 @@ func _new_strip(u: float, v: float) -> Dictionary:
 	return {"u0": u, "v0": v, "u1": u, "v1": v, "press": PackedFloat32Array(), "mi": mi, "layer": strips.size()}
 
 static func tape_mat() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.155, 0.155, 0.165); m.roughness = 0.5; m.metallic = 0.05; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.155, 0.155, 0.165); m.roughness = 0.82; m.metallic = 0.0; m.metallic_specular = 0.25; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
 func _len(s: Dictionary) -> float: return Vector2(float(s.u1) - float(s.u0), float(s.v1) - float(s.v0)).length()
@@ -637,7 +637,7 @@ func _mk_arm(sd: String) -> Dictionary:
 		while n2 != root: rel = n2.transform * rel; n2 = n2.get_parent()
 		sm.set_shader_parameter("to_hand", Projection(rel)); sm.set_shader_parameter("from_hand", Projection(rel.affine_inverse()))
 		(m as MeshInstance3D).material_override = sm
-	sm.set_shader_parameter("cuff", CH6.CUFF_Z)
+	sm.set_shader_parameter("cuff", CH6.CUFF_Z); sm.set_shader_parameter("skin", 0.62)
 	st._fore_whole(root)   # one sleeve from the cuff out of the picture (a second one put on at the elbow showed as a plain pipe with a seam)
 	if sd == "r":
 		var fl := OmniLight3D.new(); fl.light_cull_mask = st.ARM_LAYER; fl.shadow_enabled = false; fl.light_color = Color(0.9, 0.86, 0.8); fl.light_energy = 0.4; fl.omni_range = 2.0; fl.omni_attenuation = 1.2; fl.light_volumetric_fog_energy = 0.0

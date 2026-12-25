@@ -457,7 +457,7 @@ func _load_scene(path: String, key: String):
 			ap.play(pick)
 			anims.append(ap)
 	S[key + "_node"] = inst
-	if key in CHARS and not ARGS.has("bake"):
+	if (key in CHARS or key == "mio") and not ARGS.has("bake"):
 		for ask in inst.find_children("*", "Skeleton3D", true, false): preload("res://scripts/armout.gd").put_on(ask)   # 試作361 #1：腕を自分の服の外へ
 	if key in CHARS:
 		# the generated clothes are single shells: seen through a collar or a cuff, culled back faces read as black holes

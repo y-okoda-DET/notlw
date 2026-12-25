@@ -1039,6 +1039,7 @@ uniform float cuff = 0.02;     // metres up the arm from the wrist where the clo
 uniform float stain = 0.0;
 uniform float wash = 0.0;
 uniform float wet = 0.0;
+uniform float skin = 1.0;    // <1: the bare hand darker, its edges darker still (against pale boards the print lost the hand: handwork.gd)
 varying vec3 hp;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -1100,6 +1101,7 @@ void fragment() {
 	// tone edge to edge, a flat slab. Cloth round an arm darkens where it turns away (its sides), and the light is on its top
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	c *= 1.0 - 0.55 * smoothstep(0.25, 0.95, fr);
+	c *= mix(skin * (1.0 - 0.8 * (1.0 - skin) * smoothstep(0.35, 0.8, fr) * 2.0), 1.0, smoothstep(cuff - 0.01, cuff + 0.01, hp.z));
 	// 2026-12-06（ユーザー「腕が全部棒に見える」）: in the candle's light the sleeve was one smooth pale tube. Wool, darker than the
 	// hand and darker still toward the elbow, out of the light; folds round it, more of them where the arm bends
 	float sl = smoothstep(cuff + 0.02, cuff + 0.08, hp.z);

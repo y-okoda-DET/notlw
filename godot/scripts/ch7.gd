@@ -614,7 +614,7 @@ func _begin(st: String):
 		"door2":
 			pass
 		"to_back":
-			pass
+			_back_porch()
 
 # ================================================================ 21時半
 func _ready_night():
@@ -912,6 +912,7 @@ func _do(what: String):
 const RV_AT := [17.0, 3.0]          # plan: down the east slope, below the back porch
 const RV_WIN := [10.06, 1.9, 4.1]   # the upstairs east window (house4 F2_WALLS: y 1.2..2.6, sill F2 + 0.8)
 const RV_PORCH := [10.15, 4.86, 2.2]   # over the back door
+const RV_FILL := [[9.5, -3.2, 3.6, 0.5], [13.2, -0.6, 3.8, 0.6], [13.0, 3.6, 3.8, 0.5]]   # plan x y z, energy
 var ravine_on := false
 var ravine_t0 := 0.0
 var rv_base := Vector2.ZERO
@@ -938,11 +939,8 @@ func _ravine():
 	rv_win.global_position = gp(RV_WIN[0], RV_WIN[1], RV_WIN[2]); rv_win.rotation.y = PI / 2
 	rv_win_l = OmniLight3D.new(); rv_win_l.light_color = Color(1.0, 0.8, 0.55); rv_win_l.light_energy = 0.6; rv_win_l.omni_range = 4.0
 	main.add_child(rv_win_l); rv_win_l.global_position = gp(RV_WIN[0] + 0.5, RV_WIN[1], RV_WIN[2])
-	var pb := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.07; sm.height = 0.14; pb.mesh = sm
-	var pm := StandardMaterial3D.new(); pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pm.albedo_color = Color(1.0, 0.9, 0.7)
-	pb.material_override = pm; main.add_child(pb); pb.global_position = gp(RV_PORCH[0], RV_PORCH[1], RV_PORCH[2])
-	var pl := OmniLight3D.new(); pl.light_color = Color(1.0, 0.85, 0.6); pl.light_energy = 0.9; pl.omni_range = 5.0
-	main.add_child(pl); pl.global_position = pb.global_position + Vector3(0.25, -0.1, 0)
+	_back_porch()
+	rv_fill.visible = false   # (down on the slope only the two lights)
 	_loop_db("c7_crickets", -7.0, 0.1)
 	_loop7("c7_stream", -16.0, gp(RV_AT[0] + 1.2, RV_AT[1] + 0.6, (player.global_position.y + 0.1)))
 	_loop7("c7_breath", -14.0)
@@ -950,6 +948,23 @@ func _ravine():
 	_fade(0.0, 3.0)
 	_after(1.0, func(): _start(B("七.沢")))
 	print("STORY ch7 ravine at y=%.2f t=%.1f" % [gy, t_now])
+
+# the lamp over the back door. On from the moment he sets off round the house (user, 試作360 #36「陽太の章、暗くて何も
+# わからない」): the east side lies in the house's own moon shadow, so nothing told him where to walk. The lamp shows
+# past the corner, and the ground and the wall on the way read by a cool sky fill.
+var rv_porch: OmniLight3D
+var rv_fill: Node3D
+func _back_porch():
+	if rv_porch: return
+	var pb := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.07; sm.height = 0.14; pb.mesh = sm
+	var pm := StandardMaterial3D.new(); pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pm.albedo_color = Color(1.0, 0.9, 0.7)
+	pb.material_override = pm; main.add_child(pb); pb.global_position = gp(RV_PORCH[0], RV_PORCH[1], RV_PORCH[2])
+	rv_porch = OmniLight3D.new(); rv_porch.light_color = Color(1.0, 0.85, 0.6); rv_porch.light_energy = 0.9; rv_porch.omni_range = 5.0
+	main.add_child(rv_porch); rv_porch.global_position = pb.global_position + Vector3(0.25, -0.1, 0)
+	rv_fill = Node3D.new(); main.add_child(rv_fill)
+	for q in RV_FILL:
+		var l := OmniLight3D.new(); l.light_color = Color(0.72, 0.84, 1.0); l.light_energy = q[3]; l.omni_range = 6.5; l.omni_attenuation = 0.8
+		l.shadow_enabled = false; l.light_specular = 0.0; rv_fill.add_child(l); l.global_position = gp(q[0], q[1], q[2])
 
 func _ravine_tick(_dt: float):
 	if not ravine_on: return
