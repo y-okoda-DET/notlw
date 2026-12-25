@@ -675,6 +675,8 @@ func _candle_tick(dt: float):
 	var fr := gp(FRONT_GAP[0], FRONT_GAP[1], FRONT_GAP[2])
 	if fr.distance_to(candle.global_position) < best: best = fr.distance_to(candle.global_position); lean = fr - candle.global_position
 	var k := clampf((2.2 - best) / 1.5, 0.0, 1.0)
+	if is_instance_valid(hw) and hw.on and hw.kind == "peel":   # the seam under her hand: over it goes, more with every hand's breadth that is off
+		lean = -hw.nn; k = sqrt(hw.open_f) * (0.45 + 0.55 * hw.gust)
 	lean.y = 0.0
 	var tilt := 0.9 * k + 0.05 * sin(t_now * 13.0) * (0.3 + k)
 	# 試作281（ユーザー「ろうそくの火をなびかせる案」）: outside, the gust lays the flame over along the wall and draws it long and
@@ -1245,7 +1247,7 @@ func _hw_test():
 		stage = "peel"; _clear_page(); cur = {}; script_q = []; mode = FREE; page_clear_t = -1.0
 		if a.substr(9) == "peel":
 			player.global_position = gp(2.6, 0.75, 0.0); look_k = "tape"; player.yaw = 0.0
-			var gq := _gap("g1"); _hand_work().begin_peel(gq, gq.slit, Vector3(0, 0, 1), gq.strips, 0.18, _peeled.bind(gq))
+			var gq := _gap("g1"); _hand_work().begin_peel(gq, gq.slit, Vector3(0, 0, 1), gq.strips, 0.10, _peeled.bind(gq)); hw.quit_cb = func(): gq.strips = hw.strips
 		else:
 			_cwin_ready(); outside = true; player.global_position = gp(11.2, 6.45, -1.75); player.yaw = PI * 0.5; player.eye_height = 1.0
 			_hand_work().begin_boards(boards5.slice(0), Vector3(1, 0, 0), func(_i: int): _board_off(), func(): pass)
@@ -1256,7 +1258,9 @@ func _peel_tick(dt: float):
 		idle_t = 0.0; note_lb.text = hw.note() if mode == FREE else ""
 		hw.lines_wait = mode != FREE
 		# both her hands are at it: the dish stands on the ground by the wall, out of the way of them
-		if candle_held and candle.visible:
+		if hw.kind == "peel" and candle.visible:
+			candle_held = false; candle_down = true; hw.hold_l = candle
+		elif candle_held and candle.visible:
 			candle_held = false; candle_down = true
 			var at: Vector3 = gp(10.44, 6.90, 0.0) if outside else hw.P(hw.L * 0.5, 0.0) + hw.nn * 0.30 + hw.cam_side() * 0.58
 			at.y = player.global_position.y + 0.008; candle.global_transform = Transform3D(Basis(), at)
@@ -1290,7 +1294,7 @@ func _press_peel():
 			idle_t = 0.0
 			if gq.key != "g5" and gq.has("strips"):   # her hands at it; what follows comes when it is off (_peeled)
 				note_lb.text = ""
-				_hand_work().begin_peel(gq, gq.slit, Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized(), gq.strips, 0.18, _peeled.bind(gq))
+				_hand_work().begin_peel(gq, gq.slit, Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized(), gq.strips, 0.10, _peeled.bind(gq)); hw.quit_cb = func(): gq.strips = hw.strips
 				return
 			_peeled(gq)
 		"back":
@@ -1558,8 +1562,31 @@ func _cwin_ready():
 	boards5.sort_custom(func(a, b): return (a as Node3D).global_position.y > (b as Node3D).global_position.y)   # the top one first
 	# the bulb by the generator, through the window as the boards come off
 	cwin_light = OmniLight3D.new(); cwin_light.light_color = Color(1.0, 0.78, 0.5); cwin_light.light_energy = 0.0
-	cwin_light.omni_range = 3.2; cwin_light.shadow_enabled = true
+	cwin_light.omni_range = 5.5; cwin_light.omni_attenuation = 0.8; cwin_light.shadow_enabled = true
 	main.add_child(cwin_light); cwin_light.global_position = gp(CWIN[0] - 0.9, CWIN[1], CWIN[2] - 0.1)
+	# what the boards kept in: the small pane, fogged with breath and exhaust, the bulb behind it (without it the hole was plain black)
+	var pane := MeshInstance3D.new(); var pq := QuadMesh.new(); pq.size = Vector2(0.60, 0.40); pane.mesh = pq
+	var psh := Shader.new(); psh.code = PANE_SH; pane_m = ShaderMaterial.new(); pane_m.shader = psh; pane.material_override = pane_m
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pane.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	main.add_child(pane); pane.global_position = gp(10.12, CWIN[1], CWIN[2]); pane.rotation.y = PI * 0.5
+	pane_m.set_shader_parameter("lit", 0.35)
+
+var pane_m: ShaderMaterial
+const PANE_SH := """shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float lit = 0.35;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+void fragment() {
+	vec2 p = (UV - vec2(0.62, 0.30)) * vec2(0.60, 0.40);
+	float b = exp(-dot(p, p) / 0.006) * 1.1 + exp(-dot(p, p) / 0.06) * 0.55;
+	float fog = 0.75 + 0.25 * vn(UV * vec2(9.0, 5.0));
+	float run = smoothstep(0.55, 0.8, vn(vec2(UV.x * 26.0, UV.y * 1.5)));       // where the wet has run down
+	float edge = smoothstep(0.0, 0.05, UV.x) * smoothstep(1.0, 0.95, UV.x) * smoothstep(0.0, 0.07, UV.y) * smoothstep(1.0, 0.93, UV.y);
+	ALBEDO = vec3(1.0, 0.62, 0.30) * (b * fog * (1.0 - 0.35 * run) + 0.05) * lit * edge;
+}
+"""
 
 func _board_now():
 	return boards5[boards_off] if boards_off < boards5.size() else null
@@ -1571,7 +1598,7 @@ func _board_off():
 	var nb = _board_now()
 	if nb and boards_off >= 1: _blood_on(nb as Node3D, boards_off)
 	gen_want = minf(gen_want + 4.0, -6.0)
-	if cwin_light: create_tween().tween_property(cwin_light, "light_energy", 0.35 * boards_off, 0.6)
+	if cwin_light: create_tween().tween_property(cwin_light, "light_energy", 0.8 * boards_off, 0.6); create_tween().tween_property(pane_m, "shader_parameter/lit", 0.35 + 0.25 * boards_off, 0.6)
 	# out here the window's lines are the cellar's: the stair's steps go by unheard
 	while below_i < BELOW.size() and int(BELOW[below_i][0]) <= _progress(): below_i += 1
 	if boards_off >= 4:

@@ -33,6 +33,9 @@ var mv := Vector2.ZERO
 var need_release := true
 var held := false
 var done_cb: Callable
+var quit_cb: Callable          # she stood back before it was done (Ｓ): what is laid stays, and she can come back to it
+var gave_up := false
+var hold_l: Node3D             # peel: the candle on her left palm
 var hint_cb: Callable          # (what, where): what the other says while she works
 
 # the wall: a point (u along, v across, w off it)
@@ -48,6 +51,7 @@ var strips: Array = []         # {u0,v0,u1,v1,press,mi,layer}
 var cur = null
 var ru := 0.0; var rv := 0.0   # the hand
 var glow: Array = []; var glow_v: Array = []
+var spill := PackedFloat32Array()
 var open_f := 1.0              # how much of the slit is open
 var laid := 0
 var tries := 0
@@ -68,6 +72,10 @@ var board_cb: Callable
 var bt0 := Transform3D()
 var bl := 0.6; var bh := 0.14
 var lines_wait := false
+# the four are not the same work twice over: the first is hard, the second splits at an end, the third slips out of her wet
+# fingers and has to be taken again, the last goes all at once when its first end is out
+const WAYS := ["hard", "split", "slip", "loose"]
+var slipped := false
 
 # the wind comes in gusts
 var gust := 0.3
@@ -163,7 +171,7 @@ func _frame(s: Dictionary, n: Vector3):
 	elif ud.y < -0.7: o = s.s1; ud = -ud
 
 func _enter(k: String, eye: Vector3, at: Vector3, fv := 54.0):
-	on = true; kind = k; t = 0.0; leaving = false; lean = 0.0; need_release = true; mv = Vector2.ZERO; told = {}; gust_t = 1.4; gust_on = false
+	on = true; kind = k; t = 0.0; gave_up = false; leaving = false; lean = 0.0; need_release = true; mv = Vector2.ZERO; told = {}; gust_t = 1.4; gust_on = false
 	var pc: Camera3D = player.get_node("Head/Camera")
 	cc = Camera3D.new(); cc.name = "hands_eye"; cc.near = 0.02; cc.fov = pc.fov; cc.far = pc.far; cc.cull_mask = pc.cull_mask
 	st.add_child(cc); cc.global_transform = pc.global_transform; cc.make_current()
@@ -171,12 +179,12 @@ func _enter(k: String, eye: Vector3, at: Vector3, fv := 54.0):
 	player.look_enabled = false; player.move_enabled = false; player.velocity = Vector3.ZERO
 	for sd in ["r", "l"]: arms[sd] = _mk_arm(sd)
 	lamp = OmniLight3D.new(); lamp.light_color = Color(1.0, 0.76, 0.48); lamp.omni_range = 1.5; lamp.omni_attenuation = 1.3; lamp.light_energy = 0.0
-	lamp.shadow_enabled = true; lamp.shadow_blur = 1.6; lamp.light_specular = 0.15; lamp.light_volumetric_fog_energy = 0.0; st.add_child(lamp)
+	lamp.shadow_enabled = true; lamp.shadow_blur = 1.6; lamp.light_specular = 0.0; lamp.light_volumetric_fog_energy = 0.0; st.add_child(lamp)
 	lamp.global_position = at + nn * 0.42 - Vector3.UP * 0.22 + cam_b.basis.x * 0.34
 
 # gq: the gap (its wind player); s: find_slit; n: into the room
-func begin_lay(gq: Dictionary, s: Dictionary, n: Vector3, lamp_k: float, then: Callable, wet := false):
-	_frame(s, n); wind = gq.player; strips = []; cur = null; laid = 0; tries = 0; done_cb = then; lamp_e = lamp_k
+func begin_lay(gq: Dictionary, s: Dictionary, n: Vector3, lamp_k: float, then: Callable, wet := false, old := []):
+	_frame(s, n); wind = gq.player; strips = old.duplicate(); cur = null; laid = strips.size(); tries = 0; done_cb = then; lamp_e = lamp_k
 	var tall := absf(ud.y) > 0.7
 	var mid := P(L * 0.5, 0.0)
 	var d := 0.62 if tall else maxf(0.60, L * 0.62)
@@ -196,6 +204,7 @@ func begin_peel(gq: Dictionary, s: Dictionary, n: Vector3, old: Array, lamp_k: f
 	var mid := P(L * 0.5, 0.0)
 	_enter("peel", mid + nn * maxf(0.60, L * 0.62) + Vector3.UP * 0.12, mid, 54.0)
 	_mk_glow(); for b in glow_v.size(): glow_v[b] = 0.0
+	hold_p = Vector3.INF
 	ru = L; rv = 0.0; cur = null
 	_go("find")
 	if wind: wind.global_position = mid; if wind.stream and not wind.playing: wind.play()
@@ -205,6 +214,12 @@ func cam_side() -> Vector3: return Vector3.UP.cross(nn)
 func _go(p: String): phase = p; pt = 0.0
 
 func _leave(): leaving = true; _go("leave")
+
+func _stand_back():
+	gave_up = true
+	if phase == "press" and cur != null and (cur.press as PackedFloat32Array).has(0.0): _drop(cur, false); strips.erase(cur)   # (only laid across, not pressed: the wind has it)
+	if phase == "grab": (boards[bi] as Node3D).global_transform = bt0; Sound.one(st, "ch3_thud", -14.0, P(ru, rv))
+	cur = null; _leave()
 
 func _finish():
 	on = false; phase = ""
@@ -216,19 +231,26 @@ func _finish():
 	glow = []; glow_v = []
 	(player.get_node("Head/Camera") as Camera3D).make_current()
 	player.look_enabled = true; player.move_enabled = true
-	if done_cb.is_valid(): done_cb.call()
+	hold_l = null; var back_cb := quit_cb; quit_cb = Callable()
+	if gave_up:
+		if back_cb.is_valid(): back_cb.call()
+	elif done_cb.is_valid(): done_cb.call()
 
 func mouse(rel: Vector2): mv += rel
 
 func note() -> String:
 	if not on or leaving or lean < 0.9: return ""
 	if int(used.get(kind + phase, 0)) > 1 and pt < 5.0: return ""   # (known by now; it comes back to a hand that stands still)
+	var back: String = "" if kind == "wet" or pt < 5.0 else "  " + st.T("［Ｓ　離れる］")
+	return _note_of() + back if _note_of() != "" else ""
+
+func _note_of() -> String:
 	match phase:
 		"roll": return st.T("［マウス　テープを　すき間の端へ　　Ｅ（押したまま）　貼りはじめる］")
 		"pull": return st.T("［マウス　すき間にそって　引く　　離して　切る］")
 		"press": return st.T("［Ｅ（押したまま）マウス　てのひらで　押さえていく］")
 		"wipe": return st.T("［Ｅ（押したまま）マウス　袖で　拭く］")
-		"find", "peel": return st.T("［Ｅ（押したまま）端を　つまんで　　マウス　引く］")
+		"find", "peel": return st.T("［Ｅ（押したまま）端を　つまんで　　マウス　付いているほうへ　引く］")
 		"grab": return st.T("［Ｅ（押したまま）板の端を　つかんで　　マウス　手前へ　引く］")
 	return ""
 
@@ -249,6 +271,7 @@ func tick(dt: float):
 	var d := _screen(mv); mv = Vector2.ZERO
 	if auto and lean >= 1.0 and not leaving: d = _auto(dt)
 	if leaving or lean < 0.6: d = Vector2.ZERO; held = held and false
+	if not auto and kind != "wet" and not leaving and lean >= 1.0 and not lines_wait and phase in ["roll", "press", "find", "peel", "grab"] and not held and (Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)): _stand_back()
 	match kind:
 		"lay", "wet": _lay(dt, d)
 		"peel": _peel(dt, d)
@@ -342,7 +365,9 @@ func _lay(dt: float, d: Vector2):
 			if full: used["laypress"] = int(used.get("laypress", 0)) + 1; _pressed()
 		"sealed":
 			if kind == "wet":
-				if pt > 2.2: _drop(cur, true); _go("lost")
+				if pt > 2.2:
+					for s in strips: if not s.get("gone", false): _drop(s, true)   # (all of them: it does not hold on wet wood)
+					_go("lost")
 			elif pt > 1.3: _leave()
 		"lost":
 			if pt > 1.9: _leave()
@@ -359,8 +384,8 @@ func _lay(dt: float, d: Vector2):
 				if snd_t > 0.10: snd_t = 0.0; _pitch(Sound.one(st, "ch3_blanket", -10.0, P(ru, rv)), 0.8, 0.95)
 			var sum := 0.0
 			for w in wiped: sum += float(w)
-			(wet_mi.material_override as StandardMaterial3D).albedo_color.a = 0.62 * (1.0 - sum / wiped.size())
-			if sum / wiped.size() > 0.86: ru = 0.0; rv = 0.0; _go("roll")
+			(wet_mi.material_override as ShaderMaterial).set_shader_parameter("a", 0.62 * (1.0 - sum / wiped.size()))
+			if sum / wiped.size() > 0.86: ru = 0.0; rv = 0.0; need_release = not auto; _go("roll")
 
 func _pressed():
 	if kind == "wet" and tries == 0:
@@ -371,7 +396,7 @@ func _pressed():
 	var m := 0.0
 	for x in left: m += float(x) / left.size()
 	_hint("open", "" if m > 0.38 and m < 0.62 else ("lo" if m <= 0.38 else "hi"))
-	ru = clampf(float(left[0]) * L - 0.02, 0.0, L); _go("roll")
+	ru = clampf(float(left[0]) * L - 0.02, 0.0, L); need_release = not auto; _go("roll")   # (a key still down laid the next strip where her hand happened to be)
 
 func _hint(what: String, where: String):
 	if told.has(what + str(laid)): return
@@ -411,15 +436,17 @@ func open_places() -> Array:
 	return out
 
 func _slit(dt: float):
-	var sum := 0.0; var mid := 0.0
+	var sum := 0.0; var mid := 0.0; spill.resize(glow.size())
 	for b in glow.size():
-		var op := _open_at(b); sum += op; mid += op * (b + 0.5)
-		# under a strip not pressed yet the light is only half gone: it comes out at its edges
-		if op > 0.0 and cur != null and phase == "press" and not cur.get("gone", false) and _under(cur, (b + 0.5) * L / glow.size()): op *= 0.45
+		var op := _open_at(b); var sp := 0.0; sum += op; mid += op * (b + 0.5)
+		# under a strip not pressed yet the light comes out at both its edges and washes over the boards; her palm shuts it
+		if op > 0.0 and cur != null and phase in ["pull", "press"] and not cur.get("gone", false) and _under(cur, (b + 0.5) * L / glow.size()): op *= 0.45; sp = 1.0
+		spill[b] = move_toward(float(spill[b]), sp, dt * 6.0)
 		glow_v[b] = move_toward(float(glow_v[b]), op, dt * 5.0)
 		var g := glow[b] as MeshInstance3D
 		g.visible = float(glow_v[b]) > 0.004
 		g.set_instance_shader_parameter("glow", float(glow_v[b]) * (0.65 + 0.45 * gust + 0.06 * sin(t * 7.0 + b)) * smoothstep(0.0, 0.7, lean))
+		g.set_instance_shader_parameter("spill", float(spill[b]) * (0.45 + 0.75 * gust) * (0.85 + 0.15 * sin(t * 9.0 - b * 0.8)))
 	open_f = sum / maxi(1, glow.size())
 	if wind:
 		# the narrower it is, the higher it whistles; shut, it stops at once
@@ -456,7 +483,7 @@ func _ribbon(s: Dictionary):
 			end_c = lo * smoothstep(0.82, 1.0, k)
 		var w := base
 		if pulling: w += ROLL_R * 0.55 * k * k + 0.004 * gust * absf(sin(t * 14.0 + k * 9.0)) * sin(PI * k)
-		else: w += lo * (0.007 + (0.008 + 0.022 * gust) * absf(sin(t * 8.0 - k * 7.0))) + end_c * 0.03
+		else: w += lo * (0.012 + (0.010 + 0.028 * gust) * absf(sin(t * 8.0 - k * 7.0))) + end_c * 0.03
 		var row := []
 		for a in 3:   # bowed across, too, where the wind has it
 			row.append(P(c.x + ac.x * TW * 0.5 * (a - 1), c.y + ac.y * TW * 0.5 * (a - 1), w + (lo * 0.006 if a == 1 else 0.0)))
@@ -483,8 +510,13 @@ func _peel(dt: float, d: Vector2):
 				# the top strip, by whichever end her hand is nearer
 				cur = strips[strips.size() - 1]
 				var pr: PackedFloat32Array = cur.press; var n := pr.size() - 1
-				end_sg = 1 if Vector2(ru - float(cur.u1), rv - float(cur.v1)).length() < Vector2(ru - float(cur.u0), rv - float(cur.v0)).length() else -1
 				if not cur.has("f0"): cur["f0"] = 0.0; cur["f1"] = _len(cur)
+				var a0 := Vector2(float(cur.u0), float(cur.v0)); var dr := (Vector2(float(cur.u1), float(cur.v1)) - a0).normalized(); var h0 := Vector2(ru, rv)
+				# by where it is stuck now, not by where it once ended; an end already off is taken up again unless she goes to the other
+				var d1 := h0.distance_to(a0 + dr * float(cur.f1)); var d0 := h0.distance_to(a0 + dr * float(cur.f0))
+				if int(cur.get("end", 0)) > 0: d1 -= 0.12
+				elif int(cur.get("end", 0)) < 0: d0 -= 0.12
+				end_sg = 1 if d1 < d0 else -1; cur["end"] = end_sg
 				ahead = 0.0; pull = 0.0; _go("peel"); Sound.one(st, "ch3_tape", -20.0, P(ru, rv))
 				if n < 1: strips.erase(cur); cur = null; _go("find")
 		"peel":
@@ -517,6 +549,7 @@ func _peel(dt: float, d: Vector2):
 		"opened":
 			if pt > 1.5: _leave()
 
+var hold_p := Vector3.INF
 var loop_h := Vector3.ZERO     # where her fingers have the end
 # the end already off, folded back over what still holds, up to her fingers
 func _loop(fr: Vector2, adv: Vector2, off: float) -> Array:
@@ -553,7 +586,7 @@ func begin_boards(nodes: Array, n: Vector3, after: Callable, then: Callable):
 func _board_take():
 	if bi >= boards.size(): _go("done"); return
 	var b := boards[bi] as MeshInstance3D
-	bt0 = b.global_transform; outs = [0.0, 0.0]; pull = 0.0; side = 0
+	bt0 = b.global_transform; outs = [0.0, 0.0]; pull = 0.0; side = 0; slipped = false
 	var q: AABB = bt0 * b.get_aabb(); bl = absf(q.size.dot(ud.abs()))
 	bh = minf(q.size.y, 0.16); var c := q.get_center()
 	ru = (c - o).dot(ud) - bl * 0.5; rv = c.y - o.y
@@ -562,10 +595,12 @@ func _board_take():
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.30, 0.30, 0.32); m.roughness = 0.45; m.metallic = 0.4
 		for sg in [-1.0, 1.0]:
 			var mi := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.0034; cy.bottom_radius = 0.0022; cy.height = 0.075; mi.mesh = cy; mi.material_override = m
-			b.add_child(mi); mi.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, nn)), c + ud * sg * (bl * 0.5 - 0.05) - nn * 0.022)
+			b.add_child(mi); mi.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, nn)), c + ud * sg * (bl * 0.5 - 0.105) - nn * 0.022)
 			var hd := MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = 0.0062; hc.bottom_radius = 0.0068; hc.height = 0.003; hd.mesh = hc; hd.material_override = m
-			b.add_child(hd); hd.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, nn)), c + ud * sg * (bl * 0.5 - 0.05) + nn * (absf(q.size.dot(nn.abs())) * 0.5 + 0.001))
+			b.add_child(hd); hd.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, nn)), c + ud * sg * (bl * 0.5 - 0.105) + nn * (absf(q.size.dot(nn.abs())) * 0.5 + 0.001))
 	_go("grab")
+
+func _way() -> String: return WAYS[clampi(WAYS.size() - boards.size() + bi, 0, WAYS.size() - 1)]
 
 func _board(dt: float, d: Vector2):
 	match phase:
@@ -579,12 +614,20 @@ func _board(dt: float, d: Vector2):
 				if pull > 0.25:
 					# against the nail: the harder she pulls the more it gives, and twice over while the wind pushes with her
 					var v := (pull - 0.15) * (0.34 + 0.62 * maxf(0.0, gust - 0.3)) * (1.7 if outs[1 - side] >= 1.0 else 1.0)
+					match _way():
+						"hard": v *= 0.75
+						"slip": v *= 1.15
+						"split": v *= 1.15 if float(outs[side]) < 0.5 or side == 0 else 9.0      # the wood goes at the nail
+						"loose": v *= 1.3 if float(outs[1 - side]) < 1.0 else 7.0
 					outs[side] = float(outs[side]) + dt * v
+					if _way() == "slip" and not slipped and float(outs[side]) > 0.55:   # wet fingers: it is out of her hands, and springs back
+						slipped = true; outs[side] = 0.30; pull = 0.0; need_release = not auto; pt = 0.0
+						Sound.one(st, "ch3_thud", -9.0, P(ru, rv)); Sound.one(st, "ch3_blanket", -8.0, P(ru, rv))
 					snd_t += dt * (1.0 + 2.0 * v)
 					if snd_t > 0.42: snd_t = 0.0; _pitch(Sound.one(st, "creak3", -13.0 + 9.0 * float(outs[side]), P(ru, rv)), 0.85, 1.25)
 				if float(outs[side]) >= 1.0:
 					outs[side] = 1.0; pull = 0.0; need_release = not auto
-					Sound.one(st, "ch3_thud", -10.0, P(ru, rv)); Sound.one(st, "creak4", -12.0, P(ru, rv))
+					Sound.one(st, "ch3_thud", -10.0, P(ru, rv)); Sound.one(st, "creak4", -4.0 if _way() == "split" else -12.0, P(ru, rv))
 					used["boardgrab"] = int(used.get("boardgrab", 0)) + 1
 					if float(outs[1 - side]) >= 1.0: _go("off")
 					else: side = 1 - side; pt = 0.0
@@ -606,7 +649,7 @@ func _board_pose(k: float):
 	var tr := 0.0035 * gust * sin(t * 31.0)
 	var a := [0.0, 0.0]
 	for i in 2:
-		a[i] = 0.050 * float(outs[i]) + (0.014 * pull if i == side else 0.0) + (tr if float(outs[i]) < 1.0 else 0.01 * sin(t * 5.0))
+		a[i] = 0.105 * float(outs[i]) + (0.014 * pull if i == side else 0.0) + (tr if float(outs[i]) < 1.0 else 0.01 * sin(t * 5.0))
 	var yaw := atan2(float(a[0]) - float(a[1]), bl)
 	var sag := 0.05 * (float(outs[0]) - float(outs[1])) * 0.6
 	var c := bt0.origin
@@ -688,7 +731,7 @@ func _hands(dt: float):
 				roll.global_transform = Transform3D(Basis(ud, nn, ud.cross(nn)) * Basis(Vector3.BACK, 0.0), c) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, -ru / ROLL_R), Vector3.ZERO)
 				# her right hand round the roll from below, the thumb through it
 				_arm("r", dt, c - fr * 0.082 + nn * 0.046 + x * 0.012, (fr - nn * 0.22).normalized(), (nn + x * 0.35).normalized(), 0.72, 0.5)
-				if phase == "pull": _palm("l", dt, P(float(cur.u0), float(cur.v0)) - fl * 0.055 - x * 0.012, true, fl)
+				if phase == "pull": _palm("l", dt, P(maxf(float(cur.u0), ru - 0.36) if tall else float(cur.u0), float(cur.v0)) - fl * 0.055 - x * 0.012, true, fl)
 				else: _palm("l", dt, P(ru, rv) - x * 0.16 - Vector3.UP * 0.10, false, fl)
 			elif phase in ["press", "wipe"]:
 				_palm("r", dt, P(ru, rv), held, fr if not tall else (Vector3.UP * 0.95 - x * 0.12).normalized())
@@ -699,7 +742,14 @@ func _hands(dt: float):
 			if phase == "peel":
 				_arm("r", dt, loop_h - (Vector3.UP * 0.35 - x * 0.35 - nn * 0.6).normalized() * 0.112, (Vector3.UP * 0.35 - x * 0.35 - nn * 0.6).normalized(), (Vector3.UP * 0.7 + x * 0.4 + nn * 0.4).normalized(), 0.62, 0.75)
 			else: _arm("r", dt, P(ru, rv, 0.03) - (fr - nn * 0.35).normalized() * 0.145 + nn * 0.03, (fr - nn * 0.35).normalized(), (nn + Vector3.UP * 0.4).normalized(), 0.35)
-			_palm("l", dt, P(clampf(ru - 0.30, -0.05, L), -0.10), phase == "peel", fl)
+			if is_instance_valid(hold_l):   # the candle on her left palm, by the seam: its flame goes over as the seam opens
+				var hx := (P(ru, rv) - cc.global_position).dot(x)
+				var at := cc.global_position + x * minf(-0.22, hx - 0.16) - y * 0.205 - cc.global_basis.z * 0.44
+				hold_p = at if hold_p == Vector3.INF else hold_p.lerp(at, 1.0 - exp(-dt * 5.0))
+				hold_l.global_transform = Transform3D(Basis(), hold_p)
+				var ff := (-nn + x * 0.35).normalized()
+				_arm("l", dt, hold_p - ff * 0.085 - Vector3.UP * 0.022, ff, -Vector3.UP, 0.16, 0.2)
+			else: _palm("l", dt, P(clampf(ru - 0.30, -0.05, L), -0.10), phase == "peel", fl)
 		"board":
 			var b := boards[mini(bi, boards.size() - 1)] as Node3D
 			if phase == "grab" and not lines_wait or phase == "off":
@@ -710,11 +760,11 @@ func _hands(dt: float):
 					if phase == "off" or i == side:
 						# round the board's end: the fingers in behind it, the thumb on its face
 						var f := (-ud * sg * 0.75 - nn * 0.62 + Vector3.UP * 0.1).normalized()
-						_arm(sd, dt, end - f * 0.074 + nn * (0.012 + (0.02 if not held and phase == "grab" else 0.0)), f, (ud * sg * 0.62 - nn * 0.15 + Vector3.UP * 0.55 + nn * 0.5).normalized(), 0.95 if held or phase == "off" else 0.55, 0.5)
+						_arm(sd, dt, end - f * 0.046 + nn * (0.016 + (0.02 if not held and phase == "grab" else 0.0)), f, (ud * sg * 0.62 - nn * 0.15 + Vector3.UP * 0.55 + nn * 0.5).normalized(), 0.45 if held or phase == "off" else 0.28, 0.25)
 					else:   # the other by it, under the board's lower edge: both her hands and her weight are on the end she pulls
 						var e2: Vector3 = b.global_transform * bt0.affine_inverse() * (bt0.origin - ud * sg * (bl * 0.5 - 0.17)) - Vector3.UP * bh * 0.5
 						var f2 := (Vector3.UP * 0.62 - nn * 0.62 - ud * sg * 0.25).normalized()
-						_arm(sd, dt, e2 - f2 * 0.080 + nn * (0.022 + (0.02 if not held else 0.0)), f2, (nn * 0.62 + Vector3.UP * 0.55).normalized(), 0.85 if held else 0.45, 0.5)
+						_arm(sd, dt, e2 - f2 * 0.080 + nn * (0.022 + (0.02 if not held else 0.0)), f2, (nn * 0.62 + Vector3.UP * 0.55).normalized(), 0.62 if held else 0.40, 0.35)
 			else:
 				_arm("r", dt, P(L * 0.5, 0.0) + x * 0.26 - y * 0.40 + nn * 0.22, fr, nn, 0.4); _arm("l", dt, P(L * 0.5, 0.0) - x * 0.26 - y * 0.40 + nn * 0.22, fl, nn, 0.4)
 
@@ -732,12 +782,25 @@ func _mk_roll():
 		stl.generate_normals()
 		var mi := MeshInstance3D.new(); mi.mesh = stl.commit(); mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = rough; m.cull_mode = BaseMaterial3D.CULL_DISABLED; mi.material_override = m; roll.add_child(mi)
-	ring.call(0.039, ROLL_R, TW * 0.5, Color(0.155, 0.155, 0.165), 0.45)
-	ring.call(0.0365, 0.039, TW * 0.5 + 0.0005, Color(0.62, 0.52, 0.38), 0.9)
+	ring.call(0.039, ROLL_R, TW * 0.5, Color(0.155, 0.155, 0.165), 0.7)
+	ring.call(0.0365, 0.039, TW * 0.5 + 0.0005, Color(0.24, 0.19, 0.13), 0.9)
 
+# rain that has come in under the door: soaked up the wood, higher here and lower there, no straight edge
+const WET_SH := """shader_type spatial;
+render_mode blend_mix, depth_draw_never;
+uniform float a = 0.62;
+uniform vec2 size = vec2(0.8, 0.13);
+float n1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 127.1) * 43758.5), fract(sin((i + 1.0) * 127.1) * 43758.5), f); }
+void fragment() {
+	float x = UV.x * size.x; float y = (1.0 - UV.y);
+	float top = 0.42 + 0.38 * n1(x * 9.0) + 0.14 * n1(x * 31.0 + 4.0);
+	float e = smoothstep(top, top - 0.22, y) * smoothstep(0.0, 0.10, UV.x) * smoothstep(1.0, 0.90, UV.x);
+	ALBEDO = vec3(0.02, 0.02, 0.025); ROUGHNESS = 0.08; SPECULAR = 0.9; ALPHA = a * e;
+}
+"""
 func _wet_sheet() -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(L + 0.1, 0.13); mi.mesh = q
-	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.02, 0.02, 0.025, 0.62); m.roughness = 0.08; m.metallic_specular = 0.9
+	var sh := Shader.new(); sh.code = WET_SH; var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("a", 0.62); m.set_shader_parameter("size", q.size)
 	mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	mi.ready.connect(func(): mi.global_transform = Transform3D(Basis(ud, vd, ud.cross(vd)) if ud.cross(vd).dot(nn) > 0.0 else Basis(-ud, vd, -ud.cross(vd)), P(L * 0.5, 0.035, 0.0004)))
 	return mi
@@ -746,25 +809,28 @@ func _wet_sheet() -> MeshInstance3D:
 const GLOW_SH := """shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 instance uniform float glow = 1.0;
-instance uniform float core_w = 0.16;
+instance uniform float spill = 0.0;
+instance uniform float open_h = 0.02;   // metres
+uniform float tall = 0.24;
 void fragment() {
-	float d = abs(UV.y - 0.5) * 2.0;
-	float core = smoothstep(core_w, core_w * 0.4, d);
-	float halo = exp(-d * d * 7.0) * 0.22;
-	ALBEDO = vec3(0.72, 0.80, 1.0) * (core * 1.5 + halo) * glow;
+	float d = abs(UV.y - 0.5) * tall;
+	float core = smoothstep(open_h * 0.5, open_h * 0.2, d);
+	float hw = max(open_h * 1.2, 0.03); float halo = exp(-d * d * 7.0 / (hw * hw)) * 0.22;
+	float wash = exp(-d * d / (0.042 * 0.042)) * 0.75 * spill * smoothstep(tall * 0.5, tall * 0.35, d);
+	ALBEDO = vec3(0.72, 0.80, 1.0) * ((core * 1.5 + halo) * glow + wash);
 }
 """
 func _mk_glow():
 	var nb := maxi(6, int(round(L / BIN))); var seg := L / nb
 	var sh := Shader.new(); sh.code = GLOW_SH
 	var m := ShaderMaterial.new(); m.shader = sh
-	var q := QuadMesh.new(); q.size = Vector2(seg * 1.02, clampf(h * 2.4, 0.06, 0.18))
+	var q := QuadMesh.new(); q.size = Vector2(seg * 1.02, 0.24); spill = PackedFloat32Array()
 	glow = []; glow_v = []
 	for b in nb:
 		var g := MeshInstance3D.new(); g.mesh = q; g.material_override = m
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; st.add_child(g)
 		g.global_transform = Transform3D(Basis(ud, vd, ud.cross(vd)), P((b + 0.5) * seg, 0.0, -0.001))
-		g.set_instance_shader_parameter("glow", 0.0); g.set_instance_shader_parameter("core_w", clampf(h / q.size.y, 0.14, 0.5))
+		g.set_instance_shader_parameter("glow", 0.0); g.set_instance_shader_parameter("open_h", clampf(h, 0.008, 0.075))
 		glow.append(g); glow_v.append(1.0)
 
 func _pitch(p: Node, a: float, b: float):

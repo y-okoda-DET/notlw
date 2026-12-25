@@ -1102,7 +1102,7 @@ func _looking_at(p: Vector3, reach: float, deg: float) -> bool:
 
 func _seal_tick(dt: float):
 	_mk_tape_tick(dt)
-	if not trace.is_empty() or not ftry.is_empty(): hw.tick(dt); note_lb.text = hw.note(); return
+	if not trace.is_empty() or not ftry.is_empty(): hw.tick(dt); note_lb.text = hw.note(); _front_shut(); return
 	_makoto_follow(dt)
 	# 試作127（ユーザー「虚空に向かって話している。変。直す。」）: when she speaks (or Mio does) she turns to Mio
 	if mode == TALK and not main.walking("makoto") and (mk_tape.is_empty() or float(mk_tape.t) < 0.0):
@@ -1131,6 +1131,8 @@ func _makoto_near(p: Vector3) -> bool:
 	# 試作334: she stays at the dining room's gap (「こっちは、私が。澪さん、台所の奥、お願いします。」): the kitchen's Mio tapes
 	# without her candle, by the kitchen's lantern and the seam's own light (it waited for her there for ever)
 	if mk_at == "g2" and _next_gap() == "g3": return true
+	if not mk_tape.is_empty() and (mk_tape.gq.at as Vector3).distance_to(p) < 0.4: return false   # (her own hands are at that one)
+	if _mk_busy() and p.distance_to(_gap("g3").at) < 0.4: return true    # and Mio need not wait for her to be through
 	return candle and mk_at != "" and mk_at == _next_gap() and candle.global_position.distance_to(p) < 2.2
 
 # 試作127（ユーザー「真琴、主人公にぶつかったり、壁を通り抜けたりする」「「風の音とろうそくの炎が隙間の方へ傾く」が機能していない。
@@ -1140,7 +1142,7 @@ func _makoto_near(p: Vector3) -> bool:
 # she goes to the front door. Her spots stand off the place Mio stands to tape.
 const SEAL_ORDER_FIXED := ["g1", "g2", "g3", "g4", "g5"]
 const MK_WAY := {
-	"g1": [[4.95, 5.4], [4.8, 3.95], [4.3, 3.6], [3.6, 3.7], [2.7, 2.8], [2.7, 1.2], [1.95, 0.75]],
+	"g1": [[4.95, 5.4], [4.8, 3.95], [4.3, 3.6], [3.6, 3.7], [2.7, 2.8], [2.7, 1.2], [2.0, 0.62]],
 	# 試作277（ユーザー「1つ目のテープを貼ったら、真琴がこちらに向かってくる。向かって左側の方の通路から」）: by the west passage
 	# (x 1.0〜1.3 on the --ch3map), not up the east one where Mio stands after the first tape
 	"g2": [[1.17, 1.05], [1.2, 2.6], [1.45, 2.85], [1.6, 3.4], [1.6, 4.6], [1.25, 5.1], [0.75, 5.5], [0.62, 5.8], [0.47, 5.95]],   # (2026-12-25: right up to the wall)
@@ -1170,10 +1172,19 @@ func _gap_n(k: String) -> Array:
 		if gd.key == k: return gd.n
 	return [0, 1]
 
+# 2026-12-25: she has begun on the dining room's: the kitchen's wind is up at once, and the two of them tape at the same time
+func _mk_busy() -> bool: return mk_at == "g2" and not mk_tape.is_empty() and float(mk_tape.t) >= 0.0 and not _gap("g3").sealed
+func _gap(k: String) -> Dictionary:
+	for gq in gaps: if gq.key == k: return gq
+	return {}
+
 var mk_wind := ""
 func _makoto_follow(_dt: float):
 	if mode != FREE or main.walking("makoto"): return
 	var k := _next_gap()
+	if _mk_busy() and mk_wind != "g3":
+		mk_wind = "g3"; var p3: AudioStreamPlayer3D = _gap("g3").player; p3.volume_db = -6.0
+		if p3.stream and not p3.playing: p3.play(randf() * 4.0)
 	if mk_at == k or mk_going == k: return
 	# 2026-12-20（ユーザー試作333「「こっちは私が」って言った真琴が台所まで着いてくる。変。」）: after her own (the dining room's)
 	# she stays at it while Mio does the kitchen's; then she comes through for the vent, hers too
@@ -1281,7 +1292,7 @@ func _mk_tape_tick(dt: float):
 	var p: Vector3 = mk_hw.P(u, 0.0)
 	mk_tape.k = w
 	mk_tape.flat = t > t3                                                     # the palm on the strip; before it the hand is round the roll
-	mk_tape.hand = p + nn * off - Vector3.UP * (0.055 if t > t3 else 0.045) + (mk_tape.lf as Vector3) * 0.01
+	mk_tape.hand = p + nn * off - Vector3.UP * (0.035 if t > t3 else 0.012) + (mk_tape.lf as Vector3) * 0.01
 	# her chest goes after her hand
 	var q := clampf((u - (r.global_position - mk_hw.o).dot(mk_hw.ud)) * float(mk_tape.sg), -0.3, 0.6)
 	mk_turn.yaw = move_toward(mk_turn.yaw, 0.55 * q * w, dt * 0.8); mk_turn.side = move_toward(mk_turn.side, 0.12 * q * w, dt * 0.25)
@@ -1349,7 +1360,8 @@ func _trace_start(gq: Dictionary):
 	if gq.key == "g5": n = Vector3(-1.0, 0.0, -1.0).normalized()
 	var s: Dictionary = {"s0": gp(9.962, 5.320, 0.06), "s1": gp(9.962, 5.320, 1.88), "h": 0.014, "corner": 0.024} if gq.key == "g5" else preload("res://scripts/handwork.gd").find_slit(main.S.env_node, gq.at, n)
 	trace = {"gq": gq}; note_lb.text = ""
-	_hand_work().begin_lay(gq, s, n, 0.0 if gq.key == "g3" else 0.30, _trace_end)
+	_hand_work().quit_cb = func(): trace = {}; note_lb.text = ""; gq["half"] = hw.strips   # (she stood back: what holds stays on)
+	_hand_work().begin_lay(gq, s, n, {"g1": 0.13, "g3": 0.0, "g5": 0.15}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
 	print("STORY slit %s len=%.2f h=%.3f y=%.2f" % [gq.key, hw.L, hw.h, (s.s0 as Vector3).y])
 
 # check only: --hwtest=g1|g3|g5|front: her hands at that gap at once
@@ -1368,6 +1380,9 @@ func _hw_test():
 		var q: Array = {"g1": [2.6, 0.75], "g3": [7.4, 7.15], "g5": [9.35, 5.2], "front": [5.0, 1.0]}[k]
 		player.global_position = gp(q[0], q[1], 0.0); _clear_page(); cur = {}; script_q = []; mode = FREE; stage = "seal"
 		if k == "front": _front_try_start(); return
+		if k in ["g1", "g5"]:   # she stands by with the candle, as in play
+			var w1: Array = MK_WAY[k]; var a1: Array = w1[w1.size() - 1]
+			candle.visible = true; _candle_put(Vector3.INF, true); _put("makoto", a1, _face(a1, _gap_at(k))); mk_at = k
 		for gq in gaps:
 			if gq.key == k:
 				var to: Vector3 = (gq.at as Vector3) - player.get_node("Head/Camera").global_position
@@ -1402,12 +1417,17 @@ func _trace_end():
 var ftry := {}
 func _front_try_start():
 	var y_door: float = FRONT_DOOR[1] + 0.06 - 6.3
-	var s := {"s0": Vector3(FRONT_DOOR[0] - 4.8 - 0.36, 0.024, y_door), "s1": Vector3(FRONT_DOOR[0] - 4.8 + 0.36, 0.024, y_door), "h": 0.020}
+	var s := {"s0": Vector3(FRONT_DOOR[0] - 4.8 - 0.43, 0.024, y_door), "s1": Vector3(FRONT_DOOR[0] - 4.8 + 0.43, 0.024, y_door), "h": 0.020}
 	ftry = {"on": true}; note_lb.text = ""
 	_front_slit(s.s0, s.s1)
 	_hand_work().begin_lay({"player": front_wind}, s, Vector3(0, 0, 1), 0.25, _front_try_end, true)
 
+func _front_shut():   # the light under the door goes with what is open
+	if ftry.is_empty() or not is_instance_valid(front_slit): return
+	front_slit.visible = hw.open_f > 0.02 or not hw.on
+
 func _front_try_end():
+	if is_instance_valid(front_slit): front_slit.visible = true
 	ftry = {}; note_lb.text = ""   # (the fallen strips stay on the tiles)
 	front_seen = true
 	var q: Array = B("目張り.玄関")
@@ -2872,14 +2892,14 @@ var front_slit: MeshInstance3D
 func _front_slit(s0: Vector3, s1: Vector3):
 	if is_instance_valid(front_slit): return
 	front_slit = MeshInstance3D.new(); var bm := BoxMesh.new()
-	bm.size = Vector3(s0.distance_to(s1) + 0.3, 0.014, 0.004); front_slit.mesh = bm
+	bm.size = Vector3(s0.distance_to(s1), 0.014, 0.004); front_slit.mesh = bm
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(0.55, 0.66, 0.9); front_slit.material_override = m
 	front_slit.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; front_slit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(front_slit)
 	front_slit.global_position = s0.lerp(s1, 0.5) + Vector3(0, -0.014, -0.008)
 	# a little of it on the tiles inside: the band the gap lets in
-	var band := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(s0.distance_to(s1) + 0.2, 0.12); band.mesh = pm
+	var band := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(s0.distance_to(s1), 0.12); band.mesh = pm
 	var bmat := StandardMaterial3D.new(); bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; bmat.albedo_color = Color(0.22, 0.28, 0.42, 0.6); band.material_override = bmat
 	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; front_slit.add_child(band)
