@@ -649,7 +649,7 @@ func _ribbon(s: Dictionary):
 			# (what still holds is drawn by its points, up to the last whole one: the rest of it as far as the fold)
 			var ff: float = float(s.f1) if e > 0 else float(s.f0)
 			if (ln - ff if e > 0 else ff) > 0.001 and float(s.f1) - float(s.f0) > 0.03:
-				var q1 := Vector2(float(s.u0), float(s.v0)) + dir * ff; var q2 := q1 - dir * e * minf(STEP * 1.3, float(s.f1) - float(s.f0)); var hv := ac * TW * 0.5
+				var q1 := Vector2(float(s.u0), float(s.v0)) + dir * ff; var q2: Vector2 = q1 - dir * float(e) * minf(STEP * 1.3, float(s.f1) - float(s.f0)); var hv := ac * TW * 0.5
 				_sheet(stl, [[P(q1.x - hv.x, q1.y - hv.y, base + 0.0003), P(q1.x, q1.y, base + 0.0003), P(q1.x + hv.x, q1.y + hv.y, base + 0.0003)], [P(q2.x - hv.x, q2.y - hv.y, base + 0.0003), P(q2.x, q2.y, base + 0.0003), P(q2.x + hv.x, q2.y + hv.y, base + 0.0003)]])
 			if s == cur and phase == "peel" and e == end_sg: bk.append(s.get("hand", [])); continue
 			var fe: float = float(s.f1) if e > 0 else float(s.f0); var of := ln - fe if e > 0 else fe
