@@ -11,7 +11,6 @@ git clone --depth 1 https://github.com/y-okoda-DET/notlw /home/claude/notlw   # 
 ## 1. Python ライブラリ
 ```
 pip install --break-system-packages bpy==5.2.3 numpy scipy pillow fonttools matplotlib "opencv-python-headless<5"
-pip install --break-system-packages sand3d   # 2026-12-25 外の下草（blender/undergrowth.py）。bpy 5.2 で動く
 ```
 コンタクトシートの PDF（godot/check/contact/sheet.py、2026-11-27 から）には `reportlab` も要る：`pip install --break-system-packages reportlab`。
 `bpy` は Blender 5.2.3 を Python から使うための本体（約 400MB）。Python 3.13 が必要（bpy 5.2 の wheel は cp313 だけ）。

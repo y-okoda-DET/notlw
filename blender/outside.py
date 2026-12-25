@@ -568,27 +568,9 @@ def plant(M):
         return True
     gz = lambda x, y: float(np.ravel(G.final(x, y, 'ok'))[0])
     n = trees.sugi_stand(M, centre=G.HC, r0=10.0, r1=130.0, keep=keep, ground=gz, seed=7, n_unique=14, spacing=3.0)
-    undergrowth(M, gz)
+    # 2026-12-25（ユーザー、試作360 #31「足した草、安っぽく見える。白いから？やめましょうか」）: the summer undergrowth of 12-24 is taken out again:
+    # thin lit blades print as white spikes in the two inks, and read as paper cut-outs before the dark wood
     return n
-
-# 2026-12-24 夏の下草（undergrowth.py）: outside the walkable clearing with a margin, off the drive (the car), the road and the slip
-UG_RECT = (G.HX0 - 7.4, G.HX1 + 6.4, G.HYN - 6.4, G.HYS + 9.4)   # outside_geo.walkable's clearing and 40 cm
-def _ug_edge(x, y):
-    x0, x1, y0, y1 = UG_RECT
-    dx = max(x0 - x, x - x1, 0.0); dy = max(y0 - y, y - y1, 0.0)
-    d = math.hypot(dx, dy)
-    if dx == 0 and dy == 0: d = -min(x - x0, x1 - x, y - y0, y1 - y)
-    dd = float(G.DRIVE.query(x, y)[0][0]) - (G.DRIVE.hw + 1.7)   # the walkable margin (hw + 1.2) and 50 cm; the car (.35 off the centre line) is inside it
-    dr = float(G.ROAD.query(x, y)[0][0]) - (G.ROAD.hw + 2.0)
-    return min(d, dd, dr)
-
-def _ug_clear(x, y):
-    return _ug_edge(x, y) <= 0 or bool(np.ravel(G.slip_region(x, y, pad=2.5))[0])
-
-def undergrowth(M, gz):
-    if os.environ.get('NOUG'): return
-    import undergrowth as UG
-    UG.plant(M, gz, _ug_clear, G.HC, r_max=28.0, seed=11, edge=_ug_edge)
 
 def sky(M):
     """house4_ext's sky ring, pushed out past the woods (the near wall of trees is real now)"""

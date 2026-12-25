@@ -226,6 +226,8 @@ func _process(dt):
 	var d := _looked()
 	if t < say_until: return
 	# 試作282（ユーザー「扉は選択できるけど、開かないという具合に」、4時の地下の扉）: a door that will not open keeps its prompt
+	var vc := get_viewport().get_camera_3d()
+	if vc and vc.name == &"hands_eye": label.text = ""; return   # (both her hands are at a tape: handwork.gd)
 	label.text = "［Ｅ　扉］" if d and (not used.has(d) or String(doors[d].locked) != "") else ("［Ｅ　ふすま］" if d == null and _fusuma() else "")
 
 func _unhandled_input(e):

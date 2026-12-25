@@ -732,7 +732,7 @@ func _process(dt):
 	if lean_on and act != "cam" and act != "batt":
 		lean_on = false; create_tween().tween_property(_cam(), "position", Vector3.ZERO, 0.8).set_trans(Tween.TRANS_SINE)
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
@@ -934,7 +934,9 @@ func _do(what: String):
 		"cam_stop":
 			_lamp6(false)
 			if stage == "tape0": stage = "free"
-			Sound.one(self, "tape_clunk", -6.0, fixed_cam.global_position)
+			# 2026-12-25（ユーザー、試作360 #25「カメラのテープが終わる音と発電機の音が一緒になってる？」）: the two are two things. The clunk is nearer and clearer
+			# than the engine, which runs on under it and after it (its sound file is made again too: generator_far, #27)
+			Sound.one(self, "tape_clunk", 1.0, fixed_cam.global_position)
 		"dawn": _dawn()
 		"shake_natsuki":
 			Sound.one(self, "ch3_blanket", -10.0, (_target("nat").pos as Vector3) if not _target("nat").is_empty() else player.global_position)
@@ -1037,6 +1039,8 @@ uniform float cuff = 0.02;     // metres up the arm from the wrist where the clo
 uniform float stain = 0.0;
 uniform float wash = 0.0;
 uniform float wet = 0.0;
+uniform float rim = 0.0;    // handwork.gd
+uniform float skin = 1.0;    // <1: the bare hand darker, its edges darker still (against pale boards the print lost the hand: handwork.gd)
 varying vec3 hp;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -1097,10 +1101,12 @@ void fragment() {
 	// 2026-11-29（ユーザー、試作300 #18「スマホを夏希から取る時の腕、箱に見える」）: near the eye the sleeve was one even
 	// tone edge to edge, a flat slab. Cloth round an arm darkens where it turns away (its sides), and the light is on its top
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	c *= 1.0 - 0.55 * smoothstep(0.25, 0.95, fr);
+	float cw = rim * smoothstep(cuff + 0.050, cuff + 0.018, hp.z) * step(cuff - 0.004, hp.z);   // the cuff's turned edge: black, it cut the hand from the arm
+	c *= (1.0 - 0.55 * smoothstep(0.25, 0.95, fr) * (1.0 - cw)) * 1.0;
+	c *= mix(max(skin * (1.0 - 0.8 * (1.0 - skin) * smoothstep(0.35, 0.8, fr) * 2.0), 0.75 * skin * smoothstep(-0.055, -0.015, hp.z)), 1.0, smoothstep(cuff - 0.01, cuff + 0.01, hp.z));
 	// 2026-12-06（ユーザー「腕が全部棒に見える」）: in the candle's light the sleeve was one smooth pale tube. Wool, darker than the
 	// hand and darker still toward the elbow, out of the light; folds round it, more of them where the arm bends
-	float sl = smoothstep(cuff + 0.02, cuff + 0.08, hp.z);
+	float sl = max(smoothstep(cuff + 0.02, cuff + 0.08, hp.z), min(rim, 1.0) * smoothstep(cuff - 0.004, cuff + 0.006, hp.z)); c *= 1.0 - 0.8 * max(rim - 1.0, 0.0) * smoothstep(cuff - 0.004, cuff + 0.006, hp.z) * (1.0 - smoothstep(cuff + 0.05, cuff + 0.11, hp.z));   // (rim: the cuff as dark as the sleeve: paler, it was a bare wrist)
 	float along = smoothstep(0.06, 0.32, hp.z);
 	float aa = atan(hp.x, hp.y);
 	float fold = 0.5 + 0.5 * sin(hp.z * (70.0 + 50.0 * along) + aa * 2.0 + vn(vec2(hp.z * 16.0, aa * 1.3)) * 4.0);
@@ -1110,6 +1116,7 @@ void fragment() {
 	c *= 1.0 - smoothstep(GONE - 0.07, GONE, hp.z);
 	if (hp.z > GONE) discard;
 	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = mix(0.15, 0.04, sl);
+	EMISSION = vec3(0.013, 0.012, 0.011) * rim * smoothstep(cuff - 0.016, cuff - 0.006, hp.z) * (1.0 - smoothstep(cuff + 0.016, cuff + 0.030, hp.z));
 }
 """
 var sleeve_l: ShaderMaterial
@@ -2435,7 +2442,9 @@ func _case6():
 var motive_on := false
 var motive_k := 0.0
 func _motive_tick(dt: float):
-	if motive_on or stage != "free" or mode != FREE or not flow.is_empty(): return
+	# 2026-12-25（ユーザー、試作360 #26「二行表示される（2つの要素を一気に出したくない）」）: only once nothing else has stood on the page for a while
+	motive_still = motive_still + dt if _page_empty() else 0.0
+	if motive_on or stage != "free" or mode != FREE or not flow.is_empty() or (motive_still < 1.6 and t_stage < 75.0): return
 	var see := _nat_looked()
 	if not see and tripod and tripod.visible:
 		var to: Vector3 = tripod.global_position + Vector3(0, 0.1, 0) - _cam().global_position
@@ -2443,6 +2452,13 @@ func _motive_tick(dt: float):
 	motive_k = motive_k + dt if see else maxf(0.0, motive_k - dt)
 	if motive_k > 1.1 or t_stage > 48.0:
 		motive_on = true; _set_mission(_motive6()); print("STORY ch6 motive t=%.1f" % t_now)
+
+var motive_still := 0.0
+func _page_empty() -> bool:
+	if type_q.size() > 0: return false
+	for bx in [tes_box, lines_box]:
+		for r in bx.get_children(): if (r as CanvasItem).visible and not r.is_queued_for_deletion() and (r as CanvasItem).modulate.a > 0.05 and (bx as CanvasItem).modulate.a > 0.05: return false
+	return true
 
 func _motive6() -> String:
 	for l in D.lines("六.疑い"):

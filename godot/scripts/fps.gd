@@ -210,6 +210,7 @@ func _stage():
 	nrig = nsk.get_parent() as Node3D
 	nap = nat.find_children("*", "AnimationPlayer", true, false)[0]
 	nhead = nsk.find_bone("head")
+	_drawn("head"); _drawn("neck_01")
 	nap.stop(); nsk.reset_bone_poses()
 	_zombie_walk()
 	if not "--noupright" in OS.get_cmdline_user_args():
@@ -506,7 +507,7 @@ func _hud():
 func _clock(dt: float) -> bool:
 	# the chapter's card first; the night's clock starts when it has gone
 	if card4 and card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card4.visible = false; player.move_enabled = true; player.look_enabled = true
@@ -527,6 +528,7 @@ func _process(dt):
 	mio_shadow.rotation.y = player.yaw
 	_feet(dt)
 	_rise(dt)
+	_shrink(dt)
 	_look_at_things()
 	_grab_mio(dt)
 	_aim_pull(dt)
@@ -698,7 +700,12 @@ func _night(dt: float):
 				for gi in nrig.find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 13
 			look_l.look_at_from_position(_rail_cam().origin + Vector3(0.0, -0.05, 0.0), _nhead() + Vector3(0, -0.02, 0), Vector3.UP)
 			look_l.light_energy = 1.3 * uk
-		lm.max_yaw = 0.9 if up_now else 0.56; lm.max_pitch = 1.1 * uk; lm.lift = 0.65 * uk
+		lm.max_yaw = 0.9 if up_now else 0.56; lm.max_pitch = 0.75 * uk; lm.lift = 0.12 * uk
+		# 2026-12-25（ユーザー、試作360 #19「体が歪んで、化物みたいになってる」）: the face went up to the rail from a back still bowed 30 degrees,
+		# all of it in the neck: the head lay back in the collar. Her back comes up with it, and the neck does only the rest
+		var upm := nsk.get_node_or_null("upright")
+		if upm: upm.target_deg = lerpf(24.0, 8.0, uk)
+		if hold and nstate in ["walk", "stand"]: hold.w = 1.0 - uk   # her hand comes down from the wound as she looks up, and goes back
 	_wobble(dt)
 	if unbow and nstate in ["grab", "stand", "walk"]:
 		unbow.w = move_toward(unbow.w, 1.0 if caught else 0.0, dt * 1.1)
@@ -1008,7 +1015,7 @@ class Hold extends SkeletonModifier3D:
 	var w := 1.0
 	var last := {}           # bone -> the rotation it was given this frame
 	const WRIST := Vector3(0.100, 1.320, 0.075)     # where her wrist is when the palm is on the wound (rest pose: x her left, y up, z forward)
-	const POLE := Vector3(0.45, -0.95, 0.40)        # where the elbow hangs
+	const POLE := Vector3(0.10, -1.0, 0.55)        # where the elbow hangs: down before her ribs (2026-12-25, 360 #19: out to the side it stood at her shoulder's height, and the sleeve took half her face)
 	const FINGERS := Vector3(-0.30, 0.80, -0.50)    # (2026-12-22) the hand lies along the side of her head, not on up past it as the forearm points (in the tape, from behind, she waved)
 	func _process_modification():
 		var sk := get_skeleton()
@@ -1141,11 +1148,19 @@ func _mio_eye() -> Vector3:
 	if tape: return gp(TAPE_MIO[0], TAPE_MIO[1], 1.5)
 	return (player.get_node("Head/Camera") as Camera3D).global_position
 
+# 2026-12-25（ユーザー、試作360 #20「叩いても反応しない」）: the skeleton's own pose, read here, is the clip's, before the modifiers
+# (upright.gd, Unbow) bring her trunk up: the head the blow was tried against hung at her waist while Mio aimed at the one
+# on the screen. The joints as they are drawn come from attachments, which follow the last modifier
+var drawn := {}          # bone -> BoneAttachment3D
+func _drawn(bone: String) -> Vector3:
+	if not drawn.has(bone):
+		var ba := BoneAttachment3D.new(); ba.name = "drawn_" + bone; nsk.add_child(ba); ba.bone_name = bone; drawn[bone] = ba
+		return nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone(bone)).origin
+	return (drawn[bone] as Node3D).global_position
+
 func _nhead() -> Vector3:
-	if nstate == "reel" and not tape:   # her head hangs over after the first blow: its middle lies on along the neck, not straight up
-		var nb := nsk.find_bone("neck_01"); var h0 := nsk.get_bone_global_pose(nhead).origin
-		if nb >= 0: return nsk.global_transform * (h0 + (h0 - nsk.get_bone_global_pose(nb).origin).normalized() * 0.09)
-	return nsk.global_transform * (nsk.get_bone_global_pose(nhead).origin + Vector3(0, 0.09, 0.0))
+	var h0 := _drawn("head"); var n0 := _drawn("neck_01")
+	return h0 + (h0 - n0).normalized() * 0.09   # her head's middle lies on along the neck
 
 # ================================================================ the tripod in her hands
 func _look_at_things():
@@ -1576,6 +1591,20 @@ class HandSize extends SkeletonModifier3D:
 		for bn in ["hand_l", "hand_r"]:
 			var b := sk.find_bone(bn)
 			if b >= 0: sk.set_bone_pose_scale(b, Vector3(K, K, K))
+
+# 2026-12-25（ユーザー、試作360 #22）: as she goes by, half a metre off, Mio draws back from her: her head goes back and down a few
+# centimetres
+var shrink := 0.0; var shrunk := Vector3.ZERO
+func _shrink(dt: float):
+	var cam: Camera3D = player.get_node("Head/Camera")
+	var d: Vector3 = nrig.global_position - player.global_position; d.y = 0.0
+	var by: bool = nstate == "walk" and ni in [2, 3, 4] and clock < TURN_AT and d.length() < 1.15
+	shrink = move_toward(shrink, 1.0 if by else 0.0, dt * (1.6 if by else 0.5))
+	var e := shrink * shrink * (3.0 - 2.0 * shrink)
+	cam.position -= shrunk
+	shrunk = Vector3.ZERO
+	if e > 0.0 and d.length() > 0.05: shrunk = (cam.get_parent() as Node3D).global_basis.inverse() * (-d.normalized() * 0.085 - Vector3.UP * 0.03) * e
+	cam.position += shrunk
 
 # Natsuki's right hand to Mio's sleeve (two-bone reach, as Hold; w 0 leaves the clip's arm)
 class Reach extends SkeletonModifier3D:

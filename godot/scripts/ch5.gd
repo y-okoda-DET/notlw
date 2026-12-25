@@ -88,7 +88,6 @@ var wb_at := Vector3.ZERO
 var wb_gen0 := -40.0
 var wb_done := false
 var mk_palm: Node = null       # Makoto's hand on the board (reach.gd)
-var demo_hold := false
 var stair_t := -1.0
 var demo_steps: Array = []
 var ds := 0
@@ -499,21 +498,22 @@ func _tape(gq: Dictionary):
 		gq.tape = mi
 		gq["tape3"] = lo
 		return
-	# 2026-12-20（ユーザー試作333「テープ、貼ったときと同じ形にしよう」）: her own strips from 0時半, where they were
-	var c3 = load("res://scripts/ch3.gd")
-	var rec: Array = (c3.SEAL_STRIPS as Dictionary).get(String(gq.key), []) if c3 else []
-	if not rec.is_empty():
-		var hold_n := Node3D.new(); add_child(hold_n)
-		for r in rec:
-			var sm := MeshInstance3D.new(); sm.mesh = r[1]; sm.material_override = r[2] if r[2] != null else _tape_mat()
-			sm.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; hold_n.add_child(sm); sm.global_transform = r[0]
-		gq.tape = hold_n
-		return
-	mi.mesh = bm; mi.material_override = _tape_mat(); mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(mi)
-	mi.global_position = gq.at + off
-	mi.rotation.z = randf_range(-0.06, 0.06)
-	gq.tape = mi
+	# 2026-12-20（ユーザー試作333「テープ、貼ったときと同じ形にしよう」）: her own strips from 0時半, where they were; and where the night
+	# was taken up again from here, strips laid along the same slit as she would have (handwork.gd put)
+	mi.queue_free()
+	var c3 = load("res://scripts/ch3.gd"); var HW = preload("res://scripts/handwork.gd")
+	var n := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
+	var rec: Dictionary = (c3.SEAL_STRIPS as Dictionary).get(String(gq.key), {}) if c3 else {}
+	gq["slit"] = rec if not rec.is_empty() else HW.find_slit(main.S.env_node, gq.at, n)
+	gq["strips"] = _hand_work().put(gq.slit, n)
+
+# 手の仕事（handwork.gd）：貼った時と同じ手つきで、はがす（4時、家の中）・板をはずす（4時、外）。2026-12-25、ユーザー 360 #15・#23
+var hw: Node
+func _hand_work() -> Node:
+	if not is_instance_valid(hw):
+		hw = preload("res://scripts/handwork.gd").new(); hw.name = "handwork"; add_child(hw); hw.setup(self)
+	hw.auto = demo_on; hw.lit = true
+	return hw
 
 # the hand on the back door's frame, low, from outside: a palm and fingers pressed flat to push up off the step.
 # Drawn here (no new picture file).
@@ -583,15 +583,27 @@ func _hand():
 	# projects along its -Y into the jamb (plan +x); the picture's up is the wall's up
 	dc.global_basis = Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0)).orthonormalized()
 
+# what she has opened stays open to the eye: the line of light, when she has stood back and when she comes by again
+func _lights_tick(dt: float):
+	for gq in gaps:
+		if not gq.has("slit") or player.global_position.distance_to(gq.at) > 10.0: continue
+		var half: bool = not gq.peeled and (gq.get("strips", []) as Array).any(func(x): return x.has("f0")) 
+		if not gq.peeled and not half: continue
+		if not gq.has("hl"):
+			var hl: Node = preload("res://scripts/handwork.gd").new(); add_child(hl); hl.setup(self)
+			hl._frame(gq.slit, Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()); hl.other_begin(); hl.lean = 1.0; hl.kind = "peel"; gq["hl"] = hl
+		if is_instance_valid(hw) and hw.on and hw_gap == gq: gq.hl.other_show(false); continue
+		gq.hl.strips = [] if gq.peeled else gq.strips; gq.hl.t += dt; gq.hl.other_tick(dt, "roll")
+
+var hw_gap := {}
 func _peel(gq: Dictionary, quiet := false):
 	if gq.peeled: return
 	gq.peeled = true
 	if gq.key != "g5":
-		if is_instance_valid(gq.tape): (gq.tape as Node3D).queue_free()
+		for x in gq.get("strips", []): if is_instance_valid(x.mi): (x.mi as Node).queue_free()
 		var p: AudioStreamPlayer3D = gq.player
-		if p.stream: p.play(randf() * 4.0)
-		if quiet: p.volume_db = -6.0
-		else: wind_in[gq.key] = 0.0; Sound.one(self, "tape_rip", -3.0, gq.at)   # 試作127: peeled off (kai_audio duct-tape-rip)
+		if p.stream and not p.playing: p.play(randf() * 4.0)
+		p.volume_db = -6.0; p.pitch_scale = 1.0
 
 func _wind_tick(dt: float):
 	for k in wind_in.keys():
@@ -615,10 +627,19 @@ func _candle():
 	var rim := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.0425; tm.outer_radius = 0.0475; tm.rings = 32; tm.ring_segments = 6
 	rim.mesh = tm; var rw := StandardMaterial3D.new(); rw.albedo_color = Color(0.05, 0.07, 0.16); rw.roughness = 0.5; rim.material_override = rw
 	rim.name = "nocol_rim"; rim.position.y = 0.0045; rim.scale = Vector3(1.0, 0.6, 1.0); candle.add_child(rim)
-	flame = Node3D.new(); flame.position.y = 0.125; candle.add_child(flame)
-	var f := MeshInstance3D.new(); var fm := SphereMesh.new(); fm.radius = 0.007; fm.height = 0.028
-	f.mesh = fm; f.position.y = 0.013
-	var fmat := StandardMaterial3D.new(); fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var wick := MeshInstance3D.new(); var wk := CylinderMesh.new(); wk.top_radius = 0.0012; wk.bottom_radius = 0.0014; wk.height = 0.010; wick.mesh = wk; wick.position.y = 0.124
+	var wkm := StandardMaterial3D.new(); wkm.albedo_color = Color(0.02, 0.02, 0.02); wick.material_override = wkm; wick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; candle.add_child(wick)
+	flame = Node3D.new(); flame.position.y = 0.1285; candle.add_child(flame)
+	# a drop: narrow on the wick, widest low down, drawn to a point (an even oval as thick as the wax was the wax's own end, bent over)
+	var f := MeshInstance3D.new(); var fst := SurfaceTool.new(); fst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fr_ := func(q: float) -> float: return 0.0066 * pow(sin(PI * pow(q, 0.62)), 1.15) + 0.0004 * (1.0 - q)
+	for i in 14:
+		for j in 12:
+			var q0 := i / 14.0; var q1 := (i + 1) / 14.0; var a0 := TAU * j / 12.0; var a1 := TAU * (j + 1) / 12.0
+			var v := func(q: float, a: float) -> Vector3: return Vector3(cos(a) * fr_.call(q), 0.030 * q, sin(a) * fr_.call(q))
+			for c in [v.call(q0, a0), v.call(q1, a0), v.call(q1, a1), v.call(q0, a0), v.call(q1, a1), v.call(q0, a1)]: fst.add_vertex(c)
+	fst.generate_normals(); f.mesh = fst.commit()
+	var fmat := StandardMaterial3D.new(); fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fmat.albedo_color = Color(1.0, 0.78, 0.4); fmat.emission_enabled = true; fmat.emission = Color(1.0, 0.7, 0.3); fmat.emission_energy_multiplier = 4.0
 	f.material_override = fmat; f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flame.add_child(f)
 	candle_light = OmniLight3D.new(); candle_light.light_color = Color(1.0, 0.66, 0.34); candle_light.light_energy = 0.26
@@ -658,6 +679,7 @@ func _cand_hand(dt: float):
 	hand_kit._elbow(cand_hand, dt)
 
 var candle_held := false
+var candle_down := false   # (stood on the ground while both her hands work: _peel_tick)
 func _candle_tick(dt: float):
 	if not candle.visible: return
 	if candle_held:
@@ -675,20 +697,33 @@ func _candle_tick(dt: float):
 	var fr := gp(FRONT_GAP[0], FRONT_GAP[1], FRONT_GAP[2])
 	if fr.distance_to(candle.global_position) < best: best = fr.distance_to(candle.global_position); lean = fr - candle.global_position
 	var k := clampf((2.2 - best) / 1.5, 0.0, 1.0)
+	if is_instance_valid(hw) and hw.on and hw.kind == "peel":   # the seam under her hand: over it goes, more with every hand's breadth that is off
+		lean = hw.P(hw.open_u, 0.0) - candle.global_position; lean -= hw.nn * lean.dot(hw.nn) * 0.6; k = hw.open_f * (0.75 + 0.45 * hw.gust)
+	if outside and boards_off > 0 and is_instance_valid(hw) and hw.on and hw.kind == "board":   # what is open draws: with every board more, the flame goes over to the window
+		lean = gp(CWIN[0], CWIN[1], CWIN[2]) - candle.global_position; k = 0.22 + 0.16 * boards_off
 	lean.y = 0.0
 	var tilt := 0.9 * k + 0.05 * sin(t_now * 13.0) * (0.3 + k)
 	# 試作281（ユーザー「ろうそくの火をなびかせる案」）: outside, the gust lays the flame over along the wall and draws it long and
-	# thin, flickering, the light shaking with it: the moment to pull is seen as well as heard (gust_k, the board's lift)
-	var g := gust_k if outside else 0.0
+	# thin, flickering, the light shaking with it: the moment to pull is seen as well as heard (handwork.gd's gust)
+	var g: float = clampf((hw.gust - 0.3) / 0.7, 0.0, 1.0) if outside and is_instance_valid(hw) and hw.on else 0.0
 	if g > 0.01:
 		var wind := gp(1.0, 0.0, 0.0) - gp(0.0, 0.0, 0.0); wind.y = 0.0
 		lean = lean.normalized().lerp(wind.normalized(), g) if lean.length() > 0.001 else wind
-		tilt = lerpf(tilt, 1.35 + 0.2 * sin(t_now * 31.0) + 0.1 * sin(t_now * 47.0), g)
-	flame.scale = Vector3(1.0 - 0.3 * g, 1.0 + 1.8 * g + 0.4 * g * sin(t_now * 23.0), 1.0 - 0.3 * g)   # drawn out to near three times its length
+		tilt = lerpf(tilt, 0.62 + 0.12 * sin(t_now * 31.0) + 0.06 * sin(t_now * 47.0), g)   # (never below the level: it hung from the wick like a broken end)
+	var calm := 1.75 if outside and is_instance_valid(hw) and hw.on else 1.0
+	var wax := (candle.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D   # (outside, the flame apart from its wax)
+	var work: bool = is_instance_valid(hw) and hw.on   # (and at the seam inside)
+	wax.emission_energy_multiplier = 0.04 if work else 0.30; wax.albedo_color = (Color(0.34, 0.30, 0.25) if outside else Color(0.26, 0.23, 0.19)) if work else Color(0.92, 0.9, 0.84)
+	flame.scale = Vector3(calm - 0.45 * g, calm * 1.15 + 1.4 * g + 0.4 * g * sin(t_now * 23.0), calm - 0.45 * g)   # drawn out to near three times its length
+	if is_instance_valid(hw) and hw.on and hw.kind == "peel": flame.scale = Vector3(1.2, 1.6 + 0.7 * hw.open_f, 1.2)
+	var thru := 0.0   # the fourth tape off: the draught goes through the house. It lies down, blue and small, and comes back
+	if is_instance_valid(hw) and hw.on and hw.kind == "peel" and hw.phase == "opened" and hw.last_off(): thru = smoothstep(0.10, 0.35, hw.pt) * (1.0 - smoothstep(1.5, 2.3, hw.pt))
+	if thru > 0.0: tilt = lerpf(tilt, 1.35, thru); flame.scale = flame.scale.lerp(Vector3(0.55, 0.5 + 0.25 * sin(t_now * 37.0), 0.55), thru)
 	if lean.length() > 0.001:
 		var ax := Vector3.UP.cross(lean.normalized()).normalized()
-		flame.basis = (Basis(ax, tilt) if ax.length() > 0.5 else Basis()).scaled(flame.scale)
+		flame.basis = (Basis(ax, tilt) if ax.length() > 0.5 else Basis()) * Basis.from_scale(flame.scale)
 	candle_light.light_energy = 0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3) - 0.07 * k * absf(sin(t_now * 9.0)) - 0.16 * g * absf(sin(t_now * 19.0))
+	if is_instance_valid(hw) and hw.on and hw.kind == "peel": candle_light.light_energy *= 0.5 * (1.0 - 0.8 * thru)   # (a hand's length from the boards: at its full the wall went as pale as the wax)
 
 # ---------------------------------------------------------------- the generator: heard all night, now heard as the cause
 func _gen_fore():
@@ -739,7 +774,7 @@ func _card(text: String, next: String, t := 1.5):
 func _process(dt):
 	t_now += dt; t_stage += dt
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
@@ -785,7 +820,7 @@ func _begin(st: String):
 			stage = "peel"; candle.visible = true; candle_held = true; main.clock_at(4, 10)
 			_below_start()
 			get_tree().create_timer(5.0).timeout.connect(_cellar_mine)   # (after Makoto's ＞makoto_cellar has set it ajar: 4 s)
-			get_tree().create_timer(9.0).timeout.connect(func(): if peeled_n == 0 and not mk_fell: _peel_mission())
+			get_tree().create_timer(9.0).timeout.connect(func(): if peeled_n == 0 and not mk_fell and not outside: _peel_mission())
 		"end":
 			_end_scene()
 
@@ -1236,7 +1271,39 @@ func _what_looked() -> String:
 	if _looking_at(gp(FRONT_DOOR[0], FRONT_DOOR[1], FRONT_DOOR[2]), 2.4, 25.0): return "front"
 	return ""
 
+# check only: --hwtest=peel|board: her hands at the living room's tape, or at the cellar window's boards, at once
+var hw_tested := false
+func _hw_test():
+	hw_tested = true
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("--hwtest="): continue
+		stage = "peel"; _clear_page(); cur = {}; script_q = []; mode = FREE; page_clear_t = -1.0
+		if a.substr(9) in ["peel", "peel4"]:   # (peel4: as the last of the four)
+			player.global_position = gp(2.6, 0.75, 0.0); look_k = "tape"; player.yaw = 0.0
+			var gq := _gap("g1"); hw_gap = gq; _hand_work().begin_peel(gq, gq.slit, Vector3(0, 0, 1), gq.strips, 0.03, _peeled.bind(gq)); hw.quit_cb = func(): gq.strips = hw.strips
+			if a.substr(9) == "peel4": gq.pn = 4; hw.peel_n = 4; hw.peel_off = 3
+		else:
+			_cwin_ready(); outside = true; player.global_position = gp(11.2, 6.45, -1.75); player.yaw = PI * 0.5; player.eye_height = 1.0
+			_hand_work().begin_boards(boards5.slice(0), Vector3(1, 0, 0), func(_i: int): _board_off(), func(): pass)
+
 func _peel_tick(dt: float):
+	if not hw_tested: _hw_test()
+	_lights_tick(dt)
+	if is_instance_valid(hw) and hw.on:   # her hands are at a tape or a board
+		idle_t = 0.0; note_lb.text = hw.note() if mode == FREE else ""
+		hw.lines_wait = mode != FREE
+		# both her hands are at it: the dish stands on the ground by the wall, out of the way of them
+		if hw.kind == "peel" and candle.visible:
+			candle_held = false; candle_down = true; hw.hold_l = candle
+		elif candle_held and candle.visible:
+			candle_held = false; candle_down = true
+			var at: Vector3 = gp(10.44, 6.90, 0.0) if outside else hw.P(hw.L * 0.5, 0.0) + hw.nn * 0.30 + hw.cam_side() * 0.58
+			if outside: at -= hw.nn * 0.12 + hw.ud * 0.10   # (clear of the words at the foot of the picture)
+			at.y = player.global_position.y + 0.008; candle.global_transform = Transform3D(Basis(), at)
+		hw.tick(dt)
+		if outside: player.eye_height = move_toward(player.eye_height, 1.0, dt * 1.6)
+		return
+	if candle_down: candle_down = false; candle_held = true
 	idle_t += dt
 	if BELOW.size() > 0 and idle_t > IDLE_STEP and below_i < BELOW.size() and below_q.is_empty() and stage == "peel":
 		idle_t = 0.0; _below_step()
@@ -1261,27 +1328,16 @@ func _press_peel():
 		"tape":
 			var gq := _near_tape()
 			idle_t = 0.0
-			# 試作175 A19（ユーザー「剥がす順番はどこからでもよくない？」）: whichever she looks at comes off
-			_peel(gq)
-			peeled_n += 1
-			# 試作231（ユーザー「テープ、最後に勝手口そばを剥がさないと次に進まない」）: the back door's is torn already, so the
-			# other four end it. Looked at before then, it is one line; when the four are off, it counts as off too
-			var four := true
-			for g4 in gaps: if g4.key != "g5" and not g4.peeled: four = false
-			var auto5: bool = four and not _gap("g5").is_empty() and not _gap("g5").peeled
-			if auto5: _peel(_gap("g5"), true); peeled_n = 5
-			var q: Array = []
-			if gq.key == "g5": q = B("はがす.勝手口.最後" if peeled_n == 5 else "はがす.勝手口")
-			elif peeled_n == 1: q = B("はがす.一つ目")
-			if auto5: q.append_array(B("はがす.勝手口.最後"))
-			if peeled_n == 5:
-				q.append_array(B("はがす.五つ目"))
-				stage = "done"; end_wait = 0.0
-			_peel_mission()
-			if not q.is_empty(): _start(q)
-			while below_i < BELOW.size() and int(BELOW[below_i][0]) <= _progress(): _below_step()
+			if gq.key != "g5" and gq.has("strips"):   # her hands at it; what follows comes when it is off (_peeled)
+				note_lb.text = ""
+				hw_gap = gq; _hand_work().begin_peel(gq, gq.slit, Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized(), gq.strips, 0.03, _peeled.bind(gq)); hw.quit_cb = func(): gq.strips = hw.strips
+				return
+			_peeled(gq)
 		"back":
 			if boards_off < 4 and not has_flag("went_out_4am"): _go_out()   # 2026-11-21 (review): once out, the door is a door (no second 【外.出る】)
+		"board":
+			note_lb.text = ""
+			_hand_work().begin_boards(boards5.slice(boards_off), Vector3(1, 0, 0), func(_i: int): _board_off(), func(): pass)
 		"cellar":
 			idle_t = 0.0
 			if mk_fell: _try_down()
@@ -1295,6 +1351,29 @@ func _press_peel():
 			_start(e)
 			if stage == "done": end_wait = maxf(end_wait, 22.0)
 
+func _peeled(gq: Dictionary):
+	# 試作175 A19（ユーザー「剥がす順番はどこからでもよくない？」）: whichever she looks at comes off
+	_peel(gq)
+	peeled_n += 1
+	# 試作231（ユーザー「テープ、最後に勝手口そばを剥がさないと次に進まない」）: the back door's is torn already, so the
+	# other four end it. Looked at before then, it is one line; when the four are off, it counts as off too
+	var four := true
+	for g4 in gaps: if g4.key != "g5" and not g4.peeled: four = false
+	var auto5: bool = four and not _gap("g5").is_empty() and not _gap("g5").peeled
+	if auto5: _peel(_gap("g5"), true); peeled_n = 5
+	var q: Array = []
+	if gq.key == "g5": q = B("はがす.勝手口.最後" if peeled_n == 5 else "はがす.勝手口")
+	elif peeled_n == 1: q = B("はがす.一つ目")
+	elif peeled_n in [2, 3] and not mk_fell:   # from under the floor, the cellar's door: twice, then once, and weaker. No one says anything of it
+		for i in (2 if peeled_n == 2 else 1): get_tree().create_timer(1.6 + 0.9 * i).timeout.connect(func(): if not mk_fell: Sound.one(self, "knock_weak", -5.0 if peeled_n <= 2 else -11.0, gp(CWIN[0] - 2.6, CWIN[1], -1.2)))
+	if auto5: q.append_array(B("はがす.勝手口.最後"))
+	if peeled_n == 5:
+		q.append_array(B("はがす.五つ目"))
+		stage = "done"; end_wait = 0.0
+	_peel_mission()
+	if not q.is_empty(): _start(q)
+	while below_i < BELOW.size() and int(BELOW[below_i][0]) <= _progress(): _below_step()
+
 # ---------------------------------------------------------------- 2026-11-20（12時35分 B）: out by the back door, the cellar window's boards by hand
 # Standing before the back door, the seconds count (the chapter's one counted silence) until she goes out or steps away.
 # Outside, under the porch stair: the four boards she nailed at 20:00, off with her fingers (Ｅ held while the wind pushes the board out: 手の遊び③ below; let go
@@ -1303,39 +1382,12 @@ func _press_peel():
 const CWIN := [10.28, 6.45, -1.4]   # the boards' face (rooms2.boards: x 10 + 0.28, y 6.45, z -1.66..-1.15)
 const MK_SINK := [7.42, 7.28]
 const MK_BLANKET := [4.35, 4.55]
-const BOARD_SEC := 3.4
-# 手の遊び③（決定事項 2026-11-23 7時33分）：風に合わせて引く。風が板を外へ押す間（約1秒、2.6〜4秒おき）に Ｅ を
-# 押さえていれば、板が浮く。風のない間に引いても、釘が持って動かない（乾いたきしみだけ）。ゲージも文字も出さない。
-# 風は、板のがたつき（ch3_rattle）と、板の端が壁から浮くのとで分かる。一枚に二回の風ほど。
-const GUST_PULL := 1.7       # s of pulling inside gusts per board
-var gust_k := 0.0            # 0..1: how hard the wind pushes now
-var gust_next := 2.0
-var gust_left := 0.0
-func _gust_tick(dt: float):
-	if gust_left > 0.0:
-		gust_left -= dt
-		gust_k = move_toward(gust_k, 1.0, dt * 6.0)
-	else:
-		gust_k = move_toward(gust_k, 0.0, dt * 3.0)
-		gust_next -= dt
-		if gust_next <= 0.0:
-			gust_left = randf_range(1.0, 1.3); gust_next = randf_range(2.6, 4.0); gust_knock = 0.0
-			Sound.one(self, "ch8_wind", -4.0, gp(CWIN[0] + 0.6, CWIN[1], CWIN[2] + 0.6))   # 試作281: the gust itself, heard coming
-	# 試作281（ユーザー「風が吹いて板ががたつく間だけ…感じられなかった」）: the board knocks against its nails all through the gust,
-	# not once at its start, and its free end lifts far enough to see (.07 → .15 rad, shaking)
-	if gust_left > 0.0:
-		gust_knock -= dt
-		if gust_knock <= 0.0:
-			gust_knock = randf_range(0.16, 0.26)
-			Sound.one(self, "ch3_rattle", -9.0 + gust_k * 4.0, gp(CWIN[0], CWIN[1], CWIN[2]))
-var gust_knock := 0.0
+# 板の外し方は handwork.gd の board（2026-12-25、360 #23。風に合わせて押さえる遊び③はやめ、風は「抜けやすくなる」だけにした）
 var mk_at_cellar := false
 var mk_fell := false
 var outside := false
 var boards5 := []
 var boards_off := 0
-var board_k := 0.0
-var board_creak := 0.0
 var cwin_light: OmniLight3D
 var back_sil := false
 var sil_counted := false   # 2026-11-21 (review): the counted silence is once (each walk back added a row and a rattle)
@@ -1518,23 +1570,6 @@ func _out_tick(dt: float):
 		var cw := gp(CWIN[0], CWIN[1], 0.0); var pq: Vector3 = player.global_position
 		var crouch: bool = (look_k == "board" and mode == FREE) or (player.eye_height < 1.4 and Vector2(pq.x - cw.x, pq.z - cw.z).length() < 1.4)
 		player.eye_height = move_toward(player.eye_height, 1.0 if crouch else 1.52, dt * 1.6)
-		var held := mode == FREE and look_k == "board" and (Input.is_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or demo_hold)
-		_gust_tick(dt)
-		var b = _board_now()
-		var lift := gust_k * (0.15 + 0.035 * sin(t_now * 27.0))   # the gust pushes the board's free end out from the wall (seen, and heard as the rattle)
-		if held and gust_k > 0.5:
-			board_k += dt / GUST_PULL
-			board_creak -= dt
-			if board_creak <= 0.0: board_creak = randf_range(0.25, 0.45); Sound.one(self, "creak3", -10.0 + board_k * 6.0, gp(CWIN[0], CWIN[1], CWIN[2]))
-			if b: (b as Node3D).rotation.x = (b as Node3D).get_meta("rx", 0.0) + lift + board_k * 0.06 + sin(t_now * 31.0) * 0.01
-			if board_k >= 1.0: _board_off()
-		elif held:
-			# against the nails, between gusts: it does not move. A dry squeak now and then, the board trembles
-			board_creak -= dt
-			if board_creak <= 0.0: board_creak = randf_range(0.7, 1.1); Sound.one(self, "creak3", -22.0, gp(CWIN[0], CWIN[1], CWIN[2]))
-			if b: (b as Node3D).rotation.x = (b as Node3D).get_meta("rx", 0.0) + lift + board_k * 0.06 + sin(t_now * 43.0) * 0.004
-		else:
-			if b: (b as Node3D).rotation.x = (b as Node3D).get_meta("rx", 0.0) + lift + board_k * 0.06
 	elif player.eye_height < 1.52 and stage in ["peel", "done"]:
 		player.eye_height = move_toward(player.eye_height, 1.52, dt * 1.6)
 
@@ -1565,31 +1600,82 @@ func _cwin_ready():
 	boards5.sort_custom(func(a, b): return (a as Node3D).global_position.y > (b as Node3D).global_position.y)   # the top one first
 	# the bulb by the generator, through the window as the boards come off
 	cwin_light = OmniLight3D.new(); cwin_light.light_color = Color(1.0, 0.78, 0.5); cwin_light.light_energy = 0.0
-	cwin_light.omni_range = 3.2; cwin_light.shadow_enabled = true
+	cwin_light.omni_range = 5.5; cwin_light.omni_attenuation = 0.8; cwin_light.shadow_enabled = true
 	main.add_child(cwin_light); cwin_light.global_position = gp(CWIN[0] - 0.9, CWIN[1], CWIN[2] - 0.1)
+	# what the boards kept in: the small pane, fogged with breath and exhaust, the bulb behind it (without it the hole was plain black)
+	var pane := MeshInstance3D.new(); var pq := QuadMesh.new(); pq.size = Vector2(0.60, 0.40); pane.mesh = pq
+	var psh := Shader.new(); psh.code = PANE_SH; pane_m = ShaderMaterial.new(); pane_m.shader = psh; pane.material_override = pane_m
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pane.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	main.add_child(pane); pane.global_position = gp(10.12, CWIN[1], CWIN[2]); pane.rotation.y = PI * 0.5
+	pane_m.set_shader_parameter("lit", 0.35)
+	# the exhaust, out at the top of the window as the boards come off it
+	fumes = MeshInstance3D.new(); var fq := QuadMesh.new(); fq.size = Vector2(1.10, 1.10); fumes.mesh = fq
+	var fsh := Shader.new(); fsh.code = FUME_SH; fume_m = ShaderMaterial.new(); fume_m.shader = fsh; fume_m.set_shader_parameter("amt", 0.0); fumes.material_override = fume_m
+	fumes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fumes.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	main.add_child(fumes); fumes.global_position = gp(CWIN[0] + 0.10, CWIN[1], CWIN[2] + 0.42); fumes.rotation.y = PI * 0.5; fumes.rotation.z = -0.12
+
+var fumes: MeshInstance3D
+var fume_m: ShaderMaterial
+const FUME_SH := """shader_type spatial;
+render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+uniform float amt = 0.0;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+void fragment() {
+	float up = 1.0 - UV.y;   // 0 at the window's foot, 1 a metre over it
+	float mid = 0.46 + 0.16 * up * up + 0.07 * (vn(vec2(TIME * 0.35, up * 2.2 - TIME * 0.5)) - 0.5) * (0.4 + up);
+	float wide = 0.17 + 0.20 * up;
+	vec2 q = vec2((UV.x - mid) / wide, up);
+	float n = 0.55 * vn(vec2(q.x * 2.2 + TIME * 0.10, up * 4.0 - TIME * 0.55)) + 0.30 * vn(vec2(q.x * 5.0 - TIME * 0.15, up * 9.0 - TIME * 0.95)) + 0.15 * vn(vec2(q.x * 11.0, up * 19.0 - TIME * 1.4));
+	float body = smoothstep(1.0, 0.15, abs(q.x)) * smoothstep(0.12, 0.40, up) * (1.0 - smoothstep(0.45, 0.98, up));
+	ALBEDO = vec3(0.56, 0.49, 0.42); ALPHA = clamp(amt * body * smoothstep(0.30, 0.68, n) * 1.5, 0.0, 0.9);
+}
+"""
+
+var pane_m: ShaderMaterial
+const PANE_SH := """shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float lit = 0.35;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+const vec2 BRK[7] = vec2[](vec2(0.300, 0.0), vec2(0.215, 0.075), vec2(0.250, 0.125), vec2(0.115, 0.165), vec2(0.145, 0.235), vec2(0.0, 0.285), vec2(0.0, 0.0));   // metres, from the pane's upper corner
+float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
+void fragment() {
+	vec2 p = (UV - vec2(0.62, 0.30)) * vec2(0.60, 0.40);
+	float b = exp(-dot(p, p) / 0.006) * 1.1 + exp(-dot(p, p) / 0.06) * 0.55;
+	float fog = 0.75 + 0.25 * vn(UV * vec2(9.0, 5.0));
+	float run = smoothstep(0.55, 0.8, vn(vec2(UV.x * 26.0, UV.y * 1.5)));       // where the wet has run down
+	float edge = smoothstep(0.0, 0.05, UV.x) * smoothstep(1.0, 0.95, UV.x) * smoothstep(0.0, 0.07, UV.y) * smoothstep(1.0, 0.93, UV.y);
+	vec3 col = vec3(1.0, 0.62, 0.30) * (b * fog * (1.0 - 0.35 * run) + 0.05) * lit * edge;
+	// the upper corner is out, broken from point to point, the black of the cellar behind it; two cracks run on from the break
+	vec2 q = UV * vec2(0.60, 0.40); bool inh = false; float ed = 1.0;
+	for (int i = 0; i < 7; i++) {
+		vec2 a = BRK[i]; vec2 c = BRK[(i + 1) % 7];
+		if ((a.y > q.y) != (c.y > q.y) && q.x < (c.x - a.x) * (q.y - a.y) / (c.y - a.y) + a.x) inh = !inh;
+		if (i < 5) ed = min(ed, seg(q, a, c));
+	}
+	float ck = min(min(seg(q, vec2(0.250, 0.125), vec2(0.385, 0.215)), seg(q, vec2(0.385, 0.215), vec2(0.60, 0.250))), min(seg(q, vec2(0.145, 0.235), vec2(0.190, 0.325)), seg(q, vec2(0.190, 0.325), vec2(0.165, 0.40))));
+	col *= mix(0.10, 1.0, smoothstep(0.0012, 0.0036, ck));
+	if (inh) col = vec3(0.030, 0.018, 0.010) * lit;
+	col += vec3(1.0, 0.86, 0.66) * smoothstep(0.0050, 0.0018, ed) * edge * lit * 0.9;
+	ALBEDO = col;
+}
+"""
 
 func _board_now():
 	return boards5[boards_off] if boards_off < boards5.size() else null
 
 func _board_off():
-	board_k = 0.0
-	var b = _board_now()
-	boards_off += 1
+	boards_off += 1   # (the board itself came off in her hands: handwork.gd)
 	set_flag("went_out", true)
-	var at := gp(CWIN[0], CWIN[1], CWIN[2])
-	Sound.one(self, "ch3_thud", -6.0, at); Sound.one(self, "creak3", -2.0, at)
-	if b:
-		var n := b as Node3D
-		var tw := create_tween()
-		tw.tween_property(n, "global_position", n.global_position + Vector3(0.22, 0.05, 0.0), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(n, "rotation:z", n.rotation.z + 0.9, 0.5)
-		tw.tween_property(n, "global_position", n.global_position + Vector3(0.45, -0.32, 0.12), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_callback(func(): Sound.one(self, "ch3_thud", -16.0, n.global_position))
 	# her fingers on the wood: blood on the next one (from the second it shows)
 	var nb = _board_now()
 	if nb and boards_off >= 1: _blood_on(nb as Node3D, boards_off)
 	gen_want = minf(gen_want + 4.0, -6.0)
-	if cwin_light: create_tween().tween_property(cwin_light, "light_energy", 0.35 * boards_off, 0.6)
+	if fumes: create_tween().tween_property(fume_m, "shader_parameter/amt", 0.14 + 0.08 * boards_off, 0.8)
+	if cwin_light: create_tween().tween_property(cwin_light, "light_energy", 0.8 * boards_off, 0.6); create_tween().tween_property(pane_m, "shader_parameter/lit", 0.35 + 0.25 * boards_off, 0.6)
 	# out here the window's lines are the cellar's: the stair's steps go by unheard
 	while below_i < BELOW.size() and int(BELOW[below_i][0]) <= _progress(): below_i += 1
 	if boards_off >= 4:
@@ -1680,13 +1766,20 @@ func _try_do(what: String):
 			get_tree().create_timer(3.0).timeout.connect(func(): if stage == "done": _begin("end"))
 
 func _blood_on(n: Node3D, k: int):
-	var m := MeshInstance3D.new(); var bx := BoxMesh.new()
-	bx.size = Vector3(0.026, 0.05 + 0.03 * k, 0.02 + 0.012 * k); m.mesh = bx
-	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.32, 0.03, 0.03, 0.55 + 0.12 * k); mt.roughness = 0.35
+	# 2026-12-25（九回目の採点）: a red box in the middle of the board could not be read in the print. Where she took hold of the one
+	# above: four fingers' drag at each end, darker and longer with every board, near black (the print's darkest)
+	var ab := (n as MeshInstance3D).get_aabb() if n is MeshInstance3D else AABB(Vector3.ZERO, Vector3(0.02, 0.14, 0.6))
+	var gb := n.global_transform * ab; var c := gb.get_center(); var hz := gb.size.z * 0.5
+	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.085, 0.006, 0.006, 0.62 + 0.11 * k); mt.roughness = 0.5
 	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.material_override = mt
-	n.add_child(m)   # 2026-11-21 (review): on the board, so it goes with the board when that comes off
-	m.global_position = n.global_position + Vector3(0.008, 0.035, randf_range(-0.12, 0.12))
+	for sd in [-1.0, 1.0]:
+		for f in 4:
+			var ln: float = (0.030 + 0.016 * k) * [0.8, 1.2, 1.0, 0.6][f] * randf_range(0.85, 1.2)
+			var m := MeshInstance3D.new(); var bx := CapsuleMesh.new(); bx.radius = 0.0052 + 0.0008 * k; bx.height = maxf(ln, 0.02); bx.radial_segments = 10; bx.rings = 3; m.mesh = bx
+			m.material_override = mt; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.add_child(m)   # 2026-11-21 (review): on the board, so it goes with the board when that comes off
+			var at := Vector3(gb.end.x + 0.0006, gb.end.y - 0.022 - 0.021 * f, c.z + sd * (hz - 0.035 - ln * 0.5 - 0.006 * absf(f - 1.5)))
+			m.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5 + sd * 0.16 * (f - 1.5) + randf_range(-0.10, 0.10)).scaled(Vector3(0.16, 1.0, 1.0)), at + Vector3(0.0, randf_range(-0.004, 0.004), sd * randf_range(-0.016, 0.006)))   # (fanned as fingers are)
 
 # ---------------------------------------------------------------- the cellar: heard, not seen
 func _below_start():
@@ -1785,6 +1878,9 @@ func _end_card():
 # ---------------------------------------------------------------- input
 func _unhandled_input(e):
 	if card_t > 0.0 or stage in ["end_card", "fin"]: return
+	if is_instance_valid(hw) and hw.on and mode == FREE:   # her hands are at a tape or a board (handwork.gd reads the held key itself)
+		if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: hw.mouse((e as InputEventMouseMotion).relative)
+		return
 	if _choice_input(e): return
 	var press: bool = (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E) or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if not press: return
@@ -1823,7 +1919,7 @@ func _demo_script() -> Array:
 		st.append(["walk", [[5.75, 6.42], [8.0, 6.2], [9.3, 4.9]]]); st.append(["aim", gp(BACK_DOOR[0], BACK_DOOR[1], BACK_DOOR[2])]); st.append(["wait", 2.5])
 		st.append(["press"]); st.append(["wait_free"])
 		st.append(["walk", [[10.55, 4.9], [10.88, 5.8], [10.88, 8.5], [10.88, 8.95], [10.25, 8.7], [10.45, 7.75]]])
-		for i in 4: st.append(["board"]); st.append(["wait_free"])
+		st.append(["board"]); st.append(["wait_free"])
 		for w in [[[10.25, 8.7], [10.88, 8.95], [10.88, 8.5]], [[10.88, 7.2]], [[10.88, 5.6]], [[10.6, 5.0], [9.9, 4.9]], [[9.3, 4.9], [8.4, 5.4]]]: st.append(["walk", w])   # up the porch stair a leg at a time (slower up it than the timed path)
 		st.append(["walk", [[9.5, 6.2]]]); st.append(["tape", "g4"]); st.append(["wait_free"])
 		st.append(["walk", routes["g5"]]); st.append(["tape", "g5"]); st.append(["wait_free"])
@@ -1915,9 +2011,9 @@ func _demo_tick(dt):
 			player.yaw = lerp_angle(player.yaw, atan2(-to3.x, -to3.z), k3)
 			player.pitch = lerpf(player.pitch, asin(clampf(to3.normalized().y, -1.0, 1.0)), k3)
 			if s.size() < 2: s.append(boards_off)
-			demo_hold = dwait > 1.0 and mode == FREE and gust_k > 0.3   # it pulls with the wind, as asked of the player
-			if boards_off > int(s[1]): demo_hold = false; done = true
-			if dwait > 40.0: demo_hold = false; _dfail("board: not coming off (Mio %s, looking %s)" % [_plan_of(player), look_k]); done = true
+			if dwait > 1.2 and mode == FREE and boards_off < 4 and not (is_instance_valid(hw) and hw.on) and look_k == "board": _press_peel()
+			if boards_off >= 4 and not hw.on: done = true
+			if dwait > 150.0: _dfail("board: not coming off (Mio %s, looking %s)" % [_plan_of(player), look_k]); done = true
 		"tape":
 			var gq := _gap(s[1])
 			if gq.peeled and s.size() < 3: ds += 1; dwait = 0.0; return   # taken off already (any order)
@@ -1929,8 +2025,8 @@ func _demo_tick(dt):
 			if dwait > 1.2 and mode == FREE and s.size() < 3:
 				var was := peeled_n
 				_press_peel(); s.append(was)
-			if s.size() >= 3: done = true
-			if dwait > 20.0: _dfail("tape %s: cannot reach (Mio %s, looking %s)" % [s[1], _plan_of(player), look_k]); done = true
+			if s.size() >= 3 and not (is_instance_valid(hw) and hw.on): done = true
+			if dwait > 45.0: _dfail("tape %s: cannot reach (Mio %s, looking %s)" % [s[1], _plan_of(player), look_k]); done = true
 	if done: ds += 1; dwait = 0.0
 
 func _dfail(what: String):

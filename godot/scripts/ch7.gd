@@ -409,6 +409,18 @@ func _anim7(k: String, names: Array) -> String:
 
 # one movement, then back to how he sat or stood
 var busy7 := {}
+# 試作360 #33: startled, she goes back on her own feet: the walk played backwards, her chest thrown back over it
+func _mio_back(by: Vector3, sec: float):
+	main.walkers.erase("mio")
+	var rig: Node3D = main._rig_of("mio"); var ap := _ap("mio"); var sk: Skeleton3D = (main.S.mio_node as Node).find_children("*", "Skeleton3D", true, false)[0]
+	var bend: Node = load("res://scripts/bend.gd").new(); sk.add_child(bend)
+	if ap.has_animation("walk/walk"): ap.play("walk/walk", 0.08, -1.7, true)
+	var p0 := rig.global_position; var tw := create_tween()
+	tw.tween_property(rig, "global_position", p0 + by, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(bend, "pitch", -0.26, sec * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(bend, "pitch", 0.0, 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(bend.queue_free)
+
 func _once7(k: String, names: Array, back: String, hold := 0.0):
 	var a := _anim7(k, names)
 	if a == "" or busy7.has(k): return
@@ -602,7 +614,7 @@ func _begin(st: String):
 		"door2":
 			pass
 		"to_back":
-			pass
+			_back_porch()
 
 # ================================================================ 21時半
 func _ready_night():
@@ -709,6 +721,7 @@ func _place_two():
 			_stand_at([5.0, -2.4], DOOR, 0.0); _fade(0.0, 0.5); hour = 2; minute = 4; _begin("door2"); _set_mission("戻る")
 		"back":
 			_stand_at([5.0, -0.9], DOOR, 0.0); _fade(0.0, 0.5); hour = 2; minute = 7; knocks = KNOCKS_TO_END; _door_end()
+		"ravine": _ravine()   # (check stills)
 		_:
 			_stand_at(WAKE_AT, [WAKE_AT[0] - 3.0, WAKE_AT[1] + 2.0], 38.0)
 			player.eye_height = 0.4; player.get_node("Head").position.y = 0.4
@@ -775,20 +788,15 @@ func _do(what: String):
 				_one("door_open", -4.0, gp(DOOR[0], DOOR[1], 1.0))
 				_door_to(82.0, 0.7)
 				if _has("mio"):
-					var rig: Node3D = main._rig_of("mio")
-					var out := gp(DOOR[0] - 0.05, 0.18, -0.18)
-					var tm := create_tween()
-					tm.tween_interval(0.5)
-					tm.tween_property(rig, "global_position", out, 0.9).set_trans(Tween.TRANS_SINE)
-					# 2026-12-20（ユーザー試作333「ここ、澪一回転するのは変。もっとシンプルに驚いている姿を見せたい」）: the turn to him was
-					# tweened to the angle as written, the long way round (a whole turn); now the short way
-					tm.parallel().tween_property(rig, "rotation:y", rig.rotation.y + wrapf(_face([DOOR[0], 0.18], SIDE_AT) - rig.rotation.y, -PI, PI), 0.9).set_delay(0.3))
+					# 2026-12-25（ユーザー、試作360 #33「この直前、澪がスライドして移動する。変」）: her body was moved to the step standing still. She walks it
+					# (0.67 m: two short steps), and turns to him from the waist as she looks for him (試作333: never the long way round)
+					_after(0.35, func(): main.walk_to("mio", [[DOOR[0] - 0.03, 0.24, -0.18]], Callable(), _face([DOOR[0], 0.24], SIDE_AT))))
 			talk_with = "mio"
 		"lunge":
 			_lunge()
 			# 2026-11-29（ユーザー、試作300「澪、驚く瞬間ターンしてる。変」）: the startle clip turns her on the spot. Only the small
 			# step back of react, facing him as she stands
-			_once7("mio", ["talk/react"], "talk/idle")
+			_after(0.45, func(): _once7("mio", ["talk/react"], "talk/idle"))   # (after her two steps back: _mio_back)
 			conte_done[1] = true; _conte_fill()
 		"fade_out":
 			stage = "fade"; script_q.clear(); mode = FREE
@@ -839,7 +847,8 @@ func _do(what: String):
 				_next_part("ch7b"))
 		"wake":
 			_fade(0.0, 4.0)
-			_after(5.0, func(): _eye_to(EYE - 0.12, 2.6); create_tween().tween_property(player, "pitch", deg_to_rad(-6.0), 2.6).set_trans(Tween.TRANS_SINE))
+			# 2026-12-25（ユーザー、試作360 #35「アイレベルが低く感じる」）: he stood up to 1.48 m, under Mio's own eye. His own height now, the dip on the bad foot less
+			_after(5.0, func(): _eye_to(EYE, 2.6); create_tween().tween_property(player, "pitch", deg_to_rad(-6.0), 2.6).set_trans(Tween.TRANS_SINE))
 		"watch":
 			watch_said = true
 			_watch_show(true); _after(3.2, func(): if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): _watch_show(false))
@@ -903,6 +912,7 @@ func _do(what: String):
 const RV_AT := [17.0, 3.0]          # plan: down the east slope, below the back porch
 const RV_WIN := [10.06, 1.9, 4.1]   # the upstairs east window (house4 F2_WALLS: y 1.2..2.6, sill F2 + 0.8)
 const RV_PORCH := [10.15, 4.86, 2.2]   # over the back door
+const RV_FILL := [[9.5, -3.2, 3.6, 0.5], [13.2, -0.6, 3.8, 0.6], [13.0, 3.6, 3.8, 0.5]]   # plan x y z, energy
 var ravine_on := false
 var ravine_t0 := 0.0
 var rv_base := Vector2.ZERO
@@ -929,11 +939,8 @@ func _ravine():
 	rv_win.global_position = gp(RV_WIN[0], RV_WIN[1], RV_WIN[2]); rv_win.rotation.y = PI / 2
 	rv_win_l = OmniLight3D.new(); rv_win_l.light_color = Color(1.0, 0.8, 0.55); rv_win_l.light_energy = 0.6; rv_win_l.omni_range = 4.0
 	main.add_child(rv_win_l); rv_win_l.global_position = gp(RV_WIN[0] + 0.5, RV_WIN[1], RV_WIN[2])
-	var pb := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.07; sm.height = 0.14; pb.mesh = sm
-	var pm := StandardMaterial3D.new(); pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pm.albedo_color = Color(1.0, 0.9, 0.7)
-	pb.material_override = pm; main.add_child(pb); pb.global_position = gp(RV_PORCH[0], RV_PORCH[1], RV_PORCH[2])
-	var pl := OmniLight3D.new(); pl.light_color = Color(1.0, 0.85, 0.6); pl.light_energy = 0.9; pl.omni_range = 5.0
-	main.add_child(pl); pl.global_position = pb.global_position + Vector3(0.25, -0.1, 0)
+	_back_porch()
+	rv_fill.visible = false   # (down on the slope only the two lights)
 	_loop_db("c7_crickets", -7.0, 0.1)
 	_loop7("c7_stream", -16.0, gp(RV_AT[0] + 1.2, RV_AT[1] + 0.6, (player.global_position.y + 0.1)))
 	_loop7("c7_breath", -14.0)
@@ -941,6 +948,36 @@ func _ravine():
 	_fade(0.0, 3.0)
 	_after(1.0, func(): _start(B("七.沢")))
 	print("STORY ch7 ravine at y=%.2f t=%.1f" % [gy, t_now])
+
+# the lamp over the back door. On from the moment he sets off round the house (user, 試作360 #36「陽太の章、暗くて何も
+# わからない」): the east side lies in the house's own moon shadow, so nothing told him where to walk. The lamp shows
+# past the corner, and the ground and the wall on the way read by a cool sky fill.
+var rv_porch: OmniLight3D
+var rv_fill: Node3D
+func _back_porch():
+	if rv_porch: return
+	var pb := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.07; sm.height = 0.14; pb.mesh = sm
+	var pm := StandardMaterial3D.new(); pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pm.albedo_color = Color(1.0, 0.9, 0.7)
+	pb.material_override = pm; main.add_child(pb); pb.global_position = gp(RV_PORCH[0], RV_PORCH[1], RV_PORCH[2])
+	rv_porch = OmniLight3D.new(); rv_porch.light_color = Color(1.0, 0.85, 0.6); rv_porch.light_energy = 0.9; rv_porch.omni_range = 5.0
+	main.add_child(rv_porch); rv_porch.global_position = pb.global_position + Vector3(0.25, -0.1, 0)
+	rv_fill = Node3D.new(); main.add_child(rv_fill)
+	# the earth of this night is darkened for the car's lamps in front (main.gd _night_ground); behind there are none, and it was
+	# one black sheet: here it is as light as the storm's (t02)
+	var seen := {}
+	for mi in main.S.env_node.find_children("ext_*", "MeshInstance3D", true, false):
+		for i in (mi as MeshInstance3D).get_surface_override_material_count():
+			var gm := (mi as MeshInstance3D).get_surface_override_material(i) as ShaderMaterial
+			if gm == null or seen.has(gm) or not gm.get_shader_parameter("col") is Color: continue
+			seen[gm] = true; var c: Color = gm.get_shader_parameter("col"); gm.set_shader_parameter("col", Color(c.r * 5.2, c.g * 5.5, c.b * 5.7, c.a))
+	for q in RV_FILL:
+		var l := OmniLight3D.new(); l.light_color = Color(0.72, 0.84, 1.0); l.light_energy = q[3]; l.omni_range = 6.5; l.omni_attenuation = 0.8
+		l.shadow_enabled = false; l.light_specular = 0.0; rv_fill.add_child(l); l.global_position = gp(q[0], q[1], q[2])
+		# the earth is dark (main.gd _night_ground) and was black under these: a pool of its own on the ground, straight down, that
+		# only grazes the wall
+		var dn := SpotLight3D.new(); dn.light_color = Color(1.0, 0.88, 0.68) if q == RV_FILL[1] else Color(0.74, 0.85, 1.0); dn.light_energy = 4.0
+		dn.spot_range = 8.0; dn.spot_angle = 60.0; dn.spot_angle_attenuation = 0.6; dn.spot_attenuation = 0.7; dn.shadow_enabled = false; dn.light_specular = 0.1
+		rv_fill.add_child(dn); dn.global_position = gp(q[0], q[1], q[2] + 0.6); dn.global_basis = Basis(Vector3.RIGHT, -PI * 0.5)
 
 func _ravine_tick(_dt: float):
 	if not ravine_on: return
@@ -1168,9 +1205,7 @@ func _lunge():
 	tw0.tween_interval(0.5)
 	tw0.tween_property(player, "lean", 0.0, 0.7).set_trans(Tween.TRANS_SINE)
 	if _has("mio"):
-		var rig: Node3D = main._rig_of("mio"); var p0 := rig.global_position
-		var tw := create_tween()
-		tw.tween_property(rig, "global_position", p0 + Vector3(0.12, 0, 0.6), 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_mio_back(Vector3(0.08, 0.0, 0.40), 0.52)
 	if hand_r == null: return
 	_curl(hand_l, 0.55); _curl(hand_r, 0.55)
 	for h in [hand_l, hand_r]:
@@ -1329,7 +1364,7 @@ func _process(dt):
 	_black_tick(dt)
 	_clock_tick(dt)
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
@@ -1433,7 +1468,7 @@ func _gait_tick(dt: float):
 		var ph: float = fmod(player.step_phase, 1.0)
 		var hurt: bool = player.foot < 0.0          # the left foot is down
 		var s := sin(ph * PI) * moving
-		if hurt: py -= 0.085 * s; rz += 0.045 * s
+		if hurt: py -= 0.05 * s; rz += 0.045 * s
 		player.walk_speed = lerpf(0.62, 0.3, 1.0 if hurt else 0.0)
 		player.step_length = 0.46
 	elif stage in ["party"]:

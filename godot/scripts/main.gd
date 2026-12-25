@@ -125,6 +125,8 @@ func _ready():
 	_lt0 = Time.get_ticks_msec()
 	DEV = dev_check()
 	# 2026-12-10（UI の検証「パッドで遊べない」）: the pad, turned into keys and the mouse (scripts/pad.gd); it stays across the reloads
+	if not get_tree().root.has_node("Hush"):
+		var hs := Hush.new(); hs.name = "Hush"; hs.of = get_script(); get_tree().root.add_child.call_deferred(hs)
 	if not get_tree().root.has_node("Pad"):
 		var pd: Node = preload("res://scripts/pad.gd").new(); pd.name = "Pad"; get_tree().root.add_child.call_deferred(pd)
 	if Chapters.build() and not get_tree().root.has_node("ChapterKey"):
@@ -247,7 +249,7 @@ func _ready():
 		if TIME == "" or not S.state.has(TIME): TIME = "dusk"
 		ST = S.state[TIME]
 		PRINT_EXP["house"] = float(ARGS.get("pexp", ST.exp))
-		if CARD_TIME > 0.0: CARD_TIME = 1.0
+		if CARD_TIME > 0.0: CARD_TIME = 1.5   # 2026-12-25: as the other time cards
 	_environment()
 	_lt("envset")
 	_load_scene(BASE + "env.glb", "env")
@@ -311,7 +313,7 @@ func _ready():
 	_print_layer()
 	if (SCENE == "dusk" or play == "ch1") and record == "" and not ARGS.has("shots") and not ARGS.has("poses") and not ARGS.has("pose") and not ARGS.has("nostory"):
 		if CARD_TIME > 0.0: CARD_TIME = 2.5   # 章カードは半分に（ユーザー 2026-11-14）
-		if FROM_CAR: FROM_CAR = false; CARD_TIME = minf(CARD_TIME, 1.5)   # 2026-12-23: the card has been up since the title (car.gd _card_now)
+		if FROM_CAR: FROM_CAR = false; CARD_TIME = minf(CARD_TIME, 0.8)   # 2026-12-23: the card has been up since the title (car.gd _card_now)
 		#   # 試作277: 第1章のカードは着いた家の頭に戻した（2026-11-20 は行きの車の頭で出していた。car.gd）
 		story = preload("res://scripts/story.gd").new(); story.main = self; add_child(story)
 	var checking: bool = record != "" or ARGS.has("shots") or ARGS.has("poses") or ARGS.has("pose") or ARGS.has("nostory")
@@ -455,6 +457,8 @@ func _load_scene(path: String, key: String):
 			ap.play(pick)
 			anims.append(ap)
 	S[key + "_node"] = inst
+	if (key in CHARS or key == "mio") and not ARGS.has("bake"):
+		for ask in inst.find_children("*", "Skeleton3D", true, false): preload("res://scripts/armout.gd").put_on(ask)   # 試作361 #1：腕を自分の服の外へ
 	if key in CHARS:
 		# the generated clothes are single shells: seen through a collar or a cuff, culled back faces read as black holes
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
@@ -1211,8 +1215,25 @@ static func make_card(parent: Node, rows: Array, font: Font, centred := true) ->
 
 # 試作277（ユーザー「章カードが表示されている間は音を鳴らさない」）：カードが見えているあいだ、全部の音を下げる。
 # 見えなくなる（消える・薄れる・外される）と戻る。While any card is up, the master bus is down; it comes back after.
-class CardHush extends Node:
+# 2026-12-25（ユーザー、試作360「この場面に入る直前、ぷつっと音が止まった」「時刻カードの表示と音が合ってない」）: the bus was muted in one
+# sample, and a change of scene freed every player at once. The picture cuts to the card, the sound falls away under it
+# (HUSH_OUT s), the scene changes only then, and it rises again as the card goes (HUSH_IN s). One node in the root, kept across
+# the scenes, on an amplifier of its own: the player's VOLUME (the bus) is not touched
+const HUSH_OUT := 0.35
+const HUSH_IN := 0.7
+class Hush extends Node:
 	static var cards_up := 0
+	var k := 1.0
+	var amp: AudioEffectAmplify
+	var of: Script   # main.gd (an inner class does not see the outer static COVER)
+	func _ready():
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		amp = AudioEffectAmplify.new(); AudioServer.add_bus_effect(0, amp)
+	func _process(dt):
+		var down := cards_up > 0 or (of.COVER != null and is_instance_valid(of.COVER))
+		k = move_toward(k, 0.0 if down else 1.0, minf(dt, 0.1) / (HUSH_OUT if down else HUSH_IN))
+		amp.volume_db = linear_to_db(maxf(k * k, 0.0001))
+class CardHush extends Node:
 	var card: ColorRect
 	var up := false
 	func _process(_dt):
@@ -1220,10 +1241,23 @@ class CardHush extends Node:
 		if vis != up: _hush(vis)
 	func _hush(v: bool):
 		up = v
-		cards_up = maxi(0, cards_up + (1 if v else -1))
-		AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), cards_up > 0)
+		if "--frameclock" in OS.get_cmdline_user_args():   # (the unattended run's log: which card, up for how many frames, and what was heard under it)
+			var tx := ""
+			if is_instance_valid(card): for lb in card.find_children("*", "Label", true, false): tx += (lb as Label).text.replace("\u200b", "").replace("\n", " ") + " "
+			print("CARD %s %d %s" % ["UP" if v else "DOWN", Engine.get_process_frames(), tx])
+		Hush.cards_up = maxi(0, Hush.cards_up + (1 if v else -1))
 	func _exit_tree():
 		if up: _hush(false)
+
+# 2026-12-25（同上「時刻の表示が出てない？」）: the cards were counted on the clock from the moment the scene began to load, so the
+# seconds of loading (and the first frames, each a second long) ate them: 二十時, 二十一時 and 二十三時 went by unseen on a slow start.
+# A card's time runs only once the scene is drawing
+const CARD_SETTLE := 5
+var card_frames := 0
+var card_frame_last := -1
+func card_dt(dt: float) -> float:
+	if Engine.get_process_frames() != card_frame_last: card_frame_last = Engine.get_process_frames(); card_frames += 1
+	return 0.0 if card_frames <= CARD_SETTLE else minf(dt, 0.25)
 
 static func _card_label(text: String, fs: int, font: Font, col: Color) -> Label:
 	var lb := Label.new(); lb.text = text
@@ -1276,6 +1310,7 @@ func _card():
 
 # ------------------------------------------------------------------ time
 var cover_frames := 0
+var leaving := false   # this scene has put the cover up and is about to go
 # ---------------------------------------------------------------- the kitchen's wall clock (2026-11-17 夜、ユーザー「背景の時計、時刻を正確に」)
 # Its hands were the model's own, stopped; now they are drawn here and go: the scene's hour, then on in real seconds.
 # A chapter sets the hour when its story moves on (clock_at). blender/lived.py leaves the model's hands out.
@@ -1379,7 +1414,9 @@ func _process(dt):
 	if ARGS.has("ltnext") and LT_DONE and Time.get_ticks_msec() / 1000.0 - t0 > 6.0: print("LT quit"); get_tree().quit(); return
 	if ARGS.has("ltnext") and not LT_DONE and Time.get_ticks_msec() / 1000.0 - t0 > 14.0:   # (the check only: --ltnext=<chapter>, a switch 14 s in, timed with --loadtime)
 		LT_DONE = true; print("LT switch to ", ARGS.ltnext); to_chapter(String(ARGS.ltnext)); return
-	if COVER:   # _cover(): off once this scene has drawn twice (its card is up by then)
+	if COVER and not leaving:   # _cover(): off once this scene has drawn twice (its card is up by then)
+		# (not while the scene that put it up is still here: 試作360, the car's scene had counted its own cover out already and
+		# took 第一章's card down one frame after it was put over the title, which then stood there until the house had loaded)
 		cover_frames += 1
 		if cover_frames > 2:
 			if is_instance_valid(COVER): COVER.queue_free()
@@ -1404,6 +1441,8 @@ func _process(dt):
 			player.global_position = Vector3(float(v[0]), float(rh.position.y) + 0.02 if not rh.is_empty() else 0.0, float(v[1])); player.velocity = Vector3.ZERO
 			player.yaw = deg_to_rad(float(v[2])); player.pitch = deg_to_rad(float(v[3]))
 	_shadow_budget(dt)
+	card_dt(dt)
+	if card_frames <= CARD_SETTLE and CARD_TIME > 0.0 and record == "": t0 = Time.get_ticks_msec() / 1000.0; t = 0.0   # (the time card's clock starts when the scene draws)
 	# a movie, or an unattended run without a screen (--frameclock, godot --headless --fixed-fps 24): the clock is the frames,
 	# counted from this scene's start (the playthrough goes from scene to scene)
 	if Engine.get_write_movie_path() != "" or ARGS.has("frameclock"): t = float(Engine.get_process_frames() - f0) / float(ARGS.get("mfps", 24.0))
@@ -1571,6 +1610,7 @@ func _wear():
 		# 2026-11-28（試作298の感想10「床、変な汚れに見える」、二階）: the worn path through a doorway is wood worn pale on the
 		# boards downstairs; on the upstairs carpet the same image read as a dark spill. Not on the upper floor
 		if k == "floor" and float(d.c[2]) > 2.0 and not ARGS.has("wearup"): continue
+		if k.begins_with("crew_") and (String(TIME).begins_with("y") or play.begins_with("ch7")): continue   # 2026-12-25 撮影隊の跡（ユーザー「OK」）: this year's crew put them up, not last summer's
 		if not tex.has(k): tex[k] = load("res://assets/wear/%s.png" % k)
 		var dc := Decal.new()
 		dc.texture_albedo = tex[k]
@@ -1787,7 +1827,7 @@ static var FROM_STORY := false     # 段階1: the night was reached by playing (
 func to_house_ch2():
 	_save_settings()
 	SCENE = "house"; TIME = "t20"; CH2 = true
-	get_tree().reload_current_scene()
+	_cut_away()
 
 # 試作91: the people at 20:00 (blender/export_t20.py). Each 第1章 body plays the 20:00 movement (<k>_t20.glb: the same
 # rig, a phone in the right hand); the phone gets a small torch, the body a column the player cannot walk through.
@@ -2565,13 +2605,13 @@ static var TO_TITLE := false
 func to_title():
 	_save_settings(); TO_TITLE = true; NEXT_PLAY = ""; TITLE_GO = false; FROM_CAR = false; DEV_STATE = ""; CH3_AT = ""; Title.INDEX_RUN = false
 	SCENE = "house"; TIME = "dusk"
-	_cover(); get_tree().reload_current_scene()
+	_cut_away()
 
 # the title screen's choice (title.gd): "" = はじめる (序章), else the chapter last reached (user://progress.json)
 func title_go(cont: String):
 	SCENE = ""; TIME = ""   # (the title's house set them)
 	if cont == "":
-		TITLE_GO = true; _cover(); get_tree().reload_current_scene(); return
+		TITLE_GO = true; _cut_away(); return
 	if cont == "door": to_night(true); return
 	Order.start(self, cont)
 const PLAY_TIME := {"ch0": "t0430", "ch1car": "dusk", "ch1": "dusk", "h21": "t20", "ch3": "t23", "ch4": "t0330", "ch5": "t0330", "ch6": "t0430", "ch8": "t02", "ch11": "t0330", "ch7": "dusk", "ch7n": "y21", "ch7b": "y02"}
@@ -2581,10 +2621,19 @@ func next_chapter(cur: String):
 	Order.go(self, cur)
 
 func to_chapter(p: String):
+	if leaving: return
 	_save_settings()
 	Title.save_progress(p)
-	_cover()
 	SCENE = "house"; NEXT_PLAY = p
+	_cut_away()
+
+# the cover at once, the sound out under it, and then the next scene (2026-12-25, Hush)
+func _cut_away():
+	_cover(); leaving = true
+	set_process_unhandled_input(false); set_process_input(false)
+	if player: player.move_enabled = false; player.look_enabled = false
+	if story and is_instance_valid(story): (story as Node).set_process(false); (story as Node).set_process_unhandled_input(false); (story as Node).set_process_input(false)
+	if DisplayServer.get_name() != "headless": await get_tree().create_timer(HUSH_OUT + 0.08).timeout
 	get_tree().reload_current_scene()
 
 # 試作125 (ユーザー「21時のカードの前、一瞬何かが写る」): between one chapter and the next the screen held the last frame
@@ -2600,10 +2649,9 @@ static var COVER: CanvasLayer = null
 func to_night(from_story := false):
 	_save_settings()
 	if from_story: Title.save_progress("door")
-	_cover()
 	SCENE = "night"
 	FROM_STORY = from_story
-	get_tree().reload_current_scene()
+	_cut_away()
 
 # 試作92: the whole house was heavy. 3586 cedar meshes (14M of the 16M triangles) were drawn from every room, and
 # again for each shadowed lamp. Inside, the house's own walls and floors now hide what is behind them (occlusion
@@ -2715,13 +2763,42 @@ func _room_anchor(e: Vector3) -> Vector3:
 			return Vector3(ax - 4.8, fy + 1.5, (r[1] + r[3]) * 0.5 - 6.3)
 	return e
 
+# 2026-12-25（ユーザー、試作360 #16「一気に明るくなるのはおかしい（こういうのないか全体点検）」、23時の台所）: a lamp put out or lit by the budget
+# went in one frame. It comes and goes over a second (the engine's distance fade, set by hand, so the scenes' own light_energy is
+# left alone); at a cut (the eye jumps) at once
+const LAMP_FADE := 0.9
+var _lf := {}          # light -> 0..1, on its way
+var _lf_eye := Vector3.INF
+func _lamp_fade_set(l: Light3D, k: float):
+	var cam := get_viewport().get_camera_3d()
+	if not l.has_meta("df"): l.set_meta("df", [l.distance_fade_enabled, l.distance_fade_begin, l.distance_fade_length, l.distance_fade_shadow])
+	if k >= 1.0 or cam == null: _lamp_fade_off(l); return
+	l.distance_fade_enabled = true; l.distance_fade_length = 1.0; l.distance_fade_shadow = 100.0
+	l.distance_fade_begin = cam.global_position.distance_to(l.global_position) - (1.0 - k)
+func _lamp_fade_off(l: Light3D):   # its own distance fade back, where it has one
+	var f: Array = l.get_meta("df", [])
+	if f.is_empty(): return
+	l.distance_fade_enabled = f[0]; l.distance_fade_begin = f[1]; l.distance_fade_length = f[2]; l.distance_fade_shadow = f[3]; l.remove_meta("df")
+func _lamp_fades(dt: float):
+	for l in _lf.keys():
+		if not is_instance_valid(l): _lf.erase(l); continue
+		var want: float = l.get_meta("lit", 1.0); var k: float = move_toward(float(_lf[l]), want, dt / LAMP_FADE)
+		_lf[l] = k
+		if k == want:
+			_lf.erase(l); _lamp_fade_off(l)
+			l.light_cull_mask = int(l.get_meta("mask")) if want > 0.0 else 0
+		else: l.light_cull_mask = int(l.get_meta("mask")); _lamp_fade_set(l, k)
+
 func _shadow_budget(dt: float):
+	if not _lf.is_empty(): _lamp_fades(dt)
 	_sb_t -= dt
 	if _sb_t > 0.0 or ARGS.has("allshadows"): return
 	_sb_t = 0.25
 	var eye: Node3D = get_meta("shadow_eye") if has_meta("shadow_eye") and is_instance_valid(get_meta("shadow_eye")) else get_viewport().get_camera_3d()
 	if eye == null: return
 	var e := _room_anchor(eye.global_position)
+	var cut: bool = _lf_eye == Vector3.INF or _lf_eye.distance_to(eye.global_position) > 1.5 or ARGS.has("nolampfade")
+	_lf_eye = eye.global_position
 	var cand: Array = []
 	# 2026-12-02（ユーザー、試作310「立つ位置で光が変わる」、4時半の二階の寝室の戸口と居間、#4・#7・#37）: the dawn through the east and
 	# south windows (times.py dawn_*: spots outside, the boards' bars their shadows) took places in the budget like lamps, and
@@ -2816,9 +2893,17 @@ func _shadow_budget(dt: float):
 				var q := PhysicsRayQueryParameters3D.create(e, to + off)
 				q.collide_with_areas = false; q.exclude = ex
 				if space.intersect_ray(q).is_empty(): on = true; break
+				# and from where she really stands: a room seen through its open door is lit before she is in it (試作360 #16)
+				if e != eye.global_position:
+					q.from = eye.global_position
+					if space.intersect_ray(q).is_empty(): on = true; break
 			if on: l.set_meta("seen_t", now_s)
 			elif now_s - float(l.get_meta("seen_t", -10.0)) < 1.0: on = true
-		l.light_cull_mask = int(l.get_meta("mask")) if on else 0
+		var lit := 1.0 if on else 0.0
+		if cut or not l.has_meta("lit"):
+			_lf.erase(l); _lamp_fade_off(l); l.light_cull_mask = int(l.get_meta("mask")) if on else 0
+		elif lit != float(l.get_meta("lit")) and not _lf.has(l): _lf[l] = 1.0 - lit
+		l.set_meta("lit", lit)
 	if ARGS.has("sbdbg"):
 		var nm := {}
 		for k in lights: nm[lights[k]] = k
