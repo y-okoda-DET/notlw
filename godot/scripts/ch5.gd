@@ -1354,8 +1354,8 @@ func _peeled(gq: Dictionary):
 	var q: Array = []
 	if gq.key == "g5": q = B("はがす.勝手口.最後" if peeled_n == 5 else "はがす.勝手口")
 	elif peeled_n == 1: q = B("はがす.一つ目")
-	elif peeled_n in [2, 3]:   # from under the floor, the cellar's door: twice, then once, and weaker. No one says anything of it
-		for i in (2 if peeled_n == 2 else 1): get_tree().create_timer(1.6 + 0.9 * i).timeout.connect(func(): Sound.one(self, "knock_weak", -5.0 if peeled_n <= 2 else -11.0, gp(CWIN[0] - 2.6, CWIN[1], -1.2)))
+	elif peeled_n in [2, 3] and not mk_fell:   # from under the floor, the cellar's door: twice, then once, and weaker. No one says anything of it
+		for i in (2 if peeled_n == 2 else 1): get_tree().create_timer(1.6 + 0.9 * i).timeout.connect(func(): if not mk_fell: Sound.one(self, "knock_weak", -5.0 if peeled_n <= 2 else -11.0, gp(CWIN[0] - 2.6, CWIN[1], -1.2)))
 	if auto5: q.append_array(B("はがす.勝手口.最後"))
 	if peeled_n == 5:
 		q.append_array(B("はがす.五つ目"))
