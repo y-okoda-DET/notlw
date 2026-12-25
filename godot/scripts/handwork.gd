@@ -304,7 +304,7 @@ func _note_of() -> String:
 		"press": return st.T("［Ｅ（押したまま）マウス　てのひらで　押さえていく］")
 		"wipe": return st.T("［Ｅ（押したまま）マウス　袖で　拭く］")
 		"find", "peel": return st.T("［Ｅ（押したまま）端を　つまんで　　マウス　付いているほうへ　引く］")
-		"grab": return st.T("［Ｅ（押したまま）板の端を　つかんで　　マウス　手前へ　引く］")
+		"grab": return "" if bi == 3 and pt < 7.0 else st.T("［Ｅ（押したまま）板の端を　つかんで　　マウス　手前へ　引く］")
 	return ""
 
 func tick(dt: float):
@@ -714,7 +714,7 @@ func _let_fall(rows: Array, lead := 0.0):
 	rows = rows.filter(func(q): return not q.is_empty())
 	if rows.size() < 3: return
 	var mi := MeshInstance3D.new(); mi.material_override = tape_mat(); mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; st.add_child(mi)
-	if kind == "wet": (mi.material_override as StandardMaterial3D).albedo_color = Color(0.92, 0.92, 0.95); (mi.material_override as StandardMaterial3D).emission_enabled = true; (mi.material_override as StandardMaterial3D).emission = Color(0.13, 0.135, 0.15)   # (down on the tiles only the lamps reach it: this comes out in the print as the grey it had on the door)
+	if kind == "wet": (mi.material_override as StandardMaterial3D).albedo_color = Color(0.92, 0.92, 0.95); (mi.material_override as StandardMaterial3D).emission_enabled = true; (mi.material_override as StandardMaterial3D).emission = Color(0.30, 0.31, 0.34)   # (down on the tiles only the lamps reach it: this comes out in the print as the grey it had on the door)
 	var sh: MeshInstance3D = null
 	if kind == "wet":   # its shadow under it, as when it was up
 		sh = MeshInstance3D.new(); var em := StandardMaterial3D.new(); em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; em.albedo_color = Color(0.012, 0.014, 0.018); em.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1034,7 +1034,7 @@ func _hands(dt: float):
 				if phase != "roll": _palm("l", dt, P(maxf(float(cur.u0) - (0.16 if ru - float(cur.u0) < 0.30 else 0.0), ru - 0.36) if tall else float(cur.u0), float(cur.v0)) + ud * way * 0.042 * smoothstep(0.12, 0.24, absf(ru - float(cur.u0))) - fl * 0.055 - x * (-0.004 if tall else 0.012), true, fl)
 				else: _palm("l", dt, P(ru, rv) - x * 0.16 - Vector3.UP * 0.10, false, fl)
 			elif phase in ["press", "wipe"]:
-				_palm("r", dt, P(ru, rv) + nn * 0.055 * maxf(0.0, _jolt()), held, fr if not tall else (Vector3.UP * 0.95 - x * 0.12).normalized())
+				_palm("r", dt, P(ru, rv) + nn * (0.055 * maxf(0.0, _jolt()) + (0.014 * gust * absf(sin(t * 8.0)) if gust_on and open_f > 0.05 else 0.0)), held, fr if not tall else (Vector3.UP * 0.95 - x * 0.12).normalized())
 				_palm("l", dt, P(float(cur.u0), float(cur.v0)) - fl * 0.055 - x * 0.012 if phase == "press" and not flapped and ru - float(cur.u0) > 0.20 else P(ru, rv) - x * 0.24 - Vector3.UP * 0.13, false, fl)
 			else:   # she takes her hands away and listens
 				_arm("r", dt, P(L * 0.5, 0.0) + x * 0.30 - y * 0.30 + nn * 0.16, fr, nn, 0.35); _arm("l", dt, P(L * 0.5, 0.0) - x * 0.30 - y * 0.30 + nn * 0.16, fl, nn, 0.35)

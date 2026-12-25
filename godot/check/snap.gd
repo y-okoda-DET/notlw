@@ -26,8 +26,12 @@ func _ready():
 	full = get_window().size
 	_small(true)
 
+var small := false
+func _subs():   # the small screens too (a camera's finder, a monitor): the scene drawn again for each kept the runs slow
+	for v in get_tree().root.find_children("*", "SubViewport", true, false): (v as SubViewport).disable_3d = small
+
 func _small(on: bool):
-	get_viewport().disable_3d = on
+	get_viewport().disable_3d = on; small = on; _subs()
 	# the window keeps its size: story.gd sizes its type by the window when a scene starts (u), so a small window made the lines unreadable
 
 
@@ -58,6 +62,7 @@ func _due(w: Array) -> bool:
 func _process(dt: float):
 	if int((t + dt) / 5.0) != int(t / 5.0): print("SNAPCLK %.1f" % (t + dt))
 	t += dt
+	if small and Engine.get_process_frames() % 24 == 0: _subs()
 	var m := _main()
 	if m != cur_main: cur_main = m; st = 0.0
 	st += dt
