@@ -560,6 +560,7 @@ func _slit(dt: float):
 		# (what comes out at a strip's edges thins toward its ends: cut off square it was a white box)
 		g.set_instance_shader_parameter("spill", Vector2(_spill_at(b), _spill_at(b + 1)) * (0.45 + 0.75 * gust + 1.1 * maxf(0.0, _jolt())) * (0.85 + 0.15 * sin(t * 9.0 - b * 0.8)))
 		for c in g.get_children():
+			(c as MeshInstance3D).visible = cur == null or cur.get("gone", false) or not phase in ["pull", "cut", "press"] or not _under(cur, (b + 0.5) * L / glow.size())   # (the light on the frame came through the strip's fold)
 			for k in ["glow", "spill"]: (c as MeshInstance3D).set_instance_shader_parameter(k, g.get_instance_shader_parameter(k))
 	open_f = sum / maxi(1, glow.size())
 	if sum > 0.0: open_u = mid / sum / glow.size() * L
