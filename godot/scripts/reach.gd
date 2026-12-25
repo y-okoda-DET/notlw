@@ -63,11 +63,13 @@ func _process_modification():
 			var des := Basis(fd, up_l, fd.cross(up_l)).orthonormalized()
 			var rq := Quaternion().slerp(Quaternion(des * cur.inverse()), w)
 			sk.set_bone_global_pose(ha, Transform3D(Basis(rq) * gh.basis, gh.origin))
+			_roll_forearm(sk, la, ha)
 			return
 		var a0 := nrm - axis * nrm.dot(axis); var a1 := up_l - axis * up_l.dot(axis)
 		if a0.length() < 0.01 or a1.length() < 0.01: return
 		var ang := a0.normalized().signed_angle_to(a1.normalized(), axis) * w
 		sk.set_bone_global_pose(ha, Transform3D(Basis(axis, ang) * gh.basis, gh.origin))
+		_roll_forearm(sk, la, ha)
 	if close > 0.0:
 		var i2 := sk.find_bone("index_01_" + side); var p2 := sk.find_bone("pinky_01_" + side); var m2 := sk.find_bone("middle_01_" + side)
 		if i2 < 0 or p2 < 0 or m2 < 0: return
@@ -81,3 +83,16 @@ func _process_modification():
 				if b < 0: continue
 				var g3 := sk.get_bone_global_pose(b)
 				sk.set_bone_global_pose(b, Transform3D(Basis(ac, sg * [0.55, 0.8, 0.45][j] * close * w) * g3.basis, g3.origin))
+
+# 2026-12-26（ユーザー「大河の腕の人体構造的な不自然さ」）: the turn of the palm is made by the whole forearm, not at the wrist.
+# The hand alone was turned here, so the skin wrung into a thin tube in the last centimetres. lowerarm_twist (its weight grows
+# from the elbow to the wrist, blender add_forearm_twist) now takes the hand's roll about the forearm.
+func _roll_forearm(sk: Skeleton3D, la: int, ha: int):
+	var tw := sk.find_bone("lowerarm_twist_" + side)
+	if tw < 0 or "--rollwrist" in OS.get_cmdline_user_args(): return   # (check only: as it was)
+	var ax := sk.get_bone_rest(ha).origin.normalized()   # the forearm's length, in its own space
+	var q := (sk.get_bone_pose_rotation(ha) * sk.get_bone_rest(ha).basis.get_rotation_quaternion().inverse()).normalized()
+	var v := Vector3(q.x, q.y, q.z)
+	var roll := wrapf(2.0 * atan2(v.dot(ax), q.w), -PI, PI)
+	var r0 := sk.get_bone_rest(tw).basis.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(tw, sk.get_bone_pose_rotation(tw).slerp(Quaternion(ax, roll) * r0, w))

@@ -32,7 +32,7 @@ uniform float dodge_max = 1.8;
 uniform vec2 slip = vec2(0.0);     // 段階1 扉の場面: the second plate slips off register while Mio says nothing (px at 1080)
 uniform float warp = 0.0;          // 23時の扉の沈黙だけ（door.gd）: the orange plate alone also buckles, by up to this many px at 1080
 uniform float warp_t = 0.0;        // and slowly changes its shape by this clock (s)
-uniform vec4 bare[3];               // where someone's bare skin is in the frame then: uv, how wide (of the frame's height), 1 = in use
+uniform vec4 bare[5];               // where someone's bare skin is in the frame then: uv, how wide (of the frame's height), 1 = in use
 uniform float face_grain = 1.0;    // 試作289：肌の上で粒を弱める仕組み。ユーザー「前の方がいい」（2026-11-25 20:43）で 1.0（弱めない）に戻した
 uniform float cloth_blue = 0.0;    // 試作293（レビュー 2026-11-26 直し1「ろうそくの真琴が裸に見える」）: the night print gives pale things lit by a warm
                                    // light (a white sweater, white paint: warm 0.45..0.66) a light blue screen, so they part from skin (warm 0.70+)
@@ -184,7 +184,7 @@ void fragment() {
 		// far off register, the ink of a black shirt or a wall's shadow lands on a bare neck or wrist as a solid red edge, and
 		// reads as blood: there it is left out but for a thin screen of dots
 		float far = smoothstep(4.0, 12.0, length(slip) + warp);
-		if (far > 0.0) for (int i = 0; i < 3; i++) if (bare[i].w > 0.5) {
+		if (far > 0.0) for (int i = 0; i < 5; i++) if (bare[i].w > 0.5) {
 			float r = length((SCREEN_UV - bare[i].xy) * vec2(res.x / res.y, 1.0)) / max(bare[i].z, 0.001);
 			covb *= 1.0 - 0.85 * far * smoothstep(1.0, 0.75, r) * smoothstep(0.75, 0.5, cov.x);
 		}

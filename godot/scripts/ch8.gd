@@ -82,6 +82,7 @@ var nat_phone: OmniLight3D
 var nat_phone_want := 0.0
 var nat_rim: OmniLight3D
 var nat_to: FaceTo
+var nat_neck: SkeletonModifier3D   # longneck.gd
 var nat_face_e := 0.3        # (0.9 burnt her face to bare paper, the eyes with it)
 var nat_head_ba: BoneAttachment3D
 const NAT_HAIR_LAYER := 1 << 12
@@ -533,6 +534,11 @@ func _car():
 class Finder8 extends Control:
 	var st
 	var fnt: Font
+	# 2026-12-26: the finder's letters have the black edge a camera's own display gives them: over the white roof of the car
+	# (REC) and the lamp's ground (the clock) they went into the picture
+	func _osd(at: Vector2, txt: String, al: int, w: float, fs: int, c: Color):
+		draw_string_outline(fnt, at, txt, al, w, fs, maxi(int(fs * 0.42), 2), Color(0.02, 0.025, 0.03, c.a))
+		draw_string(fnt, at, txt, al, w, fs, c)
 	var u := 1.0
 	var glitch := 0.0
 	var drops: Array = []     # [pos (0..1 in the picture), radius, age]
@@ -579,20 +585,20 @@ class Finder8 extends Control:
 		var fs := int(32 * u)
 		var blink: bool = fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.6
 		if end_mark:
-			if blink: draw_string(fnt, Vector2(x0, y0 + h * 0.5), "TAPE END", HORIZONTAL_ALIGNMENT_CENTER, w, int(48 * u), lc)
-		elif st.rec8: draw_string(fnt, Vector2(x0 + 26 * u, y0 + 46 * u), "● REC", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.35, 0.15))
-		else: draw_string(fnt, Vector2(x0 + 26 * u, y0 + 46 * u), "STBY", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, lc)
+			if blink: _osd(Vector2(x0, y0 + h * 0.5), "TAPE END", HORIZONTAL_ALIGNMENT_CENTER, w, int(48 * u), lc)
+		elif st.rec8: _osd(Vector2(x0 + 26 * u, y0 + 46 * u), "● REC", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, lc)   # (it was orange: over white it printed as the same blue as its edge)
+		else: _osd(Vector2(x0 + 26 * u, y0 + 46 * u), "STBY", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, lc)
 		# the tape's counter (from where he pressed) top right; the clock bottom left
 		var tc := "%d:%02d:%02d" % [int(st.rec_t / 3600.0), int(st.rec_t / 60.0) % 60, int(st.rec_t) % 60]
-		draw_string(fnt, Vector2(x0 + w - 230 * u, y0 + 46 * u), tc, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, lc)
+		_osd(Vector2(x0 + w - 230 * u, y0 + 46 * u), tc, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, lc)
 		var ck: float = st.clock
 		var hh := int(ck / 3600.0) % 24; var mm := int(ck / 60.0) % 60
-		draw_string(fnt, Vector2(x0 + 26 * u, y0 + h - 24 * u), "AM %d:%02d" % [hh, mm], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
+		_osd(Vector2(x0 + 26 * u, y0 + h - 24 * u), "AM %d:%02d" % [hh, mm], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
 		# the zoom: W ▬▬▬▬ T
 		var zx: float = x0 + w * 0.5 - 90 * u; var zy: float = y0 + h - 34 * u
 		if st.zoom_show > 0.0:
-			draw_string(fnt, Vector2(zx - 34 * u, zy + 10 * u), "W", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
-			draw_string(fnt, Vector2(zx + 190 * u, zy + 10 * u), "T", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
+			_osd(Vector2(zx - 34 * u, zy + 10 * u), "W", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
+			_osd(Vector2(zx + 190 * u, zy + 10 * u), "T", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
 			draw_line(Vector2(zx, zy), Vector2(zx + 180 * u, zy), lc, 2.0 * u)
 			draw_rect(Rect2(zx + st.zoom * 172 * u, zy - 9 * u, 8 * u, 18 * u), lc)
 		# the battery: three bars, two by the road, the last one blinking under the sky
@@ -1750,6 +1756,7 @@ func _process(dt):
 			if nat_calm == null:   # 試作297（赤字 #23）: the sway kept, at about half
 				var sk8: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
 				nat_calm = load("res://scripts/calm.gd").new(); nat_calm.k = 0.8; sk8.add_child(nat_calm)
+				if not "--longneck0" in OS.get_cmdline_user_args(): nat_neck = load("res://scripts/longneck.gd").new(); sk8.add_child(nat_neck); nat_neck.under_chin(1 << 15)
 				if not "--c8face0" in OS.get_cmdline_user_args():   # (check only: as it was)
 					nat_to = FaceTo.new(); nat_to.cam = _cam(); nat_to.rig = main._rig_of("natsuki"); sk8.add_child(nat_to)
 			nat_calm.active = true

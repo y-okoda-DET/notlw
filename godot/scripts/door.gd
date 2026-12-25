@@ -166,14 +166,14 @@ func _process(dt):
 	if tb: tb.bow = move_toward(tb.bow, 1.0 if gap_left >= 0.0 and t_now > gap_left + 2.0 else 0.0, dt * 0.35)
 	_gap_tick(dt)
 
-# Taiga's head and hands in the frame, for the print (riso2.gdshader bare): uv, radius over the frame's height, 1 = in it
+# Taiga's head, hands and forearms in the frame, for the print (riso2.gdshader bare): uv, radius over the frame's height, 1 = in it
 func _bare_skin() -> PackedVector4Array:
-	var out := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+	var out := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 	if not main.S.has("taiga_node"): return out
 	var sk: Skeleton3D = (main.S.taiga_node as Node).find_children("*", "Skeleton3D", true, false)[0]
 	var cam := get_viewport().get_camera_3d(); var vp := get_viewport().get_visible_rect().size
 	var i := 0
-	for b in [["head", 0.24], ["hand_l", 0.24], ["hand_r", 0.24]]:
+	for b in [["head", 0.24], ["hand_l", 0.24], ["hand_r", 0.24], ["lowerarm_l", 0.2], ["lowerarm_r", 0.2]]:   # (2026-12-26: his arms hang bare in the frame now)
 		var bi := sk.find_bone(b[0])
 		if bi >= 0:
 			var at: Vector3 = sk.global_transform * sk.get_bone_global_pose(bi).origin
@@ -284,11 +284,15 @@ func _taiga_back(now := false):
 	tb.look = player.global_position + Vector3(0, 1.5, 0)
 	var yaw := atan2(tb.look.x - at.x, tb.look.z - at.z) * 0.45     # square to the door, a little of him toward her
 	var goal := (Basis(Vector3.RIGHT, deg_to_rad(-TB_LEAN)) * Basis(Vector3.UP, yaw)).scaled(r.global_basis.get_scale())
+	var arm0 := "--tarm0" in OS.get_cmdline_user_args()   # (check only: as it was)
+	# 2026-12-26（ユーザー「大河の腕の人体構造的な不自然さ」）: 0.98 m was the height of his elbow; with the door behind it the elbow had
+	# nowhere to go and folded the wrong way. The arms hang now, all but straight, the palms on the wood beside his thighs
 	for i in 2:   # palms flat on the wood behind him, a hand's width out from the hips
 		var h = tb_hands[i]
-		h.target = g([TB_AT[0] + (0.33 if i == 0 else -0.33), 6.30 - 0.045, 0.98])
+		h.target = g([TB_AT[0] + (0.33 if i == 0 else -0.33), 6.30 - 0.045, 0.98 if arm0 else 0.77])
 		h.palm_up = true; h.palm_sign = -1.0; h.palm_dir = Vector3(0, 0, -1); h.flat_dir = Vector3(0.35 if i == 0 else -0.35, -1.0, 0.0)   # the fingers down and a little out
 		h.pole = Vector3(0.5 if i == 0 else -0.5, -0.3, 0.8)
+		if not arm0: h.pole = Vector3(1.0 if i == 0 else -1.0, 0.0, 0.2)   # out to the side (it was forward: an elbow bent the wrong way)
 	ap.play("talk/idle", 0.0 if now else 0.8)
 	if now:
 		r.global_transform = Transform3D(goal, at); tb.back = 1.0
