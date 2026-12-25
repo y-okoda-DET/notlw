@@ -278,6 +278,7 @@ func _finish():
 	on = false; phase = ""
 	for sd in arms: (arms[sd].root as Node).queue_free()
 	arms = {}
+	if corner > 0.0: for q in strips: if is_instance_valid(q.mi): (q.mi as MeshInstance3D).layers = 1
 	for n in [cc, roll, lamp, wet_mi, fill]: if is_instance_valid(n): (n as Node).queue_free()
 	roll = null; wet_mi = null; fill = null; st.note_lb.anchor_left = 0.075
 	for q in shades: if is_instance_valid(q): (q as Node).queue_free()
@@ -387,7 +388,7 @@ func _new_strip(u: float, v: float) -> Dictionary:
 	if corner > 0.0 or kind == "wet": (mi.material_override as StandardMaterial3D).albedo_color = PALE if kind != "wet" else Color(0.16, 0.16, 0.17)   # (on the dark door the same grey was lost)
 	return {"u0": u, "v0": v, "u1": u, "v1": v, "press": PackedFloat32Array(), "mi": mi, "layer": strips.size()}
 
-const GLUE := Color(0.36, 0.36, 0.37)
+const GLUE := Color(0.31, 0.31, 0.32)
 const PALE := Color(0.19, 0.19, 0.20)
 static func tape_mat() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.185, 0.185, 0.195); m.roughness = 0.82; m.metallic = 0.0; m.metallic_specular = 0.25; m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -553,6 +554,8 @@ func open_places() -> Array:
 func _slit(dt: float):
 	if corner > 0.0 and cc:   # shut: the leaf's last board is seen to be a board (black, it looked like the gap still open)
 		if fill == null: fill = OmniLight3D.new(); fill.light_color = Color(1.0, 0.86, 0.70); fill.omni_range = 0.95; fill.light_energy = 0.0; fill.shadow_enabled = false; fill.light_specular = 0.0; fill.light_volumetric_fog_energy = 0.0; st.add_child(fill)
+		fill.light_cull_mask = 0xFFFFF & ~(1 << 12)
+		for q in strips: if is_instance_valid(q.mi): (q.mi as MeshInstance3D).layers = 1 << 12 if phase == "sealed" else 1   # (the strip itself stays dark: lit too, it was one more board)
 		fill.light_energy = move_toward(fill.light_energy, 0.17 if phase == "sealed" else 0.0, dt * 0.8); fill.global_position = P(L - 0.16, 0.0) - cam_side() * 0.20 + nn * 0.42
 	var sum := 0.0; var mid := 0.0; spill.resize(glow.size())
 	for b in glow.size():
@@ -614,7 +617,7 @@ func _ribbon(s: Dictionary):
 		var k := float(i) / n; var c := Vector2(float(s.u0), float(s.v0)) + dir * ln * k
 		var lo := 0.0; var end_c := 0.0
 		if corner > 0.0 and i == 0 and c.x < 0.04: c.x = -0.055   # (down to the floor)
-		if corner > 0.0: c.x = minf(c.x, L - 0.022)   # (cut under the head of the frame: run into it, the end was a row of steps)
+		if corner > 0.0: c.x = minf(c.x, L - 0.003)   # (cut under the head of the frame: run into it, the end was a row of steps)
 		if pulling: lo = k
 		else:
 			if kind == "peel" and pr[i] <= 0.0: rows.append([]); continue
@@ -628,7 +631,7 @@ func _ribbon(s: Dictionary):
 			var up := 0.0   # the end the wind has had: it stands off the boards and turns over
 			if flapped and s == cur and phase == "press":
 				up = lo * smoothstep(0.22, 0.0, ln * (1.0 - k) if flap_far else ln * k)
-				w += up * (0.045 + 0.018 * sin(t * 11.0)); c += ac * up * (0.030 + 0.012 * sin(t * 7.0))
+				w += up * (0.045 + 0.018 * sin(t * 11.0)); c += ac * up * up * (0.075 + 0.018 * sin(t * 7.0)) * (1.0 if P(0, 1).y > P(0, 0).y == (ac.y > 0.0) else -1.0) - dir * up * up * 0.045 * (1.0 if flap_far else -1.0)
 			tw_up = up
 			w += lo * (0.012 + (0.010 + 0.028 * gust) * absf(sin(t * 8.0 - k * 7.0))) * (1.0 - 0.75 * und) + end_c * 0.03 * (1.0 - und)
 		var row := []
@@ -643,6 +646,11 @@ func _ribbon(s: Dictionary):
 	if kind == "peel" and s.has("f0"):
 		var bk := []
 		for e in [1, -1]:
+			# (what still holds is drawn by its points, up to the last whole one: the rest of it as far as the fold)
+			var ff: float = float(s.f1) if e > 0 else float(s.f0)
+			if (ln - ff if e > 0 else ff) > 0.001 and float(s.f1) - float(s.f0) > 0.03:
+				var q1 := Vector2(float(s.u0), float(s.v0)) + dir * ff; var q2 := q1 - dir * e * minf(STEP * 1.3, float(s.f1) - float(s.f0)); var hv := ac * TW * 0.5
+				_sheet(stl, [[P(q1.x - hv.x, q1.y - hv.y, base + 0.0003), P(q1.x, q1.y, base + 0.0003), P(q1.x + hv.x, q1.y + hv.y, base + 0.0003)], [P(q2.x - hv.x, q2.y - hv.y, base + 0.0003), P(q2.x, q2.y, base + 0.0003), P(q2.x + hv.x, q2.y + hv.y, base + 0.0003)]])
 			if s == cur and phase == "peel" and e == end_sg: bk.append(s.get("hand", [])); continue
 			var fe: float = float(s.f1) if e > 0 else float(s.f0); var of := ln - fe if e > 0 else fe
 			if of > 0.02: bk.append(_hang(Vector2(float(s.u0), float(s.v0)) + dir * fe, dir * e, of))
