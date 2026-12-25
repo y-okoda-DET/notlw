@@ -6,10 +6,13 @@ extends Node
 #           式の中では m＝main、s＝main.story、st＝いまの場面が始まってからの秒。例 @m.play=="h21"&&st>20、@s.hs==5
 #     x y は間取りの座標（plan）、yaw・pitch は度（Godot の向き）。座標がなければ主人公の目で撮る。
 #   --snapdir=<dir>  png を書く所
+#   near を足すと、目の前 0.5m のまわり 0.6m にある物の名前と箱を出す（画に入った物の正体を調べる）。
+#   clean を足すと網点なし・明かりつき、dist=<m> で look= の距離。
 # 5秒ごとに SNAPCLK を出す。
 var shots := []; var t := 0.0; var i := 0; var hold := -1; var dir := "/tmp"
 var cam: Camera3D; var prev: Camera3D; var prev_t := Transform3D(); var prev_fov := 75.0
 var full := Vector2i(960, 540)
+var lamp: OmniLight3D
 var cur_main: Node; var st := 0.0; var wait := -1.0
 func _ready():
 	process_mode = PROCESS_MODE_ALWAYS
@@ -63,6 +66,10 @@ func _process(dt: float):
 		return
 	var w: Array = shots[i]
 	if hold >= 0:
+		if hold == 0 and "clean" in w and m and m.get("riso"):   # clean：網点を切り、目の横に白い明かりを足す（体の形を見るため。見せる画には使わない）
+			m.riso.set_shader_parameter("enabled", 0.0)
+			lamp = OmniLight3D.new(); lamp.light_energy = 1.2; lamp.omni_range = 5.0; lamp.shadow_enabled = false; get_tree().root.add_child(lamp)
+			lamp.global_position = (cam if cam else get_viewport().get_camera_3d()).global_position + Vector3(0, 0.3, 0)
 		hold += 1
 		if cam:
 			cam.make_current()
@@ -72,6 +79,13 @@ func _process(dt: float):
 			print("SNAP %s t=%.1f st=%.1f" % [w[0], t, st])
 			var mm0 := _main()
 			if prev and is_instance_valid(prev): print("SNAPCAM %s plan(%.2f, %.2f) y=%.2f" % [w[0], prev.global_position.x + 4.8, prev.global_position.z + 6.3, prev.global_position.y])
+			if "near" in w:
+				var cn: Camera3D = cam if cam else get_viewport().get_camera_3d()
+				var pc := cn.global_position - cn.global_basis.z * 0.5
+				for mi in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+					if not mi.is_visible_in_tree() or mi.mesh == null: continue
+					var bb: AABB = mi.global_transform * mi.get_aabb()
+					if bb.size.length() < 6.0 and bb.grow(0.35).has_point(pc): print("SNAPNEAR %s %s plan(%.2f, %.2f) y=%.2f size=%s" % [w[0], mi.get_path(), bb.position.x + 4.8, bb.position.z + 6.3, bb.position.y, bb.size])
 			if mm0:   # where each person stands (plan x, y, height), to find one in a wall
 				for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
 					var r0: Node3D = mm0._rig_of(who) if mm0.S.has(who + "_node") and is_instance_valid(mm0.S[who + "_node"]) else null
@@ -80,6 +94,9 @@ func _process(dt: float):
 				cam.queue_free(); cam = null
 				if prev and is_instance_valid(prev): prev.transform = prev_t; prev.fov = prev_fov
 			if prev and is_instance_valid(prev): prev.make_current()
+			if lamp:
+				lamp.queue_free(); lamp = null
+				if m and m.get("riso"): m.riso.set_shader_parameter("enabled", 1.0)
 			_small(true); hold = -1; i += 1; wait = -1.0
 		return
 	if wait < 0.0 and _due(w):
@@ -101,6 +118,8 @@ func _process(dt: float):
 						var f := r.global_basis.z; f.y = 0.0; f = f.normalized().rotated(Vector3.UP, ang)
 						var sx := f.cross(Vector3.DOWN).normalized()
 						var eye := r.global_position + f * 1.8 + sx * 0.5 + Vector3.UP * 1.5
+						for k9 in w:   # dist=<m>：近づく・離れる（既定 1.8）
+							if String(k9).begins_with("dist="): eye = r.global_position + f * float(String(k9).substr(5)) + Vector3.UP * 1.35
 						var at := r.global_position + Vector3.UP * 1.1
 						cam = Camera3D.new(); get_tree().root.add_child(cam)
 						if prev: cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes

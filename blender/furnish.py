@@ -123,9 +123,9 @@ def living(M):
     p = prim('cylinder', 'furn_pipe', loc=((X(.06) + X(px)) / 2, Y(py), 1.72), rot=(0, math.pi / 2, 0), scale=(pr, pr, (px - .06) / 2 + pr), mat=M['iron'], vertices=16)
     collide(.07, 2.85, 1.05, 3.95, 0, .9)
     # firewood basket beside it
-    box('furn_basket', .15, 4.0, .6, 4.38, 0, .32, M['agari'])
-    for i, (dy, dz) in enumerate(((.07, .37), (.19, .37), (.31, .37), (.13, .47), (.25, .47))):
-        o = prim('cylinder', 'furn_log', loc=(X(.375), Y(4.0 + dy), dz), rot=(0, math.pi / 2, 0), scale=(.055, .055, .26), mat=M['agari'], vertices=10)
+    # 2026-12-25（ユーザー、試作360 #13「この木、安っぽい。モノっぽい」）: split logs in a slatted crate (firewood.py)
+    import firewood
+    firewood.crate(M, X, Y, box, .16, 4.02, .59, 4.36)
     collide(.15, 4.0, .6, 4.38, 0, .6)
     # the deer head (the owner's hunting) between the two front windows, looking into the room
     deer(M, 2.1)

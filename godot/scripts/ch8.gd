@@ -847,7 +847,7 @@ func _begin(st: String):
 				_put("mio", CEL_MIO, _face(CEL_MIO, [5.5, 2.2]), CEL_Z)
 				_bar_shut8()
 			_start(B("八.二階"))
-			_one("ch3_moan", -16.0, gp(5.5, 2.6, -1.4))
+			_one("ch3_moan1", -12.0, gp(5.5, 2.6, -1.4))
 			_after(2.6, func(): _one("ch3_cough", -12.0, gp(8.5, 1.5, F2 + 0.8)))
 		"to_car":
 			_set_mission(String(D.lines("八.録画")[-1]).substr(1))
@@ -856,6 +856,7 @@ func _begin(st: String):
 		"road":
 			_road_start()
 		"corner":
+			main.pace["natsuki"] = 1.0; player.walk_speed = 1.12
 			_start(B("八.角"))
 		"edge":
 			edge_t = 0.0
@@ -1001,8 +1002,10 @@ func _left():
 		_after(0.2, func(): stage = "to_car"; _begin("to_car")))
 
 # ---------------------------------------------------------------- 車の夏希
+var nat_getting_out := false
 func _natsuki_out():
 	if not _has("natsuki"): return
+	nat_getting_out = true
 	# she gets out on the side of the car he sees, and comes round to him, and stops when he says so
 	var me := Vector3(player.global_position.x, 0, player.global_position.z); var c := Vector3(car_at.x, 0, car_at.z)
 	var away := (c - me).normalized(); var side := away.cross(Vector3.UP)
@@ -1027,17 +1030,39 @@ func _natsuki_out():
 	if car_dome: car_dome.global_position = (c + side * 0.95 if nodoor else seat) + Vector3(0, car_at.y + 0.5, 0)
 	_show("natsuki")
 	_put("natsuki", pl.call(p0), _face(pl.call(seat), pl.call(p0)), _ground(pl.call(p0)[0], pl.call(p0)[1]))
-	# 試作277（ユーザー「パッと、夏希が急に現れるように見える。自然なスピードで扉開けて出てくるように見せたい」）: she comes up
-	# out of her seat: from inside, low (the car hides her legs), up and out over 1.3 s, a breath after the door's sound
+	# 試作277（ユーザー「パッと、夏希が急に現れるように見える。自然なスピードで扉開けて出てくるように見せたい」）
+	# 2026-12-25（ユーザー、試作360 #30「夏希が車から出てくるところのアニメーションがまた変になっている」）: she rose out of the seat standing, stiff, like a
+	# lift. Now she sits at the wheel (第1章の車と同じ座り姿), turns on the seat to the open door, leans forward and stands up out of it
 	var r: Node3D = main._rig_of("natsuki")
 	var at := r.global_position
-	r.global_position = Vector3(seat.x, at.y - 0.5, seat.z)
-	main.set_stand("natsuki", "talk/idle", 0.0)
-	if not nodoor: _car_door_swing(true, 0.55)
+	var ap: AnimationPlayer = (main.S.natsuki_node as Node).find_children("*", "AnimationPlayer", true, false)[0]
+	const SIT := "res://assets/dusk/natsuki_c7.res"
+	if not nodoor and ResourceLoader.exists(SIT) and (load(SIT) as AnimationLibrary).has_animation("sit_idle") and not ap.has_animation_library("car"):
+		var lib := AnimationLibrary.new(); var an: Animation = (load(SIT) as AnimationLibrary).get_animation("sit_idle").duplicate()
+		an.loop_mode = Animation.LOOP_LINEAR; lib.add_animation("sit", an); ap.add_animation_library("car", lib)
 	var tw := create_tween()
-	tw.tween_interval(0.5)
-	tw.tween_property(r, "global_position", at.lerp(Vector3(seat.x, at.y, seat.z), 0.55) + Vector3(0, -0.12, 0), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tw.tween_property(r, "global_position", at, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if ap.has_animation("car/sit"):
+		var fw := car_body.global_transform.basis.z; var o_w: Vector3 = dr.out
+		var y_in := atan2(fw.x, fw.z); var y_out := y_in + wrapf(atan2(o_w.x, o_w.z) - y_in, -PI, PI)
+		var flat := func(k: float) -> Vector3: return Vector3(dr.c.x, 0, dr.c.z) + o_w * k
+		var bend: Node = load("res://scripts/bend.gd").new(); (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0].add_child(bend)
+		main.walkers.erase("natsuki"); ap.play("car/sit", 0.0); ap.advance(0.0)
+		var place := func(k: float, yw: float, up: float): var q: Vector3 = flat.call(k); r.global_position = Vector3(q.x, at.y + up, q.z); r.rotation.y = yw
+		place.call(-0.42, y_in, 0.10)
+		_car_door_swing(true, 0.6)
+		tw.tween_interval(0.35)
+		tw.tween_method(func(k: float): place.call(lerpf(-0.42, -0.24, k), lerpf(y_in, y_out, k), 0.10); bend.pitch = 0.25 * k, 0.0, 1.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(func(): ap.play("talk/idle", 1.0))
+		tw.tween_method(func(k: float): place.call(lerpf(-0.24, 0.34, k), y_out, 0.10 * (1.0 - k)); bend.pitch = 0.25 * (1.0 - k) + 0.55 * sin(PI * minf(1.0, k * 1.15)) * (1.0 - k * 0.3), 0.0, 1.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_method(func(k: float): place.call(lerpf(0.34, 0.6, k), y_out, 0.0), 0.0, 1.0, 0.3)
+		tw.tween_callback(func(): bend.queue_free(); main.set_stand("natsuki", "talk/idle", 0.3))
+	else:
+		r.global_position = Vector3(seat.x, at.y - 0.5, seat.z)
+		main.set_stand("natsuki", "talk/idle", 0.0)
+		if not nodoor: _car_door_swing(true, 0.55)
+		tw.tween_interval(0.5)
+		tw.tween_property(r, "global_position", at.lerp(Vector3(seat.x, at.y, seat.z), 0.55) + Vector3(0, -0.12, 0), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(r, "global_position", at, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not nodoor:
 		tw.tween_interval(0.25)
 		tw.tween_callback(func(): _car_door_swing(false, 0.35))
@@ -1045,7 +1070,7 @@ func _natsuki_out():
 	# 試作232（全体レビュー6「約50秒の会話の間、腕を下ろした棒立ち」）: where she stops she talks with her hands (talk_a), not idle
 	# 試作333 の感想（ユーザー「夏希のモデル、アニメーション、全体的におかしい。スクショは人間の体の動きになっていない」）: talk_a's
 	# hands-at-the-hips read as a doll's bent arms in the viewfinder. She stands (idle), cold, as she says she is
-	tw.tween_callback(func(): main.walk_to("natsuki", _way([pl.call(p1), pl.call(p2)]), func(): main.set_stand("natsuki", "talk/idle", 0.5), _face(pl.call(p2), _plan())))
+	tw.tween_callback(func(): nat_getting_out = false; main.walk_to("natsuki", _way([pl.call(p1), pl.call(p2)]), func(): main.set_stand("natsuki", "talk/idle", 0.5), _face(pl.call(p2), _plan())))
 	talk_with = "natsuki"
 
 # #30 the door. The Tripo car (tripo/car_prop.glb, 0.446 x 0.383 x 0.982 before its scale of 4; Blender's front -Y is the
@@ -1409,6 +1434,16 @@ func _road_start():
 	_set_mission(String(D.lines("八.扉.流れ")[-1]).substr(1))
 	nat_phone_want = 1.0
 
+# 2026-12-25（ユーザー、試作360 #32「夏希が画面から消える瞬間がある」）: they set off down the same line at the same pace, thirty centimetres apart: he
+# walked inside her, and she was gone from the picture till she had drawn clear. She steps out quicker while he is close
+# behind, and he does not walk up her heels
+func _nat_lead():
+	if not _has("natsuki"): return
+	var me := _plan(); var n := _plan_of("natsuki"); var to := Vector2(n[0] - me[0], n[1] - me[1]); var d := to.length()
+	main.pace["natsuki"] = lerpf(1.4, 1.0, smoothstep(1.7, 3.4, d))
+	var v := Vector2(player.velocity.x, player.velocity.z); var at := v.normalized().dot(to / maxf(d, 0.01)) if v.length() > 0.02 else 1.0
+	player.walk_speed = 1.12 * (lerpf(0.1, 1.0, smoothstep(0.9, 2.0, d)) if at > 0.2 else 1.0)
+
 func _nat_tick():
 	if not _has("natsuki") or nat_wait or nat_i >= nat_way.size(): return
 	if main.walkers.has("natsuki"): return
@@ -1603,7 +1638,7 @@ func _process(dt):
 	if clock_run: clock += dt
 	if rec8: rec_t = maxf(0.0, clock - rec_c0)
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
@@ -1664,7 +1699,7 @@ func _process(dt):
 			"door":
 				if _near_door(1.5) and _plan()[1] < -0.2: note = String(D.lines("八.扉")[0])
 			"road":
-				_nat_tick(); _road_tick()
+				_nat_tick(); _nat_lead(); _road_tick()
 			"corner":
 				pass
 			"edge":
@@ -1672,7 +1707,7 @@ func _process(dt):
 	if stage == "car":
 		_frame8("natsuki", 1.3, dt)
 		# 話している間は話す動き、聞いている間は立ち姿（立ったままの棒立ちに見えた：2026-11-19 ユーザー）
-		if _has("natsuki") and not main.walkers.has("natsuki"):
+		if _has("natsuki") and not main.walkers.has("natsuki") and not nat_getting_out:
 			var nap: AnimationPlayer = (main.S.natsuki_node as Node).find_children("*", "AnimationPlayer", true, false)[0]
 			# 2026-11-22（全体レビュー 3、まだ棒立ちに見えた）：話す行ごとに手の動きを替え（talk_a・argue・talk_b）、聞く間は
 			# 腕を組んで考える形と立ち姿を替える。寒い外で、じっとしていない

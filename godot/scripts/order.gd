@@ -46,6 +46,7 @@ static func start(from: Node, name: String):
 	if name.begins_with("i") or STAND_IN.has(name): load("res://scripts/title.gd").save_progress(name)   # house chapters save in main.to_chapter
 	if name.begins_with("i") and ready_to_play(name):
 		_cover(from)
+		await _sound_out(tree)
 		_to_node(tree, load("res://scripts/interview.gd"), {"which": int(name.substr(1))})
 	elif STAND_IN.has(name) and not ready_to_play(name):
 		_cover(from)
@@ -73,6 +74,12 @@ static func _to_node(tree: SceneTree, script: Script, vars: Dictionary):
 	var ps := PackedScene.new(); ps.pack(n)
 	tree.change_scene_to_packed(ps)
 	n.free()
+
+static func _sound_out(tree: SceneTree):   # (2026-12-25, main.gd Hush: the sound falls away under the cover before the scene goes)
+	var m = tree.current_scene
+	if m and "leaving" in m: m.leaving = true
+	if m and "story" in m and m.story and is_instance_valid(m.story): (m.story as Node).set_process(false)
+	if DisplayServer.get_name() != "headless": await tree.create_timer(Main.HUSH_OUT + 0.08).timeout
 
 static func _cover(from: Node):
 	var layer := CanvasLayer.new(); layer.layer = 100; from.get_tree().root.add_child(layer)

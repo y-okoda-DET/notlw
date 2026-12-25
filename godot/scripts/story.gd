@@ -120,13 +120,12 @@ func _ready():
 		if "--hamnow" in OS.get_cmdline_user_args():   # stills only: straight to the hammer at the cellar window
 			get_tree().create_timer(_arg_f("--hamat=", 40.0)).timeout.connect(func():
 				_boards_start(); player.global_position = gp(CELLAR_WIN[0] + 0.95, CELLAR_WIN[1], -1.88); _hammer_start()
-				if "--hamlast" in OS.get_cmdline_user_args():   # stills only: the last board, two nails in, the third to go (the hose)
+				if "--hamlast" in OS.get_cmdline_user_args():   # stills only: the last board, two nails in, the third to go
 					for j in ham_nails.size(): (ham_nails[j].n as Node3D).visible = false
 					ham_board = cellar_boards.size() - 1; _ham_show(ham_board); ham_hits = 2
 					for j in 2:
 						ham_nails[j].sunk = 1.0; (ham_nails[j].n as Node3D).global_position = ham_nails[j].at
-					ham_hose_o = maxf(0.03 * (1.0 - 0.33 * 2.0), HOSE_R * 1.12); _ham_hose_squash(ham_hose_o)
-					(ham_b[ham_board] as Node3D).global_position = (ham_org[ham_board] as Vector3) + ham_out * ham_hose_o)
+					(ham_b[ham_board] as Node3D).global_position = (ham_org[ham_board] as Vector3) + ham_out * 0.0102)
 		return
 	# the handrail's top line (house4.stairs_up): z_rail(y) = 2.295 + (y_plan - 4.215) * .9167, plan y = 6.3 - Y
 	var a := _rail_z(3.65); var b := _rail_z(0.95)
@@ -220,7 +219,7 @@ func _fp_arm(who: String, side: String, d: Vector3, up: Vector3, k: float) -> No
 	var to_h := Transform3D(); var nd: Node3D = sk
 	while nd != root: to_h = nd.transform * to_h; nd = nd.get_parent()
 	var to_a := inst.transform.affine_inverse() * to_h
-	var pose := []
+	var pose := []; var axes := []   # axes: [bone, rest, the axis it closes about, its share, thumb] (handwork.gd closes them as it works)
 	for f in ["index", "middle", "ring", "pinky", "thumb"]:
 		for j in 3:
 			var bi := sk.find_bone("%s_0%d_%s" % [f, j + 1, side])
@@ -230,8 +229,11 @@ func _fp_arm(who: String, side: String, d: Vector3, up: Vector3, k: float) -> No
 			if f == "thumb":
 				var o: Vector3 = (to_a * sk.get_bone_global_rest(bi)).origin
 				ax = gb.y.cross((Vector3(0.0, -0.035, -0.075) - o).normalized()).normalized()
-			var ang: float = k * ((1.3 * 0.6 * [0.30, 0.55, 0.40][j]) if f == "thumb" else (1.65 * [0.80, 1.05, 0.70][j]))
-			pose.append([bi, sk.get_bone_rest(bi).basis.get_rotation_quaternion() * Quaternion((gb.inverse() * ax).normalized(), ang)])
+			var w: float = (1.3 * 0.6 * [0.30, 0.55, 0.40][j]) if f == "thumb" else (1.65 * [0.80, 1.05, 0.70][j])
+			var q0 := sk.get_bone_rest(bi).basis.get_rotation_quaternion(); var la := (gb.inverse() * ax).normalized()
+			axes.append([bi, q0, la, w, f == "thumb"])
+			pose.append([bi, q0 * Quaternion(la, k * w)])
+	root.set_meta("axes", axes)
 	player.get_node("Head/Camera").add_child(root); root.visible = false
 	for b in pose: sk.set_bone_pose_rotation(b[0], b[1])   # once it is in the tree (a pose set before was reset)
 	return root
@@ -438,7 +440,7 @@ const SAY_SIZE := 32.0   # ユーザー 2026-11-11: 32 is the default (46 and 42
 # 試作304（#1「必要じゃないト書きはとりたい。入れなければいけない音も入れたい」）: a bracketed note that only says what is heard
 # or done（（ノックの音）（間）（閂の音））is no longer printed: the sound says it. If nothing played its sound around it, the
 # note plays it (NOTE_SFX). Notes with words after the bracket（（声）……ねえ。）and the ［Ｅ …］ prompts stay
-const NOTE_SFX := [["ノック", "knock", -4.0], ["うめき", "ch3_moan", -10.0], ["閂", "ch3_bar", -6.0], ["鍵の音", "lock", -8.0],
+const NOTE_SFX := [["ノック", "knock", -4.0], ["うめき", "ch3_moan1", -8.0], ["閂", "ch3_bar", -6.0], ["鍵の音", "lock", -8.0],
 	["扉の閉まる", "door_close", -8.0], ["叩きつけ", "shutter_slam", -4.0], ["夏希が咳", "natsuki_cough_door", -8.0], ["扉の向こうで、咳", "natsuki_cough_door", -10.0], ["咳", "ch3_cough", -8.0], ["足音", "ch3_steps", -10.0],
 	["サイレン", "siren_far", -14.0], ["車のドア", "car_door", -14.0], ["倒れ", "ch3_thud", -4.0], ["ずれ", "ch3_thud", -6.0],
 	["鈍い音", "ch3_thud", -4.0], ["裂ける", "tape_rip", -6.0], ["止まる", "generator_stop", -8.0], ["カチッ", "tape_clunk", -6.0],
@@ -2298,6 +2300,10 @@ func _house_tick(dt):
 		var head: Vector3 = items.taiga.pos
 		if not cam.is_position_in_frustum(head) or head.distance_to(cam.global_position) > 7.0:
 			_move_taiga(taiga_after); taiga_after = ""
+	# 2026-12-25（ユーザー、試作360「ここカメラが切り替わるのやめる」）: no camera changed there. As she came up to the generator the light his phone
+	# throws back came on whole, and the owner's tapes went off the machine, in the one frame of his first word: it read as a
+	# cut to another shot. Both are done while she is still on the stair, and the light comes up slowly
+	if hs == 1 and pz < -0.5 and not main.has_node("gen_spill"): _gen_marks()
 	if hs == 1 and mode == FREE:
 		if taiga_at == "door" and items.taiga.pos.distance_to(cam.global_position) < 2.4 and not talked.has("t_stair"):
 			talked["t_stair"] = 1; talk_with = "taiga"
@@ -2309,7 +2315,9 @@ func _house_tick(dt):
 			_start(B("発電機.着いた"))
 	if hs == 2 and not taiga_moving and taiga_at == "gen": main.torch_at["taiga"] = _gen_next()
 	else: main.torch_at.erase("taiga")
-	if hs != 2 and main.has_node("gen_spill"): main.get_node("gen_spill").queue_free()
+	if hs > 2 and main.has_node("gen_spill"):
+		var gs: Node = main.get_node("gen_spill"); gs.name = "gen_spill_out"
+		var gt := create_tween(); gt.tween_property(gs, "light_energy", 0.0, 1.5); gt.tween_callback(gs.queue_free)
 	# a running engine with the choke still out floods and dies
 	if gen.run and gen.choke:
 		gen.run_t += dt
@@ -2336,7 +2344,7 @@ func _gen_items():
 	add.call("g_choke", gp(x, GEN_Y + 0.03, ZB + 0.44), 0.06, "チョーク")
 	add.call("g_pull", gp(GEN_P, GEN_Y - 0.42, ZB + 0.42), 0.08, "引き綱")
 	add.call("g_gauge", gp(GEN_P, GEN_Y + 0.1, ZB + 0.66), 0.07, "燃料の目盛り")
-	_gen_marks()
+	if not main.has_node("gen_spill"): _gen_marks()
 
 # 試作313 #7（ユーザー「発電機のテープ、読めないので、いっそのことなしにしようか。でも、どこでインタラクトできるのかはある程度
 # 分かるようにもしたい」）: the owner's tapes go. What she can work is what is painted: the fuel tap's yellow lever, the red choke
@@ -2347,9 +2355,10 @@ func _gen_marks():
 	_hide_surfaces("crew_gen"); _hide_surfaces("crew_gas")
 	# what his phone's light throws back off the wall and the concrete: without it only the spot he points at was there, and one
 	# did not see that it was a machine, or him behind his arm. Out when the bulb comes on
-	var spill := OmniLight3D.new(); spill.name = "gen_spill"; spill.light_color = Color(0.84, 0.89, 1.0); spill.light_energy = 0.3
+	var spill := OmniLight3D.new(); spill.name = "gen_spill"; spill.light_color = Color(0.84, 0.89, 1.0); spill.light_energy = 0.0
 	spill.omni_range = 2.6; spill.omni_attenuation = 1.1; spill.shadow_enabled = false; spill.light_specular = 0.2; spill.light_volumetric_fog_energy = 0.0
 	main.add_child(spill); spill.global_position = gp(GEN_P - 1.0, GEN_Y - 0.25, ZB + 1.35)
+	create_tween().tween_property(spill, "light_energy", 0.3, 3.0)
 	var x := GEN_P - 0.3
 	# they are the parts themselves, in their paint: a lever with a ball end, a knob on its stem, a rocker, a rounded grip on its cord.
 	# (as flat boxes that shone they printed white, and one read them as blank tape again)
@@ -2828,7 +2837,7 @@ func _boards_next():
 # ちょっと別の絵になってもいい。ベストなやり方を」）: a cut to the board from beside it, lit by Taiga's phone held over it. Her
 # right hand and the hammer in it come in from the right. Ｅ held draws the hammer back; let go, it comes down on the nail.
 # Drawn back well (a breath), the nail goes a third in; let go at once, it only taps; held too long, the arm shakes and the
-# nail bends. Three nails a board, four boards; the last nail of the last board will not go home (the hose under it: 第5章).
+# nail bends. Three nails a board, four boards.
 # No gauge, no count: the nail heads and the sound say it. The bracketed key is there until the first nail is in
 var ham_on := false
 var ham: Node3D                 # the swing's pivot (her elbow), hammer and arm under it
@@ -2912,8 +2921,8 @@ func _hammer_start():
 	ham_light.look_at_from_position(ham_mid + ham_out * 0.9 + ham_side * 0.3 + Vector3.UP * 0.75, ham_mid, Vector3.UP)
 	# 試作310 の感想 #19（ユーザー「暗いので、横からスマホの光とかいれましょうか」）: Taiga's phone held low from the left,
 	# raking across the boards (their grain, the nail heads and their shadows read), and brighter
-	ham_light.light_energy = 0.6   # (2.6 with the pale new boards printed them blank)
-	var side_l := SpotLight3D.new(); side_l.light_color = Color(0.88, 0.92, 1.0); side_l.light_energy = 0.75
+	ham_light.light_energy = 0.42   # (2.6 with the pale new boards printed them blank)
+	var side_l := SpotLight3D.new(); side_l.light_color = Color(0.88, 0.92, 1.0); side_l.light_energy = 0.55
 	side_l.spot_range = 2.5; side_l.spot_angle = 40.0; side_l.spot_attenuation = 1.1; side_l.shadow_enabled = true; side_l.light_volumetric_fog_energy = 0.0
 	ham_set.add_child(side_l)
 	side_l.look_at_from_position(ham_mid - ham_side * 0.75 + ham_out * 0.35 + Vector3.UP * 0.12, ham_mid + ham_side * 0.1, Vector3.UP)
@@ -2925,17 +2934,6 @@ func _hammer_start():
 	note_lb.text = T(HAM_KEY)
 
 const HAM_SET := Vector3(0.0, -60.0, 0.0)
-const HOSE_R := 0.011
-var ham_hose: MeshInstance3D
-var ham_hose_at := Vector3.ZERO
-var ham_hose_o := 0.03
-
-# the hose's depth follows the board's back: o = the board's offset out of the wall's plane (0.03 when laid on)
-func _ham_hose_squash(o: float):
-	if not is_instance_valid(ham_hose): return
-	var d := clampf((o + 0.001) / (2.0 * HOSE_R), 0.5, 1.0)   # its depth over its round width
-	var w := 1.0 / sqrt(d)
-	ham_hose.global_transform = Transform3D(Basis(ham_side * w, Vector3.UP, ham_out * d), ham_hose_at - ham_out * HOSE_R * (1.0 - d))
 const HAM_KEY := "［Ｅ を押したまま振り上げて、離して打つ］"
 var ham_set: Node3D
 var ham_b := []                 # the set's copies of the cellar boards
@@ -2959,29 +2957,19 @@ func _ham_show(i: int):
 	if i == 0: ham_cam.global_transform = tf
 	else: create_tween().tween_property(ham_cam, "global_transform", tf, 0.4).set_trans(Tween.TRANS_SINE)
 	n.visible = true; n.global_position = (ham_org[i] as Vector3) + ham_out * 0.03
-	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.72, 0.74); steel.metallic = 0.6; steel.roughness = 0.3
+	# 2026-12-25（ユーザー、試作360「釘が見えない」）: bright steel on a pale board printed as the board. Dark wire nails with a wider head,
+	# standing a little further out, and a shadow under each
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.09, 0.09, 0.1); steel.metallic = 0.2; steel.roughness = 0.55
 	for j in 3:
 		var nail := Node3D.new(); ham_set.add_child(nail)
-		var sh := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.0028; cy.bottom_radius = 0.0028; cy.height = 0.06
+		var sh := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.0034; cy.bottom_radius = 0.0034; cy.height = 0.06
 		sh.mesh = cy; sh.material_override = steel; sh.rotation.x = PI / 2; sh.position = Vector3(0, 0, -0.03); nail.add_child(sh)
-		var hd := MeshInstance3D.new(); var cy2 := CylinderMesh.new(); cy2.top_radius = 0.0075; cy2.bottom_radius = 0.0075; cy2.height = 0.003
+		var hd := MeshInstance3D.new(); var cy2 := CylinderMesh.new(); cy2.top_radius = 0.0095; cy2.bottom_radius = 0.0095; cy2.height = 0.003
 		hd.mesh = cy2; hd.material_override = steel; hd.rotation.x = PI / 2; nail.add_child(hd)
 		var at: Vector3 = (ham_rest[i] as Vector3) + ham_out * (0.03 + float(ham_face[i])) + (ham_axis[i] as Vector3) * (float(j - 1) * 0.16)
 		nail.global_position = at + ham_out * 0.04
 		nail.look_at(nail.global_position - ham_out, Vector3.UP)   # 試作285（ユーザー「釘の頭の向きが逆」）: -Z local into the board, the shank there; the head at the origin, toward her
 		ham_nails.append({"n": nail, "at": at, "sunk": 0.0})
-	# 試作282（ユーザー「ホースを挟んでしまうところを上手く見せたいけど、どうしたらいいだろうな」）: on the last board, a grey garden
-	# hose runs down the wall behind it, by the third nail, in sight above and below the board. As that board goes in, the hose
-	# flattens under it (_ham_hose_squash); the last nail stops with the board still proud of the wall. No word and no sound of its own
-	if is_instance_valid(ham_hose): ham_hose.queue_free()
-	if i == ham_b.size() - 1:
-		ham_hose = MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = HOSE_R; hc.bottom_radius = HOSE_R; hc.height = 0.9
-		hc.radial_segments = 18; ham_hose.mesh = hc
-		var rub := StandardMaterial3D.new(); rub.albedo_color = Color(0.62, 0.7, 0.56); rub.roughness = 0.5   # a pale green garden hose: it reads on the window's black
-		ham_hose.material_override = rub; ham_set.add_child(ham_hose)
-		ham_hose_at = (ham_rest[i] as Vector3) + (ham_axis[i] as Vector3) * 0.08 + ham_out * (HOSE_R + 0.001 - float(ham_face[i])) - Vector3.UP * 0.22
-		ham_hose_o = 0.03; _ham_hose_squash(0.03)
-		print("HAM hose at ", ham_hose_at, " board ", ham_rest[i], " face ", ham_face[i], " axis ", ham_axis[i], " out ", ham_out, " cam ", ham_cam.global_position)
 
 func _arg_f(pre: String, dflt: float) -> float:   # (stills: a number from the command line)
 	for a in OS.get_cmdline_user_args():
@@ -3247,7 +3235,6 @@ func _ham_blow():
 	if ham_board >= cellar_boards.size() or ham_nails.is_empty() or ham_hits >= 3: return
 	var held := ham_hold
 	var nl: Dictionary = ham_nails[mini(ham_hits, 2)]
-	var last := ham_board == cellar_boards.size() - 1 and ham_hits == 2
 	var S := preload("res://scripts/sound.gd")
 	if held > HAM_GOOD[1] and ham_miss < 2:   # held too long: the arm shook, the nail bends over
 		ham_miss += 1; ham_bent += 1
@@ -3262,30 +3249,15 @@ func _ham_blow():
 		get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(fresh): fresh.visible = true)
 		return
 	var add := 0.17 if held < HAM_GOOD[0] else 0.5
-	# 2026-12-05（決定事項、レビュー③「地下の四枚、特に四枚目の小さな音を際立たせる」）: the last nail of the fourth board will
-	# not go in: a good blow sinks it a little (four of them to where it stops), a tap hardly at all. On the third good one
-	# a small sound under the board (the hose), quiet, no word; on the fourth the next window's shutter slams and covers it
-	var sunk0 := float(nl.sunk)
-	if last: add = 0.06 if held < HAM_GOOD[0] else 0.18
+	# 2026-12-25（ユーザー、試作360「地下の小窓から伸びているホースなしに」）: there is no hose under the fourth board, and its last nail
+	# goes home like the rest
 	nl.sunk = minf(1.0, float(nl.sunk) + add)
-	if last: nl.sunk = minf(float(nl.sunk), 0.72)   # the last one does not go home
-	if last and sunk0 < 0.5 and float(nl.sunk) >= 0.5:
-		get_tree().create_timer(0.18).timeout.connect(func(): S.one(self, "c7_slip", -17.0, ham_hose_at if is_instance_valid(ham_hose) else nl.at))
-	# 2026-12-20（ユーザー試作333「雨戸の流れまるっとなくす」）: no shutter slams on the last nail any more
-	if last and float(nl.sunk) >= 0.72 and not ham_slammed: ham_slammed = true
-	S.one(self, "ch3_thud" if (last and float(nl.sunk) >= 0.72) else "nail%d" % (randi() % 5 + 1), -6.0 if add > 0.3 else -14.0, nl.at)   # 2026-12-14（2-33）: the nails' own strokes
+	S.one(self, "nail%d" % (randi() % 5 + 1), -6.0 if add > 0.3 else -14.0, nl.at)   # 2026-12-14（2-33）: the nails' own strokes
 	(nl.n as Node3D).global_position = nl.at + ham_out * (0.04 * (1.0 - float(nl.sunk)))
 	var n := ham_b[ham_board] as Node3D
 	var o := 0.03 * (1.0 - 0.33 * (ham_hits + float(nl.sunk)))
-	if is_instance_valid(ham_hose) and ham_board == cellar_boards.size() - 1:
-		o = maxf(o, HOSE_R * 1.12)   # the hose under it: the board will not lie flat
-		var tw0 := create_tween(); tw0.tween_method(_ham_hose_squash, ham_hose_o, o, 0.06)
-		if last:   # each blow on the last nail squeezes it flatter for a moment, and it comes back: the nail will not go in over it
-			tw0.tween_method(_ham_hose_squash, o, o - HOSE_R * 0.35, 0.05)
-			tw0.tween_method(_ham_hose_squash, o - HOSE_R * 0.35, o, 0.35).set_trans(Tween.TRANS_SINE)
-		ham_hose_o = o
 	var tw := create_tween(); tw.tween_property(n, "global_position", (ham_org[ham_board] as Vector3) + ham_out * o, 0.06)
-	if float(nl.sunk) >= 1.0 or (last and float(nl.sunk) >= 0.72):
+	if float(nl.sunk) >= 1.0:
 		ham_miss = 0; ham_hits += 1
 		if not ham_any: ham_any = true; note_lb.text = ""
 		if ham_hits >= 3:
@@ -3311,7 +3283,6 @@ func _hammer_end():
 	if is_instance_valid(ham_light): ham_light.queue_free()
 	if is_instance_valid(ham_cam): ham_cam.queue_free()
 	if is_instance_valid(ham_set): ham_set.queue_free()
-	ham_hose = null
 	for bd in cellar_boards: (bd as Node3D).visible = true   # the house's own, nailed where they were laid
 	(player.get_node("Head/Camera") as Camera3D).make_current()
 	note_lb.text = ""

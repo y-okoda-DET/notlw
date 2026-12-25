@@ -9,7 +9,6 @@
 #   ch3_rattle    勝手口が風で鳴る（鍵のかかっていない戸が、枠の中で二、三度当たる）
 #   ch3_cough     二階の咳（こもって）
 #   ch3_steps     二階の足音（天井越し）
-#   ch3_moan      地下のうめき（こもった男の声。仮。声は G で）
 #   ch3_murmur    地下からの声（言葉にならないこもった話し声。字幕が言葉を受け持つ）
 #   ch3_lock      玄関の鍵（金属のつまみ）
 #   ch3_blanket   毛布を取る衣ずれ
@@ -196,7 +195,6 @@ if __name__ == '__main__':
     save('ch3_rattle', rattle())
     save('ch3_cough', cough())
     save('ch3_steps', steps())
-    save('ch3_moan', moan())
     save('ch3_murmur', murmur())
     save('ch3_lock', lock())
     save('ch3_blanket', blanket())

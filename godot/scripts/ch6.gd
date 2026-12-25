@@ -732,7 +732,7 @@ func _process(dt):
 	if lean_on and act != "cam" and act != "batt":
 		lean_on = false; create_tween().tween_property(_cam(), "position", Vector3.ZERO, 0.8).set_trans(Tween.TRANS_SINE)
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
@@ -934,7 +934,9 @@ func _do(what: String):
 		"cam_stop":
 			_lamp6(false)
 			if stage == "tape0": stage = "free"
-			Sound.one(self, "tape_clunk", -6.0, fixed_cam.global_position)
+			# 2026-12-25（ユーザー、試作360 #25「カメラのテープが終わる音と発電機の音が一緒になってる？」）: the two are two things. The clunk is nearer and clearer
+			# than the engine, which runs on under it and after it (its sound file is made again too: generator_far, #27)
+			Sound.one(self, "tape_clunk", 1.0, fixed_cam.global_position)
 		"dawn": _dawn()
 		"shake_natsuki":
 			Sound.one(self, "ch3_blanket", -10.0, (_target("nat").pos as Vector3) if not _target("nat").is_empty() else player.global_position)
@@ -2435,7 +2437,9 @@ func _case6():
 var motive_on := false
 var motive_k := 0.0
 func _motive_tick(dt: float):
-	if motive_on or stage != "free" or mode != FREE or not flow.is_empty(): return
+	# 2026-12-25（ユーザー、試作360 #26「二行表示される（2つの要素を一気に出したくない）」）: only once nothing else has stood on the page for a while
+	motive_still = motive_still + dt if _page_empty() else 0.0
+	if motive_on or stage != "free" or mode != FREE or not flow.is_empty() or (motive_still < 1.6 and t_stage < 75.0): return
 	var see := _nat_looked()
 	if not see and tripod and tripod.visible:
 		var to: Vector3 = tripod.global_position + Vector3(0, 0.1, 0) - _cam().global_position
@@ -2443,6 +2447,13 @@ func _motive_tick(dt: float):
 	motive_k = motive_k + dt if see else maxf(0.0, motive_k - dt)
 	if motive_k > 1.1 or t_stage > 48.0:
 		motive_on = true; _set_mission(_motive6()); print("STORY ch6 motive t=%.1f" % t_now)
+
+var motive_still := 0.0
+func _page_empty() -> bool:
+	if type_q.size() > 0: return false
+	for bx in [tes_box, lines_box]:
+		for r in bx.get_children(): if (r as CanvasItem).visible and not r.is_queued_for_deletion() and (r as CanvasItem).modulate.a > 0.05 and (bx as CanvasItem).modulate.a > 0.05: return false
+	return true
 
 func _motive6() -> String:
 	for l in D.lines("六.疑い"):

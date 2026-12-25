@@ -270,6 +270,7 @@ func _people():
 	if ppl.has("kikite"): _pencil(ppl.kikite)
 	# (件 7 の「手は天板の上」: tried with a reach from the shoulder; her arms are too short for this low table and came out
 	# straight and stiff, a standing woman's. Left in the lap as before; --handtable to see the try)
+	if ppl.has("mio") and not "--laphandsold" in OS.get_cmdline_user_args(): _lap_hands(ppl.mio)
 	if ppl.has("mio") and "--handtable" in OS.get_cmdline_user_args(): _table_hands(ppl.mio)
 	# 2026-12-10（ユーザー、試作320 18「影、不自然なのでもとに戻す」）: the knuckles' shading (件 18) is off; --knuckles to see it
 	if "--knuckles" in OS.get_cmdline_user_args():
@@ -310,6 +311,7 @@ class TableHand extends SkeletonModifier3D:
 	var target := Vector3.ZERO
 	var pole := Vector3.ZERO
 	var w := 0.0
+	var turn = null                # the hand's own way in the world, kept (Basis); null: it goes with the forearm
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null or w <= 0.001: return
@@ -330,6 +332,33 @@ class TableHand extends SkeletonModifier3D:
 		var g2 := sk.get_bone_global_pose(la)
 		var q2 := Quaternion((sk.get_bone_global_pose(ha).origin - g2.origin).normalized(), (sp + n * d - g2.origin).normalized())
 		sk.set_bone_global_pose(la, Transform3D(Basis(Quaternion().slerp(q2, w)) * g2.basis, g2.origin))
+		if turn != null:
+			var g3 := sk.get_bone_global_pose(ha)
+			sk.set_bone_global_pose(ha, Transform3D(Basis((inv.basis.orthonormalized() * (turn as Basis)).get_rotation_quaternion()).scaled(g3.basis.get_scale()), g3.origin))
+
+# 2026-12-25（ユーザー、試作360 #37「澪の手が身体にめり込む」）: the forms rest her hands on her lap, but her back is then rounded, turned
+# and tipped (MIO_SIT), and her arms went with it, the hands down through her thighs. They are held where the form has them
+var lap_iks: Array = []
+var lap_at := {}               # side -> [[wrist, hand's way] lying open, closed]
+func _lap_hands(p: Dictionary):
+	var sk: Skeleton3D = p.sk
+	if not (p.forms as Dictionary).has("fist"): return
+	for side in ["l", "r"]: lap_at[side] = []
+	for f in ["lap", "fist"]:
+		_set_form_pose(p, f, f, 1.0); sk.force_update_all_bone_transforms()
+		for side in ["l", "r"]:
+			var g := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + side))
+			lap_at[side].append([g.origin + Vector3(0, 0.003, 0), g.basis.orthonormalized(), (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("lowerarm_" + side))).origin])
+	_set_form_pose(p, "lap", "lap", 1.0)
+	for side in ["l", "r"]:
+		var th := TableHand.new(); th.side = side; th.name = "lap_" + side; th.w = 1.0; sk.add_child(th); lap_iks.append(th)
+	_lap_tick(0.0)
+
+func _lap_tick(fist: float):
+	for ik in lap_iks:
+		var a: Array = lap_at[ik.side][0]; var b: Array = lap_at[ik.side][1]
+		ik.target = (a[0] as Vector3).lerp(b[0], fist); ik.turn = (a[1] as Basis).slerp(b[1], fist)
+		ik.pole = (a[2] as Vector3) - (ik.target as Vector3) + Vector3(0, -0.2, 0)
 
 func _table_hands(p: Dictionary):
 	var sk: Skeleton3D = p.sk
@@ -635,6 +664,7 @@ func _pose(p: Dictionary, dt: float):
 		if "--ikdbg" in OS.get_cmdline_user_args() and not table_iks.is_empty():
 			var sk2: Skeleton3D = p.sk; var hb := sk2.find_bone("hand_l")
 			print("IKDBG k=%.2f hand_l=%s target=%s active=%s" % [table_k, str(sk2.global_transform * sk2.get_bone_global_pose(hb).origin), str(b2g(TABLE_HANDS.l)), str((table_iks[0] as TableHand).w)])
+	if p.key == "mio": _lap_tick(float(p.fist))
 	if p.key == "mio" and float(p.fist) > 0.0:
 		_set_form_pose(p, "lap", "fist", float(p.fist), x)
 	else:
@@ -683,7 +713,24 @@ func _pencil(p: Dictionary):
 		var g := (n as Node3D).global_transform
 		pencil_rel.append(hg.affine_inverse() * g)
 		pencil_rest.append(grest * (gw.affine_inverse() * g))
+	# 2026-12-25（ユーザー、試作360 #28「鉛筆が机にめり込んでいる」）: its height was one written number. It lies on what is under it: its lowest
+	# point on the page's top
+	page_top = -99.0
+	for n in find_children("notebook*", "MeshInstance3D", true, false): page_top = maxf(page_top, ((n as Node3D).global_transform * (n as MeshInstance3D).get_aabb()).end.y)
+	if page_top > -90.0:
+		var low := _pencil_low(pencil_rest)
+		print("IV pencil rest low %.4f page %.4f" % [low, page_top])
+		for i in pencil_rest.size(): pencil_rest[i].origin.y += page_top + 0.0005 - low
 	_set_form_pose(p, "seiza", "seiza", 1.0)
+
+var page_top := -99.0
+func _pencil_low(at: Array) -> float:
+	var low := 99.0
+	for i in pencil.size():
+		var m := (pencil[i] as MeshInstance3D).mesh
+		for sf in m.get_surface_count():
+			for v in (m.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX] as PackedVector3Array): low = minf(low, (at[i] * v).y)
+	return low
 
 # moves the notebook (and its pages) in its own plane so the lower of the two ends given is 4 cm inside it; returns the move
 func _notebook_under(e0: Vector3, e1: Vector3) -> Vector3:
@@ -715,8 +762,12 @@ func _pencil_tick(p: Dictionary):
 	var held: bool = (p.to == "write" and float(p.k) > 0.5) or (p.from == "write" and float(p.k) < 0.5)
 	var sk: Skeleton3D = p.sk
 	var hg: Transform3D = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(p.pen_hand))
-	for i in pencil.size():
-		(pencil[i] as Node3D).global_transform = (hg * pencil_rel[i]) if held else pencil_rest[i]
+	var at := []
+	for i in pencil.size(): at.append((hg * pencil_rel[i]) if held else pencil_rest[i])
+	if held and page_top > -90.0:   # its point on the page, not through it
+		var up := clampf(page_top + 0.0003 - _pencil_low(at), 0.0, 0.03)
+		for i in at.size(): at[i].origin.y += up
+	for i in pencil.size(): (pencil[i] as Node3D).global_transform = at[i]
 
 func _show_people():
 	if ppl.has("kikite"): (ppl.kikite.root as Node3D).visible = not ("people" in hide_now)
