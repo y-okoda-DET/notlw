@@ -268,6 +268,7 @@ func _stand_up():
 	tw.tween_callback(func(): player.get_node("Head").position.z = 0.0; player.move_enabled = true)
 
 func _place_for(st: String):
+	_hair_edge.call_deferred("makoto", 0.03)   # her head before the dark hall (0時・0時半)
 	match st:
 		"t0", "tape":
 			for k in AT0:

@@ -15,6 +15,8 @@ uniform float rim_a = 0.22; uniform float rim_b = 0.70; uniform float far_edge =
 uniform vec3 hand_a = vec3(1e6); uniform vec3 hand_b = vec3(1e6);   // put_skin: where the two hands are (Hands, below): a pale jersey is as much skin as skin is, by its colour
 uniform float boost = 0.0;   // put_skin: the middle of an arm or a hand up, against jeans that print as the same blue
 uniform float lift = 0.0;   // skin darker than the light about it is raised a little, so that it does not go the same ink as the wall behind
+uniform float ear = 0.0;   // (set with hair_edge, only in the scenes that need it) 2026-12-26（採点「耳が白くとがって出る」：21時・0時半の真琴）: across a room the hair goes the wall's own dark, and the lit ears stood out from it as two white points
+uniform float hair_edge = 0.0;   // story.gd _hair_edge: a thin light along the hair's outline, where the whole head was lost before a dark wall
 uniform float near_k = 0.35; uniform float far_k = 4.5;
 float y(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 float ys(vec3 c) { return dot(c, vec3(0.80, 0.16, 0.04)); }   // the skin's picture, seen mostly by its red: lips are pale in it (by brightness they printed as black lipstick), brows and eyes are not
@@ -44,6 +46,14 @@ void fragment() {
 	float close = (rim > 0.0 ? 0.0 : COLOR.r) * (1.0 - smoothstep(0.0008, 0.0012, length(dFdy(VERTEX))));   // a face that fills the frame, by a flame: a side of the nose turned from it, only a little cooler, went to the blue plate, a black wedge by the eye
 	vec3 tint = textureLod(scr, SCREEN_UV, 6.0).rgb; c = mix(c, tint * l / max(y(tint), 0.0001), 0.6 * close * smoothstep(0.4, 0.9, l / m)); k += 0.9 * close;   // (a face in the dark keeps what light it has)
 	ALBEDO = turn * c * (l2 / max(l, 0.0001)) * max(pow(smoothstep(0.0, 0.80, r), k), 0.06);
+	if (rim <= 0.0) {   // the head, off the face (COLOR.r 0): the ears, and the hair
+		float t = y(textureLod(tex, UV, lod).rgb); float off = 1.0 - COLOR.r;
+		ALBEDO *= 1.0 - ear * smoothstep(0.8, 2.4, lod) * off * smoothstep(0.10, 0.22, t);
+		// a sheen that comes in slowly toward the outline and mostly from above, broken by the strands (an even line round the head read as headphones)
+		vec3 nn = normalize(NORMAL); float up = clamp(dot(nn, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * 0.6 + 0.4, 0.0, 1.0);
+		float hs = pow(1.0 - abs(dot(nn, normalize(VIEW))), 1.6) * mix(0.25, 1.0, up) * mix(0.55, 1.35, smoothstep(0.3, 1.7, y(textureLod(tex, UV, max(lod - 1.0, 0.0)).rgb) / max(y(textureLod(tex, UV, lod + 3.0).rgb), 0.002)));
+		ALBEDO += vec3(0.62, 0.80, 1.0) * hair_edge * off * (1.0 - smoothstep(0.05, 0.14, t)) * hs;
+	}
 	float near_hand = 1.0;
 	if (hand_a.x < 1e5) { vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; near_hand = 1.0 - smoothstep(0.10, 0.16, min(distance(w, hand_a), distance(w, hand_b))); }
 	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; ALBEDO = mix(c, ALBEDO, smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t)) * near_hand); }   // the skin only: her sleeves are as they were
