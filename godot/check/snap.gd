@@ -148,6 +148,7 @@ func _process(dt: float):
 						cam = Camera3D.new(); get_tree().root.add_child(cam)
 						if prev: cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes
 						cam.near = 0.03; cam.look_at_from_position(eye, at, Vector3.UP); cam.make_current()
+			if "lights" in w: _lights_on(w[0])
 			for k in w:   # aim=<人>：主人公の目の位置のまま、その人の顔へ向けて撮る（自動の通しは話す人を見ていないことがある）
 				if String(k).begins_with("aim=") and prev and _main():
 					var hn := _head_of(_main(), String(k).substr(4))
@@ -212,6 +213,24 @@ func _bind(sk: Skeleton3D, b: String) -> Transform3D:   # the skin's own bind: t
 			var n := me.skin.get_bind_name(i)
 			if n == b or (n == "" and me.skin.get_bind_bone(i) == sk.find_bone(b)): return me.skin.get_bind_pose(i)
 	return Transform3D()
+
+# lights：撮る人たちの顔に、どの灯りがどれだけ届いているか（影は見ない。白く飛ぶ元を探す）
+func _lights_on(n: String):
+	var m := _main()
+	for who in ["kiryu", "taiga", "makoto", "natsuki"]:
+		var h := _head_of(m, who) if m else Vector3.INF
+		if h == Vector3.INF: continue
+		h.y += 0.05; var o := []
+		for l: Light3D in get_tree().root.find_children("*", "Light3D", true, false):
+			if not l.is_visible_in_tree() or l.light_energy < 0.001: continue
+			var e := l.light_energy
+			if l is OmniLight3D or l is SpotLight3D:
+				var rg: float = l.get("omni_range") if l is OmniLight3D else l.get("spot_range"); var d := l.global_position.distance_to(h); if d > rg: continue
+				e *= pow(maxf(1.0 - pow(d / rg, 4.0), 0.0), 2.0) * pow(maxf(d, 0.05), -(l.get("omni_attenuation") if l is OmniLight3D else l.get("spot_attenuation")))
+				if l is SpotLight3D and (-l.global_basis.z).angle_to(h - l.global_position) > deg_to_rad(l.get("spot_angle")): continue
+			if e > 0.03: o.append([e, "%s/%s %.2f at %s%s" % [l.get_parent().name, l.name, e, (l.global_position + Vector3(4.8, 0, 6.3)).snappedf(0.01), " 影" if l.shadow_enabled else ""]])
+		o.sort_custom(func(a, b): return a[0] > b[0])
+		print("SNAPLIT %s %s: " % [n, who], " | ".join(o.slice(0, 6).map(func(q): return q[1])))
 
 func _head_of(m: Node, who: String) -> Vector3:
 	var n: Node = m.S.get(who + "_node") if m.S.has(who + "_node") else null

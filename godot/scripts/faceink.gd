@@ -1,25 +1,37 @@
 ## 2026-12-26（別の担当の見直し「顔が白い面で、目と口が読めない」：零時の桐生・5章の真琴・去年の大河）: in a flat light a face a few metres
-## off printed as one pale shape: the picture on its skin is averaged away with distance, and the dots take what is left. A second
-## pass over each head darkens what is darker than the skin about it (brows, lashes, nostrils, the line of the mouth), and more the
+## off printed as one pale shape: lit past what the paper can show, the picture on its skin averaged away with distance, and the dots
+## take what is left. A second pass over each head darkens what is darker than the skin about it (brows, lashes, nostrils, the line of the mouth), and more the
 ## smaller the face is in the frame. Near by it does next to nothing. It adds no line that is not in the skin's own picture.
 ## --ink0: without (check only)
 extends RefCounted
 const CODE := """shader_type spatial;
-render_mode unshaded, blend_mul, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap, repeat_disable;
+uniform float knee = 1.2; uniform float top = 2.6;   // against the light about it (the print lifts each part of the sheet by its own mean, riso2.gdshader dodge_gain): above the knee the lit face is pressed together, so that it does not go to bare paper
 uniform float near_k = 0.35; uniform float far_k = 5.0;
 float y(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 void fragment() {
 	vec2 sz = vec2(textureSize(tex, 0)); vec2 dx = dFdx(UV) * sz; vec2 dy = dFdy(UV) * sz;
 	float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
-	float a = y(textureLod(tex, UV, max(0.0, lod - 1.0)).rgb);           // a little sharper than the eye would have it
+	float far = smoothstep(1.2, 3.4, lod); float a = 9.0; float w = mix(0.3, 1.5, far);   // pixels: what is dark within them is drawn as dark, so a brow or an eye is not thinner than the dots
+	vec2 px = dFdx(UV), py = dFdy(UV);
+	for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) a = min(a, y(textureLod(tex, UV + (px * float(i) + py * float(j)) * w * (i != 0 && j != 0 ? 0.7 : 1.0), max(0.0, lod - 0.7)).rgb));
 	float b = y(textureLod(tex, UV, max(lod + 1.6, 5.2)).rgb);
 	float r = clamp(a / max(b, 0.02), 0.0, 1.0);
 	float k = mix(near_k, far_k, smoothstep(1.2, 4.2, lod)) * smoothstep(0.10, 0.22, b);   // (not in the hair)
-	ALBEDO = vec3(max(pow(smoothstep(0.0, 0.94, r), k), 0.06));
+	vec3 c = textureLod(scr, SCREEN_UV, 0.0).rgb; float l = y(c);
+	vec2 o = vec2(0.045, 0.08); float m = y(textureLod(scr, SCREEN_UV, 6.0).rgb) * 2.0;
+	m += y(textureLod(scr, SCREEN_UV + vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV + vec2(0.0, o.y), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(0.0, o.y), 6.0).rgb);
+	m = max(m / 6.0, 0.002); float kn = knee * m;
+	float room = (top - knee) * m; float l2 = l <= kn ? l : kn + room * (1.0 - exp(-(l - kn) / room));
+	ALBEDO = c * (l2 / max(l, 0.0001)) * max(pow(smoothstep(0.0, 0.94, r), k), 0.06);
 }"""
 static var SH: Shader
 static func put_on(d: BaseMaterial3D):
 	if "--ink0" in OS.get_cmdline_user_args() or d == null or d.albedo_texture == null or d.next_pass != null: return
 	if SH == null: SH = Shader.new(); SH.code = CODE
-	var m := ShaderMaterial.new(); m.shader = SH; m.set_shader_parameter("tex", d.albedo_texture); d.next_pass = m
+	var m := ShaderMaterial.new(); m.shader = SH; m.set_shader_parameter("tex", d.albedo_texture)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fk="): var q := a.substr(5).split(","); m.set_shader_parameter("knee", float(q[0])); m.set_shader_parameter("top", float(q[1])); m.set_shader_parameter("far_k", float(q[2]))
+	d.next_pass = m

@@ -914,7 +914,7 @@ class WoundLight extends Node3D:
 		beam = SpotLight3D.new(); beam.light_color = Color(0.93, 0.95, 1.0); beam.light_energy = ch._arg_f("--wbeam=", 1.5); beam.spot_range = 2.2
 		beam.spot_angle = 24.0; beam.spot_attenuation = 0.9; beam.spot_angle_attenuation = 1.4; beam.shadow_enabled = true; beam.shadow_bias = 0.02
 		beam.light_volumetric_fog_energy = 0.4; beam.light_specular = 0.25; add_child(beam)
-		back = OmniLight3D.new(); back.name = "wound_back"; back.light_color = Color(1.0, 0.86, 0.74); back.light_energy = ch._arg_f("--wback=", 1.5); back.omni_range = 2.0
+		back = OmniLight3D.new(); back.name = "wound_back"; back.light_color = Color(1.0, 0.86, 0.74); back.light_energy = ch._arg_f("--wback=", 0.55); back.omni_range = 2.0
 		back.omni_attenuation = 1.1; back.shadow_enabled = false; back.light_specular = 0.05; back.light_volumetric_fog_energy = 0.0; add_child(back)
 		# what comes back off his arm, on the three of them only (so close to the wall it would burn the panelling out)
 		back.light_cull_mask = 1 << 9
@@ -932,7 +932,7 @@ class WoundLight extends Node3D:
 		if ch.main.S.has("taiga_node") == false: return
 		k = move_toward(k, 1.0 if to_arm else 0.0, dt / 0.7)
 		# (on his face both are a hand from it: at the arm's strength his head was a white shape with no face for the first lines)
-		beam.light_energy = ch._arg_f("--wbeam=", 1.5) * lerpf(0.3, 1.0, k); back.light_energy = ch._arg_f("--wback=", 1.5) * lerpf(0.08, 1.0, k)
+		beam.light_energy = ch._arg_f("--wbeam=", 1.5) * lerpf(0.3, 1.0, k); back.light_energy = ch._arg_f("--wback=", 0.55) * lerpf(0.08, 1.0, k)
 		var arm := _bone("taiga", "hand_" + ch.arm_side).lerp(_bone("taiga", "lowerarm_" + ch.arm_side), 0.4)
 		var at := (_bone("taiga", "head") + Vector3.DOWN * 0.12).lerp(arm, smoothstep(0.0, 1.0, k))
 		var from: Vector3 = phone.global_position if phone and phone.is_visible_in_tree() else _bone("makoto", "hand_l") + Vector3.UP * 0.1
