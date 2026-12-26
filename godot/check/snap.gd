@@ -27,10 +27,11 @@ func _ready():
 	_small(true)
 
 var small := false
+var shown := true   # the window's viewport is drawn
 func _subs():   # the small screens too (a camera's finder, a monitor): the scene drawn again for each kept the runs slow
 	for v in get_tree().root.find_children("*", "SubViewport", true, false):
 		(v as SubViewport).disable_3d = small
-		if not small: RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), true)
+		if not small and v.has_meta("snapoff"): v.remove_meta("snapoff"); RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), true)
 
 func _small(on: bool):
 	get_viewport().disable_3d = on; small = on; _subs()
@@ -66,9 +67,10 @@ func _process(dt: float):
 	t += dt
 	if small and Engine.get_process_frames() % 24 == 0: _subs()
 	# between the pictures the window's viewport is not drawn at all: its lines, cards and print alone took 0.2 s a frame here
-	RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), not small)
+	if shown == small: shown = not small; RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), shown)
 	if small and Engine.get_process_frames() % 24 == 0:
-		for v in get_tree().root.find_children("*", "SubViewport", true, false): RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), false)
+		for v in get_tree().root.find_children("*", "SubViewport", true, false): 
+			if not v.has_meta("snapoff"): v.set_meta("snapoff", 1); RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), false)
 	if i < shots.size() and "bones" in shots[i]: _watch()
 	var m := _main()
 	if m != cur_main: cur_main = m; st = 0.0
@@ -146,6 +148,13 @@ func _process(dt: float):
 						cam = Camera3D.new(); get_tree().root.add_child(cam)
 						if prev: cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes
 						cam.near = 0.03; cam.look_at_from_position(eye, at, Vector3.UP); cam.make_current()
+			for k in w:   # aim=<人>：主人公の目の位置のまま、その人の顔へ向けて撮る（自動の通しは話す人を見ていないことがある）
+				if String(k).begins_with("aim=") and prev and _main():
+					var hn := _head_of(_main(), String(k).substr(4))
+					if hn != Vector3.INF:
+						print("SNAPAIM %s %s %.2fm" % [w[0], k, prev.global_position.distance_to(hn)])
+						cam = Camera3D.new(); get_tree().root.add_child(cam); cam.fov = prev.fov; cam.near = prev.near; cam.environment = prev.environment; cam.attributes = prev.attributes; cam.cull_mask = prev.cull_mask
+						cam.look_at_from_position(prev.global_position, hn + Vector3.DOWN * 0.16, Vector3.UP); cam.make_current()
 			# tilt=<度>：主人公の目のまま、下へ（負）・上へ（正）向けて撮る。pan=<度>：主人公の目のまま、左へ（正）・右へ（負）回す
 			var tl := 0.0; var pn := 0.0; var tp := false
 			for k in w:
@@ -203,3 +212,11 @@ func _bind(sk: Skeleton3D, b: String) -> Transform3D:   # the skin's own bind: t
 			var n := me.skin.get_bind_name(i)
 			if n == b or (n == "" and me.skin.get_bind_bone(i) == sk.find_bone(b)): return me.skin.get_bind_pose(i)
 	return Transform3D()
+
+func _head_of(m: Node, who: String) -> Vector3:
+	var n: Node = m.S.get(who + "_node") if m.S.has(who + "_node") else null
+	if n == null or not is_instance_valid(n): return Vector3.INF
+	for sk: Skeleton3D in n.find_children("*", "Skeleton3D", true, false):
+		var h := sk.find_bone("head")
+		if h >= 0 and sk.is_visible_in_tree(): return sk.global_transform * sk.get_bone_global_pose(h).origin
+	return Vector3.INF
