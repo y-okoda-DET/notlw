@@ -910,6 +910,7 @@ class WoundLight extends Node3D:
 	var k := 0.0
 	var beam: SpotLight3D
 	var back: OmniLight3D
+	var hall: OmniLight3D
 	var phone: Node3D
 	func _ready():
 		beam = SpotLight3D.new(); beam.light_color = Color(0.93, 0.95, 1.0); beam.light_energy = ch._arg_f("--wbeam=", 1.5); beam.spot_range = 2.2
@@ -919,6 +920,11 @@ class WoundLight extends Node3D:
 		back.omni_attenuation = 1.1; back.shadow_enabled = false; back.light_specular = 0.05; back.light_volumetric_fog_energy = 0.0; add_child(back)
 		# what comes back off his arm, on the three of them only (so close to the wall it would burn the panelling out)
 		back.light_cull_mask = 1 << 9
+		# 2026-12-26（撮り直しで見つけた：最初の数行、桐生と真琴が黒い影で、顔が崩れて見える）: until the light is on the arm nothing
+		# reached the other two. The hall's own light, come back off the wall by Mio, on the three of them
+		hall = OmniLight3D.new(); hall.name = "wound_hall"; hall.light_color = Color(1.0, 0.92, 0.82); hall.light_energy = ch._arg_f("--whall=", 0.30); hall.omni_range = 4.5
+		hall.omni_attenuation = 0.4; hall.shadow_enabled = false; hall.light_specular = 0.05; hall.light_volumetric_fog_energy = 0.0; hall.light_cull_mask = 1 << 9; add_child(hall)
+		preload("res://scripts/faceink.gd").put_hands(ch.main.S.taiga_node)   # (the arm in the beam: its shape, not a white patch)
 		for w in ["taiga", "makoto", "kiryu"]:
 			if ch.main.S.has(w + "_node"):
 				for gi in (ch.main.S[w + "_node"] as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 9
@@ -939,6 +945,7 @@ class WoundLight extends Node3D:
 		var from: Vector3 = phone.global_position if phone and phone.is_visible_in_tree() else _bone("makoto", "hand_l") + Vector3.UP * 0.1
 		if phone: phone.visible = true; (phone as SpotLight3D).light_energy = 0.0
 		if from.distance_to(at) > 0.05: beam.look_at_from_position(from, at, Vector3.UP if absf((at - from).normalized().y) < 0.95 else Vector3.RIGHT)
+		hall.light_energy = ch._arg_f("--whall=", 0.30) * (1.0 - 0.6 * k); hall.global_position = ch.player.global_position + Vector3.UP * 1.9 - ch.player.global_basis.x * 0.7
 		back.global_position = at + (ch.player.global_position + Vector3.UP * 1.4 - at).normalized() * 0.3 + Vector3.UP * 0.1
 var arm_side := "r"
 

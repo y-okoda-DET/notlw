@@ -27,7 +27,8 @@ void fragment() {
 	m += y(textureLod(scr, SCREEN_UV + vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV + vec2(0.0, o.y), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(0.0, o.y), 6.0).rgb);
 	m = max(m / 6.0, 0.002); float kn = knee * m;
 	float room = (top - knee) * m; float l2 = l <= kn ? l : kn + room * (1.0 - exp(-(l - kn) / room));
-	float turn = max(0.12, 1.0 - rim * smoothstep(0.35, 1.0, l / m) * pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 1.1));   // the sides of each finger fall off: lit flat from 5 cm off the hand was one pale lump
+	float turn = 1.0 - 0.85 * rim * smoothstep(0.35, 1.0, l / m) * smoothstep(0.22, 0.70, 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0));   // the sides of each finger fall off: lit flat from 5 cm off the hand was one pale lump
+	k *= smoothstep(0.15, 0.7, l / m);   // (a face in the dark keeps what light it has)
 	ALBEDO = turn * c * (l2 / max(l, 0.0001)) * max(pow(smoothstep(0.0, 0.94, r), k), 0.06);
 	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; ALBEDO = mix(c, ALBEDO, smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t))); }   // the skin only: her sleeves are as they were
 }"""
@@ -38,7 +39,7 @@ static func put_hands(root: Node):   # who carries the candle
 			var d := mi.get_surface_override_material(i) as BaseMaterial3D
 			put_on(d)
 			if d and d.next_pass is ShaderMaterial:
-				for q in [["near_k", 0.01], ["far_k", 0.01], ["knee", 0.6], ["top", 1.25], ["rim", 1.15]]: d.next_pass.set_shader_parameter(q[0], q[1])
+				for q in [["near_k", 0.01], ["far_k", 0.01], ["knee", 0.9], ["top", 1.8], ["rim", 1.0]]: d.next_pass.set_shader_parameter(q[0], q[1])
 static func put_on(d: BaseMaterial3D):
 	if "--ink0" in OS.get_cmdline_user_args() or d == null or d.albedo_texture == null or d.next_pass != null: return
 	if SH == null: SH = Shader.new(); SH.code = CODE
