@@ -59,7 +59,7 @@ class Hands extends Node:
 	func _process(_dt):
 		if not is_instance_valid(sk) or not sk.is_visible_in_tree(): return
 		for i in 2:
-			var h: Vector3 = at[i * 2].global_position; var p := h + (h - at[i * 2 + 1].global_position).normalized() * 0.07
+			var h: Vector3 = at[i * 2].global_position; var p: Vector3 = h + (h - at[i * 2 + 1].global_position).normalized() * 0.07
 			for m: ShaderMaterial in mats: m.set_shader_parameter("hand_a" if i == 0 else "hand_b", p)
 static func put_skin(d: BaseMaterial3D, inst: Node):
 	if "--noskin" in OS.get_cmdline_user_args() or d == null or d.next_pass != null: return
