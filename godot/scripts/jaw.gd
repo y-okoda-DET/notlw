@@ -55,6 +55,18 @@ static func _mend(mi: MeshInstance3D):
 			for j in per: tot += we[i * per + j]
 			for j in per: we[i * per + j] = we[i * per + j] / maxf(tot, 0.0001) * (1.0 - a) + (a if j == at else 0.0)
 			moved += 1
+		# where the skin's picture is cut (one point, two places in the picture): faceink.gd reads round each pixel and must not read over the cut
+		var uv: PackedVector2Array = ar[Mesh.ARRAY_TEX_UV]; var co := PackedColorArray(); co.resize(vs.size()); co.fill(Color.WHITE); var first := {}
+		for i in uv.size():
+			var g := Vector3i((vs[i] * 20000.0).round())
+			if not first.has(g): first[g] = [i]
+			else: first[g].append(i)
+		for g in first:
+			var cut := false
+			for i in first[g]: cut = cut or uv[i].distance_to(uv[first[g][0]]) > 0.004
+			if cut:
+				for i in first[g]: co[i] = Color(0, 1, 1)
+		ar[Mesh.ARRAY_COLOR] = co
 		ar[Mesh.ARRAY_BONES] = bo; ar[Mesh.ARRAY_WEIGHTS] = we
 		var fl := am.surface_get_format(k) & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		out.add_surface_from_arrays(am.surface_get_primitive_type(k), ar, am.surface_get_blend_shape_arrays(k), {}, fl); out.surface_set_material(k, am.surface_get_material(k)); out.surface_set_name(k, am.surface_get_name(k))

@@ -12,14 +12,15 @@ uniform float knee = 1.2; uniform float top = 2.6;   // against the light about 
 uniform float near_k = 0.35; uniform float far_k = 5.0;
 float y(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 void fragment() {
+	float in_ = smoothstep(0.35, 1.0, COLOR.r);   // 0 along the cuts of the skin's picture (jaw.gd): past a cut the picture is black, and drew a line down the jaw
 	vec2 sz = vec2(textureSize(tex, 0)); vec2 dx = dFdx(UV) * sz; vec2 dy = dFdy(UV) * sz;
 	float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
-	float far = smoothstep(1.2, 3.4, lod); float a = 9.0; float w = mix(0.3, 1.5, far);   // pixels: what is dark within them is drawn as dark, so a brow or an eye is not thinner than the dots
+	float far = smoothstep(1.2, 3.4, lod); float a = 9.0; float w = mix(0.3, 1.5, far) * in_;   // pixels: what is dark within them is drawn as dark, so a brow or an eye is not thinner than the dots
 	vec2 px = dFdx(UV), py = dFdy(UV);
 	for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) a = min(a, y(textureLod(tex, UV + (px * float(i) + py * float(j)) * w * (i != 0 && j != 0 ? 0.7 : 1.0), max(0.0, lod - 0.7)).rgb));
 	float b = y(textureLod(tex, UV, max(lod + 1.6, 5.2)).rgb);
 	float r = clamp(a / max(b, 0.02), 0.0, 1.0);
-	float k = mix(near_k, far_k, smoothstep(1.2, 4.2, lod)) * smoothstep(0.10, 0.22, b);   // (not in the hair)
+	float k = mix(near_k, far_k, smoothstep(1.2, 4.2, lod)) * in_ * smoothstep(0.10, 0.22, b);   // (not in the hair)
 	vec3 c = textureLod(scr, SCREEN_UV, 0.0).rgb; float l = y(c);
 	vec2 o = vec2(0.045, 0.08); float m = y(textureLod(scr, SCREEN_UV, 6.0).rgb) * 2.0;
 	m += y(textureLod(scr, SCREEN_UV + vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV + vec2(0.0, o.y), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(0.0, o.y), 6.0).rgb);
