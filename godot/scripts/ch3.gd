@@ -946,6 +946,7 @@ class WoundLight extends Node3D:
 	var beam: SpotLight3D
 	var back: OmniLight3D
 	var hall: OmniLight3D
+	var hers: OmniLight3D   # 見直し2回目（別の担当「真琴の横顔が目鼻のない平らな面」）: what her phone's beam gives back on her own face
 	var phone: Node3D
 	func _ready():
 		beam = SpotLight3D.new(); beam.light_color = Color(0.93, 0.95, 1.0); beam.light_energy = ch._arg_f("--wbeam=", 1.5); beam.spot_range = 2.2
@@ -959,6 +960,9 @@ class WoundLight extends Node3D:
 		# reached the other two. The hall's own light, come back off the wall by Mio, on the three of them
 		hall = OmniLight3D.new(); hall.name = "wound_hall"; hall.light_color = Color(1.0, 0.92, 0.82); hall.light_energy = ch._arg_f("--whall=", 0.45); hall.omni_range = 4.5
 		hall.omni_attenuation = 0.4; hall.shadow_enabled = false; hall.light_specular = 0.05; hall.light_volumetric_fog_energy = 0.0; hall.light_cull_mask = 1 << 9; add_child(hall)
+		hers = OmniLight3D.new(); hers.name = "wound_hers"; hers.light_color = Color(0.93, 0.95, 1.0); hers.light_energy = 0.5; hers.omni_range = 0.9; hers.omni_attenuation = 0.7
+		hers.shadow_enabled = false; hers.light_specular = 0.05; hers.light_volumetric_fog_energy = 0.0; hers.light_cull_mask = 1 << 17; add_child(hers)
+		for q: MeshInstance3D in ch.main.S.makoto_node.find_children("*_head", "MeshInstance3D", true, false): q.layers |= 1 << 17
 		preload("res://scripts/faceink.gd").put_hands(ch.main.S.taiga_node)   # (the arm in the beam: its shape, not a white patch)
 		for w in ["taiga", "makoto", "kiryu"]:
 			if ch.main.S.has(w + "_node"):
@@ -975,6 +979,8 @@ class WoundLight extends Node3D:
 		k = move_toward(k, 1.0 if to_arm else 0.0, dt / 0.7)
 		# (on his face both are a hand from it: at the arm's strength his head was a white shape with no face for the first lines)
 		beam.light_energy = ch._arg_f("--wbeam=", 1.5) * lerpf(0.3, 1.0, k); back.light_energy = ch._arg_f("--wback=", 0.55) * lerpf(0.08, 1.0, k)
+		var mh := _bone("makoto", "head") + Vector3.UP * 0.08; var tv := _bone("taiga", "head") - mh; tv.y = 0.0; var pv: Vector3 = ch.player.global_position - mh; pv.y = 0.0
+		hers.global_position = mh + (tv.normalized() + pv.normalized() * 0.8).normalized() * 0.5; hers.light_energy = 0.5 * (1.0 - 0.6 * k)
 		var arm := _bone("taiga", "hand_" + ch.arm_side).lerp(_bone("taiga", "lowerarm_" + ch.arm_side), 0.4)
 		var at := (_bone("taiga", "head") + Vector3.DOWN * 0.12).lerp(arm, smoothstep(0.0, 1.0, k))
 		var from: Vector3 = phone.global_position if phone and phone.is_visible_in_tree() else _bone("makoto", "hand_l") + Vector3.UP * 0.1

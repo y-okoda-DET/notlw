@@ -1443,6 +1443,14 @@ func _line_face(k: String, src: Node3D, col: Color, energy: float, rng := 2.4):
 		if a.begins_with("--facemul="): energy *= float(a.substr(10))   # check stills: try a weaker / stronger light
 	create_tween().tween_property(f, "light_energy", energy, 0.6).set_trans(Tween.TRANS_SINE)
 	print("STORY line_face %s head=%s cam=%s" % [k, hp, (player.get_node("Head/Camera") as Node3D).global_position])
+# 見直し2回目（別の担当「地下の大河、小さい横顔が白い斑だけで、目が読めない」）: by the generator only his chin was lit, from below. What comes
+# back off the whitewashed wall, on him alone
+func _gen_face():
+	if not main.S.has("taiga_node"): return
+	var l := OmniLight3D.new(); l.name = "gen_face"; l.light_color = Color(0.92, 0.95, 1.0); l.light_energy = 0.55; l.omni_range = 2.0; l.omni_attenuation = 0.6
+	l.shadow_enabled = false; l.light_specular = 0.05; l.light_volumetric_fog_energy = 0.0; l.light_cull_mask = 1 << 12; l.light_bake_mode = Light3D.BAKE_DISABLED
+	for q: MeshInstance3D in main.S.taiga_node.find_children("*", "MeshInstance3D", true, false): q.layers |= 1 << 12
+	add_child(l); l.global_position = gp(9.25, 5.6, ZB + 1.75)
 func _line_face_off():
 	if line_light == null or not is_instance_valid(line_light): line_light = null; return
 	var f := line_light; line_light = null
@@ -2324,6 +2332,7 @@ func _house_tick(dt):
 		if taiga_at == "gen" and pz < ZB + 0.5 and player.global_position.distance_to(gp(GEN_P, GEN_Y, ZB)) < 3.6:
 			hs = 2; _gen_items(); talk_with = "taiga"; gen.sw = true   # 2026-12-10: he puts the switch on himself
 			_start(B("発電機.着いた"))
+			_gen_face()
 	if hs == 2 and not taiga_moving and taiga_at == "gen": main.torch_at["taiga"] = _gen_next()
 	else: main.torch_at.erase("taiga")
 	if hs > 2 and main.has_node("gen_spill"):

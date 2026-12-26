@@ -143,7 +143,7 @@ func _faces21(on: bool):
 		add_child(faces21); faces21.global_position = gp(FACE21[0], FACE21[1], 0.72)
 		# 見直し2回目（別の担当「真琴の目鼻がほぼ見えず、髪が闇に溶けて耳だけが残る」）: she stands in the far corner, past its reach. The light off
 		# the cloth beside her: on her face, and on the boards behind her, so that her dark hair has an edge
-		for q in [[1.45, 1.70, 1.62, 0.55, 1.5, 0.05], [0.50, 0.42, 1.75, 0.13, 1.7, 0.0]]:
+		for q in [[1.45, 1.70, 1.62, 0.55, 1.5, 0.05], [1.05, 1.0, 2.25, 0.07, 3.0, 0.0]]:
 			var c := faces21.duplicate() as OmniLight3D; c.light_color = Color(1.0, 0.92, 0.80); c.light_energy = q[3]; c.omni_range = q[4]; c.light_specular = q[5]
 			if q[5] == 0.0: c.light_cull_mask = 1
 			faces21.add_child(c); c.global_position = gp(q[0], q[1], q[2])

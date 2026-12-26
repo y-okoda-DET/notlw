@@ -282,12 +282,13 @@ func _nat_come():
 	_figure(true)
 	main.set_stand("natsuki", "talk/idle", 0.0)
 	main.walk_to("natsuki", [[NAT_AT[0], NAT_AT[1], at.y]], func(): _nat_stand(), atan2(d.x, d.z))
-	phone = MeshInstance3D.new(); var pb := BoxMesh.new(); pb.size = Vector3(0.10, 0.17, 0.02); phone.mesh = pb
+	phone = MeshInstance3D.new(); var pb := SphereMesh.new(); pb.radius = 0.11; pb.height = 0.22; phone.mesh = pb
 	var pm := StandardMaterial3D.new(); pm.emission_enabled = true; pm.emission = Color(0.92, 0.96, 1.0); pm.emission_energy_multiplier = 14.0; phone.material_override = pm; add_child(phone)
 	phone_l = OmniLight3D.new(); phone_l.light_color = Color(0.86, 0.92, 1.0); phone_l.light_energy = 0.75; phone_l.omni_range = 4.5; phone_l.omni_attenuation = 0.35; phone_l.light_volumetric_fog_energy = 0.0; add_child(phone_l)
 	phone.visible = false; phone_l.visible = false
 	print("ANBAKO natsuki out t=%.1f" % st.t_now)
 
+var figm := []   # (as white as her light, the light going out was a hand a little thinner: she is half as bright, and darker while it is out)
 func _figure(want: bool):   # (an overlay does not draw on a skinned body here: the light is in her own materials)
 	var c := 0
 	for mi: MeshInstance3D in _nat_node().find_children("*", "MeshInstance3D", true, false):
@@ -295,7 +296,7 @@ func _figure(want: bool):   # (an overlay does not draw on a skinned body here: 
 			var m := mi.get_active_material(i) as BaseMaterial3D
 			if m == null: continue
 			if not mi.has_meta("anb%d" % i): mi.set_meta("anb%d" % i, m); m = m.duplicate(); mi.set_surface_override_material(i, m)
-			if want: m.emission_enabled = true; m.emission_texture = null; m.emission = Color(0.86, 0.93, 1.0); m.emission_energy_multiplier = 0.42; m.next_pass = null; c += 1
+			if want: m.emission_enabled = true; m.emission_texture = null; m.emission = Color(0.86, 0.93, 1.0); m.emission_energy_multiplier = 0.15; m.next_pass = null; figm.append(m); c += 1
 			else: mi.set_surface_override_material(i, mi.get_meta("anb%d" % i)); mi.remove_meta("anb%d" % i)
 	print("ANBAKO figure %s %d" % [want, c])
 
@@ -336,6 +337,7 @@ func _nat_tick(dt: float):
 		"back":
 			lit = false
 	if is_instance_valid(phone): phone.visible = lit; phone_l.visible = lit
+	for m: BaseMaterial3D in figm: m.emission_energy_multiplier = move_toward(m.emission_energy_multiplier, 0.15 if lit or nat == "out" else 0.075, dt * 0.6)
 
 func _nat_back():
 	nat = "back"; nt = 0.0
