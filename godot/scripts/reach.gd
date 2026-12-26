@@ -14,6 +14,7 @@ var palm_up := false
 var palm_sign := 1.0            # which way the palm's normal comes out of the knuckles' cross (checked on a still)
 var palm_dir := Vector3.UP      # which way the palm faces with palm_up (world): UP, or a wall's side (backdoor.gd)
 var close := 0.0                # 0..1: the fingers closed round the thing (a knob)
+var curl := 0.0                 # with flat_dir: the fingers of the flat hand bent up round the thing's rim
 var flat_dir := Vector3.ZERO    # with palm_up: the fingers point this way (world, level), the hand laid flat under a thing
 
 func _process_modification():
@@ -67,25 +68,28 @@ func _process_modification():
 			var rq := Quaternion().slerp(Quaternion(des * cur.inverse()), w)
 			sk.set_bone_global_pose(ha, Transform3D(Basis(rq) * gh.basis, gh.origin))
 			_roll_forearm(sk, la, ha)
+			if curl > 0.0: _fingers(sk, ha, curl)
 			return
 		var a0 := nrm - axis * nrm.dot(axis); var a1 := up_l - axis * up_l.dot(axis)
 		if a0.length() < 0.01 or a1.length() < 0.01: return
 		var ang := a0.normalized().signed_angle_to(a1.normalized(), axis) * w
 		sk.set_bone_global_pose(ha, Transform3D(Basis(axis, ang) * gh.basis, gh.origin))
 		_roll_forearm(sk, la, ha)
-	if close > 0.0:
-		var i2 := sk.find_bone("index_01_" + side); var p2 := sk.find_bone("pinky_01_" + side); var m2 := sk.find_bone("middle_01_" + side)
-		if i2 < 0 or p2 < 0 or m2 < 0: return
-		var ac := (sk.get_bone_global_pose(i2).origin - sk.get_bone_global_pose(p2).origin).normalized()
-		var al := (sk.get_bone_global_pose(m2).origin - sk.get_bone_global_pose(ha).origin).normalized()
-		var pn := al.cross(ac).normalized() * (1.0 if side == "r" else -1.0) * palm_sign   # out of the palm
-		var sg := signf((Basis(ac, 0.3) * al).dot(pn))
-		for f in ["index", "middle", "ring", "pinky"]:
-			for j in 3:
-				var b := sk.find_bone("%s_0%d_%s" % [f, j + 1, side])
-				if b < 0: continue
-				var g3 := sk.get_bone_global_pose(b)
-				sk.set_bone_global_pose(b, Transform3D(Basis(ac, sg * [0.55, 0.8, 0.45][j] * close * w) * g3.basis, g3.origin))
+	if close > 0.0: _fingers(sk, ha, close)
+
+func _fingers(sk: Skeleton3D, ha: int, amt: float):
+	var i2 := sk.find_bone("index_01_" + side); var p2 := sk.find_bone("pinky_01_" + side); var m2 := sk.find_bone("middle_01_" + side)
+	if i2 < 0 or p2 < 0 or m2 < 0: return
+	var ac := (sk.get_bone_global_pose(i2).origin - sk.get_bone_global_pose(p2).origin).normalized()
+	var al := (sk.get_bone_global_pose(m2).origin - sk.get_bone_global_pose(ha).origin).normalized()
+	var pn := al.cross(ac).normalized() * (1.0 if side == "r" else -1.0) * palm_sign   # out of the palm
+	var sg := signf((Basis(ac, 0.3) * al).dot(pn))
+	for f in ["index", "middle", "ring", "pinky"]:
+		for j in 3:
+			var b := sk.find_bone("%s_0%d_%s" % [f, j + 1, side])
+			if b < 0: continue
+			var g3 := sk.get_bone_global_pose(b)
+			sk.set_bone_global_pose(b, Transform3D(Basis(ac, sg * [0.55, 0.8, 0.45][j] * amt * w) * g3.basis, g3.origin))
 
 # 2026-12-26（ユーザー「大河の腕の人体構造的な不自然さ」）: the turn of the palm is made by the whole forearm, not at the wrist.
 # The hand alone was turned here, so the skin wrung into a thin tube in the last centimetres. lowerarm_twist (its weight grows
@@ -94,8 +98,22 @@ func _roll_forearm(sk: Skeleton3D, la: int, ha: int):
 	var tw := sk.find_bone("lowerarm_twist_" + side)
 	if tw < 0 or "--rollwrist" in OS.get_cmdline_user_args(): return   # (check only: as it was)
 	var ax := sk.get_bone_rest(ha).origin.normalized()   # the forearm's length, in its own space
-	var q := (sk.get_bone_pose_rotation(ha) * sk.get_bone_rest(ha).basis.get_rotation_quaternion().inverse()).normalized()
-	var v := Vector3(q.x, q.y, q.z)
-	var roll := wrapf(2.0 * atan2(v.dot(ax), q.w), -PI, PI)
+	var ro := _roll_of(sk, ha, ax)
+	# 2026-12-27（採点 90点2回目「ろうそくを持つ真琴の手首がねじれて見える」）: past a quarter turn one bone cannot carry it: half way
+	# down, the sleeve wrung to nothing. An arm turns from the shoulder: the upper arm takes a third, the elbow another
+	if absf(ro) > 1.2 and not "--roll1" in OS.get_cmdline_user_args():
+		var ua := sk.find_bone("upperarm_" + side)
+		var gh := sk.get_bone_global_pose(ha); var gl := sk.get_bone_global_pose(la); var gu := sk.get_bone_global_pose(ua)
+		var al := (gh.origin - gl.origin).normalized(); var au := (gl.origin - gu.origin).normalized()
+		sk.set_bone_global_pose(ua, Transform3D(Basis(au, ro * 0.33) * gu.basis, gu.origin))
+		sk.set_bone_global_pose(la, Transform3D(Basis(al, ro * 0.66) * gl.basis, gl.origin))
+		sk.set_bone_global_pose(ha, gh)
+	if "--rolldbg" in OS.get_cmdline_user_args(): print("ROLL %s %.0f -> %.0f" % [side, rad_to_deg(ro), rad_to_deg(_roll_of(sk, ha, ax))])
+	var roll := _roll_of(sk, ha, ax)
 	var r0 := sk.get_bone_rest(tw).basis.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(tw, sk.get_bone_pose_rotation(tw).slerp(Quaternion(ax, roll) * r0, w))
+
+func _roll_of(sk: Skeleton3D, ha: int, ax: Vector3) -> float:
+	var q := (sk.get_bone_pose_rotation(ha) * sk.get_bone_rest(ha).basis.get_rotation_quaternion().inverse()).normalized()
+	var v := Vector3(q.x, q.y, q.z)
+	return wrapf(2.0 * atan2(v.dot(ax), q.w), -PI, PI)

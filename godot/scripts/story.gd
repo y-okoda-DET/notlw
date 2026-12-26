@@ -380,6 +380,10 @@ func _wrap_row(text: String, size := SAY_SIZE) -> String:
 static func num(n: int) -> String:
 	return _kan(n) if T("（沈黙・%s秒）") == "（沈黙・%s秒）" else str(n)
 
+# 「（沈黙・〇秒）」 read as a broken number (採点 90点2回目): the seconds are written once there is one
+static func sil(sec: float) -> String:
+	return T("（沈黙）") if sec < 1.0 else T("（沈黙・%s秒）") % num(int(sec))
+
 static func _kan(n: int) -> String:
 	var d := ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
 	if n <= 0: return "〇"

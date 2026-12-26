@@ -515,6 +515,7 @@ func _candle_tick(dt: float):
 	if candle_up > 0.0 and is_instance_valid(hw):
 		if by: candle_up_at = hw.P(0.16, 0.110, 0.15)
 		candle.global_position = candle.global_position.lerp(candle_up_at, smoothstep(0.0, 1.0, candle_up))
+		if "--candledbg" in OS.get_cmdline_user_args() and candle_up >= 1.0 and candle_hands.size() == 2: print("CANDLE plan(%.2f, %.2f) y=%.2f wrist=%s arm=%s fwd=%s" % [_plan_x(candle.global_position), candle.global_position.z + 6.3, candle.global_position.y, candle_hands[0].hand_at, candle_hands[0].arm_dir, r.global_basis.z])
 	if candle_hands.is_empty() and main.S.has("makoto_node"):
 		var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
 		for sd in ["r", "l"]:
@@ -527,8 +528,9 @@ func _candle_tick(dt: float):
 		# 2026-11-28（ユーザー試作298 #26「真琴の右手は下からお皿を支えて」）: the wrist below the saucer's near edge, the palm up
 		# under it (reach.gd palm_up); it held the saucer's rim from the side
 		# 試作304（#22「ロウソクの皿を掌で支える」）: the hand flat under it (flat_dir), the wrist a palm's length back
-		candle_hands[0].offset = b * Vector3(-0.01, lerpf(-0.04, -0.028, candle_up), _arg_f("--wristback=", -0.075))   # right: under the saucer, the near side
+		candle_hands[0].offset = b * Vector3(-0.01, lerpf(-0.04, -0.028, candle_up), _arg_f("--wristback=", -0.115))   # right: under the saucer, the near side
 		candle_hands[0].flat_dir = b * Vector3(0.15, 0.0, 1.0)
+		candle_hands[0].curl = 0.0 if not mk_tape.is_empty() and mk_tape.get("stood", false) else _arg_f("--curl=", 0.30)
 		candle_hands[0].palm_up = not "--nopalmup" in OS.get_cmdline_user_args()
 		candle_hands[0].palm_sign = _arg_f("--palmsign=", -1.0)   # (flat_dir: checked on a still, 試作304)
 		# 試作339（洗い出し 第3章 1時半「ろうそくが左の手首を突き抜けて見える」）: the left wrist 6 cm off the stick's middle put
@@ -892,7 +894,7 @@ func _silence_open(shown := true):
 func _talk_tick(dt):
 	if cur.has("silence"):
 		silence_t += dt
-		if is_instance_valid(silence_lb): silence_lb.text = T("（沈黙・%s秒）") % num(int(silence_t))
+		if is_instance_valid(silence_lb): silence_lb.text = sil(silence_t)
 		if demo3 and cur.has("nail") and "--ch3nail" in OS.get_cmdline_user_args() and silence_t > 3.0: _say_nail(); return
 		if silence_t >= silence_len:
 			silence_t = -1.0
@@ -2569,12 +2571,12 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	for sg in segs:
 		var i0 := sk.find_bone(sg[0]); var i1 := sk.find_bone(sg[1])
 		if i0 < 0 or i1 < 0: continue
-		var r := maxf(float(FL.get(sg[0], 0.06)), 0.05) * 1.15
+		var r := maxf(float(FL.get(sg[0], 0.06)), 0.05) * (1.45 if sg[0] in ["pelvis", "spine_03", "thigh_l"] else 1.2)
 		caps.append([sk.global_transform * sk.get_bone_global_pose(i0).origin, sk.global_transform * sk.get_bone_global_pose(i1).origin, r])
 	var sh: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
 	var top := F2 + MK_MAT[4]
 	var y_top: float = gp(0, 0, top).y
-	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) + 0.01)
+	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.05)
 	var hang := 0.32
 	var NU := 34; var NV := 60
 	var H := []   # rows along her (u, plan x), across (v, plan y including the hanging sides)
@@ -2593,14 +2595,15 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 				var q := a.lerp(b, t)
 				var d := Vector2(w.x - q.x, w.z - q.z).length()
 				if d < c[2]: h = maxf(h, q.y - y_top + sqrt(c[2] * c[2] - d * d))
-			row.append(maxf(h + 0.02, 0.10))   # (and over the bed's own blanket, bunched at the foot)
+			row.append(maxf(h + 0.02, 0.12))   # (and over the bed's own blanket, bunched at the foot)
 			rrow.append(h + 0.02 if h > 0.0 else 0.015)
 		H.append(row); R.append(rrow)
 	# cloth: it does not follow every hollow. From each high point it falls away at a slope, as cloth over a body does (a
 	# tent, not a skin: 試作338 the max-only easing kept every bone's ridge, the upper arm a peak); then eased, and never
 	# lower than the body under it
 	var du_m: float = (x1 - x0) / NU; var dv_m: float = (MK_MAT[3] - MK_MAT[1] + 2.0 * hang) / NV
-	var SL := 0.55; var RU := 7; var RV := int(ceil(RU * du_m / dv_m))
+	var SL := _arg_f("--mkslope=", 1.15); var RU := 7   # 2026-12-27: 0.55 made one flat-topped box of her and the bed; steeper, the wool lies in at her waist and behind her knees
+	var RV := int(ceil(RU * du_m / dv_m))
 	var C := []
 	for iu in NU + 1:
 		var row := []
@@ -2612,7 +2615,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 					if hb > best: best = hb
 			row.append(best)
 		C.append(row)
-	for it in 4:
+	for it in 2:
 		var C2 := []
 		for iu in NU + 1:
 			var row := []
@@ -2633,6 +2636,33 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 			var c := maxf(float(C[iu][iv]), float(H[iu][iv]) - 0.01)
 			C[iu][iv] = lerpf(c, maxf(float(R[iu][iv]), 0.015), k)
 	H = C
+	# the shape the wool shows, a sleeper's: foot, knee drawn up, hip, waist, shoulder, one ridge from one to the next, each as high and as wide as it
+	# is on a woman lying on her side (the capsules alone gave a bed made over something flat)
+	var B := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
+	var hip: Vector3 = B.call("pelvis"); var knee: Vector3 = B.call("calf_l"); var foot: Vector3 = B.call("foot_l")
+	var rid := [[foot, 0.17, 0.11], [knee, 0.25, 0.14], [hip, 0.33, 0.18], [hip.lerp(sh, 0.5), 0.235, 0.15], [hip.lerp(sh, 0.88), 0.35, 0.18], [sh, 0.27, 0.15]]
+	for iu in NU + 1:
+		for iv in NV + 1:
+			var w := gp(lerpf(x0, x1, float(iu) / NU), lerpf(MK_MAT[1] - hang, MK_MAT[3] + hang, float(iv) / NV), top); var best := 0.0
+			for k in rid.size() - 1:
+				var a: Vector3 = rid[k][0]; var b: Vector3 = rid[k + 1][0]; var ab := Vector3(b.x - a.x, 0, b.z - a.z)
+				var t := clampf(Vector3(w.x - a.x, 0, w.z - a.z).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0); var e := t * t * (3.0 - 2.0 * t)
+				var q := a.lerp(b, t); var d := Vector2(w.x - q.x, w.z - q.z).length() / lerpf(float(rid[k][2]), float(rid[k + 1][2]), e)
+				best = maxf(best, lerpf(float(rid[k][1]), float(rid[k + 1][1]), e) * exp(-0.8 * d * d))
+			var near_top := clampf((x1 - lerpf(x0, x1, float(iu) / NU)) / 0.10, 0.0, 1.0)
+			H[iu][iv] = maxf(float(H[iu][iv]), best * near_top)
+	print("MKRIDGE foot(%.2f %.2f) knee(%.2f %.2f) hip(%.2f %.2f) neck(%.2f %.2f)" % [_plan_x(foot), foot.z + 6.3, _plan_x(knee), knee.z + 6.3, _plan_x(hip), hip.z + 6.3, _plan_x(sh), sh.z + 6.3])
+	# 2026-12-27（採点 90点2回目「二階で眠る真琴が、黒い箱に見える」）: folds. The wool is drawn from her hip and her shoulder down to the
+	# mattress on both sides: shallow ridges running out from her, deepest half way down, gone on her and at the edges
+	for iu in NU + 1:
+		for iv in NV + 1:
+			var pu: float = lerpf(x0, x1, float(iu) / NU); var pv: float = lerpf(MK_MAT[1] - hang, MK_MAT[3] + hang, float(iv) / NV)
+			var top_h := 0.0
+			for b in NV + 1: top_h = maxf(top_h, float(H[iu][b]))
+			var fall := clampf(1.0 - float(H[iu][iv]) / maxf(top_h, 0.01), 0.0, 1.0)
+			var a := (pu - x0) * 34.0 + 2.2 * sin(pv * 5.0 + pu * 3.0) + 1.3 * sin(pu * 9.0)
+			var edge := clampf((x1 - pu) / 0.12, 0.0, 1.0)
+			H[iu][iv] = float(H[iu][iv]) + 0.016 * sin(a) * smoothstep(0.08, 0.45, fall) * edge
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for iu in NU + 1:
 		for iv in NV + 1:
@@ -2654,6 +2684,12 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	if mat is BaseMaterial3D:
 		var m2 := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D; m2.cull_mode = BaseMaterial3D.CULL_DISABLED; mi.material_override = m2
+		if not "--mkdark" in OS.get_cmdline_user_args():
+			m2.albedo_color = Color(m2.albedo_color.r * 1.9, m2.albedo_color.g * 2.1, m2.albedo_color.b * 2.2)   # the brown wool printed as one black block at 3:00
+			# what light there is comes in at the window, over the bed's head: along her, so that shoulder, hip and knees each have a lit side
+			var wl := OmniLight3D.new(); wl.light_color = Color(0.72, 0.82, 1.0); wl.light_energy = _arg_f("--mklit=", 0.32); wl.omni_range = 2.6; wl.omni_attenuation = 0.9
+			wl.light_specular = 0.0; wl.light_volumetric_fog_energy = 0.0; wl.shadow_enabled = false; wl.light_bake_mode = Light3D.BAKE_DISABLED
+			mk_sleep.add_child(wl); wl.global_position = gp(10.0, 1.65, F2 + 1.25)
 	mk_sleep.add_child(mi); mi.global_transform = Transform3D.IDENTITY   # (its points are where they lie in the world)
 
 func _plan_x(w: Vector3) -> float:

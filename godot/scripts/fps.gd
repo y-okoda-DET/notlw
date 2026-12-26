@@ -208,6 +208,7 @@ func _stage():
 	main._walk_anims("natsuki", nat)
 	nsk = nat.find_children("*", "Skeleton3D", true, false)[0]
 	nrig = nsk.get_parent() as Node3D
+	if not "--c4dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(nat, 0.55)   # (2026-12-27: with the light on her, the dry pale jersey was one tone with her hands and her face)
 	nap = nat.find_children("*", "AnimationPlayer", true, false)[0]
 	nhead = nsk.find_bone("head")
 	_drawn("head"); _drawn("neck_01")
@@ -228,6 +229,7 @@ func _stage():
 	for ba in nsk.find_children("nphone*", "BoneAttachment3D", true, false): (ba as Node3D).visible = false   # no phone: its battery went hours ago
 	if not "--d4noblood" in OS.get_cmdline_user_args(): _blood()
 	_lookers()
+	lift = Lift.new(); nsk.add_child(lift)   # (before Hold: her hand stays on the wound as the head comes up)
 	hold = Hold.new(); nsk.add_child(hold)
 	unbow = Unbow.new(); nsk.add_child(unbow)
 	nrig.global_transform = Transform3D(Basis(Vector3.UP, 0.0), gp(_np()[0][0], _np()[0][1], _np()[0][2]))
@@ -827,7 +829,17 @@ static func _ease_in(a: float, b: float, t: float) -> float:
 	var k := clampf((t - a) / (b - a), 0.0, 1.0)
 	return k * k
 
+var fresh := []
+func _fresh(t: float):      # the blood that comes out from under her head once it is on the boards (pool.gd fresh)
+	if t < FALL_HIT + 0.35 or "--nofresh" in OS.get_cmdline_user_args(): return
+	if fresh.is_empty():
+		var h: Vector3 = fall_lie.head
+		fresh = preload("res://scripts/pool.gd").fresh(main, h, (fall_lie.at as Vector3) - h)
+	var k := clampf((t - FALL_HIT - 0.35) / 3.2, 0.0, 1.0)
+	preload("res://scripts/pool.gd").spread(fresh, 1.0 - pow(1.0 - k, 2.2))
+
 func _fall_pose(t: float):
+	_fresh(t)
 	if t >= FALL_END:
 		for i in lie_rot: nsk.set_bone_pose_position(i, lie_rot[i][0]); nsk.set_bone_pose_rotation(i, lie_rot[i][1])
 		nrig.global_transform = lie_xf
@@ -1484,6 +1496,36 @@ func _grab_start():
 	else:
 		mio_g["to"] = d * 0.22; mio_g["tripod"] = false
 
+# 2026-12-27（採点 90点2回目「つかみかかる夏希の頭が、黒い塊に見える」）: she took the sleeve with her head hung, and Mio looks
+# down on her: only the crown of black hair was in the picture. As she has hold of it her face comes up toward Mio, and the
+# light of the living room, from her side, catches one half of it and the shoulder under it (--grabold: as it was)
+class Lift extends SkeletonModifier3D:
+	var w := 0.0
+	const PARTS := [["neck_01", 0.42], ["head", 0.78]]
+	func _process_modification():
+		var sk := get_skeleton()
+		if sk == null or w <= 0.001: return
+		for p in PARTS:
+			var b := sk.find_bone(p[0])
+			if b < 0: continue
+			var g := sk.get_bone_global_pose(b)
+			sk.set_bone_global_pose(b, Transform3D(Basis(Vector3.RIGHT, -float(p[1]) * w) * g.basis, g.origin))
+var lift: Lift
+var grab_lamp: OmniLight3D
+const GRAB_LAYER := 1 << 15
+func _grab_face(g: float):
+	if "--grabold" in OS.get_cmdline_user_args(): return
+	var up := smoothstep(0.35, 0.75, g) * (1.0 - smoothstep(1.7, 2.3, g))
+	lift.w = up
+	if grab_lamp == null:
+		for gi in nat.find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= GRAB_LAYER
+		grab_lamp = OmniLight3D.new(); grab_lamp.light_color = Color(1.0, 0.82, 0.62); grab_lamp.omni_range = 1.5; grab_lamp.omni_attenuation = 1.0
+		grab_lamp.light_specular = 0.0; grab_lamp.light_volumetric_fog_energy = 0.0; grab_lamp.shadow_enabled = false
+		grab_lamp.light_cull_mask = GRAB_LAYER; grab_lamp.set_meta("own_shadow", true); main.add_child(grab_lamp)
+	grab_lamp.light_energy = _arg_f("--grablit=", 0.45) * up; grab_lamp.visible = up > 0.001
+	var rt := Basis(Vector3.UP, grab_yaw) * Vector3(1, 0, 0)   # her left (the living room's side is Mio's: set on a still)
+	grab_lamp.global_position = _nhead() + rt * _arg_f("--grabside=", -0.62) + Vector3(0, 0.12, 0) + Basis(Vector3.UP, grab_yaw) * Vector3(0, 0, 0.42)
+
 func _sleeve() -> Vector3:
 	# Mio's left forearm: below her eye, to her left, a little toward Natsuki
 	var e := _mio_eye()
@@ -1504,6 +1546,7 @@ func _grab_nat(dt: float):
 	nrig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean), p)
 	reach.target = _sleeve()
 	reach.w = smoothstep(0.1, 0.4, g) * (1.0 - smoothstep(1.4, 2.0, g))
+	_grab_face(g)
 	if g >= 2.3:
 		reach.w = 0.0; nstate = "stand"; ni = _np().size(); grab_t = -1.0
 		nrig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.12), p)
@@ -1545,13 +1588,13 @@ func _grab_mio(dt: float):
 	var ang = func(at: Vector3) -> Vector2:
 		var d: Vector3 = at - cam.global_position
 		return Vector2(atan2(-d.x, -d.z), asin(clampf(d.normalized().y, -1.0, 1.0)))
-	var s1: Vector2 = ang.call(_sleeve().lerp(_nhead(), 0.45))
-	var wa := smoothstep(0.4, 0.62, g) * (1.0 - (smoothstep(0.85, 1.3, g) if mio_g.tripod else smoothstep(1.2, 1.8, g)))
+	var s1: Vector2 = ang.call(_sleeve().lerp(_nhead(), 0.45 if "--grabold" in OS.get_cmdline_user_args() else 0.88))
+	var wa := smoothstep(0.4, 0.62, g) * (1.0 - (smoothstep(1.15, 1.6, g) if mio_g.tripod else smoothstep(1.2, 1.8, g)))
 	var yaw: float = lerp_angle(float(mio_g.yaw0), s1.x, wa)
 	var pit: float = lerpf(float(mio_g.pitch0), s1.y, wa)
 	if mio_g.tripod:
 		var s2: Vector2 = ang.call(weapon.global_position + Vector3(0, 0.75, 0))
-		var wb := 0.85 * smoothstep(0.85, 1.3, g)
+		var wb := 0.85 * smoothstep(1.15, 1.6, g)
 		yaw = lerp_angle(yaw, s2.x, wb); pit = lerpf(pit, s2.y, wb)
 		if not mio_g.hit and g >= 1.2:
 			mio_g.hit = true; wob_t = 0.0; wob_side = false

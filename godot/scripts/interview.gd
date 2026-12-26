@@ -200,6 +200,24 @@ uniform vec3 tint : source_color = vec3(0.84, 0.84, 0.85);
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() { if (wp.x < x0 || wp.x > x1 || wp.y < y0 || wp.y > y1) discard; ALBEDO = tint; }"""
+# 2026-12-27（採点 90点2回目「聞き手の画が三回とも同じ白い障子」）: as the sun goes down the shade of the roof across the garden climbs the paper
+# behind her: 一 none yet, 二 up to the table's height, 三 to her breast. Its edge is soft (the roof is 8 m off) and leans with the sun
+const ROOF_SH := """shader_type spatial;
+render_mode unshaded, blend_mul, cull_disabled, shadows_disabled;
+uniform float line = 0.0; uniform float lean = 0.0; uniform vec3 tint : source_color = vec3(0.70, 0.73, 0.79);
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() { float e = line + lean * wp.x; ALBEDO = mix(tint, vec3(1.0), smoothstep(e - 0.035, e + 0.035, wp.y)); }"""
+const ROOF := {1: [-9.0, 0.0], 2: [0.72, -0.10], 3: [1.06, -0.13]}
+func _roof_shade(bb: AABB):
+	if not band_on or "--noroof" in OS.get_cmdline_user_args(): return
+	var r: Array = ROOF[clampi(which, 1, 3)]
+	if float(r[0]) < 0.0: return
+	var sh := Shader.new(); sh.code = ROOF_SH; var m := ShaderMaterial.new(); m.shader = sh
+	m.set_shader_parameter("line", _ivarg("--roofline=", float(r[0]))); m.set_shader_parameter("lean", float(r[1]))
+	var q := QuadMesh.new(); q.size = Vector2(bb.size.x, bb.size.y); var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); mi.global_position = Vector3(bb.get_center().x, bb.get_center().y, bb.end.z + 0.006)
+
 var trees: Array = []
 func _leaf_shadow(paper: MeshInstance3D):
 	if not ResourceLoader.exists(A + "tree.glb"): return
@@ -212,6 +230,7 @@ func _leaf_shadow(paper: MeshInstance3D):
 	var lm := ShaderMaterial.new(); lm.shader = sh
 	lm.set_shader_parameter("x0", bb.position.x); lm.set_shader_parameter("x1", bb.end.x)
 	lm.set_shader_parameter("y0", bb.position.y); lm.set_shader_parameter("y1", bb.end.y)
+	_roof_shade(bb)
 	for mi in t.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(mi as MeshInstance3D).material_override = lm
@@ -263,6 +282,11 @@ func _lights():
 	var back := DirectionalLight3D.new(); back.name = "kikite_back"; back.light_color = Color(0.97, 0.98, 1.0); back.light_energy = float(_ivarg("--kikiteback=", 0.75)); back.light_specular = 0.0
 	back.rotation = Vector3(deg_to_rad(-12), deg_to_rad(_ivarg("--kikiteyaw=", -52.0)), 0); back.shadow_enabled = false; back.light_cull_mask = 1 << 10
 	add_child(back); lights_3d.append(back)
+	# and the same for Mio's skirt (採点 90点2回目「スカートが影で切れる」): out of the band it was one black with the table, and began or ended where
+	# the band did. What the paper gives, low along the floor, on her alone: the pleats run on through the light and the shade
+	var side := DirectionalLight3D.new(); side.name = "mio_side"; side.light_color = Color(0.95, 0.97, 1.0); side.light_energy = _ivarg("--mioside=", 0.55); side.light_specular = 0.0
+	side.rotation = Vector3(deg_to_rad(-20), deg_to_rad(_ivarg("--miosideyaw=", 118.0)), 0); side.shadow_enabled = false; side.light_cull_mask = 1 << 12
+	if not "--nomioside" in OS.get_cmdline_user_args(): add_child(side); lights_3d.append(side)
 	if ppl.has("kikite"): _kikite_layer()
 
 func _ivarg(k: String, d: float) -> float:
@@ -270,6 +294,7 @@ func _ivarg(k: String, d: float) -> float:
 	return d
 func _kikite_layer():
 	for gi in (ppl.kikite.root as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 10
+	if ppl.has("mio"): for gi in (ppl.mio.root as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 12
 
 # ================================================================ the band of light（2026-12-27、ユーザー「光源を計算し、部屋全体にそのライティングを適用。部屋の構造を変えても可」）
 # Paper lets no edge of light through, so the band comes in above it: over the shoji there is a transom window (欄間), one slot
@@ -360,6 +385,7 @@ func _light_set():
 		if l.name == "sky": l.light_energy = float(LIT[1]) * k
 		elif l.name == "fill": l.light_energy = float(LIT[2]) * k
 		elif l.name == "sun": l.light_energy = sun_paper * k
+		elif l.name == "mio_side": l.light_energy = _ivarg("--mioside=", 0.55) * k
 
 # ================================================================ the two people (骨つき)
 # Each is the Tripo body on the game_engine rig, its forms as one-key animations (rig2glb.py). The pose every 1/12 s is
@@ -608,6 +634,48 @@ func _stump_in(root: Node, cx: float, cz: float, hb: float):
 			nm.surface_set_material(si, am.surface_get_material(si))
 		(mi as MeshInstance3D).mesh = nm
 		print("STUMP_IN moved ", moved)
+# 2026-12-27（採点 90点2回目「聞き手の襟が割れた紙に見える」）: the generated blouse collar is a few flat plates set at angles, each
+# lit as its own tone, with cracks drawn between them in the texture and its normal map. Its white points take one round normal (out from the
+# neck, and up), and where a point has only white round it, one clean spot of the cloth: a plain band of white cotton
+const SOFT_Y := 0.075; const SOFT_R := 0.115
+func _collar_soft(root: Node):
+	for mi: MeshInstance3D in root.find_children("kikite_body*", "MeshInstance3D", true, false):
+		var am := mi.mesh as ArrayMesh
+		if am == null: continue
+		var top := am.get_aabb().end.y; var nm := ArrayMesh.new(); var soft := 0; var plain := 0
+		for si in am.get_surface_count():
+			var arr := am.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]; var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var bm := mi.get_active_material(si) as BaseMaterial3D
+			var near := PackedInt32Array(); var cx := 0.0; var cz := 0.0
+			for i in v.size():
+				if v[i].y > top - SOFT_Y and absf(v[i].x) < SOFT_R: near.append(i); cx += v[i].x; cz += v[i].z
+			if bm and bm.albedo_texture and near.size() > 20:
+				cx /= near.size(); cz /= near.size()
+				var im := bm.albedo_texture.get_image()
+				if im.is_compressed(): im.decompress()
+				var white := PackedByteArray(); white.resize(v.size()); var W := im.get_width(); var H := im.get_height()
+				var best := -1; var bv := 0.0
+				for i in near:
+					var c := im.get_pixel(clampi(int(fposmod(uv[i].x, 1.0) * W), 0, W - 1), clampi(int(fposmod(uv[i].y, 1.0) * H), 0, H - 1))
+					if c.v > 0.30 and c.s < 0.24:   # (the skin of the neck's stump is warmer, the cardigan dark)
+						white[i] = 1
+						if c.v > bv and c.v < 0.93: bv = c.v; best = i
+				var inner := white.duplicate()
+				for t in range(0, idx.size(), 3):
+					if white[idx[t]] + white[idx[t + 1]] + white[idx[t + 2]] < 3: for k in 3: inner[idx[t + k]] = 0
+				for i in near:
+					if white[i] == 0: continue
+					var r := Vector3(v[i].x - cx, 0.0, v[i].z - cz).normalized()
+					n[i] = (r + Vector3.UP * 0.55 + n[i] * 0.12).normalized(); soft += 1
+					if inner[i] and best >= 0: uv[i] = uv[best]; plain += 1
+				arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = uv
+			nm.add_surface_from_arrays(am.surface_get_primitive_type(si), arr, am.surface_get_blend_shape_arrays(si), {}, am.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			nm.surface_set_material(si, am.surface_get_material(si))
+		mi.mesh = nm
+		print("COLLAR_SOFT %d plain %d top %.3f" % [soft, plain, top])
+
 func _neck_dbg(root: Node):   # check only: head green, body red, the back patch blue
 	for mi in root.find_children("kikite_*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -624,6 +692,7 @@ func _person(key: String, file: String, rest_form: String, facing: float) -> Dic
 	_two_sided(root)
 	if key == "kikite" and COLLAR_FIX > 0.0: _collar_fix(root)
 	if key == "kikite" and NECK_EXT > 0.0: _neck_ext(root)
+	if key == "kikite" and not "--collarhard" in OS.get_cmdline_user_args(): _collar_soft(root)
 	if key == "kikite" and "--neckdbg" in OS.get_cmdline_user_args(): _neck_dbg(root)
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
 	var ap: AnimationPlayer = root.find_children("*", "AnimationPlayer", true, false)[0]
@@ -1508,7 +1577,7 @@ func _pick(e: Dictionary):
 				if sec >= 0.0:
 					if hush_lb == null:
 						hush_lb = _hush_row()
-					hush_lb.text = T("（沈黙・%s秒）") % (load("res://scripts/story.gd").num(int(sec)))
+					hush_lb.text = load("res://scripts/story.gd").sil(sec)
 				elif hush_lb: (hush_lb.get_parent() as Control).queue_free(); hush_lb = null
 				if sec >= HUSH_END:
 					picking = false

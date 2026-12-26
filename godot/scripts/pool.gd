@@ -22,7 +22,24 @@ static func lay(main: Node, h: Vector3, grown := 1.0, glow := 0.45, body := Vect
 	_blob(main, h + Vector3(-0.21, 0.0, 0.17) * grown, 0.035 * grown, 0.028 * grown, 23, mat, 0.0025)  # a drop apart
 	return mat
 
-static func _blob(main: Node, c: Vector3, rx: float, rz: float, seed: int, mat: Material, hmax: float):
+# 殴られて倒れた直後（第4章、採点 90点2回目「殴った直後の床に血が無い」）：頭の下から滲み出す。返した物を spread(k) で広げる（k 0..1）
+static func fresh(main: Node, h: Vector3, body: Vector3) -> Array:
+	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.46, 0.035, 0.008) * 0.28; mat.albedo_color.a = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.vertex_color_use_as_albedo = true
+	h.y = 0.0; _cord_under(main, h, 0.30)
+	var bd := Vector3(body.x, 0.0, body.z).normalized(); var side := Vector3.UP.cross(bd)
+	var out := [_blob(main, h, 0.24, 0.18, 5, mat, 0.0045), _blob(main, h + bd * 0.15, 0.18, 0.15, 31, mat, 0.004), _blob(main, h - bd * 0.12 + side * 0.10, 0.13, 0.045, 11, mat, 0.003)]
+	spread(out, 0.0)
+	return out
+
+static func spread(blobs: Array, k: float):
+	for i in blobs.size():
+		var e := smoothstep(0.12 * i, 1.0, k)
+		(blobs[i] as Node3D).visible = e > 0.0
+		(blobs[i] as Node3D).scale = Vector3(maxf(e, 0.01), 1.0, maxf(e, 0.01))
+
+static func _blob(main: Node, c: Vector3, rx: float, rz: float, seed: int, mat: Material, hmax: float) -> MeshInstance3D:
 	var rng := RandomNumberGenerator.new(); rng.seed = seed
 	var NA := 64; var NR := 8
 	var ph := [rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU]
@@ -44,6 +61,7 @@ static func _blob(main: Node, c: Vector3, rx: float, rz: float, seed: int, mat: 
 	var mi := MeshInstance3D.new(); mi.name = "blood_pool"; mi.mesh = st.commit(); mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	main.add_child(mi); mi.global_position = Vector3(c.x, 0.002, c.z); mi.rotation.y = rng.randf_range(0.0, PI)
+	return mi
 
 # 発電機のコードが、ちょうど頭と血だまりの下を通っていて、血に線が入って見えた（採点 3）。そこだけ、血の下に沈める
 static func _cord_under(main: Node, h: Vector3, r: float):

@@ -312,6 +312,7 @@ func _load_natsuki():
 	nat_rim = OmniLight3D.new(); nat_rim.light_color = Color(0.72, 0.8, 0.95); nat_rim.light_energy = _natrim_e()
 	nat_rim.omni_range = 0.75; nat_rim.omni_attenuation = 0.8; nat_rim.shadow_enabled = false; nat_rim.light_specular = 0.3
 	nat_rim.light_cull_mask = NAT_HAIR_LAYER; nat_rim.light_bake_mode = Light3D.BAKE_DISABLED
+	if not "--c8dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(inst, 0.40)
 	var hd := inst.find_child("natsuki_head", true, false) as MeshInstance3D
 	if hd:
 		hd.layers |= NAT_HAIR_LAYER
@@ -326,6 +327,8 @@ func _load_natsuki():
 		if hb >= 0: nat_head_ba = BoneAttachment3D.new(); nat_head_ba.bone_idx = hb; sk.add_child(nat_head_ba)
 	main._rig_of("natsuki").add_child(nat_rim); nat_rim.position = Vector3(0.0, 1.8, -0.22)
 	_hide("natsuki")
+
+func _nbk() -> float: return _arg_f("--nbody=", 4.0)
 
 # 澪の体（第7章のスレッドの export_ch7.py。ch7.gd _load_mio と同じ持ち方）。この章では口元から下しか画に入らない
 func _load_mio():
@@ -1370,6 +1373,7 @@ func _cel_done():
 	_set_mission("")
 
 func _knock():
+	knocks += 1
 	# 試作232（ユーザー「ここ、叩いてる動きを入れたい」）: his free hand comes into the picture from the lower right and strikes
 	# the door three times, on the sound (the camera is in his other hand)
 	var arm := _knock_arm()
@@ -1731,7 +1735,7 @@ func _process(dt):
 			"to_knock":
 				if _near_door(2.2): _begin("door"); clock = maxf(clock, 2.0 * 3600.0 + 30.0 * 60.0 + 40.0)
 			"door":
-				if _near_door(1.5) and _plan()[1] < -0.2: note = String(D.lines("八.扉")[0])
+				if knocks < 2 and _near_door(1.5) and _plan()[1] < -0.2: note = String(D.lines("八.扉")[0])
 			"road":
 				_nat_tick(); _nat_lead(); _road_tick()
 			"corner":
@@ -1778,7 +1782,10 @@ func _process(dt):
 			nat_face.light_energy = move_toward(nat_face.light_energy, nat_face_e * cam_light.light_energy / 0.55, dt)
 			if nat_body:
 				var bd: Vector3 = hd + Vector3(0, -0.38, 0)
-				nat_body.global_position = bd + (_cam().global_position - bd).normalized() * 0.85 + Vector3(0, -0.10, 0); nat_body.light_energy = nat_face.light_energy * 4.0
+				
+				var tc: Vector3 = (_cam().global_position - bd).normalized()
+				nat_body.global_position = bd + tc * 0.80 + Vector3.UP.cross(tc) * _arg_f("--nbside=", 0.45) + Vector3(0, 0.05, 0)   # from one side: the ribs, the arm against the body
+				nat_body.light_energy = nat_face.light_energy * _nbk()
 	if stage != "car" and nat_to and nat_to.k > 0.0: nat_to.k = move_toward(nat_to.k, 0.0, dt * 1.2)
 	if stage != "car" and nat_calm and nat_calm.active:
 		nat_calm.active = false
@@ -1786,7 +1793,7 @@ func _process(dt):
 		if nap0.size() > 0: (nap0[0] as AnimationPlayer).speed_scale = 1.0
 	if stage != "car" and nat_face and nat_face.light_energy > 0.0:
 		nat_face.light_energy = move_toward(nat_face.light_energy, 0.0, dt)
-		if nat_body: nat_body.light_energy = nat_face.light_energy * 4.0
+		if nat_body: nat_body.light_energy = nat_face.light_energy * _nbk()
 	if stage == "door": _dflow_tick(dt)
 	if stage == "fall": _fall_tick(dt)
 	if stage == "sky": _sky_tick(dt)

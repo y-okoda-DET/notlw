@@ -228,7 +228,16 @@ func _process(dt):
 	# 試作282（ユーザー「扉は選択できるけど、開かないという具合に」、4時の地下の扉）: a door that will not open keeps its prompt
 	var vc := get_viewport().get_camera_3d()
 	if vc and vc.name == &"hands_eye": label.text = ""; return   # (both her hands are at a tape: handwork.gd)
+	# 2026-12-27（採点 90点2回目「［E 扉］が用の無い所で残る」）: not while someone is speaking or she is choosing an answer, and never beside
+	# another of the chapter's own notes (［地下の扉］)
+	if not "--doornote" in OS.get_cmdline_user_args() and _said_over(): label.text = ""; return
 	label.text = "［Ｅ　扉］" if d and (not used.has(d) or String(doors[d].locked) != "") else ("［Ｅ　ふすま］" if d == null and _fusuma() else "")
+
+func _said_over() -> bool:
+	var st = main.story if main and "story" in main else null
+	if st == null or not is_instance_valid(st): return false
+	if "note_lb" in st and is_instance_valid(st.note_lb) and st.note_lb.text != "": return true
+	return "mode" in st and "TALK" in st and st.mode == st.TALK
 
 func _unhandled_input(e):
 	var press: bool = (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E)

@@ -489,14 +489,14 @@ func _close_silence0():
 	if silence0.has("lb"):
 		var secs := clock - float(silence0.t0)
 		silent_total0 += secs
-		if is_instance_valid(silence0.lb): (silence0.lb as Label).text = T("（沈黙・%s秒）") % num(int(secs))
+		if is_instance_valid(silence0.lb): (silence0.lb as Label).text = sil(secs)
 	silence0 = {}
 
 func _silence_tick(dt: float):
 	var want := Vector2.ZERO
 	if silence0.has("lb") and is_instance_valid(silence0.lb):
 		var secs := clock - float(silence0.t0)
-		(silence0.lb as Label).text = T("（沈黙・%s秒）") % num(int(secs))
+		(silence0.lb as Label).text = sil(secs)
 		want = Vector2(-0.85, 0.53) * min(secs * 0.55, 9.0)
 	slip0 = want if want.length() > slip0.length() else slip0.move_toward(want, dt * 40.0)
 	if main.PRINT_V == 2 and main.riso: main.riso.set_shader_parameter("slip", slip0)

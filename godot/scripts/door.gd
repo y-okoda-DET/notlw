@@ -130,7 +130,7 @@ func _process(dt):
 	# the door she is looking at, and her answer about it being typed
 	var cam: Camera3D = player.get_node("Head/Camera")
 	var at_door := (-cam.global_basis.z).angle_to(g(DOOR_AT) - cam.global_position) < deg_to_rad(13.0)
-	note_lb.text = T("［扉］") if at_door and looked < DOOR_LOOKS.size() else ""
+	note_lb.text = T("［扉］") if at_door and absf(cam.global_position.y - g(DOOR_AT).y) < 1.6 and looked < DOOR_LOOKS.size() else ""
 	if _lock_open() and _lock_looked() and unlock_q.is_empty(): note_lb.text = T("［Ｅ　鍵］")
 	if dlook.has("lb") and dlook.typed < String(dlook.text).length():
 		dlook.typed = min(float(String(dlook.text).length()), dlook.typed + dt * 20.0)
@@ -145,7 +145,7 @@ func _process(dt):
 	var want := Vector2.ZERO
 	if silence.has("lb") and is_instance_valid(silence.lb):
 		var secs := t_now - float(silence.t0)
-		(silence.lb as Label).text = T("（沈黙・%s秒）") % num(int(secs))
+		(silence.lb as Label).text = sil(secs)
 		want = Vector2(-0.85, 0.53) * min(secs * 0.55, 9.0)
 	# 2026-12-26（ユーザー「23時の沈黙で、版がずれて画がゆがむ」）: in the long silence after 「……澪は？」 the orange plate goes on
 	# leaving the blue (46 px at its end, as in the PV of 12-22) and from the fourth second it buckles. Saying 「入れて」, or
@@ -403,7 +403,7 @@ func _close_silence():
 	if silence.has("lb"):
 		var secs := t_now - float(silence.t0)
 		silent_total += secs
-		if is_instance_valid(silence.lb): (silence.lb as Label).text = T("（沈黙・%s秒）") % num(int(secs))
+		if is_instance_valid(silence.lb): (silence.lb as Label).text = sil(secs)
 	silence = {}
 
 # Kiryu turns to her when he says it to her, to the door when he says it through the door; the rest keep to their loops

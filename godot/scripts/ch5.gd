@@ -354,7 +354,7 @@ func _natsuki():
 		m.set_shader_parameter("inv", Projection(carry.affine_inverse()))
 	# what has run from her head in half an hour, dark on the boards
 	var hp := _nat_head()
-	preload("res://scripts/pool.gd").lay(main, FPS.head_top(nsk), 1.0 if _sixth() else 0.8, 0.45, _nat_chest() - FPS.head_top(nsk))
+	preload("res://scripts/pool.gd").lay(main, FPS.head_top(nsk), 1.0 if _sixth() else 0.8, 0.28, _nat_chest() - FPS.head_top(nsk))
 	_nat_heights()   # what the blanket will lie over (once: she does not move again)
 	nat_ready = true
 	if want_blanket: _blanket_on()
@@ -1558,7 +1558,7 @@ func _out_tick(dt: float):
 		if Vector2(pp.x - bd.x, pp.z - bd.z).length() < 0.75: _go_out()
 	if back_sil:
 		back_sil_t += dt
-		if is_instance_valid(back_sil_lb): back_sil_lb.text = T("（沈黙・%s秒）") % num(int(back_sil_t))
+		if is_instance_valid(back_sil_lb): back_sil_lb.text = sil(back_sil_t)
 		if not _back_near(): _back_sil_close()
 	# out there: crouched to the low window while she looks at it, the boards under her fingers while Ｅ is held
 	if outside:
@@ -1700,7 +1700,7 @@ func _promise_tick(dt: float):
 		var r = _line_row("澪", "（沈黙）")
 		promise_lb = r[1]
 		for lb in choice_lbs: ((lb as Control).get_parent() as Control).modulate.a = 1.0
-	promise_lb.text = T("（沈黙・%s秒）") % num(int(promise_t))
+	promise_lb.text = sil(promise_t)
 	if promise_t < PROMISE_SEC: return
 	promise_t = -1.0; set_flag("promise_quiet"); print("STORY ch5 promise quiet t=%.1f" % t_now)
 	for lb in choice_lbs:
@@ -1727,7 +1727,8 @@ func _peel_mission():
 	for gq in gaps: if not gq.peeled: left.append(String(gq.name))
 	if left.is_empty(): _set_mission("地下の扉から、真琴ちゃんに、声をかけました。"); return
 	# 2026-12-20（ユーザー試作333「左上の字幕「残りは、～～～」トル」）: the places left are not listed
-	_set_mission("一階のテープを、はがしました。")
+	# 2026-12-27（採点 90点2回目「まだ終わっていない事が過去形で出続ける」）: it says what to do until two are off; after that her hands know, and out of doors it does not come back
+	_set_mission("一階のテープを、はがしました。" if peeled_n < 2 and boards_off == 0 else "")
 
 func _call_down():
 	var k := "地下.まだ"
@@ -1853,7 +1854,7 @@ func _silence_open():
 func _talk_tick(dt):
 	if cur.has("silence"):
 		silence_t += dt
-		if is_instance_valid(silence_lb): silence_lb.text = T("（沈黙・%s秒）") % num(int(silence_t))
+		if is_instance_valid(silence_lb): silence_lb.text = sil(silence_t)
 		if silence_t >= silence_len: silence_t = -1.0; _next()
 		return
 	if cur.is_empty() and hold: return
