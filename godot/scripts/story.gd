@@ -194,9 +194,12 @@ func _only_if(es: Array) -> Array:
 
 # a ＞name that is only a mark in the night's record (said_nail, talked_kiryu_1am, ...): set it, and say it was one
 const FLAG_DOS := ["said_nail", "talked_kiryu_1am", "said_rule", "guestbook_hidden", "went_out_4am", "hands_cut", "tried", "tape_seen",
-	"stay_watch", "stay_knock", "stay_air", "promise_told", "promise_later", "promise_quiet"]   # 試作281: 零時半、玄関に残る訳（証言一で拾う）
+	"stay_watch", "stay_knock", "stay_air", "promise_told", "promise_later", "promise_quiet",
+	"car_quiet", "car_with", "car_kiryu", "side_yes", "side_think", "side_no"]   # 2026-12-26: 第1章の返事が、監督の章と第6章の終わりで返る。 試作281: 零時半、玄関に残る訳（証言一で拾う）
 func _flag_do(d: String) -> bool:
-	if d in FLAG_DOS: set_flag(d); return true
+	if d in FLAG_DOS:
+		for g in ["car_", "side_"]: if d.begins_with(g): for o in FLAG_DOS: if o.begins_with(g) and o != d and has_flag(o): set_flag(o, null)   # (one answer to one question, the chapter played again too)
+		set_flag(d); return true
 	return false
 
 # 2026-11-20 a hand in the first person (blender/export_mio_arms.py: the wrist at the origin, the fingers -Z, the palm -Y,

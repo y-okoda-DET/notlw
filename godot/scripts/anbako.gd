@@ -211,6 +211,7 @@ func _lamp(k: String, to: bool):
 			if not mi.has_meta("own"): mi.material_override = mi.get_active_material(0).duplicate(); mi.set_meta("own", 1)
 			(mi.material_override as BaseMaterial3D).emission_enabled = to
 	if not to and nat == "gone" and not answered: nat = ""   # (the house has gone dark again: she gets out again)
+	if k == "lantern_living" and not to: st.set_flag("anbako_dark")   # (第6章: it did not burn the whole night)
 	print("ANBAKO lamp %s %s t=%.1f" % [k, to, st.t_now])
 	if k == "lantern_living" and not to and nat == "wave" and flap: offs += 1; last_off = t; print("ANBAKO off ", offs)
 
@@ -248,6 +249,11 @@ func _make():
 				var m2 := m.duplicate() as ShaderMaterial; m2.shader = dim_sh; made[m] = m2; main.lm_mats.append(m2); chunks.append(m2)
 				var bn = m.get_shader_parameter("bounce"); if bn != null: m2.set_shader_parameter("bounce", bn)
 			mi.set_surface_override_material(k, made[m])
+	_leaks()
+	print("ANBAKO picture made, %d materials" % chunks.size())
+
+func _leaks():
+	leaks.clear()
 	# the hall's and the cellar's lamps have no shadows: they came through the walls into the dark. While it is dark in here they are low
 	for l: Light3D in main.lights.values().filter(func(q): return q is Light3D):
 		if l.shadow_enabled and l != main.lights.get("fresnel_key") or l.name in LAMPS or main.lights.find_key(l) in LAMPS: continue
@@ -256,7 +262,33 @@ func _make():
 		if not (l is OmniLight3D): continue
 		var q: Vector3 = l.global_position + Vector3(4.8, 0, 6.3); var c := Vector3(clampf(q.x, 0.0, 4.0), clampf(q.y, 0.0, 2.45), clampf(q.z, 0.0, 8.0))
 		if q.y < 2.7 and q.distance_to(c) > 0.02 and q.distance_to(c) < (l as OmniLight3D).omni_range: leaks.append([l, float(l.get_meta("e", l.light_energy))])
-	print("ANBAKO picture made, %d materials" % chunks.size())
+
+# 0時半（指示文【2】、ユーザー「その案を採る」：稲光は初めから二度）: before the first tape is on, as she comes into the living room, it
+# lightens twice, and for a blink the woods stand small and upside down on the wall across from the window. No one says anything.
+# Only while that wall is before her; with the tape on it does not come again.
+var fl_n := 0; var fl_t := -1.0; var fl_wait := 0.0
+func flash_tick(dt: float, sealed: bool):
+	if fl_t < 0.0:
+		fl_wait = maxf(fl_wait - dt, 0.0)
+		if fl_n >= 2 or sealed or fl_wait > 0.0 or not in_room(): return
+		var cam: Camera3D = player.get_node("Head/Camera"); var seen := false
+		for p in [st.gp(0.05, 3.9, 1.45), st.gp(1.2, 5.6, 1.5)]: seen = seen or (-cam.global_basis.z).angle_to((p as Vector3) - cam.global_position) < deg_to_rad(27.0)
+		if not seen: return
+		fl_t = 0.0; fl_n += 1; fl_wait = 5.0
+		print("ANBAKO flash %d t=%.1f" % [fl_n, st.t_now])
+		get_tree().create_timer(1.7 if fl_n == 1 else 2.4).timeout.connect(func(): st.Sound.one(st, "thunder2", -11.0, st.gp(2.6, -20.0, 12.0)))
+	fl_t += dt
+	var fl := exp(-pow((fl_t - 0.16) / 0.05, 2.0)) + 0.85 * exp(-pow((fl_t - 0.42) / 0.13, 2.0))
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE if fl_t < 0.9 else SubViewport.UPDATE_DISABLED
+	for l in lights_out: (l as Light3D).light_energy = float(l.get_meta("e")) * (2.0 if fl_t < 0.9 else 0.0)
+	proj.set_shader_parameter("amount", FL_AMT * fl); clothed.set_shader_parameter("amount", FL_AMT * 0.5 * fl)
+	if fl_t > 1.0: fl_t = -1.0; proj.set_shader_parameter("amount", 0.0); clothed.set_shader_parameter("amount", 0.0)
+var FL_AMT := 14.0
+# the lamps as they are at one o'clock, if all this was made ready at half past twelve
+func fresh():
+	for k in LAMPS:
+		if main.lights.has(k) and is_instance_valid(main.lights[k]): e0[k] = float((main.lights[k] as Light3D).get_meta("e", (main.lights[k] as Light3D).light_energy))
+	if vp: _leaks()
 
 func _picture(want: bool):
 	if vp == null and (want or not on.lantern_living or not on.candle_dining): _make()
@@ -330,7 +362,7 @@ func _nat_tick(dt: float):
 				var k := fmod(nt, 1.25); lit = not (nt < answer_n * 1.25 and k < 0.62)
 			if nt > answer_n * 1.25 + 0.6:
 				nat = "done"; nt = 0.0
-				if not answered: answered = true; st.set_flag("anbako_answer", answer_n)
+				if not answered: answered = true; st.set_flag("anbako_answer", answer_n); st.set_flag("anb%d" % answer_n)   # (anb1..anb5: the lines of the later chapters that say the number)
 				offs = 0
 		"done":
 			if not said and nt > 1.4: said = true; st._say_tes(st.B("暗箱.返事.%d" % int(st.get_flag("anbako_answer", 1)))[0].text)

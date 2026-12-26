@@ -394,6 +394,7 @@ func _do(what: String):
 	print("STORY h21 do %s t=%.1f" % [what, t_now])
 	match what:
 		"later", "listen":   # 2026-11-20 12時31分③: what she chose stands (the strike-through of 2026-11-14 is gone)
+			set_flag("heard21", what == "listen")   # (第6章: the words she never sent)
 			var keep: Array = B("二十一.あとで" if what == "later" else "二十一.聞く") + B("二十一.あと")
 			for i in range(keep.size() - 1, -1, -1): script_q.push_front(keep[i])
 		"after21":

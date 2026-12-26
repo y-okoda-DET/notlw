@@ -150,7 +150,7 @@ var mirror_done := false
 func _ready():
 	player = main.player
 	if not ("--keepflags" in OS.get_cmdline_user_args()):
-		for fk in ["said_nail", "said_rule", "lean", "leaned", "door_0230", "talked_kiryu_1am", "talked_makoto_1am", "stay_watch", "stay_knock", "stay_air", "asked1_0", "asked1_1", "asked1_2", "asked1_3"]: if get_flag(fk, null) != null: set_flag(fk, null)   # 2026-11-21 (review): this chapter played again keeps none of its last run
+		for fk in ["said_nail", "said_rule", "lean", "leaned", "door_0230", "talked_kiryu_1am", "talked_makoto_1am", "stay_watch", "stay_knock", "stay_air", "asked1_0", "asked1_1", "asked1_2", "asked1_3", "asked1_4", "yard_seen", "anbako_seen", "anbako_answer", "anbako_dark", "anb1", "anb2", "anb3", "anb4", "anb5"]: if get_flag(fk, null) != null: set_flag(fk, null)   # 2026-11-21 (review): this chapter played again keeps none of its last run
 	font = Type.say()
 	u = get_viewport().get_visible_rect().size.y / 1080.0
 	offscreen = ["ラジオ", "大河"]   # 大河's lines from behind the cellar door keep his name (the midnight ones are said in the hall: the rule shows it once)
@@ -1177,6 +1177,8 @@ func _looking_at(p: Vector3, reach: float, deg: float) -> bool:
 	return _aim_ok(to, reach, deg)   # 試作281 (story.gd)
 
 func _seal_tick(dt: float):
+	if anb == null and not "--noanbako" in OS.get_cmdline_user_args() and not _gap("g1").sealed: anb = preload("res://scripts/anbako.gd").new(); add_child(anb); anb.setup(self); anb._make()
+	if anb and anb.vp: anb.flash_tick(dt, _gap("g1").sealed)
 	_mk_tape_tick(dt)
 	_lights_tick(dt)
 	if not trace.is_empty() or not ftry.is_empty(): hw.tick(dt); note_lb.text = hw.note(); _front_shut(); return
@@ -1688,9 +1690,10 @@ func _yard_tick(dt: float):
 		if up_items.has("window"): up_items.window.block = "二階.窓.いない" if yard_seen else "二階.窓"
 
 # 2026-12-26（ユーザーの指示文「暗箱」、1回目は居間だけ）: no one asks for it and nothing tells of it (anbako.gd). --noanbako: without it
-var anb: Node3D
+var anb: Node3D; var anb_fresh := false
 func _up_tick(_dt: float):
 	if anb == null and not "--noanbako" in OS.get_cmdline_user_args(): anb = preload("res://scripts/anbako.gd").new(); add_child(anb); anb.setup(self)
+	if anb and not anb_fresh: anb_fresh = true; anb.fresh()
 	if anb: anb.tick(_dt)
 	if not trace.is_empty(): hw.tick(_dt); note_lb.text = hw.note() if hw.on else ""; return
 	if yard_t < 0.0 and "--yardnow" in OS.get_cmdline_user_args() and t_now > 8.0: _yard_on()   # check only
@@ -2339,7 +2342,7 @@ const T230_AT := {"sit": [5.0, 1.62], "near": [5.0, 0.86], "ear": [5.0, 0.6]}
 func _t230_start():
 	ask_left = []
 	var ch: Array = D.entries("二時半.問い")
-	if not ch.is_empty(): for i in (ch[0].choose as Array).size(): ask_left.append(i)
+	if not ch.is_empty(): for i in (ch[0].choose as Array).size(): if i < 4 or has_flag("anbako_answer"): ask_left.append(i)   # (the fifth: 暗箱, only of one she had an answer from)
 	ask_sel = 0; ask_q = []; ask_hold = 0.0; ask_on = false; rule_on = false
 	door_pos3 = "sit"; last_ask_t = 8.0
 	rec230 = {"pos": [[0.0, "sit"]], "asks": [], "silences": [], "said_rule": false, "ear_voice": 0.0}
@@ -2418,7 +2421,7 @@ func _ask() -> bool:
 	if not ask_on or ask_left.is_empty(): return false
 	var ch: Dictionary = D.entries("二時半.問い")[0]
 	var idx: int = ask_left[ask_sel]
-	ask_q = ((ch.then as Array)[idx] as Array).duplicate(true)
+	ask_q = _only_if(((ch.then as Array)[idx] as Array).duplicate(true))
 	ask_left.remove_at(ask_sel); ask_sel = 0
 	var gap := t_stage - last_ask_t
 	if gap >= 6.0: (rec230.silences as Array).append([snappedf(last_ask_t, 0.1), snappedf(gap, 0.1)])
@@ -2446,7 +2449,7 @@ func _t230_record(final: bool):
 	rec230["said_rule"] = has_flag("said_rule")
 	set_flag("door_0230", rec230.duplicate(true))
 	# 試作281（別のスレッド「選んだ返事が、まだ後で拾われない」）: the first thing she asked through the door, for 証言一 to quote
-	for k in 4: set_flag("asked1_%d" % k, null)
+	for k in 5: set_flag("asked1_%d" % k, null)
 	for a in rec230.asks:
 		if typeof(a[1]) == TYPE_INT: set_flag("asked1_%d" % int(a[1])); break
 	print("STORY ch3 door_0230 ", JSON.stringify(rec230))
@@ -2458,7 +2461,9 @@ func _t230_demo():
 	if d230 >= plan.size() or t_stage < float(plan[d230][0]): return
 	var a: String = plan[d230][1]; d230 += 1
 	match a:
-		"ask": _ask()
+		"ask":
+			if 4 in ask_left: ask_sel = ask_left.find(4)   # (a run with --anb asks of the light first)
+			_ask()
 		"rule": if "--ch3rule" in OS.get_cmdline_user_args(): _ask()
 		_: _door_to(a)
 

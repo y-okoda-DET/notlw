@@ -217,7 +217,7 @@ func _pre_build():
 		var i := int(a[1])
 		if i >= (ch[0].then as Array).size(): continue
 		var k := 0
-		for e in ((ch[0].then as Array)[i] as Array):
+		for e in _only_if((ch[0].then as Array)[i] as Array):
 			var n2 := N230 + float(a[0]) + 2.6 * k; k += 1
 			if e.has("note"): pre_q.append([n2, "note", e.note])
 			elif e.has("text"): pre_q.append([n2, "say", e.get("who", ""), e.text])

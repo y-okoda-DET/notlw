@@ -55,6 +55,7 @@ var zoom_want := -1.0          # the operator's own zoom (the car: in on her, th
 var zoom_v := 0.0
 var zoom_snd_t := 0.0
 var cam_light: OmniLight3D
+var nat_body: OmniLight3D
 var nat_calm: Node = null
 var nat_face: OmniLight3D
 var nat_line_i := 0
@@ -1238,7 +1239,7 @@ func _dflow_tick(dt: float):
 		if not d_asks.is_empty() and d_t >= float(d_asks[0][0]):
 			var a: Array = d_asks.pop_front()
 			var ch: Array = D.entries("八.扉.問い")
-			if not ch.is_empty() and int(a[1]) < (ch[0].then as Array).size(): d_q = ((ch[0].then as Array)[int(a[1])] as Array).duplicate(true)
+			if not ch.is_empty() and int(a[1]) < (ch[0].then as Array).size(): d_q = _only_if(((ch[0].then as Array)[int(a[1])] as Array).duplicate(true))
 			print("CH8 door ask %d at %.1f" % [int(a[1]), d_t])
 		else:
 			while d_fi < d_flow.size() and d_t >= float(d_flow[d_fi].t):
@@ -1726,7 +1727,7 @@ func _process(dt):
 			"to_car":
 				if mode == FREE and t_stage > 1.0:
 					var d := Vector2(player.global_position.x - car_at.x, player.global_position.z - car_at.z).length()
-					if d < car_r + 4.0: stage = "car"; t_stage = 0.0; _set_mission(""); player.look_enabled = false; player.auto_path = []; demo_goal = []; demo_route = []; _start(B("八.車"))
+					if d < car_r + 4.0: stage = "car"; t_stage = 0.0; _set_mission(""); player.look_enabled = false; player.auto_path = []; demo_goal = []; demo_route = []; set_flag("anb_yard", has_flag("anbako_answer") and has_flag("yard_seen")); _start(B("八.車"))
 			"to_knock":
 				if _near_door(2.2): _begin("door"); clock = maxf(clock, 2.0 * 3600.0 + 30.0 * 60.0 + 40.0)
 			"door":
@@ -1756,7 +1757,7 @@ func _process(dt):
 				var sk8: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
 				nat_calm = load("res://scripts/calm.gd").new(); nat_calm.k = 0.8; sk8.add_child(nat_calm)
 				var uc := sk8.find_child("underchin", true, false) as Decal   # the lamp before her face lights her throat too, to the tone of the wet sweater
-				if uc: uc.modulate = Color(0.5, 0.5, 0.5)
+				if uc: uc.modulate = Color(0.5, 0.5, 0.5) if "--c8body0" in OS.get_cmdline_user_args() else Color(0.85, 0.85, 0.85)   # (2026-12-26: under the white face it printed as a black collar)
 				if not "--c8face0" in OS.get_cmdline_user_args():   # (check only: as it was)
 					nat_to = FaceTo.new(); nat_to.cam = _cam(); nat_to.rig = main._rig_of("natsuki"); sk8.add_child(nat_to)
 			nat_calm.active = true
@@ -1768,9 +1769,15 @@ func _process(dt):
 				nat_face.light_cull_mask = 1 << 15
 				for gi in (main.S.natsuki_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 15
 				add_child(nat_face)
+				# 2026-12-26（採点「監督の章の車の横の夏希：青い服が背景に近い」）: the same lamp, down to her chest. Her pale jersey was left the blue of the page round the finder
+				if not "--c8body0" in OS.get_cmdline_user_args():
+					nat_body = nat_face.duplicate(); nat_body.omni_range = 1.5; nat_body.omni_attenuation = 0.9; nat_body.light_energy = 0.0; add_child(nat_body)
 			var hd: Vector3 = main._rig_of("natsuki").global_position + Vector3(0, 1.45, 0)
 			nat_face.global_position = hd + (_cam().global_position - hd).normalized() * 0.6
 			nat_face.light_energy = move_toward(nat_face.light_energy, nat_face_e * cam_light.light_energy / 0.55, dt)
+			if nat_body:
+				var bd: Vector3 = hd + Vector3(0, -0.38, 0)
+				nat_body.global_position = bd + (_cam().global_position - bd).normalized() * 0.85 + Vector3(0, -0.10, 0); nat_body.light_energy = nat_face.light_energy * 0.8
 	if stage != "car" and nat_to and nat_to.k > 0.0: nat_to.k = move_toward(nat_to.k, 0.0, dt * 1.2)
 	if stage != "car" and nat_calm and nat_calm.active:
 		nat_calm.active = false
@@ -1778,6 +1785,7 @@ func _process(dt):
 		if nap0.size() > 0: (nap0[0] as AnimationPlayer).speed_scale = 1.0
 	if stage != "car" and nat_face and nat_face.light_energy > 0.0:
 		nat_face.light_energy = move_toward(nat_face.light_energy, 0.0, dt)
+		if nat_body: nat_body.light_energy = nat_face.light_energy * 0.8
 	if stage == "door": _dflow_tick(dt)
 	if stage == "fall": _fall_tick(dt)
 	if stage == "sky": _sky_tick(dt)

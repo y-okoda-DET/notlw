@@ -386,7 +386,6 @@ b80b68	［Ｅ	[E
 b2cd96	マウス 見る　Ｗ 扉に寄る　Ｓ 下がる　右ボタン 耳を当てる　ホイール 選ぶ　Ｅ 問う	Mouse  Look   W  Move closer to the door   S  Step back   Right button  Put your ear to it   Wheel  Choose   E  Ask
 #【_t230_tick】
 5695a9	［Ｅ　言う］　	[E  Say it]  
-a8f48f	　	 
 f5c569	［Ａ・Ｄ　ほかの問い］	[A/D  Other questions]
 43c20c	［Ｅ　問う］　	[E  Ask]  
 #【_up3_start】
@@ -446,3 +445,13 @@ aa0a19	澪＊：居間の明かりを、一度、消しました。外の光も�
 398257	澪＊：居間の明かりを、三度、消しました。外の光も、三度、消えました。	I put out the living room light three times. The light outside went out three times, too.
 1a6f0e	澪＊：居間の明かりを、四度、消しました。外の光も、四度、消えました。	I put out the living room light four times. The light outside went out four times, too.
 74283b	澪＊：居間の明かりを、五度、消しました。外の光も、五度、消えました。	I put out the living room light five times. The light outside went out five times, too.
+# 2026-12-26 暗箱の返し・90点への直し
+0c2f04	澪＊：数は、合っていました。	The count was right.
+ab4be4	澪＊：開けませんでした。	I didn't open it.
+aa087e	？夏希、さっきの光、数えてた？	Natsuki, the light before—were you counting?
+88ba72	（名前）夏希（扉の遠くから）	Natsuki (away from the door)
+d9a069	夏希：……いっかい……	...once...
+eedd38	夏希：……にかい……	...twice...
+fb3e14	夏希：……さんかい……	...three times...
+909147	夏希：……よんかい……	...four times...
+dfa63b	夏希：……ごかい……	...five times...

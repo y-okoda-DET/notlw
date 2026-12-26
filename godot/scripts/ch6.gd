@@ -31,6 +31,7 @@ const LOOKS := [
 	["back", "", [9.87, 4.88, 1.0], "勝手口", "見る.勝手口"],
 	# 2026-12-20（ユーザー試作333 4時半「テープをオブジェクトにするのやめる」）: the peeled tape is no longer a thing to look at
 	["lantern", "", [5.10, 3.50, 1.42], "ランタン", "見る.ランタン"],
+	["lantern_l", "lampshade_lantern_living", [1.85, 1.6, 0.55], "ランタン", "見る.居間のランタン"],   # (2026-12-26 暗箱: only of one who put it out at one o'clock)
 	["hoodie", "natsuki_hoodie", [1.25, 0.6, F2 + 0.66], "上着", "見る.上着"],
 	["bag_n", "bag_natsuki", [2.75, 0.55, F2 + 0.15], "鞄", "見る.夏希の鞄"],
 	["window", "", [1.5, 0.06, F2 + 1.3], "窓", "見る.窓"],
@@ -475,7 +476,7 @@ func _looks6():
 	# 試作231（ユーザー「このなつきのテープなくす」）: the crew's floor mark is hidden at 4時半 (main.gd _house_state), and with
 	# it 【見る.床のテープ】
 	for it in LOOKS:
-		if it[0] == "mark": continue
+		if it[0] == "mark" or it[0] == "lantern_l" and not has_flag("anbako_dark"): continue
 		var pos: Vector3 = gp(it[2][0], it[2][1], it[2][2])
 		if it[1] != "":
 			var found: Array = main.S.env_node.find_children(String(it[1]) + "*", "MeshInstance3D", true, false)
@@ -2146,6 +2147,9 @@ func _phone6():
 	grp.add_child(pm)
 	for ln in D.lines("スマホ.画面"):
 		var t := String(ln)
+		if t.contains("heard21"):   # （［heard21］の付いた、もう一つの下書き）
+			if not has_flag("heard21"): continue
+			t = t.substr(t.find("（"))
 		if t.begins_with("（送る欄）"): ph_draft0 = t.substr(5)
 		elif t.begins_with("夏希："): ph_chat.append([true, t.substr(3)])     # her own phone: what she sent is on the right
 		elif t.begins_with("澪："): ph_chat.append([false, t.substr(2)])
@@ -3019,7 +3023,13 @@ func _press_end():
 func _end6():
 	stage = "fin"
 	_clear_page(); note_lb.text = ""; _set_mission(""); _ret_clear()
-	var L: Array = D.lines("六.終わり")
+	var L: Array = []
+	for ln in D.lines("六.終わり"):   # （［記録］の付いた行は、その記録がある人にだけ）
+		var s6 := String(ln)
+		if s6.begins_with("［"):
+			if not has_flag(s6.substr(1, s6.find("］") - 1)): continue
+			s6 = s6.substr(s6.find("］") + 1)
+		L.append(s6)
 	if card: card.queue_free()
 	card = main.make_card(self, [[String(L[0]), 64, 0]], Type.card())   # 試作315 #15: centred, as 第三章
 	card.visible = true
