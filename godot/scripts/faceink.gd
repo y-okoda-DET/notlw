@@ -12,6 +12,7 @@ uniform float knee = 1.2; uniform float top = 2.6;   // against the light about 
 uniform float rim = 0.0;   // hands about a flame (put_hands)
 uniform float rim_lo = 0.35; uniform float rim_hi = 1.0;   // how lit the hand must be for it (put_skin: also in half light)
 uniform float rim_a = 0.22; uniform float rim_b = 0.70; uniform float far_edge = 0.0;   // how wide the edge is
+uniform float boost = 0.0;   // put_skin: the middle of an arm or a hand up, against jeans that print as the same blue
 uniform float lift = 0.0;   // skin darker than the light about it is raised a little, so that it does not go the same ink as the wall behind
 uniform float near_k = 0.35; uniform float far_k = 4.5;
 float y(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
@@ -32,8 +33,10 @@ void fragment() {
 	m += y(textureLod(scr, SCREEN_UV + vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV + vec2(0.0, o.y), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(0.0, o.y), 6.0).rgb);
 	m = max(m / 6.0, 0.002); float kn = knee * m;
 	float room = (top - knee) * m; float l2 = l <= kn ? l : kn + room * (1.0 - exp(-(l - kn) / room));
-	float turn = 1.0 - 0.85 * rim * smoothstep(rim_lo, rim_hi, l / m) * smoothstep(mix(rim_a, 0.05, far * far_edge), mix(rim_b, 0.40, far * far_edge), 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0));   // the sides of each finger fall off: lit flat from 5 cm off the hand was one pale lump
+	float wide = far_edge * smoothstep(0.0005, 0.0014, length(dFdx(VERTEX)));   // by how many millimetres a dot covers there: at two metres a finger's edge is thinner than the dots
+	float turn = 1.0 - 0.85 * rim * smoothstep(rim_lo, rim_hi, l / m) * smoothstep(mix(rim_a, 0.03, wide), mix(rim_b, 0.34, wide), 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0));   // the sides of each finger fall off: lit flat from 5 cm off the hand was one pale lump
 	l2 *= 1.0 + lift * smoothstep(0.04, 0.20, l / m) * (1.0 - smoothstep(0.55, 1.15, l / m)) * (rim > 0.0 ? 1.0 : COLOR.r);
+	l2 *= 1.0 + boost * smoothstep(0.02, 0.15, l / m) * (1.0 - smoothstep(1.0, 2.0, l / m));
 	k *= smoothstep(0.12, 0.5, l / m);   // (a face in the dark keeps what light it has)
 	ALBEDO = turn * c * (l2 / max(l, 0.0001)) * max(pow(smoothstep(0.0, 0.80, r), k), 0.06);
 	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; ALBEDO = mix(c, ALBEDO, smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t))); }   // the skin only: her sleeves are as they were
@@ -45,7 +48,7 @@ static func put_skin(d: BaseMaterial3D):
 	if "--noskin" in OS.get_cmdline_user_args() or d == null or d.next_pass != null: return
 	put_on(d)
 	if d.next_pass is ShaderMaterial:
-		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0]]: d.next_pass.set_shader_parameter(q[0], q[1])
+		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0], ["lift", 0.7], ["boost", 1.8]]: d.next_pass.set_shader_parameter(q[0], q[1])
 static func put_hands(root: Node):   # who carries the candle
 	for mi: MeshInstance3D in root.find_children("*_body", "MeshInstance3D", true, false):
 		for i in mi.get_surface_override_material_count():

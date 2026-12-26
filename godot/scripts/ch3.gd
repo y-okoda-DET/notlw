@@ -478,7 +478,7 @@ func _candle():
 	candle.add_child(candle_light)
 	# 2026-12-26（別の担当の見直し「両手が白い塊、指が読めない」）: a hand's breadth from the flame her hands took nine times what her face
 	# does and burnt to paper. She has the same candle by a light of her own that falls off less, as bright on her face as it was
-	her_light = candle_light.duplicate(); her_light.omni_attenuation = 0.35; her_light.light_volumetric_fog_energy = 0.0; her_light.light_cull_mask = 1 << 16; candle.add_child(her_light)
+	her_light = candle_light.duplicate(); her_light.omni_attenuation = 0.35; her_light.shadow_enabled = false; her_light.light_volumetric_fog_energy = 0.0; her_light.light_cull_mask = 1 << 16; candle.add_child(her_light)
 	candle_light.light_cull_mask = 0xFFFFF & ~(1 << 16)
 	for q: MeshInstance3D in main.S.makoto_node.find_children("*", "MeshInstance3D", true, false): q.layers = (q.layers & ~1) | (1 << 16)
 	preload("res://scripts/faceink.gd").put_hands(main.S.makoto_node)
@@ -563,7 +563,7 @@ func _candle_tick(dt: float):
 	flame.basis *= Basis.from_scale(Vector3.ONE.lerp(Vector3(1.25, 1.9, 1.25), candle_up))   # (held up to be read: it is the sign of what still comes in)
 	candle_light.light_energy = (0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)) * candle_far * (1.0 - 0.5 * candle_up)
 	candle_light.omni_range = 2.6 * lerpf(1.0, 1.7, clampf((candle_far - 1.0) / 1.6, 0.0, 1.0))
-	if her_light: her_light.light_energy = candle_light.light_energy * 1.9; her_light.omni_range = candle_light.omni_range
+	if her_light: her_light.light_energy = candle_light.light_energy * 1.3; her_light.omni_range = candle_light.omni_range
 
 # set down on a thing (a world place), or, with INF, taken up in her hands again
 var candle_at := Vector3.INF

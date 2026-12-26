@@ -643,7 +643,7 @@ func _ready_night():
 # The room is lit (the mains), but the night print leaves the four as flat ink: the walls carry the baked light, people only
 # what a lamp throws on them straight, and the stand lamp is behind the sofa. The lit ceiling's share for people alone
 # (their meshes also on layer 32; Mio's are on 8, see door_sky7): faces read round the table, the room's print stays
-var party7: OmniLight3D
+var party7: OmniLight3D; var party7b: OmniLight3D
 func _party_light():
 	for k in ["kiryu", "taiga", "natsuki"]:
 		if not _has(k): continue
@@ -652,6 +652,8 @@ func _party_light():
 	party7.omni_range = 4.2; party7.omni_attenuation = 0.8; party7.shadow_enabled = false; party7.light_specular = 0.05
 	party7.light_cull_mask = 32 | 8; party7.light_bake_mode = Light3D.BAKE_DISABLED
 	main.add_child(party7); party7.global_position = gp(TABLE[0] + 0.3, TABLE[1] + 0.1, 2.05)
+	# 見直し2回目（別の担当「桐生の顔に目も鼻も口もない」）: who looks down at the table had only that light on his crown: the table top's share, from below
+	party7b = party7.duplicate(); party7b.light_energy = 0.55; party7b.omni_range = 2.6; main.add_child(party7b); party7b.global_position = gp(TABLE[0] + 0.1, TABLE[1] + 0.1, 0.72)
 
 func _talk_target() -> String:
 	if stage != "party" or mode != FREE: return ""
