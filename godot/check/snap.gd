@@ -28,7 +28,9 @@ func _ready():
 
 var small := false
 func _subs():   # the small screens too (a camera's finder, a monitor): the scene drawn again for each kept the runs slow
-	for v in get_tree().root.find_children("*", "SubViewport", true, false): (v as SubViewport).disable_3d = small
+	for v in get_tree().root.find_children("*", "SubViewport", true, false):
+		(v as SubViewport).disable_3d = small
+		if not small: RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), true)
 
 func _small(on: bool):
 	get_viewport().disable_3d = on; small = on; _subs()
@@ -60,9 +62,13 @@ func _due(w: Array) -> bool:
 	return not e.has_execute_failed() and bool(v)
 
 func _process(dt: float):
-	if int((t + dt) / 5.0) != int(t / 5.0): print("SNAPCLK %.1f" % (t + dt))
+	if int((t + dt) / 5.0) != int(t / 5.0): print("SNAPCLK %.1f drawn %d of %d, %.0fs" % [t + dt, Engine.get_frames_drawn(), Engine.get_process_frames(), Time.get_ticks_msec() / 1000.0])
 	t += dt
 	if small and Engine.get_process_frames() % 24 == 0: _subs()
+	# between the pictures the window's viewport is not drawn at all: its lines, cards and print alone took 0.2 s a frame here
+	RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), not small)
+	if small and Engine.get_process_frames() % 24 == 0:
+		for v in get_tree().root.find_children("*", "SubViewport", true, false): RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), false)
 	if i < shots.size() and "bones" in shots[i]: _watch()
 	var m := _main()
 	if m != cur_main: cur_main = m; st = 0.0

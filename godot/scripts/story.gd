@@ -1504,6 +1504,7 @@ func _choose():
 	# the picked row always goes; what she said is the one ordinary line. When the answer does not begin with her own line, her
 	# words (the row's) are put in as her line first
 	var said0: Dictionary = then[0] if not then.is_empty() and then[0] is Dictionary else {}
+	if String(said0.get("do", "")) == "falter" and then.size() > 1 and then[1] is Dictionary: said0 = then[1]   # (＞falter only says how her line is typed: it was said twice, 2026-12-26)
 	var prow := (choice_lbs[choice_idx] as Control).get_parent() as Control if choice_idx < choice_lbs.size() else null
 	if prow:
 		var tw2 := prow.create_tween(); tw2.tween_property(prow, "modulate:a", 0.0, 0.2)
