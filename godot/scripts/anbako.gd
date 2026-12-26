@@ -181,6 +181,7 @@ func press() -> bool:
 	return false
 
 func _let_go():
+	print("ANBAKO screen left plan(%.2f, %.2f) yaw=%.0f" % [scr.global_position.x + 4.8, scr.global_position.z + 6.3, rad_to_deg(scr.global_rotation.y)])
 	held = false; (scr_body.get_child(0) as CollisionShape3D).disabled = Vector2(player.global_position.x - scr.global_position.x, player.global_position.z - scr.global_position.z).length() < 0.5; st.Sound.one(st, "ch3_blanket", -18.0, _cloth_mid())
 
 func _flap_start():

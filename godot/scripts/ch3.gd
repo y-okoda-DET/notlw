@@ -2883,7 +2883,7 @@ func _demo_anb(n: int) -> Array:
 	q.append_array([["walk", [[2.75, 2.2], [2.75, 3.6], [2.6, 4.6]]], ["aimf", func(): return anb._lamp_at("candle_dining")], ["sleep", 0.6], ["press"], ["sleep", 1.0]])
 	q.append_array([["walk", [[2.75, 3.6], [2.75, 2.3]]], ["aimf", func(): return anb._lamp_at("lantern_living")], ["sleep", 0.6], ["press"]])
 	q.append_array([["aimf", func(): return gp(1.6, 6.0, 1.2)], ["sleep", 21.0]])
-	q.append_array([["walk", [[2.6, 0.9], [1.25, 0.85], [1.2, 1.6]]], ["aimf", func(): return anb._cloth_mid()], ["sleep", 0.6], ["press"], ["walk", [[1.25, 2.2], [1.35, 2.65], [1.65, 3.3], [1.85, 4.05]]], ["aimf", func(): return anb._cloth_mid()], ["sleep", 1.0], ["press"], ["walk", [[2.6, 3.9], [2.75, 3.2], [2.75, 2.5]]], ["aimf", func(): return anb._cloth_mid()]])
+	q.append_array([["walk", [[2.6, 0.9], [1.25, 0.85], [1.2, 1.6]]], ["aimf", func(): return anb._cloth_mid()], ["sleep", 0.6], ["press"], ["walk", [[1.25, 2.2], [1.35, 2.65], [1.65, 3.3], [1.85, 4.05], [2.2, 3.5], [2.3, 2.85], [2.38, 2.62]]], ["aimf", func(): return anb._cloth_mid()], ["sleep", 1.0], ["press"], ["walk", [[2.6, 1.6]]], ["aimf", func(): return anb._cloth_mid()]])
 	q.append(["until", func(): return anb.nat == "wave" or anb.nat == "gone"]); q.append(["sleep", 5.0])
 	for i in n: q.append_array([["aimf", func(): return anb._lamp_at("lantern_living")], ["sleep", 0.5], ["press"], ["sleep", 0.9], ["press"], ["sleep", 0.4]])
 	q.append_array([["aimf", func(): return anb._cloth_mid()], ["until", func(): return n == 0 and anb.nat == "gone" or anb.said], ["sleep", 9.0], ["walk", [[2.7, 2.8], [3.6, 3.7], [4.2, 3.4], [4.3, 2.9], [4.6, 2.6]]], ["sleep", 3.0]])
