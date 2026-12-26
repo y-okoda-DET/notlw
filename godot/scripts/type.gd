@@ -38,16 +38,18 @@ static func title(fs: int) -> Font:
 # each very thin, the sum falling off like a blur of about 12 px at 1080p.
 # 2026-12-26（採点「左上の白い字が、明るい木や橙の上で読みにくい」）: what she says to the interviewer stands on whatever is there. Where
 # the print under it is light (paper, a lit wall), and only there, the darkest ink is laid thinly under the line, with no edge of its own
-static func band(lb: Label, most := 0.72):   # most: how dark at the most
+static func band(lb: Label, most := 0.38):   # most: how dark at the most
 	var s := lb.get_node_or_null("soft") as Soft
 	if s: s.lay_band(most)
 const BAND := """shader_type canvas_item;
 uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap, repeat_disable;
-uniform vec2 px = vec2(100.0); uniform float pad = 30.0; uniform vec3 ink = vec3(0.012, 0.17, 0.14); uniform float most = 0.72;
+uniform vec2 px = vec2(100.0); uniform float pad = 30.0; uniform vec3 ink = vec3(0.012, 0.17, 0.14); uniform float most = 0.50;
 void fragment() {
-	vec3 c = textureLod(scr, SCREEN_UV, 5.0).rgb; float l = dot(c, vec3(0.35, 0.50, 0.15));
+	// 2026-12-27（採点「行の一部だけに付き、汚れに見える」）: one strength along the whole line, by what lies under all of it
+	vec2 k = vec2(dFdx(SCREEN_UV.x) / dFdx(UV.x), dFdy(SCREEN_UV.y) / dFdy(UV.y)); vec2 o = SCREEN_UV - UV * k; float hi = 0.0; float av = 0.0;
+	for (int i = 0; i < 12; i++) { float l = smoothstep(0.34, 0.62, dot(textureLod(scr, o + vec2((float(i) + 0.5) / 12.0, 0.5) * k, 5.0).rgb, vec3(0.35, 0.50, 0.15))); hi = max(hi, l); av += l / 12.0; }
 	vec2 d = min(UV, 1.0 - UV) * px;   // from the band's own edge, in dots
-	COLOR = vec4(ink, most * smoothstep(0.34, 0.62, l) * smoothstep(0.0, pad * 1.6, d.x) * smoothstep(0.0, pad, d.y));
+	COLOR = vec4(ink, most * mix(av, hi, 0.6) * smoothstep(0.0, pad * 2.4, d.x) * smoothstep(0.0, pad, d.y));
 }"""
 
 static func soft(lb: Label, u: float) -> Label:
@@ -64,7 +66,7 @@ class Soft extends Control:
 	var seen := ""
 	var bandr: ColorRect
 	static var BAND_SH: Shader
-	func lay_band(most := 0.72):
+	func lay_band(most := 0.38):
 		if bandr or "--noband" in OS.get_cmdline_user_args(): return
 		if BAND_SH == null: BAND_SH = Shader.new(); BAND_SH.code = BAND
 		bandr = ColorRect.new(); bandr.mouse_filter = Control.MOUSE_FILTER_IGNORE; bandr.show_behind_parent = true; bandr.visible = false
@@ -72,7 +74,7 @@ class Soft extends Control:
 	func _band(w: float, y: float, h: float):
 		if bandr == null: return
 		bandr.visible = w > 1.0
-		var o := Vector2(44.0, 24.0) * u
+		var o := Vector2(70.0, 26.0) * u
 		bandr.position = Vector2(0, y) - o; bandr.size = Vector2(w, h) + o * 2.0
 		(bandr.material as ShaderMaterial).set_shader_parameter("px", bandr.size)
 	func _ready():

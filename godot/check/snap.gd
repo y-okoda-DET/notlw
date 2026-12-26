@@ -103,7 +103,7 @@ func _process(dt: float):
 				for mi in get_tree().root.find_children("*", "MeshInstance3D", true, false):
 					if not mi.is_visible_in_tree() or mi.mesh == null: continue
 					var bb: AABB = mi.global_transform * mi.get_aabb()
-					if bb.size.length() < 6.0 and bb.grow(0.35).has_point(pc): print("SNAPNEAR %s %s plan(%.2f, %.2f) y=%.2f size=%s" % [w[0], mi.get_path(), bb.position.x + 4.8, bb.position.z + 6.3, bb.position.y, bb.size])
+					if bb.grow(0.35).has_point(pc) and (bb.size.length() < 6.0 or "nearall" in w): print("SNAPNEAR %s %s plan(%.2f, %.2f) y=%.2f size=%s" % [w[0], mi.get_path(), bb.position.x + 4.8, bb.position.z + 6.3, bb.position.y, bb.size])
 			if mm0:   # where each person stands (plan x, y, height), to find one in a wall
 				for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
 					var r0: Node3D = mm0._rig_of(who) if mm0.S.has(who + "_node") and is_instance_valid(mm0.S[who + "_node"]) else null

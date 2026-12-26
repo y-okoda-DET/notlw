@@ -898,6 +898,11 @@ func _fall_pose(t: float):
 # the same every time. at: her hips, on the boards; yaw: from her hips toward her head.
 const LIE_AT := [4.58, 3.84]      # plan: her hips. On the stair's side of the hall (1 m wide here, x 4.05..5.05): the tripod Mio drops lies along the other side (ch5.gd TRIPOD_AT)
 const LIE_YAW := -3.03            # toward Mio, down the hall
+# where her head lies on the boards, from the bones themselves (the pool under it)
+static func head_top(sk: Skeleton3D) -> Vector3:
+	var h: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin
+	var n: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
+	return h + (h - n).normalized() * 0.09
 # 2026-12-21（ユーザー、試作338「序章の夏希は…かたちとかが変」「人間がその場に倒れているように見せたい」）: on her side with
 # the knees drawn up, from Mio's place at the head end she was the hump of a shoulder with nothing beyond it. The user's
 # photographs (docs/参考写真/うつ伏せに倒れた人_毛布あり_なし_6枚_2026-12-21.png): flat on her face, the arms out to both

@@ -501,7 +501,10 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 	if not tes and kind != "choose": _choice_unplace()
 	var box: VBoxContainer = tes_box if tes else lines_box
 	if tes: _clear_box(tes_box)
+	if kind == "note":   # 2026-12-27（採点「（うめき声）が三段に積み重なる」）: the same sound again takes the place of the line it was, it does not stand under it
+		for c in box.get_children(): if String(c.get_meta("note", "")) == jk: box.remove_child(c); c.queue_free()
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", int(14 * u))
+	if kind == "note": row.set_meta("note", jk)
 	row.alignment = BoxContainer.ALIGNMENT_BEGIN if tes else BoxContainer.ALIGNMENT_CENTER
 	if tes:
 		var rule := ColorRect.new(); rule.color = Color(paper.r, paper.g, paper.b, 0.85)
@@ -515,7 +518,7 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 	var t := _label(sz); t.text = _wrap_row(Tw(text), sz)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if tes else HORIZONTAL_ALIGNMENT_CENTER
 	if tes: t.add_theme_constant_override("line_spacing", int(6 * u))
-	Type.band(t, 0.72 if tes else 0.42)   # (what is said: half as dark, or it reads as a plate under the words) 2026-12-26: under what is said too（採点「スマホの白に字が重なる」、ch5「ゾンビなんて、いない。」）
+	Type.band(t, 0.38 if tes else 0.30)   # (what is said: half as dark, or it reads as a plate under the words) 2026-12-26: under what is said too（採点「スマホの白に字が重なる」、ch5「ゾンビなんて、いない。」）
 	row.add_child(t)
 	box.add_child(row)
 	if kind == "say" and who != "": last_who = who

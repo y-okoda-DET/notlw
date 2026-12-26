@@ -164,6 +164,7 @@ var night_n := 0.0
 var play_room_t := 0.0
 var post := false
 var ff_on := false
+var ff_real := 0.0
 var rew_on := false
 var used_ff := false                  # she has held it once: the note need not stay
 var deck_keys := {}                   # kind -> [the key, its mark, their z at rest]
@@ -882,6 +883,8 @@ func _clock(dt: float) -> bool:
 	var was_rew := rew_on
 	rew_on = not ff_on and night_n < N330 and not post and (Input.is_key_pressed(KEY_R) or demo_rew) and night_n > N230 - 8.0
 	if ff_on: used_ff = true
+	ff_real = ff_real + dt if ff_on else 0.0
+	if ff_real > 0.3 and lines_box and lines_box.get_child_count() > 0: _clear_box(lines_box)   # 2026-12-27（採点「2時半の台詞が 3:29:59 まで残る」）: what was said there is behind her once the tape runs
 	var rate := FF_RATE if ff_on else (-FF_RATE if rew_on else 1.0)
 	if rew_on and not was_rew: Sound.one(self, "tape_clunk", -8.0); _tape_close(); _clear_page(); named.clear(); last_who = ""
 	if rew_on:   # the lines passed on the way back are ahead of her again

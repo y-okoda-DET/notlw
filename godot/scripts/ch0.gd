@@ -234,56 +234,7 @@ func _nhead() -> Vector3:
 func _pool():
 	var h := _nhead(); h.y = 0.0
 	if "--c0dbg" in OS.get_cmdline_user_args(): print("C0POOL laid %s drawn %s" % [h, _drawn("head")])
-	# 試作297（赤字 #2「血溜まりが影に見える」）: it was near black (.13), and the print read it as a shadow. Red enough that the
-	# print lays its orange in it, wet (a clearcoat: the lamps and the dawn catch on it)
-	# 2026-12-01（ユーザー、試作303「血が白色に」）: lit that strongly, with a mirror-wet top, it went past the print's orange to
-	# its paper: a pale pool. Darker and less glossy: the deep orange of a red that is lit, the wet only a sheen
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.30, 0.02, 0.012); mat.roughness = 0.08; mat.metallic_specular = 0.5
-	mat.emission_enabled = true; mat.emission = Color(0.46, 0.035, 0.008)   # (0.34 was too dark to be "lit": it printed blue, lost in the floor) the night print gives orange only to what is warm and lit: the red is made to stand in its own light
-	pool_mat = mat
-	mat.clearcoat_enabled = true; mat.clearcoat = 0.4; mat.clearcoat_roughness = 0.1; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# 2026-12-02（ユーザー、試作310「夏希の血だまり、もう少し液体っぽさを」）: seven flat discs overlapping read as cut-outs. One
-	# pool with a liquid's outline (a lobed edge, a run along the board's grain) and a liquid's section: a low dome, 4 mm
-	# at its middle, its rim rounded down to the boards (surface tension), so the light runs round its edge as a bright line
-	_blob(h, 0.24, 0.17, 5, mat, 0.0045)
-	_blob(h + Vector3(0.30, 0.0, 0.06), 0.07, 0.035, 11, mat, 0.003)    # a run along the grain
-	_blob(h + Vector3(-0.21, 0.0, 0.17), 0.035, 0.028, 23, mat, 0.0025) # a drop apart
-
-func _blob(c: Vector3, rx: float, rz: float, seed: int, mat: Material, hmax: float):
-	var rng := RandomNumberGenerator.new(); rng.seed = seed
-	var NA := 48; var NR := 6
-	var ph := [rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU]
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rad := func(a: float) -> float:
-		return 1.0 + 0.16 * sin(3.0 * a + ph[0]) + 0.09 * sin(5.0 * a + ph[1]) + 0.05 * sin(9.0 * a + ph[2])
-	var pts := []
-	for ir in NR + 1:
-		var t := float(ir) / NR   # 0 middle .. 1 rim
-		var ring := []
-		for ia in NA:
-			var a := TAU * ia / NA
-			var r: float = rad.call(a) * t
-			var y := hmax * sqrt(maxf(0.0, 1.0 - pow(t, 6.0)))   # flat top, the rim rounding down
-			ring.append(Vector3(cos(a) * rx * r, y, sin(a) * rz * r))
-		pts.append(ring)
-	for ir in NR + 1:
-		for ia in NA:
-			var p: Vector3 = pts[ir][ia]
-			var t := float(ir) / NR
-			var slope := 6.0 * pow(t, 5.0) * hmax / maxf(rx * 0.15, 0.01)   # the rim's fall, outward
-			var out := Vector3(p.x, 0.0, p.z).normalized() if t > 0.0 else Vector3.ZERO
-			st.set_normal((Vector3.UP + out * minf(slope, 2.5)).normalized())
-			st.add_vertex(p)
-	var n := NA
-	for ir in NR:
-		for ia in NA:
-			var a0 := ir * n + ia; var a1 := ir * n + (ia + 1) % NA
-			var b0 := (ir + 1) * n + ia; var b1 := (ir + 1) * n + (ia + 1) % NA
-			st.add_index(a0); st.add_index(a1); st.add_index(b0)
-			st.add_index(a1); st.add_index(b1); st.add_index(b0)
-	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	main.add_child(mi); mi.global_position = Vector3(c.x, 0.002, c.z); mi.rotation.y = rng.randf_range(0.0, PI)
+	pool_mat = preload("res://scripts/pool.gd").lay(main, h)   # (第5章・第6章 lay the same)
 
 # ---------------------------------------------------------------- the car: two lamps that come up the drive and stop
 const CAR_FROM := [13.0, -16.0, 0.75]   # plan: down the forest road, out of sight
@@ -343,6 +294,7 @@ func _police():
 		# +Z (toes, nose), not -Z: turned by PI he stood with his back to the hall, and from inside one saw the back of his head with
 		# the cap's tall crown over it, a lid off the skull. Turned by -0.2 he faces in
 		police.global_transform = Transform3D(Basis(Vector3.UP, -0.2), gp(5.3, -0.95, 0.0))   # facing in, just past the leaf's swing (1.1 m round the hinge at x 4.45)
+		preload("res://scripts/facelamp.gd").put_on(police, police)
 		police.visible = false
 		return
 	var path: String = main.BASE + "taiga.glb"

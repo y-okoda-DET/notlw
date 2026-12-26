@@ -2903,6 +2903,7 @@ func _car():
 		# +Z (toes, nose), not -Z: turned by PI he stood with his back to the hall, and from inside one saw the back of his head with
 		# the cap's tall crown over it, a lid off the skull. Turned by -0.2 he faces in
 		police.global_transform = Transform3D(Basis(Vector3.UP, -0.2), gp(5.3, -0.95, 0.0))
+		preload("res://scripts/facelamp.gd").put_on(police, police)
 		police.visible = false
 
 func _car_tick(dt: float):

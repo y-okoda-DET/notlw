@@ -257,6 +257,18 @@ func _lights():
 	sun.light_cull_mask = 2
 	add_child(sun); lights_3d.append(sun)
 	_band_make()
+	# 2026-12-27（採点「聞き手の服が一色につぶれる」）: against the paper her navy cardigan was one flat black. What the table and the far wall
+	# give back, low and from one side, on her alone: her sleeve comes off her body, the folds print
+	var back := DirectionalLight3D.new(); back.name = "kikite_back"; back.light_color = Color(0.97, 0.98, 1.0); back.light_energy = float(_ivarg("--kikiteback=", 0.75)); back.light_specular = 0.0
+	back.rotation = Vector3(deg_to_rad(-12), deg_to_rad(_ivarg("--kikiteyaw=", -52.0)), 0); back.shadow_enabled = false; back.light_cull_mask = 1 << 10
+	add_child(back); lights_3d.append(back)
+	if ppl.has("kikite"): _kikite_layer()
+
+func _ivarg(k: String, d: float) -> float:
+	for a in OS.get_cmdline_user_args(): if a.begins_with(k): return float(a.substr(k.length()))
+	return d
+func _kikite_layer():
+	for gi in (ppl.kikite.root as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 10
 
 # ================================================================ the band of light（2026-12-26、90点への直し 1、ユーザー「全部この案で渡す」）
 # The room is sunk, the shoji stands a hand's width open, and one slant of light comes in through the gap. It climbs by the testimony:
@@ -296,13 +308,15 @@ func _lit(name: String):
 	# the cuts of her hands alone: the band is down on them (in 三 it has gone from her mouth to her fist)
 	var hands := name in ["澪_拳", "澪_手_沈黙"]
 	_band_set(1 if hands else clampi(which, 1, 3))
+	# 2026-12-27（採点「光の縁がぎざぎざで、手が白く飛ぶ」）: close on the hands the sleeve's shadow lay torn over the pleats; the band has its own edges there, and is lower, so that the knuckles print
+	band.shadow_caster_mask = 1 << 19 if hands else 1   # (nobody casts; with the shadow off the light has no projector, and there was no band)
 	if band_n == 3 and ppl.has("mio") and float(ppl.mio.fist_to) > 0.5 and band_to != BAND_LIE: band_z = BAND_LIE; band_to = BAND_LIE; _band_aim()   # (the lie is still said)
 	var q: Array = LIT_HERO if name in HERO_CUTS else LIT_ROOM
 	env.ambient_light_energy = q[0]
 	for l in lights_3d:
 		if l.name == "sky": l.light_energy = q[1]
 		elif l.name == "fill": l.light_energy = q[2]
-	band.light_energy = 0.0 if name in RECEIVE.values() else q[3]   # (from behind the interviewer it caught one shoulder alone)
+	band.light_energy = 0.0 if name in RECEIVE.values() else (2.6 if hands else q[3])   # (from behind the interviewer it caught one shoulder alone)
 
 # ================================================================ the two people (骨つき)
 # Each is the Tripo body on the game_engine rig, its forms as one-key animations (rig2glb.py). The pose every 1/12 s is
@@ -315,7 +329,7 @@ const BREATH := {"kikite": [4.6, 1.0], "mio": [3.7, 1.0]}   # period (s), depth
 func _people():
 	if ResourceLoader.exists(A + "kikite_rig.glb"): ppl["kikite"] = _person("kikite", "kikite_rig.glb", "seiza", 1.0)
 	if ResourceLoader.exists(A + "mio_rig.glb"): ppl["mio"] = _person("mio", "mio_rig.glb", "lap", -1.0)
-	if ppl.has("kikite"): _pencil(ppl.kikite)
+	if ppl.has("kikite"): _pencil(ppl.kikite); _kikite_layer()
 	# (件 7 の「手は天板の上」: tried with a reach from the shoulder; her arms are too short for this low table and came out
 	# straight and stiff, a standing woman's. Left in the lap as before; --handtable to see the try)
 	if ppl.has("mio") and not "--laphandsold" in OS.get_cmdline_user_args(): _lap_hands(ppl.mio)
@@ -1235,7 +1249,7 @@ func _label(size: float, col := Color(0, 0, 0, 0), shadow := true) -> Label:
 	lb.add_theme_color_override("font_color", PAPER if col.a == 0.0 else col)
 	if shadow:
 		Type.soft(lb, u)
-		if size >= 26.0: Type.band(lb, 0.5)   # (2026-12-26: the band of light passes under the words; not the speaker's small name, a plate came under it)
+		if size >= 26.0: Type.band(lb, 0.40)   # (2026-12-26: the band of light passes under the words; not the speaker's small name, a plate came under it)
 	# 2026-12-11（ユーザー、試作321 #22「袋文字はやめたい」）: no ink edge round the letters (試作232 had one); the soft shadow stays
 	lb.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED

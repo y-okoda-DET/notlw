@@ -457,6 +457,7 @@ func _load_scene(path: String, key: String):
 			ap.play(pick)
 			anims.append(ap)
 	S[key + "_node"] = inst
+	if key == "natsuki" and not ARGS.has("bake"): preload("res://scripts/slimarm.gd").put_on(inst)
 	if (key in CHARS or key == "mio") and not ARGS.has("bake"):
 		for ask in inst.find_children("*", "Skeleton3D", true, false): preload("res://scripts/armout.gd").put_on(ask)   # 試作361 #1：腕を自分の服の外へ
 		preload("res://scripts/skull.gd").put_on(key, inst)   # the head turns about the middle of the neck

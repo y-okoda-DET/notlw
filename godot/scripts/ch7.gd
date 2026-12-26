@@ -1215,11 +1215,19 @@ func _hand_away(h: Node3D, dur := 0.5):
 
 # the fist on the door: three raps (play: quick and loud; real: slower, the third weaker)
 const KNOCK_POS := Vector3(0.13, -0.14, -0.36)
-const KNOCK_DEG := Vector3(62, 8, -78)
+const KNOCK_DEG := Vector3(70, 5, -40)   # 2026-12-27: (62, 8, -78) showed the open ring of the forefinger and thumb, not the knuckles
+func _kn(k: String, d: float) -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--kn%s=" % k): return float(a.split("=")[1])
+	return d
 func _knock_hand(play: bool):
 	if hand_r == null: return
-	_curl(hand_r, 1.25)
-	var tw := _hand_to(hand_r, KNOCK_POS, KNOCK_DEG, 0.22)
+	_curl(hand_r, float(_kn("c", 1.6)))
+	var tw := _hand_to(hand_r, KNOCK_POS, Vector3(_kn("x", KNOCK_DEG.x), _kn("y", KNOCK_DEG.y), _kn("z", KNOCK_DEG.z)), 0.22)
+	for m in hand_r.find_children("*", "MeshInstance3D", true, false):   # 2026-12-27（採点「拳に見えない」）: against the dark door the dark blood lost the fingers; lit as by the watch, each finger has its edge
+		for si in (m as MeshInstance3D).mesh.get_surface_count():
+			var sm := (m as MeshInstance3D).get_active_material(si) as ShaderMaterial
+			if sm: sm.set_shader_parameter("night", _kn("n", 0.8))
 	var gap := 0.16 if play else 0.24
 	for i in 3:
 		tw.tween_property(hand_r, "position", KNOCK_POS + Vector3(0, 0.01, -0.09), gap * 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

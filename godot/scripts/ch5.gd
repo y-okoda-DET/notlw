@@ -354,11 +354,7 @@ func _natsuki():
 		m.set_shader_parameter("inv", Projection(carry.affine_inverse()))
 	# what has run from her head in half an hour, dark on the boards
 	var hp := _nat_head()
-	var pool := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.17; cm.bottom_radius = 0.17; cm.height = 0.002; cm.radial_segments = 20; cm.rings = 1
-	pool.mesh = cm
-	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.16, 0.006, 0.006); pm.roughness = 0.1; pm.metallic_specular = 0.8
-	pool.material_override = pm; pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pool.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	main.add_child(pool); pool.global_position = Vector3(hp.x + 0.05, 0.003, hp.z); pool.scale = Vector3(1.0, 1.0, 1.35)
+	preload("res://scripts/pool.gd").lay(main, FPS.head_top(nsk), 1.0 if _sixth() else 0.8)
 	_nat_heights()   # what the blanket will lie over (once: she does not move again)
 	nat_ready = true
 	if want_blanket: _blanket_on()
@@ -1671,6 +1667,7 @@ func _board_now():
 func _board_off():
 	boards_off += 1   # (the board itself came off in her hands: handwork.gd)
 	set_flag("went_out", true)
+	if mission == "一階のテープを、はがしました。": _set_mission("")   # 2026-12-27（採点「済んだ字が残る」）: that is over once she is at the boards outside
 	# her fingers on the wood: blood on the next one (from the second it shows)
 	var nb = _board_now()
 	if nb and boards_off >= 1: _blood_on(nb as Node3D, boards_off)
