@@ -459,6 +459,7 @@ func _load_scene(path: String, key: String):
 	S[key + "_node"] = inst
 	if (key in CHARS or key == "mio") and not ARGS.has("bake"):
 		for ask in inst.find_children("*", "Skeleton3D", true, false): preload("res://scripts/armout.gd").put_on(ask)   # 試作361 #1：腕を自分の服の外へ
+		preload("res://scripts/skull.gd").put_on(key, inst)   # the head turns about the middle of the neck
 	if key in CHARS:
 		# the generated clothes are single shells: seen through a collar or a cuff, culled back faces read as black holes
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
@@ -2076,6 +2077,7 @@ func _talk_anims(k: String, inst: Node):
 	for c in TALK_CLIPS.get(k, []):
 		if src.has_animation(c): tlib.add_animation(c, src.get_animation(c))
 	for ap in inst.find_children("*", "AnimationPlayer", true, false): lib_set(ap, "talk", tlib)
+	if k == "natsuki": load("res://scripts/longneck.gd").put_on(inst)
 	# (made from export_talk.py's <k>_talk.glb by godot/check/talk_lib.gd: instancing the glb here, next to the house's
 	# loading, crashed Godot 4.4.1 now and then)
 

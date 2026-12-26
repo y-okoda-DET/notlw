@@ -82,7 +82,6 @@ var nat_phone: OmniLight3D
 var nat_phone_want := 0.0
 var nat_rim: OmniLight3D
 var nat_to: FaceTo
-var nat_neck: SkeletonModifier3D   # longneck.gd
 var nat_face_e := 0.3        # (0.9 burnt her face to bare paper, the eyes with it)
 var nat_head_ba: BoneAttachment3D
 const NAT_HAIR_LAYER := 1 << 12
@@ -1756,7 +1755,8 @@ func _process(dt):
 			if nat_calm == null:   # 試作297（赤字 #23）: the sway kept, at about half
 				var sk8: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
 				nat_calm = load("res://scripts/calm.gd").new(); nat_calm.k = 0.8; sk8.add_child(nat_calm)
-				if not "--longneck0" in OS.get_cmdline_user_args(): nat_neck = load("res://scripts/longneck.gd").new(); sk8.add_child(nat_neck); nat_neck.under_chin(1 << 15)
+				var uc := sk8.find_child("underchin", true, false) as Decal   # the lamp before her face lights her throat too, to the tone of the wet sweater
+				if uc: uc.modulate = Color(0.5, 0.5, 0.5)
 				if not "--c8face0" in OS.get_cmdline_user_args():   # (check only: as it was)
 					nat_to = FaceTo.new(); nat_to.cam = _cam(); nat_to.rig = main._rig_of("natsuki"); sk8.add_child(nat_to)
 			nat_calm.active = true
