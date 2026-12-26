@@ -224,9 +224,16 @@ func _settle():
 			if bi >= 0: print("C0BONE %s %s" % [nm, nsk.global_transform * nsk.get_bone_global_pose(bi).origin])
 
 var pool_mat: StandardMaterial3D
+# where her head lies, from the bones themselves. (2026-12-26, 採点「血だまりがほとんど見えない」: fps.gd _nhead reads the joints as last
+# drawn since 12-25, and here nothing has been drawn yet: the pool lay where she had stood, under her)
+func _nhead() -> Vector3:
+	var h: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("head")).origin
+	var n: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("neck_01")).origin
+	return h + (h - n).normalized() * 0.09
 # what ran from her in an hour and a half: a dark, flat, wet pool under her head, its edge gone tacky
 func _pool():
 	var h := _nhead(); h.y = 0.0
+	if "--c0dbg" in OS.get_cmdline_user_args(): print("C0POOL laid %s drawn %s" % [h, _drawn("head")])
 	# 試作297（赤字 #2「血溜まりが影に見える」）: it was near black (.13), and the print read it as a shadow. Red enough that the
 	# print lays its orange in it, wet (a clearcoat: the lamps and the dawn catch on it)
 	# 2026-12-01（ユーザー、試作303「血が白色に」）: lit that strongly, with a mirror-wet top, it went past the print's orange to
