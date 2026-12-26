@@ -2,9 +2,9 @@
 ## 服の点を、腕の骨の線へ寄せる。寄せる量は腕の骨が持つ重みに合わせるので、胴とのつなぎ目に段は出ない。手首と手は変えない。
 ## 体の形は1つの夜で同じなので、作った物は使い回す。--slimarm0: 入れる前（点検用）
 extends RefCounted
-const UPPER := 0.74      # what is left of the distance to the bone, at the upper arm
-const FORE := 0.80       # and at the elbow; at the wrist nothing is taken
-const SHOULDER := 0.012  # m: the shoulder's own point comes in and down by this
+const UPPER := 0.60      # what is left of the distance to the bone, at the upper arm
+const FORE := 0.70       # and at the elbow; at the wrist nothing is taken
+const SHOULDER := 0.022  # m: the shoulder's own point comes in and down by this
 static var made := {}
 
 static func put_on(inst: Node):
