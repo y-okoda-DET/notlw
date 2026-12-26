@@ -2607,14 +2607,14 @@ func _front_knob(near: Vector3) -> Node3D:
 # 2026-12-26（採点「耳が白くとがって出る」「22時の夏希は首が無く見える」）: dark hair before a dark wall prints as one black, and leaves
 # the ears, or a jersey with no head on it. A thin edge on the hair where it turns away from the eye: the head's own outline
 # (faceink.gd draws it: the hair and the face are one mesh)
-func _hair_edge(k: String, amt := 0.05):
+func _hair_edge(k: String, amt := 0.05, ear := 0.85):
 	amt = _farg_edge(amt)
 	var r: Node3D = main._rig_of(k)
 	if r == null: return
 	for q: MeshInstance3D in r.find_children("*_head", "MeshInstance3D", true, false):
 		for i in q.get_surface_override_material_count():
 			var d := q.get_surface_override_material(i)
-			if d and d.next_pass is ShaderMaterial: (d.next_pass as ShaderMaterial).set_shader_parameter("hair_edge", amt); (d.next_pass as ShaderMaterial).set_shader_parameter("ear", 0.55 if amt > 0.0 else 0.0)
+			if d and d.next_pass is ShaderMaterial: (d.next_pass as ShaderMaterial).set_shader_parameter("hair_edge", amt); (d.next_pass as ShaderMaterial).set_shader_parameter("ear", ear if amt > 0.0 else 0.0)
 func _farg_edge(d: float) -> float:   # check only: --hairedge=N
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--hairedge="): return float(a.substr(11))
