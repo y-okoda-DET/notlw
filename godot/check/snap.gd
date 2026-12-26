@@ -70,6 +70,9 @@ func _process(dt: float):
 	if i >= shots.size():
 		if shots.size() > 0: get_tree().quit()
 		return
+	if hold < 0 and wait < 0.0 and "--snapany" in OS.get_cmdline_user_args():   # --snapany：行の順でなく、来た所から撮る（通しを1回で回し、来なかった行で止まらない）
+		for j in range(i, shots.size()):
+			if _due(shots[j]): var sw: Array = shots[j]; shots[j] = shots[i]; shots[i] = sw; break
 	var w: Array = shots[i]
 	if hold >= 0:
 		if hold == 0 and "clean" in w and m and m.get("riso"):   # clean：網点を切り、目の横に白い明かりを足す（体の形を見るため。見せる画には使わない）

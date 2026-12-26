@@ -1503,6 +1503,8 @@ func _unfist():
 
 func _demo_choice() -> int:
 	# the unattended run: the lie where there is one (--ivlie), else the first true answer
+	for i in pick_rows.size():   # (2026-12-26: the card the night with Makoto adds in 証言二, so that the run says it)
+		if not demo_lie and String(pick_rows[i].card.cond).begins_with("promise_"): return i
 	for i in pick_rows.size():
 		if demo_lie != bool(pick_rows[i].card.truth): return i
 	return 0
