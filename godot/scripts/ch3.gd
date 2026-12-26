@@ -1920,7 +1920,9 @@ func _flow_event(e: Dictionary):
 					# light, level with Mio's, for the forty seconds of the talk
 					main.set_stand("makoto", "talk/kneel", 0.3)
 					create_tween().tween_property(self, "candle_far", 1.0, 1.5)
-					get_tree().create_timer(0.7).timeout.connect(func(): _candle_put(gp(5.04, 2.34, 0.005)); Sound.one(self, "tripod_bump", -26.0, gp(5.04, 2.34, 0.0)); _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 1.3, 3.0)), _face([4.7, 2.27], SIT_AT))
+					# (2026-12-26: 0.7 s later was too late: she bent down with the flame still at her chest, and her face went into it)
+					_candle_put(gp(5.04, 2.34, 0.005))
+					get_tree().create_timer(0.85).timeout.connect(func(): Sound.one(self, "tripod_bump", -26.0, gp(5.04, 2.34, 0.0)); _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 1.3, 3.0)), _face([4.7, 2.27], SIT_AT))
 				# the light first: her candle's glow swings up the wall at the hall's end before she is round the corner
 				_candle_put(Vector3.INF, true); candle_far = 2.6
 				talk_with = "makoto"

@@ -64,6 +64,7 @@ func _ready():
 	if main.S.has("natsuki_node"):
 		for gi in (main.S.natsuki_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).visible = false
 	get_tree().create_timer(0.5).timeout.connect(func(): _face_light("taiga", 0.3, "kiryu"))   # 点検3: Kiryu holds his phone up to him: his face against the door
+	_taiga_fill()
 	if not "--taigapush" in OS.get_cmdline_user_args(): call_deferred("_taiga_ready")
 	# 2026-11-28（ユーザー試作298 #21「桐生はこちらを向いているように」）: he stood behind the tripod with his back to her and spoke
 	# to her over his shoulder. The camera runs on its own; he stands beside it turned to her
@@ -593,3 +594,12 @@ func _gap_tick(dt: float):
 	gap_mat.set_shader_parameter("feet", gap_feet)
 	gap_mat.set_shader_parameter("feet_a", 1.0 - clamp((t_now - gap_left) / 1.5, 0.0, 1.0) if gone else 1.0)
 	gap_mat.set_shader_parameter("level", 0.55 if gone else 0.85)
+
+# 2026-12-26（別の担当の見直し「大河の右肩から先が切れて見える」）: only his face and the flank by the door frame were lit; his black
+# shirt was one with his shadow on the door, and the lit flank read as a cut-out. What the phone's screen throws on the rest of him
+func _taiga_fill():
+	if not main.S.has("taiga_node") or "--notfill" in OS.get_cmdline_user_args(): return
+	var l := OmniLight3D.new(); l.name = "taiga_fill23"; l.light_color = Color(0.82, 0.88, 1.0); l.light_energy = 0.9; l.omni_range = 2.6; l.omni_attenuation = 0.7
+	l.shadow_enabled = false; l.light_specular = 0.1; l.light_volumetric_fog_energy = 0.0; l.light_cull_mask = 1 << 15; l.light_bake_mode = Light3D.BAKE_DISABLED
+	for q: MeshInstance3D in main.S.taiga_node.find_children("*_body", "MeshInstance3D", true, false): q.layers |= 1 << 15   # (not his hair)
+	add_child(l); l.global_position = Vector3(4.35 - 4.8, 1.35, 1.65 - 6.3)
