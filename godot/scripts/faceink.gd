@@ -23,7 +23,7 @@ void fragment() {
 		for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) a = min(a, ys(textureLod(tex, UV + (px * float(i) + py * float(j)) * (i != 0 && j != 0 ? 0.7 : 1.0), max(0.0, lod - 0.7)).rgb));
 		r = min(r, mix(1.0, clamp(a / max(COLOR.b, 0.02), 0.0, 1.0), smoothstep(0.3, 1.0, COLOR.a)));
 	}
-	float k = mix(near_k, far_k, smoothstep(1.2, 4.2, lod)) * COLOR.r;   // (r: not in the hair)
+	float k = mix(near_k, far_k, smoothstep(1.2, 4.2, lod)) * (1.0 + 0.9 * smoothstep(3.4, 4.8, lod)) * COLOR.r;   // (r: not in the hair)
 	vec3 c = textureLod(scr, SCREEN_UV, 0.0).rgb; float l = y(c);
 	vec2 o = vec2(0.045, 0.08); float m = y(textureLod(scr, SCREEN_UV, 6.0).rgb) * 2.0;
 	m += y(textureLod(scr, SCREEN_UV + vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV + vec2(0.0, o.y), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(0.0, o.y), 6.0).rgb);
