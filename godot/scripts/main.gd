@@ -1911,6 +1911,12 @@ func _t20_people():
 			gl.omni_range = 0.45; gl.omni_attenuation = 1.4; gl.shadow_enabled = false; gl.light_volumetric_fog_energy = 0.0; gl.light_specular = 0.05
 			gl.position = body.transform * (c - n * 0.06)
 			ba.add_child(gl)
+			# 2026-12-26（見直し「20時、話している夏希の顔が真っ黒」）: that glow ends short of the face. On the head only (so the sweater
+			# is not lit white again), as far as the face
+			if not ARGS.has("nofaceglow"):
+				var fg := OmniLight3D.new(); fg.name = "screen_face"; fg.light_color = gl.light_color; fg.light_energy = 0.10; fg.omni_range = 1.1; fg.omni_attenuation = 0.7
+				fg.shadow_enabled = false; fg.light_volumetric_fog_energy = 0.0; fg.light_specular = 0.05; fg.light_cull_mask = 1 << 13; fg.position = gl.position; ba.add_child(fg)
+				for hm: MeshInstance3D in inst.find_children("*_head", "MeshInstance3D", true, false): hm.layers |= 1 << 13
 		mv.free()
 		_walk_anims(k, inst)
 		var col := StaticBody3D.new(); var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new()
