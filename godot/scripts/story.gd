@@ -569,7 +569,8 @@ func _board():
 	board_layer = CanvasLayer.new(); board_layer.layer = 12; add_child(board_layer)
 	board_shadow = ColorRect.new(); board_shadow.color = Color(0.0, 0.33, 0.6, 0.85); board_layer.add_child(board_shadow)
 	board_rect = TextureRect.new()
-	var p := "res://ui/conte_12.png"
+	var p := "res://ui/conte_12.png"   # ユーザーの手描き（2026-12-26）。英語は字だけ書き直した紙
+	if TranslationServer.get_locale().begins_with("en") and ResourceLoader.exists("res://ui/conte_12_en.png"): p = "res://ui/conte_12_en.png"
 	if ResourceLoader.exists(p): board_rect.texture = load(p)
 	board_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	board_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT

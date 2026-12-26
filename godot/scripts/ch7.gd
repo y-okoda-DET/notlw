@@ -1351,6 +1351,7 @@ func _conte():
 	var sh := ColorRect.new(); sh.color = Color(0.0, 0.33, 0.6, 0.85); sh.position = Vector2(7, 9) * u; sh.size = Vector2(w, h); hold.add_child(sh)
 	for n in ["base", "ok1", "ok2", "add"]:
 		var r := TextureRect.new(); var p := "res://ui/conte7_%s.png" % n
+		if TranslationServer.get_locale().begins_with("en") and ResourceLoader.exists("res://ui/conte7_%s_en.png" % n): p = "res://ui/conte7_%s_en.png" % n
 		if ResourceLoader.exists(p): r.texture = load(p)
 		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_SCALE
 		r.size = Vector2(w, h); hold.add_child(r)

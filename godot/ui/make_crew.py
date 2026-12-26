@@ -14,6 +14,8 @@ The texts say nothing the story does not: the scene numbers are the circle's own
 does not (ch1: curry on arriving, shooting from dusk, the screening after the shoot; ch2: still shooting at 8 when the
 power goes). No Yota on any sheet (試作331), no text on the floor marks. The English version keeps the Japanese hand
 (as the guestbook): wall paper, nothing to read in play."""
+import sys
+if "--overwrite-handdrawn" not in sys.argv: sys.exit("止めた：絵コンテはユーザーの手描き（2026-12-26）。ここを走らせると手描きが消える")
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', '..', 'blender')); import paths as P

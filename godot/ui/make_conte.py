@@ -3,6 +3,8 @@ The frame is shot in the game from the answer (story.gd TARGET_POS / TARGET_LOOK
 print off and a check light, then drawn over as a pencil sketch on a storyboard sheet with his notes.
     python3 godot/ui/make_conte.py [pck]      (no pck: from the project)
 Kiryu's hand is Yomogi (assets/fonts, SIL OFL 1.1)."""
+import sys
+if "--overwrite-handdrawn" not in sys.argv: sys.exit("止めた：絵コンテはユーザーの手描き（2026-12-26）。ここを走らせると手描きが消える")
 import os, sys, math, subprocess, re
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'blender')); import paths as P
 import numpy as np, cv2
