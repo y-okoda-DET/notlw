@@ -2604,6 +2604,30 @@ func _front_knob(near: Vector3) -> Node3D:
 		if c.distance_to(near) < bd: bd = c.distance_to(near); best = mi
 	return best
 
+# 2026-12-26（採点「耳が白くとがって出る」「22時の夏希は首が無く見える」）: dark hair before a dark wall prints as one black, and leaves
+# the ears, or a jersey with no head on it. A thin edge on the hair where it turns away from the eye: the head's own outline
+const HAIR_EDGE := """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_back;
+uniform float amt = 0.2;
+void fragment() {
+	float f = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	ALBEDO = vec3(0.62, 0.80, 1.0) * amt * smoothstep(0.45, 1.0, f);
+}"""
+func _hair_edge(k: String, amt := 0.2):
+	amt = _farg_edge(amt)
+	var r: Node3D = main._rig_of(k)
+	if r == null: return
+	for q: MeshInstance3D in r.find_children("*_hair*", "MeshInstance3D", true, false):
+		if amt <= 0.0: q.material_overlay = null; continue
+		var m := q.material_overlay as ShaderMaterial
+		if m == null:
+			m = ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = HAIR_EDGE; q.material_overlay = m
+		m.set_shader_parameter("amt", amt)
+func _farg_edge(d: float) -> float:   # check only: --hairedge=N
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hairedge="): return float(a.substr(11))
+	return d
+
 func _reach(k: String, to: Node3D, fallback: Vector3) -> Node:
 	var sk: Skeleton3D = main.S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
 	var rc: Node = load("res://scripts/reach.gd").new()

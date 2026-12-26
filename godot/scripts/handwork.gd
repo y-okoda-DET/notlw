@@ -806,7 +806,7 @@ func _let_fall(rows: Array, lead := 0.0):
 	if kind == "wet":   # its shadow under it, as when it was up
 		sh = MeshInstance3D.new(); var em := StandardMaterial3D.new(); em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; em.albedo_color = Color(0.012, 0.014, 0.018); em.cull_mode = BaseMaterial3D.CULL_DISABLED
 		sh.material_override = em; sh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(sh)
-	var gy := _ground() + 0.004; var to := []; var at := Vector3(loop_h.x, gy, loop_h.z) + nn * (0.10 if kind != "wet" else 0.13); var tot := 0.0; var cur_at := Vector3.INF; var cur_fw := Vector3.ZERO
+	var gy := _ground(Vector3(loop_h.x, 0, loop_h.z) + nn * 0.15) + 0.004; var to := []; var at := Vector3(loop_h.x, gy, loop_h.z) + nn * (0.10 if kind != "wet" else 0.13); var tot := 0.0; var cur_at := Vector3.INF; var cur_fw := Vector3.ZERO
 	for i in range(1, rows.size()): tot += (rows[i][1] as Vector3).distance_to(rows[i - 1][1])
 	var arc := 0.0; var ph0 := randf_range(0.0, 1.2); var an := randf_range(-0.5, 0.5); var pc: Vector3 = rows[0][1]
 	for q in rows:
@@ -1004,9 +1004,10 @@ func _splinter():
 		var from := c + Vector3.UP * randf_range(-0.05, 0.05) + nn * 0.02
 		mi.global_transform = Transform3D(bs, from)
 		var v := nn * randf_range(0.5, 1.3) + ud * randf_range(-0.5, 0.7) + Vector3.UP * randf_range(0.2, 1.0); var sp := Vector3(randf(), randf(), randf()).normalized()
-		var tm := randf_range(0.5, 0.7)
-		mi.create_tween().tween_method(func(x: float): mi.global_transform = Transform3D(Basis(sp, x * 14.0) * bs, Vector3((from + v * x).x, maxf(_ground() + 0.004, from.y + v.y * x - 4.9 * x * x), (from + v * x).z)), 0.0, tm, tm)
+		var tm := randf_range(0.5, 0.7); var gch := _ground(from + v * tm)
+		mi.create_tween().tween_method(func(x: float): mi.global_transform = Transform3D(Basis(sp, x * 14.0) * bs, Vector3((from + v * x).x, maxf(gch + 0.004, from.y + v.y * x - 4.9 * x * x), (from + v * x).z)), 0.0, tm, tm)
 
+var board_gy := INF   # the ground where this board goes down
 # each end off the wall by what its nail has given; then the whole board out in her hands, and down
 func _board_pose(k: float):
 	var b := boards[bi] as Node3D
@@ -1017,12 +1018,20 @@ func _board_pose(k: float):
 	var yaw := atan2(float(a[0]) - float(a[1]), bl)
 	var sag := 0.05 * (float(outs[0]) - float(outs[1])) * 0.6
 	var c := bt0.origin
+	if k <= 0.0 or board_gy == INF: board_gy = _ground(c + nn * 0.14)
 	var e := smoothstep(0.0, 1.0, k)
 	var tilt := 0.42 * maxf(float(outs[0]), float(outs[1])) * (1.0 - smoothstep(0.0, 0.4, k))   # its upper edge comes to her first: the nails are seen behind it
-	var pos := c + nn * (float(a[0]) + float(a[1])) * 0.5 + nn * 0.20 * sin(PI * minf(e, 0.75)) - Vector3.UP * (c.y - _ground() - 0.02) * smoothstep(0.55, 1.0, k) + ud * 0.12 * e * (1 if bi % 2 == 0 else -1)
+	var pos := c + nn * (float(a[0]) + float(a[1])) * 0.5 + nn * 0.20 * sin(PI * minf(e, 0.75)) - Vector3.UP * (c.y - board_gy - 0.02) * smoothstep(0.55, 1.0, k) + ud * 0.12 * e * (1 if bi % 2 == 0 else -1)
 	b.global_transform = Transform3D(Basis(nn, sag * (1.0 - e) + 0.25 * e) * Basis(Vector3.UP, yaw) * Basis(ud, tilt - 0.62 * smoothstep(0.05, 0.30, k) * (1.0 - smoothstep(0.50, 0.78, k)) + 1.45 * smoothstep(0.50, 0.92, k)) * bt0.basis, pos)
 
-func _ground() -> float: return player.global_position.y
+# the ground right under a place: her feet's height, or lower where she stands on a step above it (版363 の採点「外した板とろうそくの皿が宙に浮く」:
+# begun from halfway down the outside stair, what she put down hung 58 cm over the earth)
+func _ground(at := Vector3.INF) -> float:
+	var y := player.global_position.y
+	if at == Vector3.INF: return y
+	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, y + 0.25, at.z), Vector3(at.x, y - 3.0, at.z)); q.exclude = [player.get_rid()]
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	return minf(y, float(hit.position.y)) if not hit.is_empty() else y
 
 # ================================================================ her hands
 func _mk_arm(sd: String) -> Dictionary:

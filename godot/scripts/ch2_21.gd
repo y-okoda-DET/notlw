@@ -159,6 +159,7 @@ func _farg(n: String, d: float) -> float:
 func _set_part(p: int):
 	part = p
 	_faces21(p == 21)
+	for k in ["makoto", "natsuki"]: _hair_edge.call_deferred(k)
 	main.clock_at(21 if p == 21 else 22, 0)
 	_clear_page(); _set_mission("")
 	if p == 21:

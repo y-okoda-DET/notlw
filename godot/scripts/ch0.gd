@@ -223,6 +223,7 @@ func _settle():
 			var bi := nsk.find_bone(nm)
 			if bi >= 0: print("C0BONE %s %s" % [nm, nsk.global_transform * nsk.get_bone_global_pose(bi).origin])
 
+var pool_mat: StandardMaterial3D
 # what ran from her in an hour and a half: a dark, flat, wet pool under her head, its edge gone tacky
 func _pool():
 	var h := _nhead(); h.y = 0.0
@@ -232,6 +233,7 @@ func _pool():
 	# its paper: a pale pool. Darker and less glossy: the deep orange of a red that is lit, the wet only a sheen
 	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.30, 0.02, 0.012); mat.roughness = 0.08; mat.metallic_specular = 0.5
 	mat.emission_enabled = true; mat.emission = Color(0.46, 0.035, 0.008)   # (0.34 was too dark to be "lit": it printed blue, lost in the floor) the night print gives orange only to what is warm and lit: the red is made to stand in its own light
+	pool_mat = mat
 	mat.clearcoat_enabled = true; mat.clearcoat = 0.4; mat.clearcoat_roughness = 0.1; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# 2026-12-02（ユーザー、試作310「夏希の血だまり、もう少し液体っぽさを」）: seven flat discs overlapping read as cut-outs. One
 	# pool with a liquid's outline (a lobed edge, a run along the board's grain) and a liquid's section: a low dome, 4 mm

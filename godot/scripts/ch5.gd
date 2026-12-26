@@ -1301,7 +1301,7 @@ func _peel_tick(dt: float):
 			candle_held = false; candle_down = true
 			var at: Vector3 = gp(10.44, 6.90, 0.0) if outside else hw.P(hw.L * 0.5, 0.0) + hw.nn * 0.30 + hw.cam_side() * 0.58
 			if outside: at -= hw.nn * 0.12 + hw.ud * 0.10   # (clear of the words at the foot of the picture)
-			at.y = player.global_position.y + 0.008; candle.global_transform = Transform3D(Basis(), at)
+			at.y = hw._ground(at) + 0.008; candle.global_transform = Transform3D(Basis(), at)
 		hw.tick(dt)
 		if outside: player.eye_height = move_toward(player.eye_height, 1.0, dt * 1.6)
 		return
@@ -1950,7 +1950,8 @@ func _demo_script() -> Array:
 	if not stay:
 		st.append(["walk", [[5.75, 6.42], [8.0, 6.2], [9.3, 4.9]]]); st.append(["aim", gp(BACK_DOOR[0], BACK_DOOR[1], BACK_DOOR[2])]); st.append(["wait", 2.5])
 		st.append(["press"]); st.append(["wait_free"])
-		st.append(["walk", [[10.55, 4.9], [10.88, 5.8], [10.88, 8.5], [10.88, 8.95], [10.25, 8.7], [10.45, 7.75]]])
+		# (--ch5half: she takes hold of the boards from halfway down the stair, as a player may)
+		st.append(["walk", [[10.55, 4.9], [10.88, 5.8], [10.88, 7.2]] if "--ch5half" in OS.get_cmdline_user_args() else [[10.55, 4.9], [10.88, 5.8], [10.88, 8.5], [10.88, 8.95], [10.25, 8.7], [10.45, 7.75]]])
 		st.append(["board"]); st.append(["wait_free"])
 		for w in [[[10.25, 8.7], [10.88, 8.95], [10.88, 8.5]], [[10.88, 7.2]], [[10.88, 5.6]], [[10.6, 5.0], [9.9, 4.9]], [[9.3, 4.9], [8.4, 5.4]]]: st.append(["walk", w])   # up the porch stair a leg at a time (slower up it than the timed path)
 		st.append(["walk", [[9.5, 6.2]]]); st.append(["tape", "g4"]); st.append(["wait_free"])
