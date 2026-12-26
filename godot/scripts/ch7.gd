@@ -207,7 +207,45 @@ func _load_mio():
 				if ResourceLoader.exists(pj): tex[st] = load(pj) as Texture2D
 		if tex.size() == 3:
 			m.albedo_texture = tex.open
+			if not "--noshock" in OS.get_cmdline_user_args():
+				var sh := _shock_face(tex.talk)
+				if sh: tex["shock"] = sh
 			main.faces["mio"] = {"mat": m, "tex": tex, "next": randf_range(1.0, 4.0), "until": 0.0, "state": "open"}
+
+# 2026-12-26（採点「驚いた直後の澪が無表情」）: the one time her face is seen from the front, as Yota springs out at her, it was the face
+# she stands with. The picture of her talking is drawn out here (no new file in the pck): the upper lip stays, the lower lip and the
+# chin's shade drop, dark between them, the corners come in; the lower lids drop, so the white shows under the iris.
+func _shock_face(from: Texture2D) -> Texture2D:
+	var a := from.get_image()
+	if a == null or a.get_width() != a.get_height(): return null
+	a = a.duplicate() as Image
+	if a.is_compressed() and a.decompress() != OK: return null
+	a.clear_mipmaps(); a.convert(Image.FORMAT_RGB8)
+	var k := a.get_width() / 2048.0; var o := a.duplicate() as Image; var t0 := Time.get_ticks_msec()
+	var cx := 980.0; var cy := 1566.0; var hw := 84.0
+	for y in range(int(1450 * k), int(1725 * k)):
+		for x in range(int(800 * k), int(1160 * k)):
+			var px := x / k; var py := y / k; var u := clampf(absf(px - cx) / hw, 0.0, 1.0); var d := 46.0 * sqrt(maxf(1.0 - pow(u, 2.4), 0.0)); var sy := py
+			if py > cy: sy = cy if py < cy + d else py - d * clampf(1.0 - (py - cy - d) / 110.0, 0.0, 1.0)
+			var sx := px + signf(px - cx) * 18.0 * clampf(1.0 - absf(py - cy) / 90.0, 0.0, 1.0) * clampf(1.0 - absf(absf(px - cx) - hw) / 70.0, 0.0, 1.0)
+			var c := _px(a, sx * k, sy * k)
+			o.set_pixel(x, y, c.lerp(Color8(38, 14, 14), smoothstep(-3.0, 3.0, py - cy) * smoothstep(-2.0, 2.0, cy + d - py) * smoothstep(0.0, 6.0, d)))
+	for e: Vector2 in [Vector2(783, 1292), Vector2(1167, 1290)]:
+		for y in range(int((e.y - 14.0) * k), int((e.y + 92.0) * k)):
+			for x in range(int((e.x - 92.0) * k), int((e.x + 92.0) * k)):
+				var q := 12.0 * maxf(1.0 - pow((x / k - e.x) / 92.0, 2.0), 0.0); var t := y / k - (e.y - 14.0)
+				o.set_pixel(x, y, _px(a, x, y - k * q * (clampf(t / 40.0, 0.0, 1.0) if t < 46.0 + q else clampf(1.0 - (t - 46.0 - q) / 46.0, 0.0, 1.0))))
+	o.generate_mipmaps(); print("SHOCK face %d ms" % (Time.get_ticks_msec() - t0))
+	return ImageTexture.create_from_image(o)
+func _px(a: Image, x: float, y: float) -> Color:
+	var i := int(x); var j := int(y)
+	return a.get_pixel(i, j).lerp(a.get_pixel(i + 1, j), x - i).lerp(a.get_pixel(i, j + 1).lerp(a.get_pixel(i + 1, j + 1), x - i), y - j)
+func _shock(on: bool):
+	if not main.faces.has("mio") or not main.faces.mio.tex.has("shock"): return
+	var f: Dictionary = main.faces.mio
+	if on: f["held"] = "shock"
+	else: f.erase("held")
+	if f.mat.next_pass is ShaderMaterial: f.mat.next_pass.set_shader_parameter("tex", f.tex.shock if on else f.tex.open)   # (the drawn lines are the picture's own)
 
 func _has(k: String) -> bool:
 	return main.S.has(k + "_node")
@@ -796,7 +834,7 @@ func _do(what: String):
 					_after(0.35, func(): main.walk_to("mio", [[DOOR[0] - 0.03, 0.24, -0.18]], Callable(), _face([DOOR[0], 0.24], SIDE_AT))))
 			talk_with = "mio"
 		"lunge":
-			_lunge()
+			_lunge(); _shock(true); _after(2.6, func(): _shock(false))
 			# 2026-11-29（ユーザー、試作300「澪、驚く瞬間ターンしてる。変」）: the startle clip turns her on the spot. Only the small
 			# step back of react, facing him as she stands
 			_after(0.45, func(): _once7("mio", ["talk/react"], "talk/idle"))   # (after her two steps back: _mio_back)

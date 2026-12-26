@@ -13,7 +13,8 @@ uniform float rim = 0.0;   // hands about a flame (put_hands)
 uniform float rim_lo = 0.35; uniform float rim_hi = 1.0;   // how lit the hand must be for it (put_skin: also in half light)
 uniform float rim_a = 0.22; uniform float rim_b = 0.70; uniform float far_edge = 0.0;   // how wide the edge is
 uniform vec3 hand_a = vec3(1e6); uniform vec3 hand_b = vec3(1e6);   // put_skin: where the two hands are (Hands, below): a pale jersey is as much skin as skin is, by its colour
-uniform vec3 neck_at = vec3(1e6);
+uniform vec3 neck_at = vec3(1e6); uniform float bare = 0.0;   // bare: in short sleeves (taiga): his arms too
+uniform float cloth_edge = 0.0;   // put_skin
 uniform float boost = 0.0;   // put_skin: the middle of an arm or a hand up, against jeans that print as the same blue
 uniform float lift = 0.0;   // skin darker than the light about it is raised a little, so that it does not go the same ink as the wall behind
 uniform float ear = 0.0;   // (set with hair_edge, only in the scenes that need it) 2026-12-26（採点「耳が白くとがって出る」：21時・0時半の真琴）: across a room the hair goes the wall's own dark, and the lit ears stood out from it as two white points
@@ -58,11 +59,14 @@ void fragment() {
 	if (rim > 0.0 && neck_at.x < 1e5) {   // the body's part of the neck is pressed and lifted as the face over it is: left as it was lit it stood under the face as a white post
 		vec3 wn = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float kf = 1.2 * m, rf = 1.4 * m;
 		float lf = l <= kf ? l : kf + rf * (1.0 - exp(-(l - kf) / rf)); lf *= 1.0 + 0.7 * smoothstep(0.04, 0.20, l / m) * (1.0 - smoothstep(0.55, 1.15, l / m));
-		c *= mix(1.0, lf / max(l, 0.0001) * mix(1.0, 0.82, smoothstep(0.5, 1.6, l / m)), 1.0 - smoothstep(0.13, 0.20, distance(wn, neck_at)));   // (and a little under it: the jaw's shade)
+		c *= mix(1.0, lf / max(l, 0.0001) * mix(1.0, 0.82, smoothstep(0.5, 1.6, l / m)), max(bare, 1.0 - smoothstep(0.13, 0.20, distance(wn, neck_at))));   // (and a little under it: the jaw's shade)
 	}
 	float near_hand = 1.0;
 	if (hand_a.x < 1e5) { vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; near_hand = 1.0 - smoothstep(0.10, 0.16, min(distance(w, hand_a), distance(w, hand_b))); }
-	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; ALBEDO = mix(textureLod(scr, SCREEN_UV, 0.0).rgb, mix(c, ALBEDO, near_hand), smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t))); }   // the skin only: her sleeves are as they were
+	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; 
+		// her clothes: where they are lit as the room behind is, the sleeve's and the side's outline falls off, as a drawn one would (1時: an arm by her side was gone in the cupboard; the drive: a blue jersey in the blue)
+		vec3 cl = textureLod(scr, SCREEN_UV, 0.0).rgb; cl *= 1.0 - cloth_edge * smoothstep(0.30, 0.75, l / m) * smoothstep(0.42, 0.86, 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0));
+		ALBEDO = mix(cl, mix(c, ALBEDO, near_hand), smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t))); }   // the skin only: her sleeves are as they were but for that edge
 }"""
 static var SH: Shader
 # 見直し2回目（別の担当「手が服や床の色に溶けて、手首から先がない」：監督の夏希、2時の桐生、去年の陽太）: everyone's hands,
@@ -82,13 +86,14 @@ static func put_skin(d: BaseMaterial3D, inst: Node):
 	if "--noskin" in OS.get_cmdline_user_args() or d == null or d.next_pass != null: return
 	put_on(d)
 	if d.next_pass is ShaderMaterial:
-		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0], ["lift", 0.7], ["boost", 1.8], ["knee", 2.0], ["top", 4.0]]: d.next_pass.set_shader_parameter(q[0], q[1])
+		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0], ["lift", 0.7], ["boost", 1.8], ["knee", 2.0], ["top", 4.0], ["cloth_edge", 0.0 if "--cloth0" in OS.get_cmdline_user_args() else 0.7]]: d.next_pass.set_shader_parameter(q[0], q[1])
 		var h: Hands = inst.get_node_or_null("skin_hands")
 		if h == null:
 			h = Hands.new(); h.name = "skin_hands"; h.sk = inst.find_children("*", "Skeleton3D", true, false)[0]
 			if h.sk.find_bone("hand_l") < 0 or h.sk.find_bone("lowerarm_l") < 0: h.free(); return
 			inst.add_child(h)
 		h.mats.append(d.next_pass)
+		if String(inst.name) == "taiga": d.next_pass.set_shader_parameter("bare", 1.0)
 static func put_hands(root: Node):   # who carries the candle
 	for mi: MeshInstance3D in root.find_children("*_body", "MeshInstance3D", true, false):
 		for i in mi.get_surface_override_material_count():
