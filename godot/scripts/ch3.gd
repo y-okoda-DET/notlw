@@ -870,7 +870,12 @@ func _talk_tick(dt):
 		return
 	if demo3 and cur.has("choose") and not cur.get("chosen", false):
 		read_t += dt
-		if read_t > 2.0: read_t = 0.0; choice_idx = 0; _show_choice(); _choose()
+		if read_t > 2.0:
+			read_t = 0.0; choice_idx = 0
+			for arg in OS.get_cmdline_user_args():   # check only: --c3pick=words: the answer with these words in it
+				if arg.begins_with("--c3pick="):
+					for i in (cur.choose as Array).size(): if String(cur.choose[i]).contains(arg.substr(9)): choice_idx = i
+			_show_choice(); _choose()
 		return
 	super._talk_tick(dt)
 

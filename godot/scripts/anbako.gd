@@ -33,7 +33,7 @@ var dim_sh: Shader
 var leaks := []                 # [lamp of another room, its strength]
 var proj: ShaderMaterial
 var clothed: ShaderMaterial
-var vp: SubViewport; var eye: Camera3D
+var vp_t := 0.0; var vp: SubViewport; var eye: Camera3D
 var scr: Node3D; var scr_body: StaticBody3D; var held := false; var scr_moved := false
 var hold_d := 1.1; var roll_t := 0.0
 var lights_out := []            # the lamps outside: lit only while she watches
@@ -218,7 +218,7 @@ func is_dark() -> bool: return not on.lantern_living and not on.candle_dining
 # ---------------------------------------------------------------- the picture
 func _make():
 	var tn := Vector2(tan(deg_to_rad(37.0)), tan(deg_to_rad(25.0)))
-	vp = SubViewport.new(); vp.size = Vector2i(1280, int(1280 * tn.y / tn.x)); vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.msaa_3d = Viewport.MSAA_2X; add_child(vp)
+	vp = SubViewport.new(); vp.size = Vector2i(800, int(800 * tn.y / tn.x)); vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.msaa_3d = Viewport.MSAA_2X; add_child(vp)
 	eye = Camera3D.new(); vp.add_child(eye); eye.near = 0.30; eye.far = 45.0; eye.fov = 50.0
 	var at := hole + Vector3(0, 0, -0.10)
 	eye.global_transform = Transform3D(Basis(), at).looking_at(st.gp(NAT_AT[0] - 0.6, NAT_AT[1], 0.75), Vector3.UP)
@@ -261,7 +261,10 @@ func _picture(want: bool):
 	if vp == null and (want or not on.lantern_living or not on.candle_dining): _make()
 	if vp == null: return
 	if want and scr: proj.set_shader_parameter("scr_c", scr.global_position + Vector3(0, 1.75, 0)); proj.set_shader_parameter("scr_n", scr.global_basis.x.normalized()); proj.set_shader_parameter("scr_h", Vector2(0.78, 0.47))
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want else SubViewport.UPDATE_DISABLED
+	# the outside is the house's whole outdoors drawn a second time: 15 times a second is enough for so soft a picture
+	vp_t = maxf(vp_t - get_process_delta_time(), -0.1)
+	if want and vp_t <= 0.0: vp_t += 1.0 / 15.0; vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	elif not want: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	for l in lights_out: (l as Light3D).light_energy = float(l.get_meta("e")) if want else 0.0
 
 # ---------------------------------------------------------------- Natsuki, by the car
