@@ -71,7 +71,7 @@ void fragment() {
 	vec2 uv = vec2(0.5) + 0.5 * vec2(c.x, -c.y) / (-c.z * tn);
 	uv.x += 0.0016 * sin(uv.y * 46.0 + TIME * 1.7) * sin(uv.y * 7.0 - TIME * 0.6);   // the rain, running
 	vec2 e = min(uv, 1.0 - uv); ok *= smoothstep(0.0, 0.06, min(e.x, e.y)) * step(wp.x + 4.8, 4.05);
-	float bl = 0.0022; vec3 s = vec3(0.0); float w = 0.0;
+	float bl = 0.0015; vec3 s = vec3(0.0); float w = 0.0;
 	for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float g = exp(-0.35 * float(i * i + j * j)); s += g * texture(img, uv + vec2(float(i), float(j) * 1.6) * bl).rgb; w += g; }
 	float l = dot(s / w, vec3(0.30, 0.55, 0.15));
 	l = pow(clamp(l * gain, 0.0, 1.35), 0.80);
@@ -225,7 +225,7 @@ func _make():
 	eye.make_current()
 	# out there it is lit for the picture alone, brighter than the night is: she has to be a person at one look
 	var car: Vector3 = st.gp(6.3, -8.0, 0.0)
-	for q in [[Color(0.70, 0.82, 1.0), 2.2, 13.0, st.gp(2.4, -12.8, 3.2)], [Color(1.0, 0.86, 0.66), 1.2, 3.0, car + Vector3(0, 0.95, 0)], [Color(0.80, 0.88, 1.0), 1.5, 7.5, st.gp(3.6, -4.6, 2.4)]]:
+	for q in [[Color(0.70, 0.82, 1.0), 1.2, 13.0, st.gp(2.4, -12.8, 3.2)], [Color(1.0, 0.86, 0.66), 1.2, 3.0, car + Vector3(0, 0.95, 0)], [Color(0.80, 0.88, 1.0), 0.9, 7.5, st.gp(3.6, -4.6, 2.4)]]:
 		var l := OmniLight3D.new(); l.light_color = q[0]; l.set_meta("e", q[1]); l.light_energy = 0.0; l.omni_range = q[2]; l.omni_attenuation = 0.7; l.light_volumetric_fog_energy = 0.0; l.light_specular = 0.2; add_child(l); l.global_position = q[3]; lights_out.append(l)
 	proj = ShaderMaterial.new(); var sh := Shader.new(); sh.code = PROJ; proj.shader = sh
 	proj.set_shader_parameter("img", vp.get_texture()); proj.set_shader_parameter("hole", hole); proj.set_shader_parameter("tn", tn)
@@ -278,6 +278,8 @@ func _nat_come():
 	if not hit.is_empty(): at.y = (hit.position as Vector3).y
 	var d := hole - at; d.y = 0.0
 	r.global_transform = Transform3D(Basis(Vector3.UP, atan2(-1.0, 0.1)), at)
+	# on the cloth her hair went with the night behind her and her legs with the ground: a white patch with a lamp. The picture alone lifts all of her
+	_figure(true)
 	main.set_stand("natsuki", "talk/idle", 0.0)
 	main.walk_to("natsuki", [[NAT_AT[0], NAT_AT[1], at.y]], func(): _nat_stand(), atan2(d.x, d.z))
 	phone = MeshInstance3D.new(); var pb := BoxMesh.new(); pb.size = Vector3(0.10, 0.17, 0.02); phone.mesh = pb
@@ -285,6 +287,17 @@ func _nat_come():
 	phone_l = OmniLight3D.new(); phone_l.light_color = Color(0.86, 0.92, 1.0); phone_l.light_energy = 0.75; phone_l.omni_range = 4.5; phone_l.omni_attenuation = 0.35; phone_l.light_volumetric_fog_energy = 0.0; add_child(phone_l)
 	phone.visible = false; phone_l.visible = false
 	print("ANBAKO natsuki out t=%.1f" % st.t_now)
+
+func _figure(want: bool):   # (an overlay does not draw on a skinned body here: the light is in her own materials)
+	var c := 0
+	for mi: MeshInstance3D in _nat_node().find_children("*", "MeshInstance3D", true, false):
+		for i in mi.get_surface_override_material_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m == null: continue
+			if not mi.has_meta("anb%d" % i): mi.set_meta("anb%d" % i, m); m = m.duplicate(); mi.set_surface_override_material(i, m)
+			if want: m.emission_enabled = true; m.emission_texture = null; m.emission = Color(0.86, 0.93, 1.0); m.emission_energy_multiplier = 0.42; m.next_pass = null; c += 1
+			else: mi.set_surface_override_material(i, mi.get_meta("anb%d" % i)); mi.remove_meta("anb%d" % i)
+	print("ANBAKO figure %s %d" % [want, c])
 
 func _nat_stand():
 	if nat != "out": return
@@ -331,6 +344,7 @@ func _nat_back():
 	print("ANBAKO natsuki back t=%.1f" % st.t_now)
 
 func _nat_gone():
+	_figure(false)
 	if is_instance_valid(arm): arm.queue_free()
 	if is_instance_valid(phone): phone.queue_free()
 	if is_instance_valid(phone_l): phone_l.queue_free()

@@ -1089,7 +1089,7 @@ void fragment() {
 	// latex gash across the back of the hand (a raised pale-pink lip round a dark split), and the skin itself a shade down
 	// 2026-12-26（レビュー「陽太の手がちぎれて見える」）: in the dark a coat this dark printed as the black of the road, and only
 	// the clean back of the hand was left. There the skin shows between the patches out to the nails, and the blood is lit
-	float cth = 0.52 - 0.30 * along + night * (0.02 + 0.20 * clamp(along, 0.0, 1.0));
+	float cth = 0.52 - 0.30 * along + night * (0.10 + 0.16 * clamp(along, 0.0, 1.0));
 	float coat = smoothstep(cth, cth + 0.05, f) * hand;
 	float gx = p.x * 1.0 + (p.z + 0.07) * 0.55;
 	float gash = step(0.0, p.y) * smoothstep(0.012, 0.004, abs(gx)) * smoothstep(0.02, 0.05, along) * smoothstep(0.75, 0.55, along);
@@ -1109,12 +1109,13 @@ void fragment() {
 	if (use_normal > 0.5) NORMAL_MAP = texture(normal_tex, UV).rgb;
 	float wet = smoothstep(0.7, 0.85, fbm(p * 70.0 + 3.0));
 	vec3 blood = mix(vec3(0.15, 0.003, 0.002), vec3(0.26, 0.005, 0.003), wet);   // linear (sRGB about 0.42 and 0.55 red)
-	blood *= 1.0 + 2.2 * night;
+	blood = mix(blood, vec3(0.80, 0.075, 0.035), 0.85 * night);   // 見直し2回目（別の担当「手のひらの濃い影が穴のように見え、指の本数が読めない」）: by the watch's light it prints orange, not as a hole
 	a *= 0.97;
 	vec3 skin = base * 0.8;
 	skin = mix(skin, vec3(0.55, 0.3, 0.28), lip * 0.8);
 	ALBEDO = mix(skin, blood, a);
 	ALBEDO = mix(ALBEDO, mix(vec3(0.05, 0.002, 0.002), vec3(0.30, 0.03, 0.025), night), gash);
+	ALBEDO *= mix(1.0, smoothstep(0.02, 0.62, abs(dot(normalize(NORMAL), normalize(VIEW)))) * 0.85 + 0.15, night);   // each finger has its edge
 	if (dbg > 0.5) ALBEDO = vec3(fract(p.x * 20.0), fract(-p.z * 6.67), step(0.0, p.y));
 	ROUGHNESS = mix(0.8, mix(0.35, 0.12, wet), a);
 	SPECULAR = mix(0.5, 0.6, a);

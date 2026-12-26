@@ -462,10 +462,10 @@ func _candle():
 	candle = Node3D.new(); candle.name = "ch3_candle"
 	var stick := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.011; cm.bottom_radius = 0.012; cm.height = 0.12
 	stick.mesh = cm; var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.92, 0.9, 0.84); wm.roughness = 0.6
-	wm.emission_enabled = true; wm.emission = Color(1.0, 0.60, 0.34); wm.emission_energy_multiplier = 0.20   # (as in 第5章: lit from behind the same candle was a black stick)
+	wm.emission_enabled = true; wm.emission = Color(1.0, 0.86, 0.68); wm.emission_energy_multiplier = 0.75   # (as in 第5章: lit from behind the same candle was a black stick)
 	stick.material_override = wm; stick.position.y = 0.06; candle.add_child(stick)
 	var saucer := MeshInstance3D.new(); var sm := CylinderMesh.new(); sm.top_radius = 0.045; sm.bottom_radius = 0.04; sm.height = 0.01
-	saucer.mesh = sm; var sw := StandardMaterial3D.new(); sw.albedo_color = Color(0.85, 0.84, 0.8); saucer.material_override = sw; candle.add_child(saucer)
+	saucer.mesh = sm; var sw := StandardMaterial3D.new(); sw.albedo_color = Color(0.012, 0.018, 0.024); sw.roughness = 1.0; sw.metallic_specular = 0.0; saucer.material_override = sw; candle.add_child(saucer)   # (blue enamel: white, the candle, its plate and her hand were one pale lump. 見直し2回目)
 	flame = Node3D.new(); flame.position.y = 0.125; candle.add_child(flame)
 	var f := MeshInstance3D.new(); var fm := SphereMesh.new(); fm.radius = 0.007; fm.height = 0.028
 	f.mesh = fm; f.position.y = 0.013
@@ -473,7 +473,7 @@ func _candle():
 	fmat.albedo_color = Color(1.0, 0.78, 0.4); fmat.emission_enabled = true; fmat.emission = Color(1.0, 0.7, 0.3); fmat.emission_energy_multiplier = 4.0
 	f.material_override = fmat; f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flame.add_child(f)
 	candle_light = OmniLight3D.new(); candle_light.light_color = Color(1.0, 0.66, 0.34); candle_light.light_energy = 0.26
-	candle_light.omni_range = 2.6; candle_light.omni_attenuation = 1.4; candle_light.shadow_enabled = true
+	candle_light.omni_range = 2.6; candle_light.omni_attenuation = 1.4; candle_light.shadow_enabled = true; candle_light.shadow_opacity = 0.55
 	candle_light.light_volumetric_fog_energy = 0.2; candle_light.position.y = 0.16
 	candle.add_child(candle_light)
 	# 2026-12-26（別の担当の見直し「両手が白い塊、指が読めない」）: a hand's breadth from the flame her hands took nine times what her face

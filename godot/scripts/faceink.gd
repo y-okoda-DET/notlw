@@ -10,6 +10,9 @@ uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform float knee = 1.2; uniform float top = 2.6;   // against the light about it (the print lifts each part of the sheet by its own mean, riso2.gdshader dodge_gain): above the knee the lit face is pressed together, so that it does not go to bare paper
 uniform float rim = 0.0;   // hands about a flame (put_hands)
+uniform float rim_lo = 0.35; uniform float rim_hi = 1.0;   // how lit the hand must be for it (put_skin: also in half light)
+uniform float rim_a = 0.22; uniform float rim_b = 0.70; uniform float far_edge = 0.0;   // how wide the edge is
+uniform float lift = 0.0;   // skin darker than the light about it is raised a little, so that it does not go the same ink as the wall behind
 uniform float near_k = 0.35; uniform float far_k = 4.5;
 float y(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 float ys(vec3 c) { return dot(c, vec3(0.80, 0.16, 0.04)); }   // the skin's picture, seen mostly by its red: lips are pale in it (by brightness they printed as black lipstick), brows and eyes are not
@@ -29,12 +32,20 @@ void fragment() {
 	m += y(textureLod(scr, SCREEN_UV + vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(o.x, 0.0), 6.0).rgb) + y(textureLod(scr, SCREEN_UV + vec2(0.0, o.y), 6.0).rgb) + y(textureLod(scr, SCREEN_UV - vec2(0.0, o.y), 6.0).rgb);
 	m = max(m / 6.0, 0.002); float kn = knee * m;
 	float room = (top - knee) * m; float l2 = l <= kn ? l : kn + room * (1.0 - exp(-(l - kn) / room));
-	float turn = 1.0 - 0.85 * rim * smoothstep(0.35, 1.0, l / m) * smoothstep(0.22, 0.70, 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0));   // the sides of each finger fall off: lit flat from 5 cm off the hand was one pale lump
-	k *= smoothstep(0.15, 0.7, l / m);   // (a face in the dark keeps what light it has)
+	float turn = 1.0 - 0.85 * rim * smoothstep(rim_lo, rim_hi, l / m) * smoothstep(mix(rim_a, 0.05, far * far_edge), mix(rim_b, 0.40, far * far_edge), 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0));   // the sides of each finger fall off: lit flat from 5 cm off the hand was one pale lump
+	l2 *= 1.0 + lift * smoothstep(0.04, 0.20, l / m) * (1.0 - smoothstep(0.55, 1.15, l / m)) * (rim > 0.0 ? 1.0 : COLOR.r);
+	k *= smoothstep(0.12, 0.5, l / m);   // (a face in the dark keeps what light it has)
 	ALBEDO = turn * c * (l2 / max(l, 0.0001)) * max(pow(smoothstep(0.0, 0.80, r), k), 0.06);
 	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; ALBEDO = mix(c, ALBEDO, smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t))); }   // the skin only: her sleeves are as they were
 }"""
 static var SH: Shader
+# 見直し2回目（別の担当「手が服や床の色に溶けて、手首から先がない」：監督の夏希、2時の桐生、去年の陽太）: everyone's bare skin below
+# the head, every scene: the sides of an arm and of each finger fall off, so a hand has an edge against jeans or a floor of its own tone.
+static func put_skin(d: BaseMaterial3D):
+	if "--noskin" in OS.get_cmdline_user_args() or d == null or d.next_pass != null: return
+	put_on(d)
+	if d.next_pass is ShaderMaterial:
+		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0]]: d.next_pass.set_shader_parameter(q[0], q[1])
 static func put_hands(root: Node):   # who carries the candle
 	for mi: MeshInstance3D in root.find_children("*_body", "MeshInstance3D", true, false):
 		for i in mi.get_surface_override_material_count():
@@ -45,7 +56,7 @@ static func put_hands(root: Node):   # who carries the candle
 static func put_on(d: BaseMaterial3D):
 	if "--ink0" in OS.get_cmdline_user_args() or d == null or d.albedo_texture == null or d.next_pass != null: return
 	if SH == null: SH = Shader.new(); SH.code = CODE
-	var m := ShaderMaterial.new(); m.shader = SH; m.set_shader_parameter("tex", d.albedo_texture)
+	var m := ShaderMaterial.new(); m.shader = SH; m.set_shader_parameter("tex", d.albedo_texture); m.set_shader_parameter("lift", 0.7)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fk="): var q := a.substr(5).split(","); m.set_shader_parameter("knee", float(q[0])); m.set_shader_parameter("top", float(q[1])); m.set_shader_parameter("far_k", float(q[2]))
 	d.next_pass = m
