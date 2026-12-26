@@ -281,8 +281,17 @@ func flash_tick(dt: float, sealed: bool):
 	var fl := exp(-pow((fl_t - 0.16) / 0.05, 2.0)) + 0.85 * exp(-pow((fl_t - 0.42) / 0.13, 2.0))
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE if fl_t < 0.9 else SubViewport.UPDATE_DISABLED
 	for l in lights_out: (l as Light3D).light_energy = float(l.get_meta("e")) * (2.0 if fl_t < 0.9 else 0.0)
-	proj.set_shader_parameter("amount", FL_AMT * fl); clothed.set_shader_parameter("amount", FL_AMT * 0.5 * fl)
-	if fl_t > 1.0: fl_t = -1.0; proj.set_shader_parameter("amount", 0.0); clothed.set_shader_parameter("amount", 0.0)
+	proj.set_shader_parameter("amount", FL_AMT * fl); clothed.set_shader_parameter("amount", FL_AMT * 0.25 * fl)
+	# 2026-12-26: over the lamp's own light on the wall nothing of it was to be seen. The whole sky is white for the blink, the woods black
+	# against it, and the flames draw in at the clap of air (the lamp and the candles, and what the room has of them)
+	if eye.environment == null:
+		var ev := Environment.new(); ev.background_mode = Environment.BG_COLOR; ev.background_color = Color(0.92, 0.96, 1.0); ev.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; ev.ambient_light_color = Color(0.5, 0.6, 0.75); ev.ambient_light_energy = 0.05
+		eye.environment = ev
+	var duck := 1.0 - 0.72 * smoothstep(0.02, 0.14, fl_t) * (1.0 - smoothstep(0.55, 1.0, fl_t))
+	for k in LAMPS:
+		if e0.has(k): main.lights[k].set_meta("e", e0[k] * duck); main.lights[k].light_energy = e0[k] * duck
+	_room(Vector2.ONE * duck)
+	if fl_t > 1.0: eye.environment = null; fl_t = -1.0; proj.set_shader_parameter("amount", 0.0); clothed.set_shader_parameter("amount", 0.0)
 var FL_AMT := 14.0
 # the lamps as they are at one o'clock, if all this was made ready at half past twelve
 func fresh():
@@ -390,6 +399,7 @@ func _nat_gone():
 func tick(dt: float):
 	t += dt
 	look = "" if held else looked()
+	st.mission_off = in_room() and (flap or held or been_dark or is_dark())
 	if held: _drag(dt)
 	if closing > 0.0: _close_tick(dt); return
 	var d := is_dark()

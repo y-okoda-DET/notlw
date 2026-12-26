@@ -667,7 +667,7 @@ void fragment() {
 """
 
 func _fin8(on: bool):
-	fin_on = on
+	fin_on = on; _fin_page(on)
 	_cam().fov = lerpf(FOV_WIDE, FOV_TELE, zoom) if on else 70.0
 	if main.get_viewport().use_occlusion_culling and on: pass
 
@@ -1655,7 +1655,7 @@ func _end():
 	if stage == "end": return
 	stage = "end"
 	_clear_page(); note_lb.text = ""
-	fin_on = false
+	fin_on = false; _fin_page(false)
 	card = main.make_card(self, [["", 46, 0]], Type.card())
 	card.visible = true
 	for k in loops8: _loop_db(k, -60.0, 1.5)
@@ -2067,7 +2067,7 @@ func _probe():
 # 自分で据えたので、頭の上が少し空きすぎ、体は真ん中から少しずれている。
 func _portrait(path: String):
 	for i in 30: await get_tree().process_frame
-	stage = "end"; fin_on = false; card_t = 0.0
+	stage = "end"; fin_on = false; _fin_page(false); card_t = 0.0
 	if card and is_instance_valid(card): card.visible = false
 	var at := [300.0, 300.0]; var z := 40.0
 	_show("natsuki"); _put("natsuki", at, 0.0, z)

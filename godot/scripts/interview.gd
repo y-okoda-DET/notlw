@@ -267,8 +267,8 @@ const BAND_FROM := [-1.35, 1.6, 1.75]
 const BAND_LIE := 0.755
 # how far the room is sunk: [ambient, sky, fill, band]
 const LIT_HERO := [0.12, 0.12, 0.0, 5.0]      # Mio alone
-const LIT_ROOM := [0.22, 0.42, 0.03, 5.0]     # the interviewer, the set, the room
-const HERO_CUTS := ["澪_口元", "n_澪_正面", "c_澪_正面", "選ぶ_手元", "選ぶ_口元", "澪_拳", "澪_手_沈黙"]
+const LIT_ROOM := [0.30, 0.42, 0.03, 5.0]     # the interviewer, the set, the room
+const HERO_CUTS := ["澪_口元", "n_澪_正面", "c_澪_正面", "選ぶ_口元", "澪_拳", "澪_手_沈黙"]
 var band: SpotLight3D
 var band_z := 0.0; var band_to := 0.0; var band_n := 0
 func _band_on() -> bool: return band != null
@@ -276,13 +276,14 @@ func _band_make():
 	if "--band0" in OS.get_cmdline_user_args(): return
 	band = SpotLight3D.new(); band.name = "band"; add_child(band)
 	band.light_color = Color(1.0, 0.99, 0.96); band.shadow_enabled = true; band.shadow_blur = 0.4; band.light_specular = 0.0; band.spot_range = 9.0; band.spot_angle = 44.0
-	band.spot_attenuation = 0.01; band.spot_angle_attenuation = 0.01; band.light_cull_mask = 1 | 8; band.shadow_caster_mask = 1; band.shadow_bias = 0.02; band.light_volumetric_fog_energy = 0.0
+	band.spot_attenuation = 0.01; band.spot_angle_attenuation = 0.01; band.light_cull_mask = 1 | 8; band.shadow_caster_mask = 1; band.shadow_bias = 0.04; band.shadow_normal_bias = 2.5; band.light_volumetric_fog_energy = 0.0
 	_band_set(1)
 func _band_set(n: int):
 	if band == null or band_n == n: return
 	band_n = n; var q: Array = BAND[n]; band_z = float(q[0][2]); band_to = band_z
 	var dist := (b2g(q[0]) - b2g(BAND_FROM)).length(); var span := 2.0 * dist * tan(deg_to_rad(44.0)); var hw := maxi(int(float(q[1]) / span * 512.0), 2)
 	var im := Image.create(1024, 1024, false, Image.FORMAT_RGB8); im.fill(Color.BLACK); im.fill_rect(Rect2i(0, 512 - hw, 1024, 2 * hw), Color.WHITE)
+	if n == 1: im.fill_rect(Rect2i(514, 0, 28, 1024), Color.BLACK)   # what came in between her arm and her side lay on her skirt as a white scrap
 	band.light_projector = ImageTexture.create_from_image(im); _band_aim()
 func _band_aim():
 	var q: Array = BAND[band_n]; var lp := b2g(BAND_FROM); var la := b2g([q[0][0], q[0][1], band_z])
@@ -292,13 +293,16 @@ func _band_tick(dt: float):
 	band_z = move_toward(band_z, band_to, dt * 0.075); _band_aim()
 func _lit(name: String):
 	if band == null: return
-	_band_set(clampi(which, 1, 3))
+	# the cuts of her hands alone: the band is down on them (in 三 it has gone from her mouth to her fist)
+	var hands := name in ["澪_拳", "澪_手_沈黙"]
+	_band_set(1 if hands else clampi(which, 1, 3))
+	if band_n == 3 and ppl.has("mio") and float(ppl.mio.fist_to) > 0.5 and band_to != BAND_LIE: band_z = BAND_LIE; band_to = BAND_LIE; _band_aim()   # (the lie is still said)
 	var q: Array = LIT_HERO if name in HERO_CUTS else LIT_ROOM
 	env.ambient_light_energy = q[0]
 	for l in lights_3d:
 		if l.name == "sky": l.light_energy = q[1]
 		elif l.name == "fill": l.light_energy = q[2]
-	band.light_energy = q[3]
+	band.light_energy = 0.0 if name in RECEIVE.values() else q[3]   # (from behind the interviewer it caught one shoulder alone)
 
 # ================================================================ the two people (骨つき)
 # Each is the Tripo body on the game_engine rig, its forms as one-key animations (rig2glb.py). The pose every 1/12 s is
@@ -1229,7 +1233,7 @@ func _label(size: float, col := Color(0, 0, 0, 0), shadow := true) -> Label:
 	lb.add_theme_font_override("font", font)
 	lb.add_theme_font_size_override("font_size", int(size * u))
 	lb.add_theme_color_override("font_color", PAPER if col.a == 0.0 else col)
-	if shadow: Type.soft(lb, u)
+	if shadow: Type.soft(lb, u); Type.band(lb)   # (2026-12-26: the band of light passes under the words)
 	# 2026-12-11（ユーザー、試作321 #22「袋文字はやめたい」）: no ink edge round the letters (試作232 had one); the soft shadow stays
 	lb.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -1511,6 +1515,7 @@ func _pick(e: Dictionary):
 			lb2.text = wrap_ja(part, 30); lb2.visible_characters = -1
 			_strike(lb2, 0.6)
 			if ppl.has("mio"): ppl.mio.fist_to = 0.0; ppl.mio.tense = 0.8
+			if band: band_to = float(BAND[band_n][0][2])
 			await _hold(1.6)
 			struck_said = part
 			continue
@@ -1579,6 +1584,7 @@ func _stills(spec: String):
 		for q in range(1, parts.size()):
 			var w := String(parts[q])
 			if w == "fist": fist = 1.0
+			elif w == "lie" and band: band_z = BAND_LIE; band_to = BAND_LIE; _band_aim()   # （帯が下りたところ）
 			elif w == "deck": _set_deck(true)
 			elif w == "meishi": meishi.visible = true
 			elif w == "cuff": cuff_on = true

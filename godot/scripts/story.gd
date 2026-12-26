@@ -372,7 +372,7 @@ static func wrap_text(text: String, font: Font, fs: int, width: float) -> String
 	return out + "".join(line)
 
 func _wrap_row(text: String, size := SAY_SIZE) -> String:
-	var w: float = 0.56 * get_viewport().get_visible_rect().size.x   # a subtitle's measure: about 30 characters
+	var w: float = (0.84 if in_fin and size < 30.0 else 0.56) * get_viewport().get_visible_rect().size.x   # a subtitle's measure: about 30 characters (at the finder her answers have the whole width of its rim: one line)
 	return wrap_text(text, font, int(size * u), w)
 
 # numbers in the transcript: kanji while the words are Japanese (also where no translation exists yet), figures in a translation
@@ -402,6 +402,19 @@ func _label(size: float, col := Color(0, 0, 0, 0), shadow := true) -> Label:
 	lb.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # translated by T() before it is set (typed text is partial)
 	return lb
+
+# 2026-12-26（採点「のぞき窓で、澪の文と STBY、字幕と時刻が重なる」）: while the picture is the camera's, the page's words leave it. What she
+# answers and has to do stands on the dark rim over the picture, what is said on the rim under it, one line at a time
+var in_fin := false
+func _fin_page(on: bool):
+	if on == in_fin or lines_box == null or "--oldfin" in OS.get_cmdline_user_args(): return
+	in_fin = on
+	for b in [tes_box, mission_box]:
+		b.offset_top = (18.0 if on else 92.0) * u; b.anchor_right = 0.95 if on else 0.62
+	lines_box.offset_bottom = (-10.0 if on else -64.0) * u
+	note_lb.anchor_left = 0.012 if on else 0.075
+	if mission != "": mission_lb.text = _wrap_row(Tw(mission), 24.0)
+	_fit_lines()
 
 func _page():
 	var layer := CanvasLayer.new(); layer.layer = 13; add_child(layer)
@@ -500,7 +513,8 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 	var sz := 26.0 if tes else size
 	var t := _label(sz); t.text = _wrap_row(Tw(text), sz)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if tes else HORIZONTAL_ALIGNMENT_CENTER
-	if tes: t.add_theme_constant_override("line_spacing", int(6 * u)); Type.band(t)
+	if tes: t.add_theme_constant_override("line_spacing", int(6 * u))
+	Type.band(t)   # 2026-12-26: under what is said too（採点「スマホの白に字が重なる」、ch5「ゾンビなんて、いない。」）
 	row.add_child(t)
 	box.add_child(row)
 	if kind == "say" and who != "": last_who = who
@@ -526,10 +540,15 @@ static func row_lines(row: Node) -> int:
 	return maxi(n, 1)
 func _fit_lines():
 	if lines_box == null: return
+	var most := MAX_SUB_LINES
+	if in_fin:
+		most = 1
+		for c in lines_box.get_children():
+			if c.has_meta("choice"): most = MAX_SUB_LINES
 	while lines_box.get_child_count() > 1:
 		var total := 0
 		for c in lines_box.get_children(): total += row_lines(c)
-		if total <= MAX_SUB_LINES: break
+		if total <= most: break
 		var c0 := lines_box.get_child(0)
 		var after := 0
 		for k in range(lines_box.get_child_count() - 1, -1, -1):
@@ -862,8 +881,9 @@ func _lookers():
 
 # 試作315 #19（ユーザー「6章の始まり、左上のテキスト、前からの修正が未だに反映されていない」）: ch6 runs its own
 # _process and never called _update_looks, so its mission line (the motive ◇ among them) was never shown. ch8 is not Mio's view (281)
+var mission_off := false   # (暗箱: an errand done with does not stand over the dark she is looking at)
 func _mission_vis():
-	if mission_box: mission_box.visible = mission != "" and tes_box.get_child_count() == 0 and mission_top
+	if mission_box: mission_box.visible = mission != "" and not mission_off and tes_box.get_child_count() == 0 and mission_top
 
 func _update_looks():
 	# 試作127（ユーザー「5箇所貼ったら…「最後に、玄関を見ました。」を左上に表示させる。※左上表示されないこともしばしば」）:
@@ -960,6 +980,7 @@ func _process(dt):
 	else:
 		cam.current = true
 	finder_layer.visible = finder and holding_cam
+	_fin_page(finder and holding_cam)
 	# 2026-11-14（ユーザー「カメラを覗くと家の外の杉の木が消える」）：のぞく位置は手すりや壁ぎわで、壁の遮蔽の箱（main._house_cheaper）の
 	# 中や裏に入り、窓の外の杉が隠れていた。のぞいている間は遮蔽を切る
 	var occ: bool = not (finder and holding_cam) and not main.ARGS.has("noocc")
@@ -1536,7 +1557,7 @@ func _note_pick():
 	all.append(words); set_flag("said_all", all)
 
 func _set_mission(words: String):
-	mission = words
+	mission = words; mission_off = false
 	mission_lb.text = _wrap_row(Tw(words), 24.0) if words != "" else ""
 	if board_note: board_note.text = ("— " + Tw(words)) if words != "" else ""
 
