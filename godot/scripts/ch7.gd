@@ -210,8 +210,8 @@ func _load_mio():
 			m.albedo_texture = tex.open
 			if not "--noshock" in OS.get_cmdline_user_args():
 				if not tex.has("talk"): tex["talk"] = _mouth(tex.open, 15.0, 0.0)
-				tex["shock"] = _mouth(tex.open, 46.0, 12.0)
-			for q in ["talk", "shock"]: if tex.get(q) == null: tex[q] = tex.open
+				tex["shock"] = _mouth(tex.open, 46.0, 12.0); tex["after"] = _mouth(tex.open, 9.0, 11.0)   # (after: her breath not back yet, the eyes still wide, while she says 「もう」)
+			for q in ["talk", "shock", "after"]: if tex.get(q) == null: tex[q] = tex.open
 			main.faces["mio"] = {"mat": m, "tex": tex, "next": randf_range(1.0, 4.0), "until": 0.0, "state": "open"}
 
 # 2026-12-26（採点「驚いた直後の澪が無表情」）: the one time her face is seen from the front, as Yota springs out at her, it was the face
@@ -251,12 +251,12 @@ func _nat_hall():
 	for q: MeshInstance3D in (main.S.natsuki_node as Node).find_children("*_head", "MeshInstance3D", true, false): q.layers |= 1 << 15
 	main._rig_of("natsuki").add_child(l); l.position = Vector3(0.12, 1.30, 0.75)
 	_after(30.0, func(): if is_instance_valid(l): l.queue_free())
-func _shock(on: bool):
+func _shock(to: String):
 	if not main.faces.has("mio") or not main.faces.mio.tex.has("shock"): return
 	var f: Dictionary = main.faces.mio
-	if on: f["held"] = "shock"
+	if to != "": f["held"] = to
 	else: f.erase("held")
-	if f.mat.next_pass is ShaderMaterial: f.mat.next_pass.set_shader_parameter("tex", f.tex.shock if on else f.tex.open)   # (the drawn lines are the picture's own)
+	if f.mat.next_pass is ShaderMaterial: f.mat.next_pass.set_shader_parameter("tex", f.tex[to] if to != "" else f.tex.open)   # (the drawn lines are the picture's own)
 
 func _has(k: String) -> bool:
 	return main.S.has(k + "_node")
@@ -845,7 +845,7 @@ func _do(what: String):
 					_after(0.35, func(): main.walk_to("mio", [[DOOR[0] - 0.03, 0.24, -0.18]], Callable(), _face([DOOR[0], 0.24], SIDE_AT))))
 			talk_with = "mio"
 		"lunge":
-			_lunge(); _nat_hall(); _shock(true); _after(2.6, func(): _shock(false))
+			_lunge(); _nat_hall(); _shock("shock"); _after(2.4, func(): _shock("after")); _after(8.0, func(): _shock(""))
 			# 2026-11-29（ユーザー、試作300「澪、驚く瞬間ターンしてる。変」）: the startle clip turns her on the spot. Only the small
 			# step back of react, facing him as she stands
 			_after(0.45, func(): _once7("mio", ["talk/react"], "talk/idle"))   # (after her two steps back: _mio_back)

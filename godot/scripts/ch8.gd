@@ -1757,7 +1757,8 @@ func _process(dt):
 				var sk8: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
 				nat_calm = load("res://scripts/calm.gd").new(); nat_calm.k = 0.8; sk8.add_child(nat_calm)
 				var uc := sk8.find_child("underchin", true, false) as Decal   # the lamp before her face lights her throat too, to the tone of the wet sweater
-				if uc: uc.modulate = Color(0.5, 0.5, 0.5) if "--c8body0" in OS.get_cmdline_user_args() else Color(0.85, 0.85, 0.85)   # (2026-12-26: under the white face it printed as a black collar)
+				if uc: uc.modulate = Color(0.5, 0.5, 0.5) if "--c8body0" in OS.get_cmdline_user_args() else Color(0.6, 0.6, 0.6)
+				if uc and not "--c8body0" in OS.get_cmdline_user_args(): uc.albedo_mix = 0.6   # (2026-12-26: under the white face it printed as a black collar)
 				if not "--c8face0" in OS.get_cmdline_user_args():   # (check only: as it was)
 					nat_to = FaceTo.new(); nat_to.cam = _cam(); nat_to.rig = main._rig_of("natsuki"); sk8.add_child(nat_to)
 			nat_calm.active = true
@@ -1777,7 +1778,7 @@ func _process(dt):
 			nat_face.light_energy = move_toward(nat_face.light_energy, nat_face_e * cam_light.light_energy / 0.55, dt)
 			if nat_body:
 				var bd: Vector3 = hd + Vector3(0, -0.38, 0)
-				nat_body.global_position = bd + (_cam().global_position - bd).normalized() * 0.85 + Vector3(0, -0.10, 0); nat_body.light_energy = nat_face.light_energy * 0.8
+				nat_body.global_position = bd + (_cam().global_position - bd).normalized() * 0.85 + Vector3(0, -0.10, 0); nat_body.light_energy = nat_face.light_energy * 4.0
 	if stage != "car" and nat_to and nat_to.k > 0.0: nat_to.k = move_toward(nat_to.k, 0.0, dt * 1.2)
 	if stage != "car" and nat_calm and nat_calm.active:
 		nat_calm.active = false
@@ -1785,7 +1786,7 @@ func _process(dt):
 		if nap0.size() > 0: (nap0[0] as AnimationPlayer).speed_scale = 1.0
 	if stage != "car" and nat_face and nat_face.light_energy > 0.0:
 		nat_face.light_energy = move_toward(nat_face.light_energy, 0.0, dt)
-		if nat_body: nat_body.light_energy = nat_face.light_energy * 0.8
+		if nat_body: nat_body.light_energy = nat_face.light_energy * 4.0
 	if stage == "door": _dflow_tick(dt)
 	if stage == "fall": _fall_tick(dt)
 	if stage == "sky": _sky_tick(dt)

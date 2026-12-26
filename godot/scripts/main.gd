@@ -584,7 +584,7 @@ func _update_faces(t: float, lt: float):
 			f.until = t + 0.11
 			f.next = t + randf_range(2.2, 5.5)
 		if t < f.until: st = "closed"
-		if f.has("held") and f.tex.has(f.held): st = f.held   # (ch7.gd: 澪 startled at the door)
+		if f.has("held") and f.tex.has(f.held) and not (f.held == "after" and st == "talk"): st = f.held   # (ch7.gd: 澪 startled at the door)
 		if st != f.state:
 			f.state = st
 			f.mat.albedo_texture = f.tex[st]

@@ -256,6 +256,49 @@ func _lights():
 	sun.shadow_enabled = false
 	sun.light_cull_mask = 2
 	add_child(sun); lights_3d.append(sun)
+	_band_make()
+
+# ================================================================ the band of light（2026-12-26、90点への直し 1、ユーザー「全部この案で渡す」）
+# The room is sunk, the shoji stands a hand's width open, and one slant of light comes in through the gap. It climbs by the testimony:
+# 一 it lies on her hands, 二 it has come up to her collar, 三 on her mouth. In 三, as she says a lie, it goes down off her mouth, with
+# the fist (nothing on the page says so). Her eyes stay out of every picture. --band0: the even room as it was (check only)
+const BAND := {1: [[0.0, -0.50, 0.33], 0.16, 20.0], 2: [[0.02, -0.64, 0.725], 0.085, 24.0], 3: [[0.02, -0.60, 0.845], 0.085, 24.0]}   # where it falls (Blender's axes), its width there (m), its slant
+const BAND_FROM := [-1.35, 1.6, 1.75]
+const BAND_LIE := 0.755
+# how far the room is sunk: [ambient, sky, fill, band]
+const LIT_HERO := [0.12, 0.12, 0.0, 5.0]      # Mio alone
+const LIT_ROOM := [0.22, 0.42, 0.03, 5.0]     # the interviewer, the set, the room
+const HERO_CUTS := ["澪_口元", "n_澪_正面", "c_澪_正面", "選ぶ_手元", "選ぶ_口元", "澪_拳", "澪_手_沈黙"]
+var band: SpotLight3D
+var band_z := 0.0; var band_to := 0.0; var band_n := 0
+func _band_on() -> bool: return band != null
+func _band_make():
+	if "--band0" in OS.get_cmdline_user_args(): return
+	band = SpotLight3D.new(); band.name = "band"; add_child(band)
+	band.light_color = Color(1.0, 0.99, 0.96); band.shadow_enabled = true; band.shadow_blur = 0.4; band.light_specular = 0.0; band.spot_range = 9.0; band.spot_angle = 44.0
+	band.spot_attenuation = 0.01; band.spot_angle_attenuation = 0.01; band.light_cull_mask = 1 | 8; band.shadow_caster_mask = 1; band.shadow_bias = 0.02; band.light_volumetric_fog_energy = 0.0
+	_band_set(1)
+func _band_set(n: int):
+	if band == null or band_n == n: return
+	band_n = n; var q: Array = BAND[n]; band_z = float(q[0][2]); band_to = band_z
+	var dist := (b2g(q[0]) - b2g(BAND_FROM)).length(); var span := 2.0 * dist * tan(deg_to_rad(44.0)); var hw := maxi(int(float(q[1]) / span * 512.0), 2)
+	var im := Image.create(1024, 1024, false, Image.FORMAT_RGB8); im.fill(Color.BLACK); im.fill_rect(Rect2i(0, 512 - hw, 1024, 2 * hw), Color.WHITE)
+	band.light_projector = ImageTexture.create_from_image(im); _band_aim()
+func _band_aim():
+	var q: Array = BAND[band_n]; var lp := b2g(BAND_FROM); var la := b2g([q[0][0], q[0][1], band_z])
+	band.global_transform = Transform3D(Basis.looking_at((la - lp).normalized(), Vector3.UP), lp); band.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(float(q[2])))
+func _band_tick(dt: float):
+	if band == null or is_equal_approx(band_z, band_to): return
+	band_z = move_toward(band_z, band_to, dt * 0.075); _band_aim()
+func _lit(name: String):
+	if band == null: return
+	_band_set(clampi(which, 1, 3))
+	var q: Array = LIT_HERO if name in HERO_CUTS else LIT_ROOM
+	env.ambient_light_energy = q[0]
+	for l in lights_3d:
+		if l.name == "sky": l.light_energy = q[1]
+		elif l.name == "fill": l.light_energy = q[2]
+	band.light_energy = q[3]
 
 # ================================================================ the two people (骨つき)
 # Each is the Tripo body on the game_engine rig, its forms as one-key animations (rig2glb.py). The pose every 1/12 s is
@@ -1000,7 +1043,7 @@ const SHOTS := {
 	"選ぶ_肩越し": [[0.55, -1.50, 0.84], [-0.06, 0.80, 0.24], 58.0, 0.0, [], [0.48, -1.28, 0.82], 8.0],
 	"選ぶ_手元": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 38.0, 0.0, ["people"], [-0.70, -0.54, 0.42], 10.0],
 	# 2026-11-22（全体レビュー 2）：口元の二つは顎から下しか入っていなかった。20 cm 上げて、鼻から胸までに
-	"選ぶ_口元": [[0.0, 0.45, 0.70], [0.0, -0.72, 0.70], 40.0, 0.17, ["people"], [0.0, 0.20, 0.70], 14.0],
+	"選ぶ_口元": [[0.0, 0.45, 0.52], [0.0, -0.72, 0.52], 40.0, 0.0, ["people"], [0.0, 0.20, 0.50], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
 	"澪_口元": [[0.0, 0.42, 0.70], [0.0, -0.72, 0.70], 42.0, 0.17, ["people"], [0.0, 0.38, 0.70], 4.0],
 	# a lie: after her words, her hands in her lap closing (from her side, under the table's edge)
 	"澪_拳": [[-0.80, -0.52, 0.42], [0.0, -0.60, 0.28], 46.0, 0.0, ["people"], [-0.74, -0.53, 0.41], 3.0],
@@ -1028,6 +1071,16 @@ const MIO_FRONT := {
 	1: [[0.55, 1.50, 0.95], [0.0, -0.72, 0.30], 55.0, 0.0, [], [0.53, 1.44, 0.95], 4.0],
 	2: [[0.55, 1.50, 0.95], [0.0, -0.72, 0.42], 55.0, 0.0, [], [0.53, 1.44, 0.95], 4.0],
 	3: [[0.55, 1.50, 0.95], [0.0, -0.72, 0.555], 70.0, 0.0, [], [0.53, 1.44, 0.95], 4.0],
+}
+# 2026-12-26: with the band of light (BAND) from nearer, she at the side of the picture and the wall empty before her
+const MIO_LIT := {
+	1: [[0.80, 0.10, 0.62], [-0.16, -0.62, 0.38], 46.0, 0.0, ["people"], [0.76, 0.07, 0.61], 4.0],
+	2: [[0.70, 0.50, 0.72], [-0.27, -0.72, 0.655], 60.0, 0.0, ["people"], [0.67, 0.46, 0.72], 4.0],
+	3: [[0.62, 0.45, 0.76], [-0.25, -0.72, 0.745], 74.0, 0.0, ["people"], [0.60, 0.42, 0.76], 4.0],
+}
+const ASK_LIT := {   # before the question is hers: the same side, a little farther off
+	"n_澪_正面": [[0.92, 0.22, 0.66], [-0.14, -0.62, 0.42], 40.0, 0.0, ["people"], [0.86, 0.16, 0.64], 2.5],
+	"c_澪_正面": [[0.80, 0.62, 0.72], [-0.25, -0.72, 0.60], 48.0, 0.0, ["people"], [0.75, 0.56, 0.72], 2.5],
 }
 var POST_X := -0.6   # the post in the south wall (Blender x): off her shoulder, the frame split at its left third
 
@@ -1080,9 +1133,10 @@ func _set_cam(f: Dictionary):
 func _shot_frames(name: String, sec := 0.0) -> Array:
 	var s: Array = SHOTS[name]
 	if name == "澪_口元" and not "--oldfront" in OS.get_cmdline_user_args():
-		s = (MIO_FRONT[clampi(which, 1, 3)] as Array).duplicate(true)
+		s = ((MIO_LIT if band else MIO_FRONT)[clampi(which, 1, 3)] as Array).duplicate(true)
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--frontx="): var dx := float(a.substr(9)); s[0][0] += dx; s[5][0] += dx
+	if band and ASK_LIT.has(name): s = ASK_LIT[name]
 	var dur: float = sec if sec > 0.0 else float(s[6])
 	var n := maxi(int(dur * FPS), 1)
 	var out: Array = []
@@ -1095,7 +1149,7 @@ func _shot_frames(name: String, sec := 0.0) -> Array:
 
 # a cut: its frames laid out one per 1/12 s (hold = that many); sec > 0 stretches it to that length
 func _cut(name: String, sec := 0.0) -> float:
-	frames = []
+	frames = []; _lit(name)
 	table_k = 1.0 if name == "澪_口元" else 0.0
 	if SHOTS.has(name) and not (name.ends_with("澪_正面") and "--oldfront" in OS.get_cmdline_user_args()):
 		frames = _shot_frames(name, sec)
@@ -1120,13 +1174,13 @@ func _still(name: String):
 		var f0: Dictionary = frames[0]
 		frames = []; _set_cam(f0); return
 	if not cams.has(name): print("SCRIPT ERROR interview: no camera ", name); fails += 1; return
-	frames = []
+	frames = []; _lit(name)
 	var c: Dictionary = cams[name]
 	_set_cam({"loc": c.loc, "at": c.at, "lens": c.lens, "shift_y": c.get("shift_y", 0.0), "hide": c.get("hide", [])})
 
 func _process(dt: float):
 	t_scene += dt
-	_people_tick(dt)
+	_people_tick(dt); _band_tick(dt)
 	if frames.size() > 0:
 		frame_t += dt
 		var i := mini(int(frame_t / frame_dt), frames.size() - 1)
@@ -1417,7 +1471,7 @@ func _pick(e: Dictionary):
 		_cut("澪_口元")
 		if ppl.has("mio"):
 			ppl.mio.look_to = Vector2(0, 3.0)
-			if lie: ppl.mio.fist_to = 1.0; ppl.mio.tense = 1.0
+			if lie: ppl.mio.fist_to = 1.0; ppl.mio.tense = 1.0; band_to = BAND_LIE if which == 3 else band_to
 			else: ppl.mio.tense = 0.2
 		if ppl.has("kikite"): ppl.kikite.look_to = Vector2.ZERO
 		# 2026-12-26（ユーザー「澪は、嘘のときだけ言いよどまない」）: on the cards no answer has a 「……」. In her mouth a true answer that
@@ -1499,6 +1553,7 @@ func _pick(e: Dictionary):
 		await _one(r)
 
 func _unfist():
+	if band: band_to = float(BAND[band_n][0][2])
 	if ppl.has("mio"): ppl.mio.fist_to = 0.0; ppl.mio.tense = 0.3
 
 func _demo_choice() -> int:
