@@ -460,6 +460,7 @@ func _load_scene(path: String, key: String):
 	if (key in CHARS or key == "mio") and not ARGS.has("bake"):
 		for ask in inst.find_children("*", "Skeleton3D", true, false): preload("res://scripts/armout.gd").put_on(ask)   # 試作361 #1：腕を自分の服の外へ
 		preload("res://scripts/skull.gd").put_on(key, inst)   # the head turns about the middle of the neck
+		preload("res://scripts/jaw.gd").put_on(inst)   # the chin goes with the skull
 	if key in CHARS:
 		# the generated clothes are single shells: seen through a collar or a cuff, culled back faces read as black holes
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
@@ -477,6 +478,7 @@ func _load_scene(path: String, key: String):
 						# from inside it is nearly black and prints as a hole. Thin cloth lets the light through from outside.
 						d.backlight_enabled = true
 						d.backlight = Color(0.7, 0.7, 0.7)
+					if String(mi.name).ends_with("_head"): preload("res://scripts/faceink.gd").put_on(d)
 					m3.set_surface_override_material(i, d)
 			if key == "taiga" and not String(mi.name).begins_with("carrybox"): m3.layers = 1 | 2   # layer 2: the dusk fill and rim that only he gets (taiga_fill/_rim); the box he holds keeps its sunlit wood
 		if key in ["taiga", "natsuki"] and not ARGS.has("oldhold"): _holds.call_deferred(key)

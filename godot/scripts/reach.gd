@@ -7,6 +7,8 @@ var target_node: Node3D = null
 var target := Vector3.ZERO
 var offset := Vector3.ZERO      # added to the target (world), e.g. the palm a little off the knob
 var w := 0.0
+var hand_at := Vector3.INF      # where the wrist came to be, and which way the forearm points (the bones as read from outside are the clip's own)
+var arm_dir := Vector3.UP
 var pole := Vector3(0.0, -1.0, -0.4)   # where the elbow hangs (world): down and a little back
 var palm_up := false
 var palm_sign := 1.0            # which way the palm's normal comes out of the knuckles' cross (checked on a still)
@@ -43,6 +45,7 @@ func _process_modification():
 	var hp2 := sk.get_bone_global_pose(ha).origin
 	var q2 := Quaternion((hp2 - g2.origin).normalized(), (sp + n * d - g2.origin).normalized())
 	sk.set_bone_global_pose(la, Transform3D(Basis(Quaternion().slerp(q2, w)) * g2.basis, g2.origin))
+	var gn := sk.get_bone_global_pose(ha); hand_at = sk.global_transform * gn.origin; arm_dir = (sk.global_basis * (gn.origin - sk.get_bone_global_pose(la).origin)).normalized()
 	# 2026-11-28（ユーザー試作298 #26「真琴の右手は下からお皿を支えて」）: palm_up turns the hand about the forearm so the palm faces
 	# up (the palm's normal from the knuckles: index and pinky roots across, the middle finger's root along)
 	if palm_up:

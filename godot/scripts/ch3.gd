@@ -104,7 +104,7 @@ var front_seen := false
 var cellar_said := false
 var candle: Node3D
 var flame: Node3D
-var candle_light: OmniLight3D
+var candle_light: OmniLight3D; var her_light: OmniLight3D
 var up_items := {}             # key -> {pos, name, block, seen}
 var has_blanket := false
 var blanket_view: MeshInstance3D
@@ -454,6 +454,13 @@ func _candle():
 	candle_light.omni_range = 2.6; candle_light.omni_attenuation = 1.4; candle_light.shadow_enabled = true
 	candle_light.light_volumetric_fog_energy = 0.2; candle_light.position.y = 0.16
 	candle.add_child(candle_light)
+	# 2026-12-26（別の担当の見直し「両手が白い塊、指が読めない」）: a hand's breadth from the flame her hands took nine times what her face
+	# does and burnt to paper. She has the same candle by a light of her own that falls off less, as bright on her face as it was
+	her_light = candle_light.duplicate(); her_light.omni_attenuation = 0.35; her_light.light_volumetric_fog_energy = 0.0; her_light.light_cull_mask = 1 << 16; candle.add_child(her_light)
+	candle_light.light_cull_mask = 0xFFFFF & ~(1 << 16)
+	for q: MeshInstance3D in main.S.makoto_node.find_children("*", "MeshInstance3D", true, false): q.layers = (q.layers & ~1) | (1 << 16)
+	var rim := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.0425; tm.outer_radius = 0.0475; tm.rings = 32; tm.ring_segments = 6   # (its enamel edge, as in 第5章)
+	rim.mesh = tm; var rw := StandardMaterial3D.new(); rw.albedo_color = Color(0.05, 0.07, 0.16); rw.roughness = 0.5; rim.material_override = rw; rim.position.y = 0.0095; rim.scale = Vector3(1.0, 0.6, 1.0); candle.add_child(rim)
 	add_child(candle)
 	candle.visible = false
 
@@ -533,6 +540,7 @@ func _candle_tick(dt: float):
 	flame.basis *= Basis.from_scale(Vector3.ONE.lerp(Vector3(1.25, 1.9, 1.25), candle_up))   # (held up to be read: it is the sign of what still comes in)
 	candle_light.light_energy = (0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)) * candle_far * (1.0 - 0.5 * candle_up)
 	candle_light.omni_range = 2.6 * lerpf(1.0, 1.7, clampf((candle_far - 1.0) / 1.6, 0.0, 1.0))
+	if her_light: her_light.light_energy = candle_light.light_energy * 1.9; her_light.omni_range = candle_light.omni_range
 
 # set down on a thing (a world place), or, with INF, taken up in her hands again
 var candle_at := Vector3.INF
@@ -1490,6 +1498,7 @@ func _hw_hint(what: String, where: String):
 func _trace_end():
 	var gq: Dictionary = trace.gq
 	trace = {}; note_lb.text = ""
+	gq["strips"] = hw.strips.duplicate()   # (暗箱: anbako.gd takes up the end of these)
 	SEAL_STRIPS[String(gq.key)] = hw.record()   # 第5章 peels the very strips she laid here (2026-12-20)
 	gq["by_hand"] = true
 	_seal_done(gq)
@@ -1628,7 +1637,12 @@ func _yard_tick(dt: float):
 		for l in yard_flash: (l as Node).queue_free()
 		if up_items.has("window"): up_items.window.block = "二階.窓.いない" if yard_seen else "二階.窓"
 
+# 2026-12-26（ユーザーの指示文「暗箱」、1回目は居間だけ）: no one asks for it and nothing tells of it (anbako.gd). --noanbako: without it
+var anb: Node3D
 func _up_tick(_dt: float):
+	if anb == null and not "--noanbako" in OS.get_cmdline_user_args(): anb = preload("res://scripts/anbako.gd").new(); add_child(anb); anb.setup(self)
+	if anb: anb.tick(_dt)
+	if not trace.is_empty(): hw.tick(_dt); note_lb.text = hw.note() if hw.on else ""; return
 	if yard_t < 0.0 and "--yardnow" in OS.get_cmdline_user_args() and t_now > 8.0: _yard_on()   # check only
 	_yard_tick(_dt)
 	if car_glow: car_glow.light_energy = 0.9 + 0.1 * sin(t_now * 0.7)
@@ -1644,6 +1658,7 @@ func _up_tick(_dt: float):
 	var who := _one_looked()
 	if who != "" and k != "blanket": look_at_k = ""; one_k = who; note_lb.text = T("［%s］" % ONE_NAME[who]); return
 	one_k = ""
+	if anb and k == "" and anb.note() != "": note_lb.text = T(anb.note()); return
 	if k == "blanket": note_lb.text = T(String(D.lines("二階.毛布")[0]))
 	elif k != "": note_lb.text = T("［%s］" % up_items[k].name)
 	elif has_blanket and _looking_at(gp(FRONT_DOOR[0], FRONT_DOOR[1], 0.6), 2.4, 30.0) and player.global_position.y < 0.5: note_lb.text = T(String(D.lines("二階.戻る")[0]))
@@ -1761,6 +1776,7 @@ func _talk_one(w: String, called := false):
 	_start((B("一時.桐生.呼ぶ") if called else []) + B({"makoto": "一時.真琴", "kiryu": "一時.桐生", "taiga": "一時.大河"}[w]))
 
 func _press_up():
+	if anb and look_at_k == "" and one_k == "" and anb.press(): note_lb.text = ""; return
 	if one_k != "": _talk_one(one_k); return
 	var k := look_at_k
 	if k == "blanket" and not has_blanket:
@@ -2765,6 +2781,8 @@ func _demo_script():
 	steps.append(["walk", [[5.5, 6.0], [5.1, 6.0], [4.8, 5.7], [4.8, 4.2], [4.3, 3.7], [4.2, 3.4], [4.3, 3.2], [4.3, 2.9], [4.6, 2.6], [4.6, 1.9], [4.8, 1.5], [5.0, 1.2]]])
 	steps.append(["aim", gp(FRONT_GAP[0], FRONT_GAP[1], 0.4)]); steps.append(["press"])
 	steps.append(["wait_stage", "up"]); steps.append(["wait_free"])
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--anb="): steps.append_array(_demo_anb(int(a.substr(6)))); break
 	# 一時の区切り: Taiga through the cellar door, Makoto in the kitchen, then up the stair (Kiryu on the landing),
 	# every one of the things in the rooms, the blanket, down to the door, and sit
 	steps.append(["walk", [[4.8, 1.6], [4.6, 1.9], [4.6, 2.6], [4.3, 2.9], [4.3, 3.2], [4.2, 3.4], [4.3, 3.7], [4.8, 4.2], [4.8, 5.7], [5.1, 6.0], [5.5, 6.3]]])
@@ -2807,6 +2825,18 @@ func _demo_script():
 	steps.append(["walk", [[6.1, 1.62], [5.4, 1.62], [4.8, 2.6], [4.8, 5.6], [5.2, 6.0], [5.5, 6.0]]]); steps.append(["walk", [[5.5, 5.6], [5.5, 2.4], [5.0, 1.9], [5.0, 1.62]]])
 	steps.append(["wait_stage", "flow"])
 	return steps
+
+# check only: --anb=N: she finds the living room's picture, and puts the lantern out N times (0: she only sees it)
+func _demo_anb(n: int) -> Array:
+	var q: Array = [["walk", [[4.6, 2.6], [4.3, 2.9], [4.2, 3.4], [3.6, 3.7], [2.7, 2.8], [2.6, 0.9]]], ["aimf", func(): return anb.hole], ["sleep", 1.0], ["press"], ["until", func(): return anb.flap and trace.is_empty()], ["sleep", 1.0]]
+	q.append_array([["walk", [[2.75, 2.2], [2.75, 3.6], [2.6, 4.6]]], ["aimf", func(): return anb._lamp_at("candle_dining")], ["sleep", 0.6], ["press"], ["sleep", 1.0]])
+	q.append_array([["walk", [[2.75, 3.6], [2.75, 2.3]]], ["aimf", func(): return anb._lamp_at("lantern_living")], ["sleep", 0.6], ["press"]])
+	q.append_array([["aimf", func(): return gp(1.6, 6.0, 1.2)], ["sleep", 21.0]])
+	q.append_array([["walk", [[2.6, 0.9], [1.25, 0.85], [1.2, 1.6]]], ["aimf", func(): return anb._cloth_mid()], ["sleep", 0.6], ["press"], ["walk", [[1.25, 2.2], [1.35, 2.65], [1.65, 3.3], [1.85, 4.05]]], ["aimf", func(): return anb._cloth_mid()], ["sleep", 1.0], ["press"], ["walk", [[2.6, 3.9], [2.75, 3.2], [2.75, 2.5]]], ["aimf", func(): return anb._cloth_mid()]])
+	q.append(["until", func(): return anb.nat == "wave" or anb.nat == "gone"]); q.append(["sleep", 5.0])
+	for i in n: q.append_array([["aimf", func(): return anb._lamp_at("lantern_living")], ["sleep", 0.5], ["press"], ["sleep", 0.9], ["press"], ["sleep", 0.4]])
+	q.append_array([["aimf", func(): return anb._cloth_mid()], ["until", func(): return n == 0 and anb.nat == "gone" or anb.said], ["sleep", 9.0], ["walk", [[2.7, 2.8], [3.6, 3.7], [4.2, 3.4], [4.3, 2.9], [4.6, 2.6]]], ["sleep", 3.0]])
+	return q
 
 func _demo_tick(dt):
 	if demo_steps.is_empty():
@@ -2856,6 +2886,13 @@ func _demo_tick(dt):
 			player.yaw = lerp_angle(player.yaw, atan2(-to.x, -to.z), k)
 			player.pitch = lerpf(player.pitch, asin(clampf(to.normalized().y, -1.0, 1.0)), k)
 			done = (-cam.global_basis.z).angle_to(to) < deg_to_rad(4.0) or dwait > 4.0
+		"until":
+			done = (s[1] as Callable).call()
+			if dwait > 90.0: _dfail("until: step %d never came" % ds); done = true
+		"aimf":
+			var caf: Camera3D = player.get_node("Head/Camera"); var taf: Vector3 = (s[1] as Callable).call() - caf.global_position; var kaf := 1.0 - exp(-dt * 4.0)
+			player.yaw = lerp_angle(player.yaw, atan2(-taf.x, -taf.z), kaf); player.pitch = lerpf(player.pitch, asin(clampf(taf.normalized().y, -1.0, 1.0)), kaf)
+			done = (-caf.global_basis.z).angle_to(taf) < deg_to_rad(2.0) or dwait > 4.0
 		"press":
 			if mode == FREE:
 				var st0 := stage

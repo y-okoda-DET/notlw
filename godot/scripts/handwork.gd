@@ -275,7 +275,7 @@ func _note_pool(k: float):
 
 func _finish():
 	_note_pool(2.0 if bool(preload("res://scripts/title.gd").pref("subs", false)) else 1.0)
-	on = false; phase = ""
+	on = false; phase = ""; peel_lim = 0.0
 	for sd in arms: (arms[sd].root as Node).queue_free()
 	arms = {}
 	if corner > 0.0: for q in strips: if is_instance_valid(q.mi): for e in (q.mi as Node).get_children(): (e as Node3D).visible = false
@@ -767,6 +767,8 @@ func _peel(dt: float, d: Vector2):
 			ru = fr.x; rv = fr.y
 			var off := ln - f if end_sg > 0 else f
 			cur["hand"] = _loop(fr, -dir * end_sg, off)
+			if peel_lim > 0.0 and off > peel_lim:   # (暗箱: only the end of it; what is off hangs from what holds, anbako.gd)
+				cur.erase("hand"); cur = null; _go("opened"); return
 			if peel_n == 2 and not torn and off > maxf(0.30, ln * 0.45) and float(cur.f1) - float(cur.f0) > 0.2: _tear(cur, f); return
 			if float(cur.f1) - float(cur.f0) < 0.02:
 				Sound.one(st, "tape_rip", -6.0, P(ru, rv)); _let_fall(cur.get("hand", [])); (cur.mi as Node).queue_free(); strips.erase(cur); cur = null; used["peelpeel"] = int(used.get("peelpeel", 0)) + 1
@@ -786,6 +788,7 @@ var shoved := false
 var flap_done := false
 var shove := 0.0               # the back door pushed in, once
 func _jolt() -> float: return sin(PI * minf(1.0, (1.0 - shove) * 3.2)) if shove > 0.69 else 0.18 * sin(t * 38.0) * shove if shove > 0.0 else 0.0
+var peel_lim := 0.0            # >0: she takes only this much of the end off, and lets it hang
 var peel_c := 0
 var peel_off := 0             # how many are off: the last is the last to come off, not the last she began
 func last_off() -> bool: return int(pgq.get("off", 0)) == 4
