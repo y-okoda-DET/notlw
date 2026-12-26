@@ -1447,7 +1447,7 @@ func _line_face(k: String, src: Node3D, col: Color, energy: float, rng := 2.4):
 # back off the whitewashed wall, on him alone
 func _gen_face():
 	if not main.S.has("taiga_node"): return
-	var l := OmniLight3D.new(); l.name = "gen_face"; l.light_color = Color(0.92, 0.95, 1.0); l.light_energy = 0.55; l.omni_range = 2.0; l.omni_attenuation = 0.6
+	var l := OmniLight3D.new(); l.name = "gen_face"; l.light_color = Color(0.92, 0.95, 1.0); l.light_energy = 1.7; l.omni_range = 2.0; l.omni_attenuation = 0.6
 	l.shadow_enabled = false; l.light_specular = 0.05; l.light_volumetric_fog_energy = 0.0; l.light_cull_mask = 1 << 12; l.light_bake_mode = Light3D.BAKE_DISABLED
 	for q: MeshInstance3D in main.S.taiga_node.find_children("*", "MeshInstance3D", true, false): q.layers |= 1 << 12
 	add_child(l); l.global_position = gp(9.25, 5.6, ZB + 1.75)
