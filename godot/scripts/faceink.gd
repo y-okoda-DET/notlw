@@ -12,14 +12,15 @@ uniform float knee = 1.2; uniform float top = 2.6;   // against the light about 
 uniform float rim = 0.0;   // hands about a flame (put_hands)
 uniform float near_k = 0.35; uniform float far_k = 4.5;
 float y(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
+float ys(vec3 c) { return dot(c, vec3(0.80, 0.16, 0.04)); }   // the skin's picture, seen mostly by its red: lips are pale in it (by brightness they printed as black lipstick), brows and eyes are not
 void fragment() {
 	vec2 sz = vec2(textureSize(tex, 0)); vec2 dx = dFdx(UV) * sz; vec2 dy = dFdy(UV) * sz;
 	float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	float far = smoothstep(1.2, 3.4, lod);   // what is dark within 3 mm is drawn as dark there (jaw.gd _ink), so a brow or an eye is not thinner than the dots
-	float r = clamp(mix(y(textureLod(tex, UV, max(0.0, lod - 2.5)).rgb) / max(COLOR.b, 0.02), COLOR.g, far), 0.0, 1.0);
+	float r = clamp(mix(ys(textureLod(tex, UV, max(0.0, lod - 2.5)).rgb) / max(COLOR.b, 0.02), COLOR.g, far), 0.0, 1.0);
 	if (COLOR.a > 0.3) {   // the front of the face, whose picture is whole: the darkest within a pixel or so
 		vec2 px = dFdx(UV) * mix(0.3, 1.4, far), py = dFdy(UV) * mix(0.3, 1.4, far); float a = 9.0;
-		for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) a = min(a, y(textureLod(tex, UV + (px * float(i) + py * float(j)) * (i != 0 && j != 0 ? 0.7 : 1.0), max(0.0, lod - 0.7)).rgb));
+		for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) a = min(a, ys(textureLod(tex, UV + (px * float(i) + py * float(j)) * (i != 0 && j != 0 ? 0.7 : 1.0), max(0.0, lod - 0.7)).rgb));
 		r = min(r, mix(1.0, clamp(a / max(COLOR.b, 0.02), 0.0, 1.0), smoothstep(0.3, 1.0, COLOR.a)));
 	}
 	float k = mix(near_k, far_k, smoothstep(1.2, 4.2, lod)) * COLOR.r;   // (r: not in the hair)
@@ -30,7 +31,7 @@ void fragment() {
 	float room = (top - knee) * m; float l2 = l <= kn ? l : kn + room * (1.0 - exp(-(l - kn) / room));
 	float turn = 1.0 - 0.85 * rim * smoothstep(0.35, 1.0, l / m) * smoothstep(0.22, 0.70, 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0));   // the sides of each finger fall off: lit flat from 5 cm off the hand was one pale lump
 	k *= smoothstep(0.15, 0.7, l / m);   // (a face in the dark keeps what light it has)
-	ALBEDO = turn * c * (l2 / max(l, 0.0001)) * max(pow(smoothstep(0.0, 0.94, r), k), 0.06);
+	ALBEDO = turn * c * (l2 / max(l, 0.0001)) * max(pow(smoothstep(0.0, 0.80, r), k), 0.06);
 	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; ALBEDO = mix(c, ALBEDO, smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t))); }   // the skin only: her sleeves are as they were
 }"""
 static var SH: Shader

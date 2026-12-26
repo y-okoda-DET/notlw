@@ -65,7 +65,7 @@ static func _mend(mi: MeshInstance3D):
 # For faceink.gd, at each point of the face: r, 1 on the face and 0 in the hair; g, the darkest there is within 3 mm (brow, lashes,
 # nostrils, mouth), against b, the skin's own brightness. Read here and not in the shader: the skin's picture is cut into
 # scraps with hair between them, and a shader that reads round a pixel reads the hair (a line down the jaw, 2026-12-26)
-static func _lin(c: Color) -> float: c = c.srgb_to_linear(); return c.r * 0.30 + c.g * 0.55 + c.b * 0.15
+static func _lin(c: Color) -> float: c = c.srgb_to_linear(); return c.r * 0.80 + c.g * 0.16 + c.b * 0.04   # (faceink.gd ys)
 static func _ink(mat: Material, uv: PackedVector2Array, q: Array, at: int, mid: Vector2, ind: PackedInt32Array) -> PackedColorArray:
 	var co := PackedColorArray(); co.resize(uv.size()); co.fill(Color(0, 1, 1, 0))
 	var tex: Texture2D = (mat as BaseMaterial3D).albedo_texture if mat is BaseMaterial3D else null
