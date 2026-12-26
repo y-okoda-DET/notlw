@@ -176,7 +176,8 @@ static func set_flag(k: String, v = true):
 static func has_flag(k: String) -> bool:
 	if k.begins_with("not_"): return not has_flag(k.substr(4))
 	var f: Dictionary = Engine.get_meta("night_flags", {})
-	return f.has(k) and f[k] != null and f[k] != false
+	var v = f.get(k)
+	return v != null and not (v is bool and not v)   # (a record may be a number or a Dictionary: 3 != false is an error in GDScript, and the line would never come)
 
 static func get_flag(k: String, def = null):
 	return (Engine.get_meta("night_flags", {}) as Dictionary).get(k, def)
