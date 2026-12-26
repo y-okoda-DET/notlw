@@ -354,7 +354,7 @@ func _natsuki():
 		m.set_shader_parameter("inv", Projection(carry.affine_inverse()))
 	# what has run from her head in half an hour, dark on the boards
 	var hp := _nat_head()
-	preload("res://scripts/pool.gd").lay(main, FPS.head_top(nsk), 1.0 if _sixth() else 0.8)
+	preload("res://scripts/pool.gd").lay(main, FPS.head_top(nsk), 1.0 if _sixth() else 0.8, 0.45, _nat_chest() - FPS.head_top(nsk))
 	_nat_heights()   # what the blanket will lie over (once: she does not move again)
 	nat_ready = true
 	if want_blanket: _blanket_on()

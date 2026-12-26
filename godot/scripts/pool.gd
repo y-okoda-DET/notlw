@@ -2,15 +2,22 @@
 ## 前は、第5章と第6章が20角の円い板、序章が液の形だった。形は序章の物（縁が波打ち、板目に沿って流れ、真ん中が少し高い）。
 ## 縁は1cmで床へ消える（切り口が見えると、床に置いた黒い板になる）。grown: 3時半の半時間後は 0.8、朝の五時は 1.0
 extends RefCounted
-static func lay(main: Node, h: Vector3, grown := 1.0, glow := 0.45) -> StandardMaterial3D:
+static func lay(main: Node, h: Vector3, grown := 1.0, glow := 0.45, body := Vector3.ZERO) -> StandardMaterial3D:
 	# 2026-12-27: 青い床では橙、橙の床では青に刷られて、同じ血が章ごとに別の物に見えた。どちらの床でも、床より暗い濡れた色にそろえる
 	# 試作297（赤字 #2「血溜まりが影に見える」）・試作303「血が白色に」: a red deep enough not to print as paper, lit enough by itself not to print as a shadow
 	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.30, 0.02, 0.012); mat.roughness = 0.10; mat.metallic_specular = 0.5
 	mat.emission_enabled = true; mat.emission = Color(0.46, 0.035, 0.008) * glow
+	# nothing given back: wet, the half by her head took the hall's pale light and printed lighter than the rest
+	if not "--poolwet" in OS.get_cmdline_user_args(): mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = Color(0.46, 0.035, 0.008) * glow; mat.albedo_color.a = 1.0
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.vertex_color_use_as_albedo = true
 	h.y = 0.0
 	_cord_under(main, h, 0.30 * grown)
 	_blob(main, h, 0.24 * grown, 0.17 * grown, 5, mat, 0.0045)
+	# 2026-12-27（ユーザー、序章の画に印「ここにも血溜まりがないとおかしい」）: her head is a hand's breadth off the boards, so from her head's end bare
+	# boards showed between it and the pool. It ran back under her throat and her shoulders too (body: the way from her head to her body)
+	if body != Vector3.ZERO:
+		var bd := Vector3(body.x, 0.0, body.z).normalized()
+		_blob(main, h + bd * 0.17 * grown, 0.20 * grown, 0.17 * grown, 31, mat, 0.004); _blob(main, h + bd * 0.30 * grown, 0.17 * grown, 0.13 * grown, 47, mat, 0.0035)
 	_blob(main, h + Vector3(0.30, 0.0, 0.06) * grown, 0.07 * grown, 0.035 * grown, 11, mat, 0.003)     # a run along the grain
 	_blob(main, h + Vector3(-0.21, 0.0, 0.17) * grown, 0.035 * grown, 0.028 * grown, 23, mat, 0.0025)  # a drop apart
 	return mat

@@ -234,7 +234,7 @@ func _nhead() -> Vector3:
 func _pool():
 	var h := _nhead(); h.y = 0.0
 	if "--c0dbg" in OS.get_cmdline_user_args(): print("C0POOL laid %s drawn %s" % [h, _drawn("head")])
-	pool_mat = preload("res://scripts/pool.gd").lay(main, h)   # (第5章・第6章 lay the same)
+	pool_mat = preload("res://scripts/pool.gd").lay(main, h, 1.0, 0.45, nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("spine_03")).origin - h)   # (第5章・第6章 lay the same)
 
 # ---------------------------------------------------------------- the car: two lamps that come up the drive and stop
 const CAR_FROM := [13.0, -16.0, 0.75]   # plan: down the forest road, out of sight

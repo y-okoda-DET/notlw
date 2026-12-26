@@ -285,8 +285,7 @@ func flash_tick(dt: float, sealed: bool):
 	# 2026-12-26: over the lamp's own light on the wall nothing of it was to be seen. The whole sky is white for the blink, the woods black
 	# against it, and the flames draw in at the clap of air (the lamp and the candles, and what the room has of them)
 	if eye.environment == null:
-		var ev := Environment.new(); ev.background_mode = Environment.BG_COLOR; ev.background_color = Color(0.92, 0.96, 1.0); ev.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; ev.ambient_light_color = Color(0.5, 0.6, 0.75); ev.ambient_light_energy = 0.05
-		eye.environment = ev
+		eye.environment = _white()
 	var duck := 1.0 - 0.72 * smoothstep(0.02, 0.14, fl_t) * (1.0 - smoothstep(0.55, 1.0, fl_t))
 	for k in LAMPS:
 		if e0.has(k): main.lights[k].set_meta("e", e0[k] * duck); main.lights[k].light_energy = e0[k] * duck
@@ -415,16 +414,73 @@ func tick(dt: float):
 		l.set_meta("e", e0[k] * lv[k]); if lv[k] < 1.0 or String(l.get_meta("flick", "")) == "": l.light_energy = e0[k] * lv[k]
 	_picture(flap and (d or eyes > 0.0) and in_room())
 	var l1: float = lv.lantern_living; var l2: float = lv.candle_dining
-	_room(Vector2(0.03 + 0.80 * l1 + 0.17 * l2, 0.03 + 0.30 * l1 + 0.67 * l2))
+	var sg := _sign(dt)   # (0..1: the gust)
+	if sg > 0.0:
+		for k in LAMPS: if e0.has(k): main.lights[k].light_energy = e0[k] * lv[k] * (1.0 - SG_DUCK * sg)
+	_room(Vector2(0.03 + 0.80 * l1 + 0.17 * l2, 0.03 + 0.30 * l1 + 0.67 * l2) * (1.0 - SG_DUCK * sg))
 	if vp != null:
 		var a := eyes * eyes * (3.0 - 2.0 * eyes) * (1.0 if d else 0.06)
 		proj.set_shader_parameter("amount", a * 2.6); clothed.set_shader_parameter("amount", a * 2.6)
+	if sg > 0.0 and vp != null:   # (after _picture, which has put the outside away)
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		for l in lights_out: (l as Light3D).light_energy = float(l.get_meta("e")) * 2.0
+		if eye.environment == null: eye.environment = _white()
+		var fl := sg * (0.62 + 0.38 * pow(sin(sg_t * 5.2 + 0.4), 2.0) + 0.10 * sin(sg_t * 23.0))   # (far lightning, inside the clouds)
+		proj.set_shader_parameter("amount", SG_AMT * fl); clothed.set_shader_parameter("amount", SG_AMT * 0.25 * fl)
 	if flap: _nat_tick(dt)
 	# seen: the picture in one piece on the cloth, before her
 	if d and eyes > 0.7 and scr and nat in ["out", "wave", "answer", "done"] and st._looking_at(_cloth_mid(), 5.0, 26.0) and _on_cloth(st._rig("natsuki").global_position + Vector3(0, 1.3, 0)):
 		seen_t += dt
 		if seen_t > 2.0 and not st.has_flag("anbako_seen"): st.set_flag("anbako_seen", true); print("ANBAKO seen t=%.1f" % st.t_now)
 	if (is_dark() or flap or not on.lantern_living or not on.candle_dining) and not in_room() and player.global_position.y < 1.0: _close()
+
+# 2026-12-27（ユーザー、札「足す」：1時、外の光が壁に一度だけひとりでに映る）: a gust gets under the end of her tape. It lifts and
+# trembles for two seconds, the flames draw in, and by the far lightning what is outside stands upside down on the wall across from
+# the window; then the tape lies down again. Once, while that wall is before her, from the room or from the hall by its door. No words. --nosign: without it
+func _white() -> Environment:   # the whole sky white for the blink, the woods black against it
+	var ev := Environment.new(); ev.background_mode = Environment.BG_COLOR; ev.background_color = Color(0.92, 0.96, 1.0); ev.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; ev.ambient_light_color = Color(0.5, 0.6, 0.75); ev.ambient_light_energy = 0.05
+	return ev
+const SG_DUCK := 0.60
+var SG_AMT := 1.8
+var sg_t := -1.0; var sg_done := false; var sg_see := 0.0; var sg_strips := []
+func _sign_seen() -> bool:
+	var cam: Camera3D = player.get_node("Head/Camera"); var p := player.global_position + Vector3(4.8, 0, 6.3)
+	if p.y > 1.0 or not (in_room() or (p.x < 5.6 and p.z > 1.6 and p.z < 5.0)): return false
+	return _sees(cam, st.gp(0.05, 3.9, 1.45)) or _sees(cam, st.gp(1.2, 5.6, 1.5))
+func _sees(cam: Camera3D, w: Vector3) -> bool:
+	var c := cam.global_position
+	if (-cam.global_basis.z).angle_to(w - c) > deg_to_rad(26.0): return false
+	var q := PhysicsRayQueryParameters3D.create(c, w); if player is CollisionObject3D: q.exclude = [(player as CollisionObject3D).get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty() or c.distance_to(hit.position) > c.distance_to(w) - 0.6
+func _sign(dt: float) -> float:
+	if sg_t < 0.0:
+		if sg_done or "--nosign" in OS.get_cmdline_user_args() or flap or is_dark() or been_dark or held or not st.trace.is_empty() or st.mode != st.FREE: return 0.0
+		sg_see = sg_see + dt if _sign_seen() else 0.0
+		if sg_see < 0.25: return 0.0
+		if vp == null: _make()
+		sg_done = true; sg_t = 0.0; sg_strips.clear(); var gq: Dictionary = st._gap("g1")
+		for w in (gq.get("strips", []) as Array).map(func(q): return q.get("mi")) + [gq.get("tape")]:
+			var mi := w as MeshInstance3D
+			if mi == null or not is_instance_valid(mi) or not mi.is_inside_tree(): continue
+			var b := mi.global_transform * mi.get_aabb(); var far := b.end if absf(b.end.x - hole.x) > absf(b.position.x - hole.x) else b.position
+			if hole.x > b.position.x - 0.12 and hole.x < b.end.x + 0.12: sg_strips.append([mi, mi.global_transform, Vector3(far.x, 0.0, b.position.z), signf(far.x - hole.x) , maxf(absf(far.x - hole.x), 0.05)])
+		st.Sound.one(st, "ch8_wind", -11.0, hole); st.Sound.one(st, "tape_rip", -19.0, hole)
+		get_tree().create_timer(5.0).timeout.connect(func(): st.Sound.one(st, "thunder2", -20.0, st.gp(2.6, -20.0, 12.0)))
+		print("ANBAKO sign t=%.1f plan(%.2f, %.2f) strips=%d" % [st.t_now, player.global_position.x + 4.8, player.global_position.z + 6.3, sg_strips.size()])
+	sg_t += dt
+	if "--signdump" in OS.get_cmdline_user_args() and sg_t > 1.0 and not has_meta("dumped"): set_meta("dumped", 1); vp.get_texture().get_image().save_png("/tmp/sg_vp.png")
+	for a_ in OS.get_cmdline_user_args(): if a_.begins_with("--signamt="): SG_AMT = float(a_.substr(10))   # check only
+	var a := smoothstep(0.0, 0.30, sg_t) * (1.0 - smoothstep(1.75, 2.25, sg_t))
+	for q in sg_strips:
+		if not is_instance_valid(q[0]): continue
+		var ang := asin(clampf(0.055 * a * (0.8 + 0.2 * sin(sg_t * 21.0)) / float(q[4]), 0.0, 0.5)) * float(q[3]); var pv: Vector3 = q[2]
+		(q[0] as Node3D).global_transform = Transform3D(Basis(), pv) * Transform3D(Basis(Vector3.UP, ang), Vector3.ZERO) * Transform3D(Basis(), -pv) * (q[1] as Transform3D)
+	if sg_t > 2.3:
+		for q in sg_strips:
+			if is_instance_valid(q[0]): (q[0] as Node3D).global_transform = q[1]
+		sg_t = -1.0; eye.environment = null; proj.set_shader_parameter("amount", 0.0); clothed.set_shader_parameter("amount", 0.0)
+	return a
 
 func _room(v: Vector2):
 	if v == room: return
