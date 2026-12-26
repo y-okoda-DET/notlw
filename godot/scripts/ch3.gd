@@ -310,6 +310,7 @@ const KR_HALL := [4.35, 3.7]           # 試作176 A14: Kiryu in the hall at 0:3
 const MK_ONE := [6.98, 6.98]
 const CANDLE_ONE := [6.55, 7.37, 0.885]   # (the counter's front edge, clear of the kettle: before her and to her right, half her face in it)
 const KR_ONE := [4.9, 7.5]
+var one_fill: OmniLight3D
 const CELLAR_DOOR := [5.5, 5.62]
 func _place_one():
 	_hide("taiga")
@@ -320,6 +321,13 @@ func _place_one():
 	# head, where Mio comes up (it was the window wall)
 	_put("kiryu", KR_ONE, _face(KR_ONE, [5.5, 5.7]), F2); main.set_stand("kiryu", "talk/idle", 0.0)
 	_fidget("kiryu", KR_ONE)
+	# 2026-12-26: the landing's lantern stands at his feet and lit him from under the chin: a black shape with a patch for a face. What
+	# comes back off the walls, on him only
+	if one_fill == null and not "--noonefill" in OS.get_cmdline_user_args():
+		one_fill = OmniLight3D.new(); one_fill.light_color = Color(1.0, 0.9, 0.78); one_fill.light_energy = 0.55; one_fill.omni_range = 3.2; one_fill.omni_attenuation = 0.5
+		one_fill.shadow_enabled = false; one_fill.light_specular = 0.05; one_fill.light_volumetric_fog_energy = 0.0; one_fill.light_cull_mask = 1 << 14; add_child(one_fill)
+		one_fill.global_position = gp(5.7, 6.1, F2 + 1.9)
+		for q: MeshInstance3D in main.S.kiryu_node.find_children("*", "MeshInstance3D", true, false): q.layers |= 1 << 14
 
 # 2026-12-21（ユーザー、試作338「人が写っているところはその動きも含めて…つぶさに見て」; 1時 Kiryu waited on the landing for
 # three minutes in one pose, arms straight down, fingers spread）: while he waits there with nothing in his hands, now and then
@@ -927,7 +935,7 @@ class WoundLight extends Node3D:
 		back.light_cull_mask = 1 << 9
 		# 2026-12-26（撮り直しで見つけた：最初の数行、桐生と真琴が黒い影で、顔が崩れて見える）: until the light is on the arm nothing
 		# reached the other two. The hall's own light, come back off the wall by Mio, on the three of them
-		hall = OmniLight3D.new(); hall.name = "wound_hall"; hall.light_color = Color(1.0, 0.92, 0.82); hall.light_energy = ch._arg_f("--whall=", 0.30); hall.omni_range = 4.5
+		hall = OmniLight3D.new(); hall.name = "wound_hall"; hall.light_color = Color(1.0, 0.92, 0.82); hall.light_energy = ch._arg_f("--whall=", 0.45); hall.omni_range = 4.5
 		hall.omni_attenuation = 0.4; hall.shadow_enabled = false; hall.light_specular = 0.05; hall.light_volumetric_fog_energy = 0.0; hall.light_cull_mask = 1 << 9; add_child(hall)
 		preload("res://scripts/faceink.gd").put_hands(ch.main.S.taiga_node)   # (the arm in the beam: its shape, not a white patch)
 		for w in ["taiga", "makoto", "kiryu"]:
@@ -950,7 +958,7 @@ class WoundLight extends Node3D:
 		var from: Vector3 = phone.global_position if phone and phone.is_visible_in_tree() else _bone("makoto", "hand_l") + Vector3.UP * 0.1
 		if phone: phone.visible = true; (phone as SpotLight3D).light_energy = 0.0
 		if from.distance_to(at) > 0.05: beam.look_at_from_position(from, at, Vector3.UP if absf((at - from).normalized().y) < 0.95 else Vector3.RIGHT)
-		hall.light_energy = ch._arg_f("--whall=", 0.30) * (1.0 - 0.6 * k); hall.global_position = ch.player.global_position + Vector3.UP * 1.9 - ch.player.global_basis.x * 0.7
+		hall.light_energy = ch._arg_f("--whall=", 0.45) * (1.0 - 0.6 * k); hall.global_position = ch.player.global_position + Vector3.UP * 1.9 - ch.player.global_basis.x * 0.7
 		back.global_position = at + (ch.player.global_position + Vector3.UP * 1.4 - at).normalized() * 0.3 + Vector3.UP * 0.1
 var arm_side := "r"
 

@@ -55,7 +55,7 @@ static func _mend(mi: MeshInstance3D):
 			for j in per: tot += we[i * per + j]
 			for j in per: we[i * per + j] = we[i * per + j] / maxf(tot, 0.0001) * (1.0 - a) + (a if j == at else 0.0)
 			moved += 1
-		ar[Mesh.ARRAY_COLOR] = _ink(mi.get_active_material(k), ar[Mesh.ARRAY_TEX_UV], q, qi, x0, ar[Mesh.ARRAY_INDEX]); qi += vs.size()
+		ar[Mesh.ARRAY_COLOR] = _ink(mi.get_active_material(k), ar[Mesh.ARRAY_TEX_UV], q, qi, Vector2(x0, chin.x - 0.09), ar[Mesh.ARRAY_INDEX]); qi += vs.size()
 		ar[Mesh.ARRAY_BONES] = bo; ar[Mesh.ARRAY_WEIGHTS] = we
 		var fl := am.surface_get_format(k) & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		out.add_surface_from_arrays(am.surface_get_primitive_type(k), ar, am.surface_get_blend_shape_arrays(k), {}, fl); out.surface_set_material(k, am.surface_get_material(k)); out.surface_set_name(k, am.surface_get_name(k))
@@ -66,7 +66,7 @@ static func _mend(mi: MeshInstance3D):
 # nostrils, mouth), against b, the skin's own brightness. Read here and not in the shader: the skin's picture is cut into
 # scraps with hair between them, and a shader that reads round a pixel reads the hair (a line down the jaw, 2026-12-26)
 static func _lin(c: Color) -> float: c = c.srgb_to_linear(); return c.r * 0.30 + c.g * 0.55 + c.b * 0.15
-static func _ink(mat: Material, uv: PackedVector2Array, q: Array, at: int, x0: float, ind: PackedInt32Array) -> PackedColorArray:
+static func _ink(mat: Material, uv: PackedVector2Array, q: Array, at: int, mid: Vector2, ind: PackedInt32Array) -> PackedColorArray:
 	var co := PackedColorArray(); co.resize(uv.size()); co.fill(Color(0, 1, 1, 0))
 	var tex: Texture2D = (mat as BaseMaterial3D).albedo_texture if mat is BaseMaterial3D else null
 	var im: Image = tex.get_image() if tex else null
@@ -76,10 +76,10 @@ static func _ink(mat: Material, uv: PackedVector2Array, q: Array, at: int, x0: f
 	var ix := PackedInt32Array(); var lum := PackedFloat32Array(); var skin := []
 	for i in uv.size():
 		var p: Vector3 = q[at + i]
-		if p.z < 0.0 or p.y < -0.14 or p.y > 0.14: continue
+		if p.z < mid.y or p.y < -0.14 or p.y > 0.14: continue
 		var l := _lin(im.get_pixel(clampi(int(fposmod(uv[i].x, 1.0) * w), 0, w - 1), clampi(int(fposmod(uv[i].y, 1.0) * h), 0, h - 1)))
 		ix.append(i); lum.append(l)
-		if absf(p.x - x0) < 0.05 and p.y < 0.03 and p.y > -0.06 and l > 0.12: skin.append(l)
+		if absf(p.x - mid.x) < 0.05 and p.y < 0.03 and p.y > -0.06 and l > 0.12: skin.append(l)
 	if skin.size() < 50: print("JAW no skin found: %d of %d" % [skin.size(), ix.size()]); return co
 	skin.sort(); var b: float = skin[skin.size() / 2]
 	var dark := {}; var sum := {}

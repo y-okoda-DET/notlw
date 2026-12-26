@@ -10,7 +10,7 @@ uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform float knee = 1.2; uniform float top = 2.6;   // against the light about it (the print lifts each part of the sheet by its own mean, riso2.gdshader dodge_gain): above the knee the lit face is pressed together, so that it does not go to bare paper
 uniform float rim = 0.0;   // hands about a flame (put_hands)
-uniform float near_k = 0.35; uniform float far_k = 4.2;
+uniform float near_k = 0.35; uniform float far_k = 4.5;
 float y(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 void fragment() {
 	vec2 sz = vec2(textureSize(tex, 0)); vec2 dx = dFdx(UV) * sz; vec2 dy = dFdy(UV) * sz;
