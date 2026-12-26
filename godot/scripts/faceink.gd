@@ -54,7 +54,9 @@ void fragment() {
 		// a sheen that comes in slowly toward the outline and mostly from above, broken by the strands (an even line round the head read as headphones)
 		vec3 nn = normalize(NORMAL); float up = clamp(dot(nn, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * 0.6 + 0.4, 0.0, 1.0);
 		float hs = pow(1.0 - abs(dot(nn, normalize(VIEW))), 1.6) * mix(0.25, 1.0, up) * mix(0.55, 1.35, smoothstep(0.3, 1.7, y(textureLod(tex, UV, max(lod - 1.0, 0.0)).rgb) / max(y(textureLod(tex, UV, lod + 3.0).rgb), 0.002)));
-		ALBEDO += vec3(0.62, 0.80, 1.0) * hair_edge * off * (1.0 - smoothstep(0.05, 0.14, t)) * hs;
+		// only before the dark: before a wall that is itself a little lit (4時 on the stairs) the black head stands by itself, and the sheen went the wall's own tone, a bite out of the crown
+		float wall = max(max(y(textureLod(scr, SCREEN_UV + vec2(o.x, 0.0), 5.0).rgb), y(textureLod(scr, SCREEN_UV - vec2(o.x, 0.0), 5.0).rgb)), y(textureLod(scr, SCREEN_UV - vec2(0.0, o.y), 5.0).rgb));
+		ALBEDO += vec3(0.62, 0.80, 1.0) * hair_edge * off * (1.0 - smoothstep(0.05, 0.14, t)) * hs * (1.0 - smoothstep(0.003, 0.010, wall));
 	}
 	if (rim > 0.0 && neck_at.x < 1e5) {   // the body's part of the neck is pressed and lifted as the face over it is: left as it was lit it stood under the face as a white post
 		vec3 wn = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float kf = 1.2 * m, rf = 1.4 * m;

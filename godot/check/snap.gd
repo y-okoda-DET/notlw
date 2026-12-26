@@ -41,9 +41,9 @@ func _small(on: bool):
 func _main() -> Node:
 	var c := get_tree().current_scene
 	if c == null: return null
-	if "story" in c: return c
+	if "story" in c or "ppl" in c: return c   # （ppl：証言の部屋 interview.gd）
 	for n in c.get_children():
-		if "story" in n: return n
+		if "story" in n or "ppl" in n: return n
 	return null
 
 func _coords(w: Array) -> Array:
@@ -95,6 +95,7 @@ func _process(dt: float):
 			get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, w[0]])
 			print("SNAP %s t=%.1f st=%.1f" % [w[0], t, st])
 			var mm0 := _main()
+			if mm0 and not ("S" in mm0): mm0 = null
 			if prev and is_instance_valid(prev): print("SNAPCAM %s plan(%.2f, %.2f) y=%.2f" % [w[0], prev.global_position.x + 4.8, prev.global_position.z + 6.3, prev.global_position.y])
 			if "near" in w:
 				var cn: Camera3D = cam if cam else get_viewport().get_camera_3d()
