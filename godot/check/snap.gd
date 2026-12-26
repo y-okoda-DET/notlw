@@ -63,6 +63,7 @@ func _process(dt: float):
 	if int((t + dt) / 5.0) != int(t / 5.0): print("SNAPCLK %.1f" % (t + dt))
 	t += dt
 	if small and Engine.get_process_frames() % 24 == 0: _subs()
+	if i < shots.size() and "bones" in shots[i]: _watch()
 	var m := _main()
 	if m != cur_main: cur_main = m; st = 0.0
 	st += dt
@@ -95,6 +96,13 @@ func _process(dt: float):
 				for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
 					var r0: Node3D = mm0._rig_of(who) if mm0.S.has(who + "_node") and is_instance_valid(mm0.S[who + "_node"]) else null
 					if r0 and is_instance_valid(r0) and r0.is_visible_in_tree(): print("SNAPWHO %s %s plan(%.2f, %.2f) y=%.2f yaw=%.0f" % [w[0], who, r0.global_position.x + 4.8, r0.global_position.z + 6.3, r0.global_position.y, rad_to_deg(r0.global_rotation.y)])
+			if "bones" in w and mm0:   # bones：頭のまわりの骨の動き（休みの形から）を出す。顔の比を face_ratio.py で測る
+				for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
+					if not mm0.S.has(who + "_node") or not is_instance_valid(mm0.S[who + "_node"]): continue
+					for sk: Skeleton3D in (mm0.S[who + "_node"] as Node).find_children("*", "Skeleton3D", true, false):
+						for b in ["head", "neck_01", "spine_03"]:
+							var ba := bone_seen(sk, b)
+							print("SNAPBONE %s %s %s %s %s" % [w[0], who, b, ",".join(ba), (mm0.S[who + "_node"] as Node).scene_file_path.trim_prefix("res://assets/")])
 			if cam:
 				cam.queue_free(); cam = null
 				if prev and is_instance_valid(prev): prev.transform = prev_t; prev.fov = prev_fov
@@ -157,3 +165,32 @@ func _process(dt: float):
 				var mm2 := _main()
 				if "lookrec" in w and mm2 and mm2.get("story") and mm2.story.get("fixed_cam") and is_instance_valid(mm2.story.fixed_cam):
 					cam.look_at(mm2.story.fixed_cam.global_position + Vector3(0, 0.05, 0) + Vector3(0, float(c[5]) if c.size() > 5 else 0.0, 0), Vector3.UP)
+
+
+var seen := {}   # the poses as the skin gets them (after the modifiers: Skeleton3D puts the clip's own back afterwards)
+func bone_seen(sk: Skeleton3D, b: String) -> Array:
+	var x: Transform3D = seen.get("%d %s" % [sk.get_instance_id(), b], sk.get_bone_global_pose(sk.find_bone(b)) * _bind(sk, b))
+	var r := []
+	for v in [x.basis.x, x.basis.y, x.basis.z, x.origin]: r.append_array(["%.5f" % v.x, "%.5f" % v.y, "%.5f" % v.z])
+	return r
+
+func _watch():
+	var m := _main()
+	if m == null: return
+	for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
+		if not m.S.has(who + "_node") or not is_instance_valid(m.S[who + "_node"]): continue
+		for sk: Skeleton3D in (m.S[who + "_node"] as Node).find_children("*", "Skeleton3D", true, false):
+			if sk.has_meta("snapw") or sk.find_bone("head") < 0: continue
+			sk.set_meta("snapw", true)
+			sk.skeleton_updated.connect(func():
+				for b in ["head", "neck_01", "spine_03"]:
+					var bi := sk.find_bone(b)
+					if bi >= 0: seen["%d %s" % [sk.get_instance_id(), b]] = sk.get_bone_global_pose(bi) * _bind(sk, b))
+
+func _bind(sk: Skeleton3D, b: String) -> Transform3D:   # the skin's own bind: the import may have turned the bones since the glb
+	for me: MeshInstance3D in sk.find_children("*_head*", "MeshInstance3D", true, false):
+		if me.skin == null: continue
+		for i in me.skin.get_bind_count():
+			var n := me.skin.get_bind_name(i)
+			if n == b or (n == "" and me.skin.get_bind_bone(i) == sk.find_bone(b)): return me.skin.get_bind_pose(i)
+	return Transform3D()

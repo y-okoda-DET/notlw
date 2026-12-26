@@ -1430,7 +1430,7 @@ func _pick(e: Dictionary):
 		var t := 0.0
 		var started := false
 		var let_go := false
-		var stop_at := lb2.text.find("…", 1) if String(card.say) != "" else -1
+		var stop_at := _dots(lb2.text) if String(card.say) != "" else -1
 		var stop_t := FALTER
 		var fresh := true        # the key that chose is still down: it does not count until it has been let go once
 		while t * 20.0 < n:
@@ -1776,3 +1776,6 @@ func _knuckle_tick(p: Dictionary):
 		var tip: Vector3 = q[2] + (q[2] - q[1]) * 0.85
 		A.append(q[0]); B.append(q[1]); A.append(q[1]); B.append(q[2]); A.append(q[2]); B.append(tip)
 	mat.set_shader_parameter("seg_a", A); mat.set_shader_parameter("seg_b", B)
+
+func _dots(s: String) -> int:   # where her voice stops: the 「……」, or the English "..."
+	return maxi(s.find("…", 1), s.find("...", 1))

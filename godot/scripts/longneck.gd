@@ -7,7 +7,7 @@
 ## A SkeletonModifier3D after the clip (as calm.gd), put on her wherever she has the talk clips (main.gd _talk_anims). --longneck0: as it was (check only)
 extends SkeletonModifier3D
 var k := 1.0          # 0: the clip as it is
-var lift := 0.028     # m, along the neck
+var lift := 0.017     # m, along the neck
 var drop := 8.0       # degrees, the shoulders below the clip's own (after half the way to rest)
 var chin := 8.0       # degrees up
 
@@ -22,8 +22,16 @@ func _process_modification():
 		sk.set_bone_pose_rotation(c, sk.get_bone_pose_rotation(c).slerp(sk.get_bone_rest(c).basis.get_rotation_quaternion(), 0.5 * k))
 		var g := sk.get_bone_global_pose(c)
 		sk.set_bone_global_pose(c, Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(-drop if s == "l" else drop) * k) * g.basis, g.origin))
-	var r := sk.get_bone_rest(hb).origin
-	sk.set_bone_pose_position(hb, r + r.normalized() * lift * k)
+	if "--longneck_old" in OS.get_cmdline_user_args():   # (check only) the head bone alone, 2.8 cm: the stretched face of 12-26
+		var r := sk.get_bone_rest(hb).origin
+		sk.set_bone_pose_position(hb, r + r.normalized() * 0.028 * k)
+		sk.set_bone_global_pose(hb, Transform3D(Basis(Vector3(1, 0, 0), deg_to_rad(-chin) * k) * sk.get_bone_global_pose(hb).basis, sk.get_bone_global_pose(hb).origin)); return
+	# the neck bone goes up and the head with it: her chin is weighted more than half to the neck bone, and with the head bone
+	# alone raised her eyes went up and the chin stayed (the user, 12-26: 「顔、縦方向に引き伸ばされてしまってる」). The skin
+	# lengthens at the root of the neck, by the collar
+	var np := sk.get_bone_parent(nb)
+	var up := sk.get_bone_global_pose(np).basis.orthonormalized().inverse() * (sk.get_bone_global_pose(hb).origin - sk.get_bone_global_pose(nb).origin).normalized()
+	sk.set_bone_pose_position(nb, sk.get_bone_pose_position(nb) + up * lift * k)
 	var h := sk.get_bone_global_pose(hb)
 	sk.set_bone_global_pose(hb, Transform3D(Basis(Vector3(1, 0, 0), deg_to_rad(-chin) * k) * h.basis, h.origin))
 

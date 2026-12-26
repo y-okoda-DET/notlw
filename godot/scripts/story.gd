@@ -1257,7 +1257,7 @@ func _next():
 	cur_lb = r2[1]
 	if falter_next:
 		falter_next = false
-		var fi := maxi(String(cur.text).find("……", 1), String(cur.text).find("…", 1))   # (the English has one)
+		var fi := maxi(String(cur.text).find("…", 1), String(cur.text).find("...", 1))   # (the English: "...")
 		if fi > 0: cur["falter"] = fi; cur["falter_t"] = FALTER
 	if hush_next: hush_next = false; cur["hush"] = true   # it stays a while alone (_talk_tick)
 
