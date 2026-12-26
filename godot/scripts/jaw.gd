@@ -16,7 +16,7 @@ static func put_on(inst: Node):
 		for i in own.size(): mi.set_surface_override_material(i, own[i])
 
 static func _mend(mi: MeshInstance3D):
-	var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D; var s := mi.skin; var hb := -1; var nb := -1
+	var t0 := Time.get_ticks_msec(); var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D; var s := mi.skin; var hb := -1; var nb := -1
 	for i in s.get_bind_count():
 		var n := String(s.get_bind_name(i))
 		if n == "" and sk and s.get_bind_bone(i) >= 0: n = sk.get_bone_name(s.get_bind_bone(i))
@@ -37,7 +37,7 @@ static func _mend(mi: MeshInstance3D):
 	var y := -5
 	while y > -28 and fr.get(y - 1, -9.0) > fr.get(y, -9.0) - 0.014: y -= 1
 	var chin := Vector2(float(fr.get(y, 0.08)), y * 0.004); var ang := Vector2(chin.x - 0.080, chin.y * 0.45)   # (forward, up): under the chin, and the jaw's corner under the ear
-	var out := ArrayMesh.new(); var moved := 0; out.blend_shape_mode = am.blend_shape_mode
+	var out := ArrayMesh.new(); var moved := 0; var qi := 0; out.blend_shape_mode = am.blend_shape_mode
 	for b in am.get_blend_shape_count(): out.add_blend_shape(am.get_blend_shape_name(b))
 	for k in am.get_surface_count():
 		var ar := am.surface_get_arrays(k); var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var bo: PackedInt32Array = ar[Mesh.ARRAY_BONES]; var we: PackedFloat32Array = ar[Mesh.ARRAY_WEIGHTS]; var per := we.size() / maxi(1, vs.size())
@@ -55,20 +55,54 @@ static func _mend(mi: MeshInstance3D):
 			for j in per: tot += we[i * per + j]
 			for j in per: we[i * per + j] = we[i * per + j] / maxf(tot, 0.0001) * (1.0 - a) + (a if j == at else 0.0)
 			moved += 1
-		# where the skin's picture is cut (one point, two places in the picture): faceink.gd reads round each pixel and must not read over the cut
-		var uv: PackedVector2Array = ar[Mesh.ARRAY_TEX_UV]; var co := PackedColorArray(); co.resize(vs.size()); co.fill(Color.WHITE); var first := {}
-		for i in uv.size():
-			var g := Vector3i((vs[i] * 20000.0).round())
-			if not first.has(g): first[g] = [i]
-			else: first[g].append(i)
-		for g in first:
-			var cut := false
-			for i in first[g]: cut = cut or uv[i].distance_to(uv[first[g][0]]) > 0.004
-			if cut:
-				for i in first[g]: co[i] = Color(0, 1, 1)
-		ar[Mesh.ARRAY_COLOR] = co
+		ar[Mesh.ARRAY_COLOR] = _ink(mi.get_active_material(k), ar[Mesh.ARRAY_TEX_UV], q, qi, x0, ar[Mesh.ARRAY_INDEX]); qi += vs.size()
 		ar[Mesh.ARRAY_BONES] = bo; ar[Mesh.ARRAY_WEIGHTS] = we
 		var fl := am.surface_get_format(k) & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		out.add_surface_from_arrays(am.surface_get_primitive_type(k), ar, am.surface_get_blend_shape_arrays(k), {}, fl); out.surface_set_material(k, am.surface_get_material(k)); out.surface_set_name(k, am.surface_get_name(k))
-	print("JAW %s chin %.3f %.3f, %d points with the skull" % [mi.name, chin.x, chin.y, moved])
+	print("JAW %s chin %.3f %.3f, %d points with the skull, %d ms" % [mi.name, chin.x, chin.y, moved, Time.get_ticks_msec() - t0])
 	return out
+
+# For faceink.gd, at each point of the face: r, 1 on the face and 0 in the hair; g, the darkest there is within 3 mm (brow, lashes,
+# nostrils, mouth), against b, the skin's own brightness. Read here and not in the shader: the skin's picture is cut into
+# scraps with hair between them, and a shader that reads round a pixel reads the hair (a line down the jaw, 2026-12-26)
+static func _lin(c: Color) -> float: c = c.srgb_to_linear(); return c.r * 0.30 + c.g * 0.55 + c.b * 0.15
+static func _ink(mat: Material, uv: PackedVector2Array, q: Array, at: int, x0: float, ind: PackedInt32Array) -> PackedColorArray:
+	var co := PackedColorArray(); co.resize(uv.size()); co.fill(Color(0, 1, 1, 0))
+	var tex: Texture2D = (mat as BaseMaterial3D).albedo_texture if mat is BaseMaterial3D else null
+	var im: Image = tex.get_image() if tex else null
+	if im == null or im.is_empty(): print("JAW no picture on the skin ", mat, " ", tex); return co
+	if im.is_compressed(): im.decompress()
+	var w := im.get_width(); var h := im.get_height()
+	var ix := PackedInt32Array(); var lum := PackedFloat32Array(); var skin := []
+	for i in uv.size():
+		var p: Vector3 = q[at + i]
+		if p.z < 0.0 or p.y < -0.14 or p.y > 0.14: continue
+		var l := _lin(im.get_pixel(clampi(int(fposmod(uv[i].x, 1.0) * w), 0, w - 1), clampi(int(fposmod(uv[i].y, 1.0) * h), 0, h - 1)))
+		ix.append(i); lum.append(l)
+		if absf(p.x - x0) < 0.05 and p.y < 0.03 and p.y > -0.06 and l > 0.12: skin.append(l)
+	if skin.size() < 50: print("JAW no skin found: %d of %d" % [skin.size(), ix.size()]); return co
+	skin.sort(); var b: float = skin[skin.size() / 2]
+	var dark := {}; var sum := {}
+	for n in ix.size():
+		var p: Vector3 = q[at + ix[n]]; var r := lum[n] / b
+		var big := Vector3i((p / 0.012).floor()); var m: Vector2 = sum.get(big, Vector2.ZERO); sum[big] = m + Vector2(minf(r, 1.0), 1.0)
+		if r > 0.7: continue
+		var c := Vector3i((p / 0.002).floor())
+		for a in [Vector3i.ZERO, Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]: dark[c + a] = minf(dark.get(c + a, 1.0), r)
+	for n in ix.size():
+		var p: Vector3 = q[at + ix[n]]; var g := Vector3i((p / 0.012).floor()); var m := Vector2.ZERO
+		for a in [Vector3i.ZERO, Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]: m += sum.get(g + a, Vector2.ZERO)
+		co[ix[n]] = Color(smoothstep(0.30, 0.50, m.x / maxf(m.y, 1.0)), minf(lum[n] / b, dark.get(Vector3i((p / 0.002).floor()), 1.0)), b, 0.0)
+	# the front of the face is a piece of its own whose picture is whole: within it the shader may read round a pixel (a), but not at its edge
+	var on := 0
+	for i in uv.size(): on += int(co[i].r > 0.5)
+	if on > uv.size() * 0.6 and not ind.is_empty():
+		var ed := {}
+		for t in range(0, ind.size(), 3):
+			for e in 3:
+				var a := ind[t + e]; var c := ind[t + (e + 1) % 3]; var key := Vector2i(mini(a, c), maxi(a, c)); ed[key] = ed.get(key, 0) + 1
+		for i in uv.size(): co[i].a = 1.0
+		for n in ix.size(): co[ix[n]].g = minf(lum[n] / b, 1.0)
+		for key in ed:
+			if ed[key] == 1: co[key.x].a = 0.0; co[key.y].a = 0.0
+	return co
