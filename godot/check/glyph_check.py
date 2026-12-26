@@ -5,7 +5,10 @@ import re, glob, os, sys
 from fontTools.ttLib import TTFont
 G = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = ''.join(open(p, encoding='utf-8').read() for p in sorted(glob.glob(G + '/scripts/*.gd')))
-chars = set(''.join(re.findall(r'"([^"]*)"', src)))
+# 文字列だけを読む（# の注釈と、シェーダーの中の // の注釈は画面に出ない。注釈の中の対にならない " で後ろが裏返らないよう、順に切る）
+chars = set()
+for m in re.finditer(r'"""(.*?)"""|"((?:\\.|[^"\\])*)"|\'(?:\\.|[^\'\\\n])*\'|#[^\n]*', src, re.S):
+    chars |= set(re.sub(r'//[^\n]*', '', m.group(1)) if m.group(1) is not None else (m.group(2) or ''))
 for p in [G + '/lang/text.csv'] + sorted(glob.glob(G + '/story/*.txt')):
     if os.path.exists(p): chars |= set(''.join(l for l in open(p, encoding='utf-8') if not l.lstrip().startswith('//')))   # // の行は注釈で、画面に出ない
 chars = {c for c in chars if c > ' ' and ord(c) > 0x2FF and c not in '\u200b\ufeff＞｜↩'}   # ＞ ｜ ↩ は台本の記号（画面に出ない。↩ は第6章の戻ってくる行）
