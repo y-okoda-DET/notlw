@@ -589,7 +589,7 @@ func _place_board():
 		board_rect.rotation = deg_to_rad(-2.5)
 	else:        # held up in the left hand
 		board_rect.size = Vector2(vs.y * 0.62 * 1.414, vs.y * 0.62)
-		board_rect.position = Vector2(vs.x * 0.06, vs.y * 0.34)
+		board_rect.position = Vector2(vs.x * 0.06, vs.y * 0.21)   # its lower edge clear of two lines of subtitle (white on the paper does not read)
 		board_rect.rotation = deg_to_rad(-4.0)
 	board_shadow.size = board_rect.size; board_shadow.rotation = board_rect.rotation
 	board_shadow.position = board_rect.position + Vector2(7, 6) * u
