@@ -1095,7 +1095,7 @@ void fragment() {
 	float gash = step(0.0, p.y) * smoothstep(0.012, 0.004, abs(gx)) * smoothstep(0.02, 0.05, along) * smoothstep(0.75, 0.55, along);
 	float lip = step(0.0, p.y) * smoothstep(0.022, 0.012, abs(gx)) * (1.0 - gash) * smoothstep(0.02, 0.05, along) * smoothstep(0.75, 0.55, along);
 	// runs toward the wrist (+Z): thin lines in the cross-section, each starting somewhere on the hand and of its own length
-	float cx = p.x * 110.0 + (p.y > 0.0 ? 0.0 : 37.0);
+	float cx = p.x * 110.0 + (p.y > 0.0 ? 0.0 : 37.0) + 1.1 * (n3(p * 55.0) - 0.5) + 0.5 * (n3(p * 140.0) - 0.5);   // 2026-12-26（レビュー「腕を横切る黒い線」）: they wander over the skin, and stop at the cuff: a straight one across the white sleeve read as a pin
 	float id = floor(cx); float fx = fract(cx);
 	float r = h1(vec3(id, 3.1, 7.7));
 	float start = mix(0.25, 0.85, h1(vec3(id, 5.3, 1.1))); float len = mix(0.15, 0.6, h1(vec3(id, 9.2, 4.4)));
@@ -1103,6 +1103,7 @@ void fragment() {
 	float wid = mix(0.34, 0.12, clamp(t, 0.0, 1.0));
 	float run = step(0.55, r) * step(0.0, t) * step(t, 1.0) * smoothstep(wid, wid * 0.4, abs(fx - 0.5));
 	float bead = step(0.55, r) * smoothstep(0.09, 0.03, length(vec2((fx - 0.5) / 110.0, (along - (start - len)) * 0.15)) * 110.0 / 5.0);
+	float cuff = smoothstep(-0.02, 0.05, along); run *= cuff; bead *= cuff;
 	float a = clamp(max(max(coat, run), bead), 0.0, 1.0);
 	vec3 base = texture(albedo_tex, UV).rgb * albedo_col.rgb;
 	if (use_normal > 0.5) NORMAL_MAP = texture(normal_tex, UV).rgb;
