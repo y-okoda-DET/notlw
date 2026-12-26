@@ -426,7 +426,7 @@ func _page():
 	var mrule := ColorRect.new(); mrule.color = Color(paper.r, paper.g, paper.b, 0.85)
 	mrule.custom_minimum_size = Vector2(26 * u, 2 * u); mrule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mission_box.add_child(mrule)
-	mission_lb = _label(24); mission_box.add_child(mission_lb)
+	mission_lb = _label(24); Type.band(mission_lb); mission_box.add_child(mission_lb)
 	mission_box.visible = false
 	page.add_child(mission_box)
 	note_lb = _label(26)
@@ -497,7 +497,7 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 	var sz := 26.0 if tes else size
 	var t := _label(sz); t.text = _wrap_row(Tw(text), sz)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if tes else HORIZONTAL_ALIGNMENT_CENTER
-	if tes: t.add_theme_constant_override("line_spacing", int(6 * u))
+	if tes: t.add_theme_constant_override("line_spacing", int(6 * u)); Type.band(t)
 	row.add_child(t)
 	box.add_child(row)
 	if kind == "say" and who != "": last_who = who

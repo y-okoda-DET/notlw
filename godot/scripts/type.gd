@@ -36,6 +36,20 @@ static func title(fs: int) -> Font:
 # notice it is there, and the line still reads where it crosses paper white (ユーザー 2026-11-11「弱」).
 # A Label cannot blur its shadow, so the pool is built of rings: the line's outline drawn at growing widths,
 # each very thin, the sum falling off like a blur of about 12 px at 1080p.
+# 2026-12-26（採点「左上の白い字が、明るい木や橙の上で読みにくい」）: what she says to the interviewer stands on whatever is there. Where
+# the print under it is light (paper, a lit wall), and only there, the darkest ink is laid thinly under the line, with no edge of its own
+static func band(lb: Label):
+	var s := lb.get_node_or_null("soft") as Soft
+	if s: s.lay_band()
+const BAND := """shader_type canvas_item;
+uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap, repeat_disable;
+uniform vec2 px = vec2(100.0); uniform float pad = 30.0; uniform vec3 ink = vec3(0.012, 0.17, 0.14); uniform float most = 0.72;
+void fragment() {
+	vec3 c = textureLod(scr, SCREEN_UV, 5.0).rgb; float l = dot(c, vec3(0.35, 0.50, 0.15));
+	vec2 d = min(UV, 1.0 - UV) * px;   // from the band's own edge, in dots
+	COLOR = vec4(ink, most * smoothstep(0.34, 0.62, l) * smoothstep(0.0, pad * 1.6, d.x) * smoothstep(0.0, pad, d.y));
+}"""
+
 static func soft(lb: Label, u: float) -> Label:
 	var s := Soft.new(); s.u = u; s.name = "soft"
 	lb.add_child(s)
@@ -48,6 +62,19 @@ class Soft extends Control:
 	var u := 1.0
 	var kk := 1.0   # this label's own strength (試作278: the choices over the car's bright windscreen)
 	var seen := ""
+	var bandr: ColorRect
+	static var BAND_SH: Shader
+	func lay_band():
+		if bandr or "--noband" in OS.get_cmdline_user_args(): return
+		if BAND_SH == null: BAND_SH = Shader.new(); BAND_SH.code = BAND
+		bandr = ColorRect.new(); bandr.mouse_filter = Control.MOUSE_FILTER_IGNORE; bandr.show_behind_parent = true; bandr.visible = false
+		var m := ShaderMaterial.new(); m.shader = BAND_SH; m.set_shader_parameter("pad", 26.0 * u); bandr.material = m; add_child(bandr)
+	func _band(w: float, y: float, h: float):
+		if bandr == null: return
+		bandr.visible = w > 1.0
+		var o := Vector2(44.0, 24.0) * u
+		bandr.position = Vector2(0, y) - o; bandr.size = Vector2(w, h) + o * 2.0
+		(bandr.material as ShaderMaterial).set_shader_parameter("px", bandr.size)
 	func _ready():
 		show_behind_parent = true; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _process(_dt):
@@ -56,7 +83,7 @@ class Soft extends Control:
 		if now != seen: seen = now; queue_redraw()
 	func _draw():
 		var p := get_parent() as Label
-		if p.text == "": return
+		if p.text == "": _band(0.0, 0.0, 0.0); return
 		var f: Font = p.get_theme_font("font"); var fs: int = p.get_theme_font_size("font_size")
 		var gap: int = p.get_theme_constant("line_spacing")
 		var lines := p.text.split("\n")
@@ -74,7 +101,7 @@ class Soft extends Control:
 		# the letters that are out, so while a line is being typed it is as wide as those, not as the whole line, and the
 		# test on the whole line held the pool back until the last letter. The test is on what is out
 		var left: int = p.visible_characters if p.visible_characters >= 0 else 1 << 30
-		var lft := left
+		var lft := left; var wide := 0.0
 		for whole in lines:
 			var out: String = whole.substr(0, clampi(lft, 0, whole.length())).replace("​", "")
 			lft -= whole.length() + 1
@@ -87,6 +114,7 @@ class Soft extends Control:
 			line = line.replace("\u200b", "")
 			if line != "":
 				var w := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				wide = maxf(wide, w)
 				var x := 0.0
 				if p.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER: x = (p.size.x - w) / 2.0
 				elif p.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT: x = p.size.x - w
@@ -94,3 +122,4 @@ class Soft extends Control:
 				for r in RINGS:
 					draw_string_outline(f, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(1, int(round(r[0] * u))), Color(SHADOW.r, SHADOW.g, SHADOW.b, minf(1.0, r[1] * k * kk)))
 			y += lh + gap
+		_band(wide, y - total - gap, total)

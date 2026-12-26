@@ -479,6 +479,9 @@ func _load_scene(path: String, key: String):
 						d.backlight_enabled = true
 						d.backlight = Color(0.7, 0.7, 0.7)
 					if String(mi.name).ends_with("_head"): preload("res://scripts/faceink.gd").put_on(d)
+					# 2026-12-26（人の体の仕上がりのむら）: at night everyone's hair keeps an edge before a dark wall, and no ear stands out of it alone (faceink.gd)
+					if String(mi.name).ends_with("_head") and TIME not in ["", "dusk"] and d.next_pass is ShaderMaterial and not ARGS.has("hair0"):
+						(d.next_pass as ShaderMaterial).set_shader_parameter("hair_edge", 0.04); (d.next_pass as ShaderMaterial).set_shader_parameter("ear", 0.85)
 					if String(mi.name).ends_with("_body"): preload("res://scripts/faceink.gd").put_skin(d, inst)
 					m3.set_surface_override_material(i, d)
 			if key == "taiga" and not String(mi.name).begins_with("carrybox"): m3.layers = 1 | 2   # layer 2: the dusk fill and rim that only he gets (taiga_fill/_rim); the box he holds keeps its sunlit wood

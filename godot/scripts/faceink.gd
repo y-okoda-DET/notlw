@@ -13,6 +13,7 @@ uniform float rim = 0.0;   // hands about a flame (put_hands)
 uniform float rim_lo = 0.35; uniform float rim_hi = 1.0;   // how lit the hand must be for it (put_skin: also in half light)
 uniform float rim_a = 0.22; uniform float rim_b = 0.70; uniform float far_edge = 0.0;   // how wide the edge is
 uniform vec3 hand_a = vec3(1e6); uniform vec3 hand_b = vec3(1e6);   // put_skin: where the two hands are (Hands, below): a pale jersey is as much skin as skin is, by its colour
+uniform vec3 neck_at = vec3(1e6);
 uniform float boost = 0.0;   // put_skin: the middle of an arm or a hand up, against jeans that print as the same blue
 uniform float lift = 0.0;   // skin darker than the light about it is raised a little, so that it does not go the same ink as the wall behind
 uniform float ear = 0.0;   // (set with hair_edge, only in the scenes that need it) 2026-12-26（採点「耳が白くとがって出る」：21時・0時半の真琴）: across a room the hair goes the wall's own dark, and the lit ears stood out from it as two white points
@@ -54,9 +55,14 @@ void fragment() {
 		float hs = pow(1.0 - abs(dot(nn, normalize(VIEW))), 1.6) * mix(0.25, 1.0, up) * mix(0.55, 1.35, smoothstep(0.3, 1.7, y(textureLod(tex, UV, max(lod - 1.0, 0.0)).rgb) / max(y(textureLod(tex, UV, lod + 3.0).rgb), 0.002)));
 		ALBEDO += vec3(0.62, 0.80, 1.0) * hair_edge * off * (1.0 - smoothstep(0.05, 0.14, t)) * hs;
 	}
+	if (rim > 0.0 && neck_at.x < 1e5) {   // the body's part of the neck is pressed and lifted as the face over it is: left as it was lit it stood under the face as a white post
+		vec3 wn = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float kf = 1.2 * m, rf = 1.4 * m;
+		float lf = l <= kf ? l : kf + rf * (1.0 - exp(-(l - kf) / rf)); lf *= 1.0 + 0.7 * smoothstep(0.04, 0.20, l / m) * (1.0 - smoothstep(0.55, 1.15, l / m));
+		c *= mix(1.0, lf / max(l, 0.0001) * mix(1.0, 0.82, smoothstep(0.5, 1.6, l / m)), 1.0 - smoothstep(0.13, 0.20, distance(wn, neck_at)));   // (and a little under it: the jaw's shade)
+	}
 	float near_hand = 1.0;
 	if (hand_a.x < 1e5) { vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; near_hand = 1.0 - smoothstep(0.10, 0.16, min(distance(w, hand_a), distance(w, hand_b))); }
-	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; ALBEDO = mix(c, ALBEDO, smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t)) * near_hand); }   // the skin only: her sleeves are as they were
+	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; ALBEDO = mix(textureLod(scr, SCREEN_UV, 0.0).rgb, mix(c, ALBEDO, near_hand), smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t))); }   // the skin only: her sleeves are as they were
 }"""
 static var SH: Shader
 # 見直し2回目（別の担当「手が服や床の色に溶けて、手首から先がない」：監督の夏希、2時の桐生、去年の陽太）: everyone's hands,
@@ -64,10 +70,11 @@ static var SH: Shader
 class Hands extends Node:
 	var sk: Skeleton3D; var mats := []; var at := []
 	func _ready():   # (attachments, not the bones' poses: those are read before reach.gd and the others have moved the arm)
-		for n in ["hand_l", "lowerarm_l", "hand_r", "lowerarm_r"]:
+		for n in ["hand_l", "lowerarm_l", "hand_r", "lowerarm_r", "neck_01"]:
 			var ba := BoneAttachment3D.new(); ba.bone_name = n; sk.add_child(ba); at.append(ba)
 	func _process(_dt):
 		if not is_instance_valid(sk) or not sk.is_visible_in_tree(): return
+		for m: ShaderMaterial in mats: m.set_shader_parameter("neck_at", (at[4] as Node3D).global_position)
 		for i in 2:
 			var h: Vector3 = at[i * 2].global_position; var p: Vector3 = h + (h - at[i * 2 + 1].global_position).normalized() * 0.07
 			for m: ShaderMaterial in mats: m.set_shader_parameter("hand_a" if i == 0 else "hand_b", p)

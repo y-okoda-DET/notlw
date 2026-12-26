@@ -322,7 +322,7 @@ func _ret_row(body: String, typed := false) -> Dictionary:
 		var pad := Control.new(); pad.custom_minimum_size = Vector2(26 * u, 2 * u); row.add_child(pad); row.move_child(pad, 0)
 	var sz := 22.0 if body.begins_with("（") else 26.0
 	var lb := _label(sz); lb.text = _wrap_row(Tw(text), sz)
-	lb.add_theme_constant_override("line_spacing", int(6 * u))
+	lb.add_theme_constant_override("line_spacing", int(6 * u)); Type.band(lb)
 	row.add_child(lb)
 	ret_box.add_child(row)
 	var r := {"row": row, "lb": lb, "sz": sz}
@@ -2216,6 +2216,8 @@ func _lean_sleeves():
 	for h in [hand_l, hand_r]:
 		if h == null: continue
 		var cand: bool = h == c_hand and candle_held and candle.visible   # 2026-12-23: the hand with the candle, as she looks down (ch5.gd _cand_hand)
+		# 2026-12-26（採点「テープを入れ替える手の、袖の切れ口が見える」）: up at the camera on the stair the arm stands against a lit wall
+		if h == hand_r and act in ["cam", "batt"] and not "--stub6" in OS.get_cmdline_user_args(): cand = true
 		if cand != bool(h.get_meta("whole", false)):
 			h.set_meta("whole", cand)
 			if not leaning6: _fore_whole(h.get_child(0) as Node3D, cand)

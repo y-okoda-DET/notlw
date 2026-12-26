@@ -421,7 +421,7 @@ fb009c	真琴：炎、まだ揺れます。下のほうです。	The flame still
 f40708	澪＊：風で、浮いていました。	The wind was lifting it.
 4f1e5c	澪＊：まだ、鳴っていました。	It was still whistling.
 a25135	澪＊：袖で、拭きました。	I wiped it with my sleeve.
-dbc3e9	桐生：空気でうつるんなら、大河の隣にいた俺は、もう吸ってる。怖がる順番は、過ぎた。	If it's airborne, I was right next to Taiga. I've already breathed it in. My turn to be scared is over.
+d9e2cd	桐生：空気でうつるんなら、大河の隣にいた俺は、もう吸ってる。今さら怖がっても、遅い。	If it's airborne, I was right next to Taiga. I've already breathed it in. Too late to be scared now.
 c5fe59	澪＊：目が覚めたのは、三時半の、少し前でした。	When I woke, it was a little before three-thirty.
 dfea5e	（下で、扉が、一度だけ、大きく鳴る）	(Downstairs, a door bangs, just once)
 7ed767	澪＊：座って、毛布を、かけ直しました。	I sat down and pulled the blanket back over me.
@@ -440,3 +440,9 @@ a0cffc	勝手口。縁、ちゃんと付いてます。	The back door. The seal'
 4aeab6	澪か。ちょうどよかった。	Mio? Good timing.
 74fc81	玄関、床から冷えるからな。扉、頼んだぞ。	The entryway gets cold from the floor up. The door's on you.
 8b9236	はい。	Yes.
+#【暗箱.返事】（2026-12-27 下訳）
+aa0a19	澪＊：居間の明かりを、一度、消しました。外の光も、一度、消えました。	I put out the living room light once. The light outside went out once, too.
+89d104	澪＊：居間の明かりを、二度、消しました。外の光も、二度、消えました。	I put out the living room light twice. The light outside went out twice, too.
+398257	澪＊：居間の明かりを、三度、消しました。外の光も、三度、消えました。	I put out the living room light three times. The light outside went out three times, too.
+1a6f0e	澪＊：居間の明かりを、四度、消しました。外の光も、四度、消えました。	I put out the living room light four times. The light outside went out four times, too.
+74283b	澪＊：居間の明かりを、五度、消しました。外の光も、五度、消えました。	I put out the living room light five times. The light outside went out five times, too.
