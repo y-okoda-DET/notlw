@@ -1077,8 +1077,22 @@ func _do4(what: String):
 			if not _swing_rec().is_empty(): return   # the record's own blows are on their way (_tape_queue)
 			tswing = 0.0; tswings += 1; tswing_what = "head"
 		"end": _end_tape()
-		"after": post = true; print("STORY ch11 after t=%.1f" % tape_t)
+		"after": post = true; print("STORY ch11 after t=%.1f" % tape_t); _tcam_nod()
 		_: super._do4(what)
+
+# 2026-12-27（採点 90点2回目「4時のテープで、倒れた夏希とわかる物が映らない」）: she lies straight under the camera, and what stood in the
+# frame below it was the newel post, seen down its length (a black wedge), with her shins beside it. The clamp on the rail gives after the
+# blows: the camera swings off the post's side and hangs, and it has her, from her feet to her head and the blood. (--nonod: as it was)
+func _tcam_nod():
+	if tcam == null or nsk == null or "--nonod" in OS.get_cmdline_user_args(): return
+	var B := func(n: String) -> Vector3: return nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone(n)).origin
+	var head: Vector3 = B.call("head"); var hip: Vector3 = B.call("pelvis"); var from := tcam.global_transform
+	var side := hip - from.origin; side.y = 0.0; side -= (head - hip).normalized() * side.dot((head - hip).normalized())   # off the post, toward her
+	var at := from.origin + side.limit_length(_arg_f("--nodside=", 0.20)) + Vector3(0.0, -0.06, 0.0)
+	var aim := head.lerp(hip, _arg_f("--nodaim=", 0.45)); var up := hip - head; up.y = 0.0
+	var to := Transform3D(Basis.looking_at(aim - at, up.normalized()) * Basis(Vector3.BACK, 0.10), at)
+	print("NOD from %s to %s head %s" % [from.origin, at, head])
+	create_tween().tween_method(func(k: float): tcam.global_transform = Transform3D(from.basis.orthonormalized().slerp(to.basis.orthonormalized(), k), from.origin.lerp(to.origin, clampf(k, 0.0, 1.0))), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # Mio is under the camera, out of its frame. The tripod is in her hands from the second she took it up in 第4章;
 # what the tape has of her is the tripod coming into the frame, twice.

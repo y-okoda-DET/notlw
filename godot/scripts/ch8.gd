@@ -312,7 +312,7 @@ func _load_natsuki():
 	nat_rim = OmniLight3D.new(); nat_rim.light_color = Color(0.72, 0.8, 0.95); nat_rim.light_energy = _natrim_e()
 	nat_rim.omni_range = 0.75; nat_rim.omni_attenuation = 0.8; nat_rim.shadow_enabled = false; nat_rim.light_specular = 0.3
 	nat_rim.light_cull_mask = NAT_HAIR_LAYER; nat_rim.light_bake_mode = Light3D.BAKE_DISABLED
-	if not "--c8dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(inst, 0.40)
+	if not "--c8dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(inst, _arg_f("--wet=", 0.08))
 	var hd := inst.find_child("natsuki_head", true, false) as MeshInstance3D
 	if hd:
 		hd.layers |= NAT_HAIR_LAYER
@@ -328,7 +328,7 @@ func _load_natsuki():
 	main._rig_of("natsuki").add_child(nat_rim); nat_rim.position = Vector3(0.0, 1.8, -0.22)
 	_hide("natsuki")
 
-func _nbk() -> float: return _arg_f("--nbody=", 4.0)
+func _nbk() -> float: return _arg_f("--nbody=", 3.0)
 
 # 澪の体（第7章のスレッドの export_ch7.py。ch7.gd _load_mio と同じ持ち方）。この章では口元から下しか画に入らない
 func _load_mio():
@@ -1776,7 +1776,7 @@ func _process(dt):
 				add_child(nat_face)
 				# 2026-12-26（採点「監督の章の車の横の夏希：青い服が背景に近い」）: the same lamp, down to her chest. Her pale jersey was left the blue of the page round the finder
 				if not "--c8body0" in OS.get_cmdline_user_args():
-					nat_body = nat_face.duplicate(); nat_body.omni_range = 1.5; nat_body.omni_attenuation = 0.9; nat_body.light_energy = 0.0; add_child(nat_body)
+					nat_body = nat_face.duplicate(); nat_body.light_color = Color(0.90, 0.95, 1.0); nat_body.omni_range = 1.5; nat_body.omni_attenuation = 0.9; nat_body.light_energy = 0.0; add_child(nat_body)
 			var hd: Vector3 = main._rig_of("natsuki").global_position + Vector3(0, 1.45, 0)
 			nat_face.global_position = hd + (_cam().global_position - hd).normalized() * 0.6
 			nat_face.light_energy = move_toward(nat_face.light_energy, nat_face_e * cam_light.light_energy / 0.55, dt)

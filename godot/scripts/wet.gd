@@ -10,14 +10,28 @@ uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic;
 uniform bool has_nrm = false;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float wet = 0.40;
+uniform float ribs = 9.0;
+float cloth(vec3 q) {
+	vec3 s = pow(q, vec3(1.0 / 2.2)); float hi = max(s.r, max(s.g, s.b)); float lo = min(s.r, min(s.g, s.b));
+	return smoothstep(0.115, 0.075, (hi - lo) / max(hi, 0.01)) * smoothstep(0.34, 0.46, hi);
+}
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
-	vec3 s = pow(textureLod(tex, UV, 3.0).rgb, vec3(1.0 / 2.2));
-	float hi = max(s.r, max(s.g, s.b)); float lo = min(s.r, min(s.g, s.b));
-	float knit = smoothstep(0.24, 0.17, (hi - lo) / max(hi, 0.01)) * smoothstep(0.34, 0.46, hi);
+	float knit = cloth(textureLod(tex, UV, 3.0).rgb);
 	if (has_nrm) { NORMAL_MAP = texture(nrm, UV).rgb; NORMAL_MAP_DEPTH = mix(1.0, 2.2, knit); }
 	float f = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec3 w = c * vec3(0.92, 0.97, 1.08) * wet * (1.0 - 0.45 * smoothstep(0.35, 0.95, f));
+	// its ribs: the drawn ones are a few percent of tone, and the print's dots ate them (bare skin, to the eye). Told from the cloth
+	// around them and made many times deeper
+	// (the cloth around: eight taps, only those on cloth; a low mip ran over the seams of her map and drew squares on her chest)
+	vec2 px = 1.0 / vec2(textureSize(tex, 0)); float sum = 0.0; float n = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float an = float(i) * 0.785398 + 0.3; float r = (i % 2 == 0) ? 13.0 : 22.0;
+		vec3 q = textureLod(tex, UV + vec2(cos(an), sin(an)) * r * px, 2.0).rgb;
+		float k = cloth(q); sum += dot(q, vec3(0.333)) * k; n += k;
+	}
+	float fine = dot(textureLod(tex, UV, 1.5).rgb, vec3(0.333));
+	float rib = n > 5.0 ? clamp(pow(fine / max(sum / n, 0.001), ribs), 0.15, 2.2) : 1.0;
+	vec3 w = c * vec3(0.92, 0.97, 1.08) * wet * mix(1.0, rib, knit) * (1.0 - 0.55 * smoothstep(0.30, 0.85, f));
 	ALBEDO = mix(c, w, knit) * tint.rgb; ROUGHNESS = mix(0.8, 0.6, knit); SPECULAR = mix(0.2, 0.35, knit);
 }
 """

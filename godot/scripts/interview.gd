@@ -284,7 +284,7 @@ func _lights():
 	add_child(back); lights_3d.append(back)
 	# and the same for Mio's skirt (採点 90点2回目「スカートが影で切れる」): out of the band it was one black with the table, and began or ended where
 	# the band did. What the paper gives, low along the floor, on her alone: the pleats run on through the light and the shade
-	var side := DirectionalLight3D.new(); side.name = "mio_side"; side.light_color = Color(0.95, 0.97, 1.0); side.light_energy = _ivarg("--mioside=", 0.55); side.light_specular = 0.0
+	var side := DirectionalLight3D.new(); side.name = "mio_side"; side.light_color = Color(0.95, 0.97, 1.0); side.light_energy = _ivarg("--mioside=", 0.95); side.light_specular = 0.0
 	side.rotation = Vector3(deg_to_rad(-20), deg_to_rad(_ivarg("--miosideyaw=", 118.0)), 0); side.shadow_enabled = false; side.light_cull_mask = 1 << 12
 	if not "--nomioside" in OS.get_cmdline_user_args(): add_child(side); lights_3d.append(side)
 	if ppl.has("kikite"): _kikite_layer()
@@ -385,7 +385,7 @@ func _light_set():
 		if l.name == "sky": l.light_energy = float(LIT[1]) * k
 		elif l.name == "fill": l.light_energy = float(LIT[2]) * k
 		elif l.name == "sun": l.light_energy = sun_paper * k
-		elif l.name == "mio_side": l.light_energy = _ivarg("--mioside=", 0.55) * k
+		elif l.name == "mio_side": l.light_energy = _ivarg("--mioside=", 0.95) * k
 
 # ================================================================ the two people (骨つき)
 # Each is the Tripo body on the game_engine rig, its forms as one-key animations (rig2glb.py). The pose every 1/12 s is

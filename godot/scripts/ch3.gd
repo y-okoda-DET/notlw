@@ -2476,7 +2476,7 @@ const MK_PHONE3 := [9.58, 1.58, 0.63] # on bed3's nightstand (rooms2.py bed3_tab
 var mk_glow: OmniLight3D
 var up3_said := false
 func _up3_start():
-	stage = "up3"; t_stage = 0.0
+	stage = "up3"; t_stage = 0.0; note_lb.text = ""   # (［扉］, the last thing she looked at on her watch, went upstairs with her)
 	_stand_up(); _blanket_view(true, false)
 	_set_mission("真琴ちゃんの部屋を、見に行きました。")
 	_mk_phone3()
@@ -2532,7 +2532,7 @@ func _mk_sleeper3():
 		# upper one before her; and the bed's own blanket (put away) is laid over her from the shoulders, its height everywhere
 		# her body's under it, hanging down at the bed's sides
 		var fps_s = load("res://scripts/fps.gd")
-		fps_s.lie_as(sk, rig, gp(9.17, 0.84, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
+		fps_s.lie_as(sk, rig, gp(9.04, 0.80, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
 		var dm := sk.get_node_or_null("damp")
 		if dm: dm.set("avg", {})   # damp.gd would ease her into this from her standing pose over seconds: start its average here
 		for b in main.S.env_node.find_children("bed3_blanket*", "", true, false): if b is Node3D: (b as Node3D).visible = false
@@ -2554,9 +2554,10 @@ const MK_SPINE := {"spine_01": [0.10, 0.0, 0.0], "spine_02": [0.12, 0.0, 0.0], "
 const MK_LIMBS := [
 	["upperarm_r", "lowerarm_r", Vector3(0.0, 0.35, 0.94)], ["lowerarm_r", "hand_r", Vector3(0.05, 0.92, 0.30)],   # the lower arm up by her face
 	["upperarm_l", "lowerarm_l", Vector3(0.15, -0.45, 0.88)], ["lowerarm_l", "hand_l", Vector3(-0.05, 0.25, 0.96)],   # the upper one before her
-	["thigh_r", "calf_r", Vector3(0.0, -0.55, 0.83)], ["calf_r", "foot_r", Vector3(0.0, -0.92, -0.38)],
-	["thigh_l", "calf_l", Vector3(0.05, -0.50, 0.86)], ["calf_l", "foot_l", Vector3(0.0, -0.88, -0.45)],
+	["thigh_r", "calf_r", Vector3(0.0, -0.84, 0.54)], ["calf_r", "foot_r", Vector3(0.0, -0.96, -0.28)],
+	["thigh_l", "calf_l", Vector3(0.05, -0.78, 0.62)], ["calf_l", "foot_l", Vector3(0.0, -0.93, -0.36)],
 	["foot_r", "ball_r", Vector3(0.0, -0.75, 0.66)], ["foot_l", "ball_l", Vector3(0.0, -0.75, 0.66)]]
+const MK_LAYER := 1 << 18   # the light on her alone (on the wall by the bed it was a round glow from nothing)
 const MK_MAT := [7.96, 0.30, 9.84, 1.14, 0.64]   # rooms2.py bed(): bed3's mattress, plan x0 y0 x1 y1 and its top over F2
 
 # the blanket over her: a sheet on a grid over the mattress, at each point as high as her body under it (her bones as
@@ -2576,7 +2577,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	var sh: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
 	var top := F2 + MK_MAT[4]
 	var y_top: float = gp(0, 0, top).y
-	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.05)
+	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.09)
 	var hang := 0.32
 	var NU := 34; var NV := 60
 	var H := []   # rows along her (u, plan x), across (v, plan y including the hanging sides)
@@ -2640,7 +2641,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	# is on a woman lying on her side (the capsules alone gave a bed made over something flat)
 	var B := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
 	var hip: Vector3 = B.call("pelvis"); var knee: Vector3 = B.call("calf_l"); var foot: Vector3 = B.call("foot_l")
-	var rid := [[foot, 0.17, 0.11], [knee, 0.25, 0.14], [hip, 0.33, 0.18], [hip.lerp(sh, 0.5), 0.235, 0.15], [hip.lerp(sh, 0.88), 0.35, 0.18], [sh, 0.27, 0.15]]
+	var rid := [[foot, 0.17, 0.12], [knee, 0.23, 0.15], [hip, 0.36, 0.20], [hip.lerp(sh, 0.5), 0.27, 0.18], [hip.lerp(sh, 0.88), 0.40, 0.24], [sh, 0.34, 0.20]]
 	for iu in NU + 1:
 		for iv in NV + 1:
 			var w := gp(lerpf(x0, x1, float(iu) / NU), lerpf(MK_MAT[1] - hang, MK_MAT[3] + hang, float(iv) / NV), top); var best := 0.0
@@ -2649,8 +2650,19 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 				var t := clampf(Vector3(w.x - a.x, 0, w.z - a.z).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0); var e := t * t * (3.0 - 2.0 * t)
 				var q := a.lerp(b, t); var d := Vector2(w.x - q.x, w.z - q.z).length() / lerpf(float(rid[k][2]), float(rid[k + 1][2]), e)
 				best = maxf(best, lerpf(float(rid[k][1]), float(rid[k + 1][1]), e) * exp(-0.8 * d * d))
-			var near_top := clampf((x1 - lerpf(x0, x1, float(iu) / NU)) / 0.10, 0.0, 1.0)
+			var near_top := smoothstep(0.0, 0.20, x1 - lerpf(x0, x1, float(iu) / NU))
 			H[iu][iv] = maxf(float(H[iu][iv]), best * near_top)
+	for it in 4:   # eased, never lower than she is under it (her arm stood up as one sharp peak, a tent pole)
+		var E := []
+		for iu in NU + 1:
+			var row := []
+			for iv in NV + 1:
+				var sm := 0.0
+				for du in [-1, 0, 1]:
+					for dv in [-1, 0, 1]: sm += float(H[clampi(iu + du, 0, NU)][clampi(iv + dv, 0, NV)])
+				row.append(maxf(sm / 9.0, float(R[iu][iv]) + 0.012 if it < 3 else 0.0))
+			E.append(row)
+		H = E
 	print("MKRIDGE foot(%.2f %.2f) knee(%.2f %.2f) hip(%.2f %.2f) neck(%.2f %.2f)" % [_plan_x(foot), foot.z + 6.3, _plan_x(knee), knee.z + 6.3, _plan_x(hip), hip.z + 6.3, _plan_x(sh), sh.z + 6.3])
 	# 2026-12-27（採点 90点2回目「二階で眠る真琴が、黒い箱に見える」）: folds. The wool is drawn from her hip and her shoulder down to the
 	# mattress on both sides: shallow ridges running out from her, deepest half way down, gone on her and at the edges
@@ -2686,10 +2698,12 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 		var m2 := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D; m2.cull_mode = BaseMaterial3D.CULL_DISABLED; mi.material_override = m2
 		if not "--mkdark" in OS.get_cmdline_user_args():
 			m2.albedo_color = Color(m2.albedo_color.r * 1.9, m2.albedo_color.g * 2.1, m2.albedo_color.b * 2.2)   # the brown wool printed as one black block at 3:00
-			# what light there is comes in at the window, over the bed's head: along her, so that shoulder, hip and knees each have a lit side
-			var wl := OmniLight3D.new(); wl.light_color = Color(0.72, 0.82, 1.0); wl.light_energy = _arg_f("--mklit=", 0.32); wl.omni_range = 2.6; wl.omni_attenuation = 0.9
-			wl.light_specular = 0.0; wl.light_volumetric_fog_energy = 0.0; wl.shadow_enabled = false; wl.light_bake_mode = Light3D.BAKE_DISABLED
-			mk_sleep.add_child(wl); wl.global_position = gp(10.0, 1.65, F2 + 1.25)
+			# high on the wall's side: the whole length of her has a lit top and a dark near side (from the window's side it lit the near side flat, and
+			# her hip and her legs were one tone with the wall)
+			var wl := OmniLight3D.new(); wl.light_color = Color(0.72, 0.82, 1.0); wl.light_energy = _arg_f("--mklit=", 0.45); wl.omni_range = 2.6; wl.omni_attenuation = 0.9
+			wl.light_cull_mask = MK_LAYER; wl.light_specular = 0.0; wl.light_volumetric_fog_energy = 0.0; wl.shadow_enabled = false; wl.light_bake_mode = Light3D.BAKE_DISABLED
+			mk_sleep.add_child(wl); wl.global_position = gp(_arg_f("--mklx=", 9.0), MK_MAT[1] + 0.05, F2 + _arg_f("--mklh=", 1.45))
+	for gi: GeometryInstance3D in [mi] + sk.find_children("*", "GeometryInstance3D", true, false): gi.layers |= MK_LAYER
 	mk_sleep.add_child(mi); mi.global_transform = Transform3D.IDENTITY   # (its points are where they lie in the world)
 
 func _plan_x(w: Vector3) -> float:

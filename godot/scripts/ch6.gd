@@ -1028,9 +1028,23 @@ float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 pa = p - a; vec2 ba = b - a; f
 // x round the arm, y up it from the cuff). 2026-12-27（採点 90点2回目「指の形と言う血が、指の形でない」）: 23 mm apart and 20 mm wide
 // with a halo of 21 mm they ran into one patch; and they lay up toward the elbow, out of the light
 float fingers(vec2 q) {
+	float m = -6.0;
+	for (int i = 0; i < 4; i++) {
+		float fi = float(i);
+		float y = 0.036 + 0.0255 * fi;
+		float len = 0.088 - 0.012 * abs(fi - 1.3) + 0.006 * sin(fi * 4.1);
+		vec2 a = vec2(0.080 + 0.004 * sin(fi * 1.7), y + 0.010); vec2 b = vec2(0.080 + len, y - 0.002);   // (on the thumb's side, the side she sees as she looks down at it)
+		float t = clamp((q.x - a.x) / (b.x - a.x), 0.0, 1.0);
+		m = max(m, cap(q, a, b, mix(0.0062, 0.0086, smoothstep(0.45, 0.95, t))));   // the tips pressed wider
+	}
+	return max(m, cap(q, vec2(0.225, 0.060), vec2(0.255, 0.082), 0.010));
+}
+void fragment() {
+	// metres on the cloth: x round the arm (0.26 round), y along it from the cuff (0.34 long)
+	vec2 q = vec2(fract(UV.x + 0.875) * 0.26, clamp(UV.y * 2.0, 0.0, 1.0) * 0.34);   // the fingers lie on the back of the arm
 	float m = fingers(q);
 	float n = vn(q * 220.0) * 0.6 + vn(q * 600.0) * 0.4;
-	float blood = smoothstep(0.05, 0.55, m + (n - 0.5) * 1.5) * stain * (0.60 + 0.4 * n);   // 2026-11-27 赤字 #413: thinner, patchy
+	float blood = smoothstep(0.00, 0.50, m + (n - 0.5) * 0.65) * stain * (0.60 + 0.4 * n);   // 2026-11-27 赤字 #413: thinner, patchy
 	float mm = m + (n - 0.5) * 0.4;
 	float halo = smoothstep(-0.75, -0.2, mm) * stain;
 	float ring = smoothstep(-0.75, -0.45, mm) * (1.0 - smoothstep(-0.25, 0.10, mm)) * stain;   // the edge the water carried it to
@@ -1065,11 +1079,54 @@ float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 pa = p - a; vec2 ba = b - a; f
 // x round the arm, y up it from the cuff). 2026-12-27（採点 90点2回目「指の形と言う血が、指の形でない」）: 23 mm apart and 20 mm wide
 // with a halo of 21 mm they ran into one patch; and they lay up toward the elbow, out of the light
 float fingers(vec2 q) {
+	float m = -6.0;
+	for (int i = 0; i < 4; i++) {
+		float fi = float(i);
+		float y = 0.036 + 0.0255 * fi;
+		float len = 0.088 - 0.012 * abs(fi - 1.3) + 0.006 * sin(fi * 4.1);
+		vec2 a = vec2(0.080 + 0.004 * sin(fi * 1.7), y + 0.010); vec2 b = vec2(0.080 + len, y - 0.002);   // (on the thumb's side, the side she sees as she looks down at it)
+		float t = clamp((q.x - a.x) / (b.x - a.x), 0.0, 1.0);
+		m = max(m, cap(q, a, b, mix(0.0062, 0.0086, smoothstep(0.45, 0.95, t))));   // the tips pressed wider
+	}
+	return max(m, cap(q, vec2(0.225, 0.060), vec2(0.255, 0.082), 0.010));
+}
+uniform mat4 from_hand;
+uniform float armk = 0.7;    // 2026-11-29 18時（ユーザー「前腕の太さも直す」）: the sleeve round the forearm, thinner toward the elbow
+uniform vec2 arm_c = vec2(0.0, 0.0);
+uniform float ENDK = 0.72;
+uniform float LONG = 0.0;    // 2026-12-24: the arm from mid-forearm up drawn out this many times longer, along its own line (story.gd _fore_whole)
+uniform float GONE = 0.13;   // metres up from the wrist where the arm stops being drawn (2026-12-10)
+void vertex() {
+	hp = (to_hand * vec4(VERTEX, 1.0)).xyz;
+	float k = mix(1.0, armk, smoothstep(cuff, cuff + 0.07, hp.z));
+	// 2026-12-06（ユーザー「袖口と肘の形足してみて」）: the cuff a rolled lip, standing a little off the wrist; the sleeve then
+	// widening up the forearm to the elbow, where the wool bunches (rings) and stands out at the back (its point)
+	float lz = (hp.z - (cuff + 0.014)) / 0.010; float lip = exp(-lz * lz);   // (pow of a negative is undefined: on some drivers the whole hand was gone)
+	k *= 1.0 + 0.16 * lip;
+	// (same day, ユーザー「肘のところでボコっとカクカク大きくなっていて不自然」: a gentle widening the whole length, no ridges, a small point)
+	float up = smoothstep(0.04, 0.34, hp.z);
+	k *= 1.0 + 0.17 * up;
+	// (same day, ユーザー「腕、そこがもっと太く四角くなってる」: the model's open end, 33 cm up, a wide flat ring where the upper sleeve met it;
+	// it narrows over its last 9 cm to the upper sleeve's width, so the two run into each other)
+	k *= mix(1.0, ENDK, smoothstep(0.23, 0.33, hp.z));
+	vec2 rel = hp.xy - arm_c;
+	vec2 back = vec2(0.0, 1.0);                    // the back of the hand's side (+Y; the palm faces -Y)
+	float pt = smoothstep(0.18, 0.34, hp.z) * pow(max(dot(normalize(rel + 1e-5), back), 0.0), 2.0);
+	vec3 q = vec3(arm_c + rel * k + back * pt * 0.006, hp.z);
+	float more = max(hp.z - 0.17, 0.0) * LONG;
+	q += vec3(0.0, -0.09, 1.0) * more; hp.z += more;
+	VERTEX = (from_hand * vec4(q, 1.0)).xyz;
+}
+void fragment() {
+	vec3 c = texture(tex, UV).rgb;
+	if (has_nrm) NORMAL_MAP = texture(nrm, UV).rgb;
+	float on = stain * step(cuff, hp.z);
+	vec2 q = vec2(fract(atan(hp.x, hp.y) / TAU + 0.30) * 0.26, hp.z - cuff);
 	float m = fingers(q);
 	float n = vn(q * 220.0) * 0.6 + vn(q * 600.0) * 0.4;
 	// 2026-11-27（ユーザー赤字 #413「もう少し自然に。たとえば薄くするとか」）: thinner, broken by the weave (a dried smear, not four
 	// solid black bars): less of it, patchy, and the cloth's own grain shows through
-	float blood = smoothstep(0.05, 0.55, m + (n - 0.5) * 1.5) * on * (0.60 + 0.4 * n);
+	float blood = smoothstep(0.00, 0.50, m + (n - 0.5) * 0.65) * on * (0.60 + 0.4 * n);
 	float mm = m + (n - 0.5) * 0.4;
 	float halo = smoothstep(-0.75, -0.2, mm) * on;
 	float ring = smoothstep(-0.75, -0.45, mm) * (1.0 - smoothstep(-0.25, 0.10, mm)) * on;
@@ -2826,7 +2883,11 @@ func _sit():
 # 2026-12-27（採点 90点2回目「序章と第6章で、同じ夜明けの同じ場所が別の画に見える」）: the prologue has the lantern's last warmth on her (ch0.gd c0_on_her);
 # here she lay in the hall's blue. The same light, from the candle Mio sets down
 func _on_her6():
-	for c in main.find_children("gencord*", "MeshInstance3D", true, false): (c as MeshInstance3D).visible = false   # (sunk under the blood, the rest of it lay across the floor before her as a thin rod: the generator is stopped and its cord wound up)
+	# 2026-12-27（採点「第6章だけ手前に細い棒」）: the radio stands by her as she sits, itself out of the picture, and its drawn-out aerial ran across the
+	# foreground into the blood. Pushed in, as one does who has turned it off (--aerial: as it was)
+	if not "--aerial" in OS.get_cmdline_user_args():
+		for an in main.find_children("antenna", "Node3D", true, false):
+			if String(an.get_path()).contains("ch6_radio"): (an as Node3D).visible = false
 	if "--c6cold" in OS.get_cmdline_user_args(): return
 	var FPS6 = load("res://scripts/fps.gd"); var ch := _nat_chest(); var hd := ch
 	for sk in (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false): hd = FPS6.head_top(sk); break
