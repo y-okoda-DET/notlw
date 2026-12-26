@@ -104,7 +104,7 @@ var front_seen := false
 var cellar_said := false
 var candle: Node3D
 var flame: Node3D
-var candle_light: OmniLight3D; var her_light: OmniLight3D
+var candle_light: OmniLight3D; var her_light: OmniLight3D; var her_fill: OmniLight3D
 var up_items := {}             # key -> {pos, name, block, seen}
 var has_blanket := false
 var blanket_view: MeshInstance3D
@@ -480,6 +480,8 @@ func _candle():
 	# does and burnt to paper. She has the same candle by a light of her own that falls off less, as bright on her face as it was
 	her_light = candle_light.duplicate(); her_light.omni_attenuation = 0.35; her_light.shadow_enabled = false; her_light.light_volumetric_fog_energy = 0.0; her_light.light_cull_mask = 1 << 16; candle.add_child(her_light)
 	candle_light.light_cull_mask = 0xFFFFF & ~(1 << 16)
+	# 見直し2回目（別の担当「1時半の大写しで、鼻の横に黒い塊」）: the side of her nose turned from the flame had nothing on it at all. What comes back off Mio, close to her
+	her_fill = her_light.duplicate(); her_fill.omni_attenuation = 0.8; her_fill.omni_range = 1.5; her_fill.light_specular = 0.0; main.add_child(her_fill)
 	for q: MeshInstance3D in main.S.makoto_node.find_children("*", "MeshInstance3D", true, false): q.layers = (q.layers & ~1) | (1 << 16)
 	preload("res://scripts/faceink.gd").put_hands(main.S.makoto_node)
 	var rim := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.0425; tm.outer_radius = 0.0475; tm.rings = 32; tm.ring_segments = 6   # (its enamel edge, as in 第5章)
@@ -563,6 +565,7 @@ func _candle_tick(dt: float):
 	flame.basis *= Basis.from_scale(Vector3.ONE.lerp(Vector3(1.25, 1.9, 1.25), candle_up))   # (held up to be read: it is the sign of what still comes in)
 	candle_light.light_energy = (0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)) * candle_far * (1.0 - 0.5 * candle_up)
 	candle_light.omni_range = 2.6 * lerpf(1.0, 1.7, clampf((candle_far - 1.0) / 1.6, 0.0, 1.0))
+	if her_fill: her_fill.global_position = player.global_position + Vector3.UP * 1.45; her_fill.light_energy = candle_light.light_energy * 0.8 if candle.is_visible_in_tree() else 0.0
 	if her_light: her_light.light_energy = candle_light.light_energy * 1.3; her_light.omni_range = candle_light.omni_range
 
 # set down on a thing (a world place), or, with INF, taken up in her hands again

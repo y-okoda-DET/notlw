@@ -141,6 +141,12 @@ func _faces21(on: bool):
 		faces21.light_energy = _farg("--faces21=", 0.6); faces21.omni_range = 3.2; faces21.omni_attenuation = 1.0
 		faces21.shadow_enabled = false; faces21.light_specular = 0.08; faces21.light_volumetric_fog_energy = 0.0; faces21.light_cull_mask = 1 << 10
 		add_child(faces21); faces21.global_position = gp(FACE21[0], FACE21[1], 0.72)
+		# 見直し2回目（別の担当「真琴の目鼻がほぼ見えず、髪が闇に溶けて耳だけが残る」）: she stands in the far corner, past its reach. The light off
+		# the cloth beside her: on her face, and on the boards behind her, so that her dark hair has an edge
+		for q in [[1.45, 1.70, 1.62, 0.55, 1.5, 0.05], [0.50, 0.42, 1.75, 0.30, 1.7, 0.0]]:
+			var c := faces21.duplicate() as OmniLight3D; c.light_color = Color(1.0, 0.92, 0.80); c.light_energy = q[3]; c.omni_range = q[4]; c.light_specular = q[5]
+			if q[5] == 0.0: c.light_cull_mask = 1
+			faces21.add_child(c); c.global_position = gp(q[0], q[1], q[2])
 		for k in AT21:
 			if main.S.has(k + "_node"):
 				for gi in (main.S[k + "_node"] as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 10

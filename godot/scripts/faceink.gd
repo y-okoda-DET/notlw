@@ -12,6 +12,7 @@ uniform float knee = 1.2; uniform float top = 2.6;   // against the light about 
 uniform float rim = 0.0;   // hands about a flame (put_hands)
 uniform float rim_lo = 0.35; uniform float rim_hi = 1.0;   // how lit the hand must be for it (put_skin: also in half light)
 uniform float rim_a = 0.22; uniform float rim_b = 0.70; uniform float far_edge = 0.0;   // how wide the edge is
+uniform vec3 hand_a = vec3(1e6); uniform vec3 hand_b = vec3(1e6);   // put_skin: where the two hands are (Hands, below): a pale jersey is as much skin as skin is, by its colour
 uniform float boost = 0.0;   // put_skin: the middle of an arm or a hand up, against jeans that print as the same blue
 uniform float lift = 0.0;   // skin darker than the light about it is raised a little, so that it does not go the same ink as the wall behind
 uniform float near_k = 0.35; uniform float far_k = 4.5;
@@ -34,28 +35,50 @@ void fragment() {
 	m = max(m / 6.0, 0.002); float kn = knee * m;
 	float room = (top - knee) * m; float l2 = l <= kn ? l : kn + room * (1.0 - exp(-(l - kn) / room));
 	float wide = far_edge * smoothstep(0.0005, 0.0014, length(dFdx(VERTEX)));   // by how many millimetres a dot covers there: at two metres a finger's edge is thinner than the dots
-	float turn = 1.0 - 0.85 * rim * smoothstep(rim_lo, rim_hi, l / m) * smoothstep(mix(rim_a, 0.03, wide), mix(rim_b, 0.34, wide), 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0));   // the sides of each finger fall off: lit flat from 5 cm off the hand was one pale lump
+	float tiny = far_edge * smoothstep(0.0015, 0.0023, length(dFdx(VERTEX)));   // across a room a hand is all edge: it stays the light patch it was (and lit from the side it keeps its lit edge)
+	float turn = 1.0 - 0.85 * rim * (1.0 - tiny) * (1.0 - far_edge * smoothstep(0.6, 1.1, l / m)) * smoothstep(rim_lo, rim_hi, l / m) * smoothstep(mix(rim_a, 0.03, wide), mix(rim_b, 0.34, wide), 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0));   // the sides of each finger fall off: lit flat from 5 cm off the hand was one pale lump
 	l2 *= 1.0 + lift * smoothstep(0.04, 0.20, l / m) * (1.0 - smoothstep(0.55, 1.15, l / m)) * (rim > 0.0 ? 1.0 : COLOR.r);
 	l2 *= 1.0 + boost * smoothstep(0.02, 0.15, l / m) * (1.0 - smoothstep(1.0, 2.0, l / m));
-	k *= smoothstep(0.12, 0.5, l / m);   // (a face in the dark keeps what light it has)
+	k *= smoothstep(0.12, 0.5, l / m);
+	k += 1.1 * COLOR.r * smoothstep(1.2, 2.6, l / m);   // burnt by a flame, the iris went to paper with the skin about it
+	float close = (rim > 0.0 ? 0.0 : COLOR.r) * (1.0 - smoothstep(0.0008, 0.0012, length(dFdy(VERTEX))));   // a face that fills the frame, by a flame: a side of the nose turned from it, only a little cooler, went to the blue plate, a black wedge by the eye
+	vec3 tint = textureLod(scr, SCREEN_UV, 6.0).rgb; c = mix(c, tint * l / max(y(tint), 0.0001), 0.6 * close * smoothstep(0.4, 0.9, l / m)); k += 0.9 * close;   // (a face in the dark keeps what light it has)
 	ALBEDO = turn * c * (l2 / max(l, 0.0001)) * max(pow(smoothstep(0.0, 0.80, r), k), 0.06);
-	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; ALBEDO = mix(c, ALBEDO, smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t))); }   // the skin only: her sleeves are as they were
+	float near_hand = 1.0;
+	if (hand_a.x < 1e5) { vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; near_hand = 1.0 - smoothstep(0.10, 0.16, min(distance(w, hand_a), distance(w, hand_b))); }
+	if (rim > 0.0) { vec3 t = textureLod(tex, UV, lod).rgb; ALBEDO = mix(c, ALBEDO, smoothstep(0.10, 0.22, (t.r - t.b) / max(t.r + t.b, 0.01)) * smoothstep(0.08, 0.20, y(t)) * near_hand); }   // the skin only: her sleeves are as they were
 }"""
 static var SH: Shader
-# 見直し2回目（別の担当「手が服や床の色に溶けて、手首から先がない」：監督の夏希、2時の桐生、去年の陽太）: everyone's bare skin below
-# the head, every scene: the sides of an arm and of each finger fall off, so a hand has an edge against jeans or a floor of its own tone.
-static func put_skin(d: BaseMaterial3D):
+# 見直し2回目（別の担当「手が服や床の色に溶けて、手首から先がない」：監督の夏希、2時の桐生、去年の陽太）: everyone's hands,
+# every scene: the sides of a hand and of each finger fall off, so a hand has an edge against jeans or a floor of its own tone.
+class Hands extends Node:
+	var sk: Skeleton3D; var mats := []; var at := []
+	func _ready():   # (attachments, not the bones' poses: those are read before reach.gd and the others have moved the arm)
+		for n in ["hand_l", "lowerarm_l", "hand_r", "lowerarm_r"]:
+			var ba := BoneAttachment3D.new(); ba.bone_name = n; sk.add_child(ba); at.append(ba)
+	func _process(_dt):
+		if not is_instance_valid(sk) or not sk.is_visible_in_tree(): return
+		for i in 2:
+			var h: Vector3 = at[i * 2].global_position; var p := h + (h - at[i * 2 + 1].global_position).normalized() * 0.07
+			for m: ShaderMaterial in mats: m.set_shader_parameter("hand_a" if i == 0 else "hand_b", p)
+static func put_skin(d: BaseMaterial3D, inst: Node):
 	if "--noskin" in OS.get_cmdline_user_args() or d == null or d.next_pass != null: return
 	put_on(d)
 	if d.next_pass is ShaderMaterial:
 		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0], ["lift", 0.7], ["boost", 1.8]]: d.next_pass.set_shader_parameter(q[0], q[1])
+		var h: Hands = inst.get_node_or_null("skin_hands")
+		if h == null:
+			h = Hands.new(); h.name = "skin_hands"; h.sk = inst.find_children("*", "Skeleton3D", true, false)[0]
+			if h.sk.find_bone("hand_l") < 0 or h.sk.find_bone("lowerarm_l") < 0: h.free(); return
+			inst.add_child(h)
+		h.mats.append(d.next_pass)
 static func put_hands(root: Node):   # who carries the candle
 	for mi: MeshInstance3D in root.find_children("*_body", "MeshInstance3D", true, false):
 		for i in mi.get_surface_override_material_count():
 			var d := mi.get_surface_override_material(i) as BaseMaterial3D
 			put_on(d)
 			if d and d.next_pass is ShaderMaterial:
-				for q in [["near_k", 0.01], ["far_k", 0.01], ["knee", 0.9], ["top", 1.8], ["rim", 1.0]]: d.next_pass.set_shader_parameter(q[0], q[1])
+				for q in [["near_k", 0.01], ["far_k", 0.01], ["knee", 0.9], ["top", 1.8], ["rim", 1.0], ["rim_lo", 0.35], ["rim_hi", 1.0], ["rim_a", 0.22], ["rim_b", 0.70], ["far_edge", 0.0], ["boost", 0.0]]: d.next_pass.set_shader_parameter(q[0], q[1])
 static func put_on(d: BaseMaterial3D):
 	if "--ink0" in OS.get_cmdline_user_args() or d == null or d.albedo_texture == null or d.next_pass != null: return
 	if SH == null: SH = Shader.new(); SH.code = CODE

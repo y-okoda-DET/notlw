@@ -479,7 +479,7 @@ func _load_scene(path: String, key: String):
 						d.backlight_enabled = true
 						d.backlight = Color(0.7, 0.7, 0.7)
 					if String(mi.name).ends_with("_head"): preload("res://scripts/faceink.gd").put_on(d)
-					if String(mi.name).ends_with("_body"): preload("res://scripts/faceink.gd").put_skin(d)
+					if String(mi.name).ends_with("_body"): preload("res://scripts/faceink.gd").put_skin(d, inst)
 					m3.set_surface_override_material(i, d)
 			if key == "taiga" and not String(mi.name).begins_with("carrybox"): m3.layers = 1 | 2   # layer 2: the dusk fill and rim that only he gets (taiga_fill/_rim); the box he holds keeps its sunlit wood
 		if key in ["taiga", "natsuki"] and not ARGS.has("oldhold"): _holds.call_deferred(key)
