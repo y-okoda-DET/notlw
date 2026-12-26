@@ -276,14 +276,14 @@ func _band_make():
 	if "--band0" in OS.get_cmdline_user_args(): return
 	band = SpotLight3D.new(); band.name = "band"; add_child(band)
 	band.light_color = Color(1.0, 0.99, 0.96); band.shadow_enabled = true; band.shadow_blur = 0.4; band.light_specular = 0.0; band.spot_range = 9.0; band.spot_angle = 44.0
-	band.spot_attenuation = 0.01; band.spot_angle_attenuation = 0.01; band.light_cull_mask = 1 | 8; band.shadow_caster_mask = 1; band.shadow_bias = 0.04; band.shadow_normal_bias = 2.5; band.light_volumetric_fog_energy = 0.0
+	band.spot_attenuation = 0.01; band.spot_angle_attenuation = 0.01; band.light_cull_mask = 1 | 8; band.shadow_caster_mask = 1; band.shadow_bias = 0.02; band.light_volumetric_fog_energy = 0.0
 	_band_set(1)
 func _band_set(n: int):
 	if band == null or band_n == n: return
 	band_n = n; var q: Array = BAND[n]; band_z = float(q[0][2]); band_to = band_z
 	var dist := (b2g(q[0]) - b2g(BAND_FROM)).length(); var span := 2.0 * dist * tan(deg_to_rad(44.0)); var hw := maxi(int(float(q[1]) / span * 512.0), 2)
 	var im := Image.create(1024, 1024, false, Image.FORMAT_RGB8); im.fill(Color.BLACK); im.fill_rect(Rect2i(0, 512 - hw, 1024, 2 * hw), Color.WHITE)
-	if n == 1: im.fill_rect(Rect2i(514, 0, 28, 1024), Color.BLACK)   # what came in between her arm and her side lay on her skirt as a white scrap
+	if n == 1: im.fill_rect(Rect2i(500, 490, 26, 16), Color.BLACK)   # a notch in its upper edge: what came in between her arm and her side lay on her skirt as a white scrap
 	band.light_projector = ImageTexture.create_from_image(im); _band_aim()
 func _band_aim():
 	var q: Array = BAND[band_n]; var lp := b2g(BAND_FROM); var la := b2g([q[0][0], q[0][1], band_z])

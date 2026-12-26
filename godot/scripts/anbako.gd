@@ -272,9 +272,9 @@ func flash_tick(dt: float, sealed: bool):
 		fl_wait = maxf(fl_wait - dt, 0.0)
 		if fl_n >= 2 or sealed or fl_wait > 0.0 or not in_room(): return
 		var cam: Camera3D = player.get_node("Head/Camera"); var seen := false
-		for p in [st.gp(0.05, 3.9, 1.45), st.gp(1.2, 5.6, 1.5)]: seen = seen or (-cam.global_basis.z).angle_to((p as Vector3) - cam.global_position) < deg_to_rad(27.0)
+		for p in [st.gp(0.05, 3.9, 1.45), st.gp(1.2, 5.6, 1.5)]: seen = seen or (-cam.global_basis.z).angle_to((p as Vector3) - cam.global_position) < deg_to_rad(27.0 if fl_n == 0 else 42.0)
 		if not seen: return
-		fl_t = 0.0; fl_n += 1; fl_wait = 5.0
+		fl_t = 0.0; fl_n += 1; fl_wait = 2.2   # (the second close on the first, before she has turned away to the window)
 		print("ANBAKO flash %d t=%.1f" % [fl_n, st.t_now])
 		get_tree().create_timer(1.7 if fl_n == 1 else 2.4).timeout.connect(func(): st.Sound.one(st, "thunder2", -11.0, st.gp(2.6, -20.0, 12.0)))
 	fl_t += dt
@@ -292,7 +292,7 @@ func flash_tick(dt: float, sealed: bool):
 		if e0.has(k): main.lights[k].set_meta("e", e0[k] * duck); main.lights[k].light_energy = e0[k] * duck
 	_room(Vector2.ONE * duck)
 	if fl_t > 1.0: eye.environment = null; fl_t = -1.0; proj.set_shader_parameter("amount", 0.0); clothed.set_shader_parameter("amount", 0.0)
-var FL_AMT := 14.0
+var FL_AMT := 4.0
 # the lamps as they are at one o'clock, if all this was made ready at half past twelve
 func fresh():
 	for k in LAMPS:

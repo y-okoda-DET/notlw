@@ -484,6 +484,9 @@ func _looks6():
 				var mi := found[0] as MeshInstance3D
 				var bb: AABB = mi.global_transform * mi.get_aabb()
 				pos = bb.get_center() + Vector3(0, bb.size.y * 0.3, 0)
+				if it[0] == "lantern_l" and not main.lights.has("lantern_living"):   # its glow, low: 「点いたままでした」 has to be so to the eye
+					var gl := OmniLight3D.new(); gl.name = "lantern_living_low"; gl.light_color = Color(1.0, 0.72, 0.42); gl.light_energy = 0.35; gl.omni_range = 1.7; gl.omni_attenuation = 1.4; gl.light_specular = 0.2; gl.light_volumetric_fog_energy = 0.0
+					main.add_child(gl); gl.global_position = bb.get_center() + Vector3(0, 0.05, 0)
 			else: print("CH6 look %s: no node %s, at the plan point" % [it[0], it[1]])
 		var k: String = it[0]; var nm: String = it[3]; var block: String = it[4]
 		var reach := 2.4 if k in ["screen", "window", "back"] else 1.9
