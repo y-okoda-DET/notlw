@@ -476,7 +476,7 @@ func _looks6():
 	# 試作231（ユーザー「このなつきのテープなくす」）: the crew's floor mark is hidden at 4時半 (main.gd _house_state), and with
 	# it 【見る.床のテープ】
 	for it in LOOKS:
-		if it[0] == "mark" or it[0] == "lantern_l" and not has_flag("anbako_dark"): continue
+		if it[0] == "mark" or it[0] == "lantern_l" and not (has_flag("anbako_dark") or "--c6lantern" in OS.get_cmdline_user_args()): continue
 		var pos: Vector3 = gp(it[2][0], it[2][1], it[2][2])
 		if it[1] != "":
 			var found: Array = main.S.env_node.find_children(String(it[1]) + "*", "MeshInstance3D", true, false)

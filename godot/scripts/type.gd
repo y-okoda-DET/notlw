@@ -38,9 +38,9 @@ static func title(fs: int) -> Font:
 # each very thin, the sum falling off like a blur of about 12 px at 1080p.
 # 2026-12-26（採点「左上の白い字が、明るい木や橙の上で読みにくい」）: what she says to the interviewer stands on whatever is there. Where
 # the print under it is light (paper, a lit wall), and only there, the darkest ink is laid thinly under the line, with no edge of its own
-static func band(lb: Label):
+static func band(lb: Label, most := 0.72):   # most: how dark at the most
 	var s := lb.get_node_or_null("soft") as Soft
-	if s: s.lay_band()
+	if s: s.lay_band(most)
 const BAND := """shader_type canvas_item;
 uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform vec2 px = vec2(100.0); uniform float pad = 30.0; uniform vec3 ink = vec3(0.012, 0.17, 0.14); uniform float most = 0.72;
@@ -64,11 +64,11 @@ class Soft extends Control:
 	var seen := ""
 	var bandr: ColorRect
 	static var BAND_SH: Shader
-	func lay_band():
+	func lay_band(most := 0.72):
 		if bandr or "--noband" in OS.get_cmdline_user_args(): return
 		if BAND_SH == null: BAND_SH = Shader.new(); BAND_SH.code = BAND
 		bandr = ColorRect.new(); bandr.mouse_filter = Control.MOUSE_FILTER_IGNORE; bandr.show_behind_parent = true; bandr.visible = false
-		var m := ShaderMaterial.new(); m.shader = BAND_SH; m.set_shader_parameter("pad", 26.0 * u); bandr.material = m; add_child(bandr)
+		var m := ShaderMaterial.new(); m.shader = BAND_SH; m.set_shader_parameter("pad", 26.0 * u); m.set_shader_parameter("most", most); bandr.material = m; add_child(bandr)
 	func _band(w: float, y: float, h: float):
 		if bandr == null: return
 		bandr.visible = w > 1.0

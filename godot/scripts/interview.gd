@@ -1235,7 +1235,7 @@ func _label(size: float, col := Color(0, 0, 0, 0), shadow := true) -> Label:
 	lb.add_theme_color_override("font_color", PAPER if col.a == 0.0 else col)
 	if shadow:
 		Type.soft(lb, u)
-		if size >= 26.0: Type.band(lb)   # (2026-12-26: the band of light passes under the words; not the speaker's small name, a plate came under it)
+		if size >= 26.0: Type.band(lb, 0.5)   # (2026-12-26: the band of light passes under the words; not the speaker's small name, a plate came under it)
 	# 2026-12-11（ユーザー、試作321 #22「袋文字はやめたい」）: no ink edge round the letters (試作232 had one); the soft shadow stays
 	lb.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
