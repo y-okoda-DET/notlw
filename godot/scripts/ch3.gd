@@ -311,6 +311,24 @@ const MK_ONE := [6.98, 6.98]
 const CANDLE_ONE := [6.55, 7.37, 0.885]   # (the counter's front edge, clear of the kettle: before her and to her right, half her face in it)
 const KR_ONE := [4.9, 7.5]
 var one_fill: OmniLight3D
+func _one_fill():
+	if one_fill == null and not "--noonefill" in OS.get_cmdline_user_args():
+		one_fill = OmniLight3D.new(); one_fill.light_color = Color(1.0, 0.9, 0.78); one_fill.light_energy = 0.55; one_fill.omni_range = 3.2; one_fill.omni_attenuation = 0.5
+		one_fill.shadow_enabled = false; one_fill.light_specular = 0.05; one_fill.light_volumetric_fog_energy = 0.0; one_fill.light_cull_mask = 1 << 14; add_child(one_fill)
+		one_fill.global_position = gp(5.7, 6.1, F2 + 1.9)
+		for q: MeshInstance3D in main.S.kiryu_node.find_children("*", "MeshInstance3D", true, false): q.layers |= 1 << 14
+# 2時, below by the front door: the fresnel burns behind his head, and he said his last words to her with no face. The same
+# light, come back off the door and the wall by her, goes with him
+func _one_fill_tick():
+	if one_fill == null and stage in ["t2", "t2walk", "lock"]: _one_fill()
+	if one_fill == null or not main.S.has("kiryu_node"): return
+	var r := _rig("kiryu")
+	if r == null or r.global_position.y > 0.4: return
+	var to: Vector3 = player.global_position - r.global_position; to.y = 0.0
+	if r.global_position.y < -0.4 or to.length() < 0.3: one_fill.light_energy = 0.0; return
+	to = to.normalized(); one_fill.light_energy = 0.55
+	one_fill.global_position = r.global_position + to * 1.3 + Vector3.UP.cross(to) * 0.6 + Vector3.UP * 1.8
+
 const CELLAR_DOOR := [5.5, 5.62]
 func _place_one():
 	_hide("taiga")
@@ -323,11 +341,7 @@ func _place_one():
 	_fidget("kiryu", KR_ONE)
 	# 2026-12-26: the landing's lantern stands at his feet and lit him from under the chin: a black shape with a patch for a face. What
 	# comes back off the walls, on him only
-	if one_fill == null and not "--noonefill" in OS.get_cmdline_user_args():
-		one_fill = OmniLight3D.new(); one_fill.light_color = Color(1.0, 0.9, 0.78); one_fill.light_energy = 0.55; one_fill.omni_range = 3.2; one_fill.omni_attenuation = 0.5
-		one_fill.shadow_enabled = false; one_fill.light_specular = 0.05; one_fill.light_volumetric_fog_energy = 0.0; one_fill.light_cull_mask = 1 << 14; add_child(one_fill)
-		one_fill.global_position = gp(5.7, 6.1, F2 + 1.9)
-		for q: MeshInstance3D in main.S.kiryu_node.find_children("*", "MeshInstance3D", true, false): q.layers |= 1 << 14
+	_one_fill()
 
 # 2026-12-21（ユーザー、試作338「人が写っているところはその動きも含めて…つぶさに見て」; 1時 Kiryu waited on the landing for
 # three minutes in one pose, arms straight down, fingers spread）: while he waits there with nothing in his hands, now and then
@@ -630,7 +644,7 @@ func _hall_fill_tick(dt: float):
 
 func _process(dt):
 	t_now += dt; t_stage += dt
-	_hall_fill_tick(dt)
+	_hall_fill_tick(dt); _one_fill_tick()
 	_kcam_tick()
 	if follow_kiryu > 0.0:
 		follow_kiryu -= dt
