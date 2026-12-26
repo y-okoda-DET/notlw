@@ -65,7 +65,7 @@ static func put_skin(d: BaseMaterial3D, inst: Node):
 	if "--noskin" in OS.get_cmdline_user_args() or d == null or d.next_pass != null: return
 	put_on(d)
 	if d.next_pass is ShaderMaterial:
-		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0], ["lift", 0.7], ["boost", 1.8]]: d.next_pass.set_shader_parameter(q[0], q[1])
+		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0], ["lift", 0.7], ["boost", 1.8], ["knee", 2.0], ["top", 4.0]]: d.next_pass.set_shader_parameter(q[0], q[1])
 		var h: Hands = inst.get_node_or_null("skin_hands")
 		if h == null:
 			h = Hands.new(); h.name = "skin_hands"; h.sk = inst.find_children("*", "Skeleton3D", true, false)[0]
