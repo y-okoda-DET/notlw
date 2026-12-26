@@ -261,7 +261,7 @@ func _unlock_tick(dt: float):
 const BackDoor := preload("res://scripts/backdoor.gd")
 const ReachB := preload("res://scripts/reach.gd")
 const TB_TURN := 13.1                  # s: he starts round just before the words
-const TB_AT := [0.24, 6.30 - 0.36]     # his heels (Blender x, y): a foot's length from the wood
+const TB_AT := [0.15, 6.30 - 0.36]     # his heels (Blender x, y): a foot's length from the wood; the middle of the door (見直し2回目: at 0.24 the jamb cut his shoulder and arm in two)
 const TB_LEAN := 8.0                   # degrees back onto it
 var tb: BackDoor
 var tb_done := false

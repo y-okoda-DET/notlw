@@ -310,7 +310,7 @@ const KR_HALL := [4.35, 3.7]           # 試作176 A14: Kiryu in the hall at 0:3
 const MK_ONE := [6.98, 6.98]
 const CANDLE_ONE := [6.55, 7.37, 0.885]   # (the counter's front edge, clear of the kettle: before her and to her right, half her face in it)
 const KR_ONE := [4.9, 7.5]
-var one_fill: OmniLight3D
+var one_fill: OmniLight3D; var one_hand: OmniLight3D   # one_hand: low, on the camera in his hands (見直し2回目「両手と、持っている黒い物が一つの塊」)
 func _one_fill():
 	if one_fill == null and not "--noonefill" in OS.get_cmdline_user_args():
 		one_fill = OmniLight3D.new(); one_fill.light_color = Color(1.0, 0.9, 0.78); one_fill.light_energy = 0.55; one_fill.omni_range = 3.2; one_fill.omni_attenuation = 0.5
@@ -325,8 +325,13 @@ func _one_fill_tick():
 	var r := _rig("kiryu")
 	if r == null or r.global_position.y > 0.4: return
 	var to: Vector3 = player.global_position - r.global_position; to.y = 0.0
-	if r.global_position.y < -0.4 or to.length() < 0.3: one_fill.light_energy = 0.0; return
+	if r.global_position.y < -0.4 or to.length() < 0.3:
+		one_fill.light_energy = 0.0
+		if one_hand: one_hand.light_energy = 0.0
+		return
 	to = to.normalized(); one_fill.light_energy = 0.55
+	if one_hand == null: one_hand = one_fill.duplicate(); one_hand.omni_range = 0.95; one_hand.omni_attenuation = 0.6; one_hand.light_specular = 0.4; add_child(one_hand)
+	one_hand.light_energy = 0.9; one_hand.global_position = r.global_position + to * 0.75 - Vector3.UP.cross(to) * 0.25 + Vector3.UP * 1.05
 	one_fill.global_position = r.global_position + to * 1.3 + Vector3.UP.cross(to) * 0.6 + Vector3.UP * 1.8
 
 const CELLAR_DOOR := [5.5, 5.62]
