@@ -89,7 +89,7 @@ func build(it: Node):
 	for r in [[-f, -0.13], [0.03, f]]: _bar([-1.905, W0 + 0.012], r, [OTO, OTO + OTO_T], 1)
 	_clay(-1.895, W0, W0, W1, OTO + OTO_T, H + 0.32)
 	_clay(-2.24, W0, W0 - 0.08, W0, 0.0, H + 0.32); _clay(-2.52, W0, W1, W1 + 0.08, H, H + 0.32); _clay(-2.52, -1.88, -0.12, -0.05, H, H + 0.32)
-	_clay(-3.35, W0, 1.92, 1.98, 0.0, 3.1)   # the house goes on past the alcove: without it the north sky came round the alcove's corner, onto the sides of the two recesses
+	_clay(-3.0, W0, 1.92, 1.98, 0.0, 2.55)   # the house goes on past the alcove: without it the north sky came round the alcove's corner, onto the sides of the two recesses (no higher: the evening sun comes over it)
 	# the nails' covers, where the rail crosses a post
 	for q in [["S", px], ["N", -1.41], ["N", 1.41]]:
 		var m := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.013; cy.bottom_radius = 0.021; cy.height = 0.008; cy.radial_segments = 6; m.mesh = cy
