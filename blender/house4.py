@@ -214,6 +214,21 @@ def stairs_up(M, z_bottom, z_top):
     yc0 = (y0 + y1) / 2 + run / 2; y_hi = min(yc0 + (L / 2 + .05) * math.cos(ang), y1 - .04); y_lo = y0 - .05 + .03
     yc = (y_hi + y_lo) / 2; hl = (y_hi - y_lo) / 2 / math.cos(ang)
     hr = prim('cube', 'handrail', loc=(X(x0), Y(yc), z_rail(yc)), rot=(-ang, 0, 0), scale=(.03, hl, .025), mat=M['door']); lib.uv_box(hr, 1.0)
+    # 2026-12-28（三時半の動画の点検「手すりの足もとが、もう1本の手に見える」）: seen from above, the dark rail and cap went into the dark
+    # of the doors behind them, and the posts' pale tops stood alone like fingers. The paint is worn through along the rail's and
+    # the cap's upper edges, where every hand goes: a broken paler line that says rail
+    import random
+    if 'railworn' not in M: M['railworn'] = mat_basic('railworn', (.34, .29, .23), .5)
+    rr = random.Random(12); worn = []
+    for sx in (-1, 1):
+        q = y_lo
+        while q < y_hi - .01:
+            e = min(q + rr.uniform(.05, .22), y_hi); wd = rr.uniform(.0022, .0048); m = (q + e) / 2; n = .0256
+            worn.append(prim('plane', 'railworn', loc=(X(x0) + sx * (.0302 - wd), Y(m) + math.sin(-ang) * -n, z_rail(m) + math.cos(ang) * n), rot=(-ang, 0, 0), scale=(wd, (e - q) / 2 / math.cos(ang) + .0005, 1), mat=M['railworn']))
+            # and over the edge, down the side (from below the eye's height the top is hardly seen)
+            hd = rr.uniform(.0022, .0045); n2 = .0252 - hd
+            worn.append(prim('plane', 'railworn', loc=(X(x0) + sx * .0306, Y(m) + math.sin(ang) * n2, z_rail(m) + math.cos(ang) * n2), rot=(-ang, sx * math.pi / 2, 0), scale=(hd, (e - q) / 2 / math.cos(ang) + .0005, 1), mat=M['railworn'])); worn[-1].rotation_mode = 'YXZ'
+            q = e
     # 試作125 (ユーザー「カメラで覗くと、手すりを突き抜ける白い棒がまだ残ってる」): the newel stood 1.145 m, 37 cm over the
     # rail's foot, a white post through the rail in the camera. It ends at the rail now, its cap just over the rail's foot
     zn = z_rail(y0 - .05 + .03) + .03 - z_bottom
@@ -221,6 +236,12 @@ def stairs_up(M, z_bottom, z_top):
     # The post is the rail's width (6 cm), its cap a little over it
     prim('cube', 'newel', loc=(X(x0), Y(y0) + .05, z_bottom + zn / 2), scale=(.03, .03, zn / 2), mat=M['trim'])
     prim('cube', 'newelcap', loc=(X(x0), Y(y0) + .05, z_bottom + zn + .02), scale=(.036, .036, .02), mat=M['door'])
+    zc = z_bottom + zn + .0402
+    for sx, sy, hx, hy in ((-1, 0, .003, .0362), (1, 0, .0022, .0362), (0, -1, .0362, .0026), (0, 1, .0362, .0034)):
+        worn.append(prim('plane', 'railworn', loc=(X(x0) + sx * (.0362 - hx), Y(y0) + .05 + sy * (.0362 - hy), zc + .0004), scale=(hx, hy, 1), mat=M['railworn']))
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in worn: o.select_set(True)
+    bpy.context.view_layer.objects.active = worn[0]; bpy.ops.object.join(); worn[0].name = 'railworn'   # (one thing: its lightmap is kept big, export_house.py LM_BOOST_OF)
 
 def stairs_down(M):
     """Cellar stair under the up-stair: from the cellar door at the stair's back end (plan y 5.6) down toward the front."""
@@ -266,10 +287,16 @@ def under_stair(M):
         o = prim('cube', 'understair', loc=(X(x0) + .01, (Y(ya) + Y(yb)) / 2, (wt - .06) / 2), scale=(.02, run / 2 + .001, (wt + .06) / 2), mat=M['beadboard']); lib.uv_box(o, 1.0)
         if top > .92:
             o = prim('cube', 'understair_pl', loc=(X(x0) + .01, (Y(ya) + Y(yb)) / 2, (top + .92) / 2), scale=(.02, run / 2 + .001, (top - .92) / 2), mat=M['plaster']); lib.uv_box(o, .87)
-    ny = (.92 + .035) / rise * run   # where the stair's underside passes the chair rail's height
-    yr = y0 + ny
-    prim('cube', 'understair_rail', loc=(X(x0) - .015, (Y(yr) + Y(y1)) / 2, .94), scale=(.0175, (y1 - yr) / 2, .03), mat=M['trim'])
-    prim('cube', 'understair_base', loc=(X(x0) - .015, (Y(y0) + Y(y1)) / 2, .065), scale=(.015, (y1 - y0) / 2, .065), mat=M['trim'])
+    # 2026-12-28（ユーザー、三時半の動画「横に走ってる木がここまで来てるの変じゃないかな？」）: the rail began where the treads pass its
+    # height, so its square end ran on over the face of the slanted stringer (and stood 1 cm prouder than it). It ends under
+    # the stringer's lower edge now, cut to the same slope; the skirting likewise
+    slope = F2 / (y1 - y0); drop = .14 * math.hypot(1, slope)
+    under = lambda z: (y0 + y1) / 2 + (z - (F2 / 2 - .12 - drop)) / slope   # plan y where the stringer's lower edge is at height z
+    for nm, zc, hz, dx, hx in (('understair_rail', .94, .03, .015, .0175), ('understair_base', .065, .065, .015, .015)):
+        ya, yb = max(under(zc - hz), y0), max(under(zc + hz), y0)
+        o = prim('cube', nm, loc=(X(x0) - dx, (Y(ya) + Y(y1)) / 2, zc), scale=(hx, (y1 - ya) / 2, hz), mat=M['trim'])
+        for v in o.data.vertices:
+            if v.co.y > 0 and v.co.z > 0: v.co.y -= (yb - ya) / ((y1 - ya) / 2)
     # the cellar door's wall (plan y 5.6), full height under the landing; door leaf hung in build_house4
     wall_v4(M, ('X', 5.6, x0 - .04, 6.0 - T / 2, [(5.12, 5.93)], [], 0), 0.0, H1, SILL1, WH1)
     # a hand-written note on the cellar door (hall side)

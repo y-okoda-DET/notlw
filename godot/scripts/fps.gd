@@ -618,35 +618,29 @@ func _do4(what: String):
 # the night itself: the door, the one who comes in
 # 2026-12-10（ユーザーが採った「記録の道具が画の主役になる画を全章に一枚」、第4章）: as the back door opens, a cut to it, close:
 # the tape she put down its seam at half past twelve, torn from the jamb, lifting in the wind through the gap. Then her eye again
-const TAPE_CUT := 2.8
-var tape_cam: Camera3D
-const FLUTTER_SH := """
-shader_type spatial;
-render_mode cull_disabled;
-uniform vec3 col : source_color = vec3(0.16, 0.16, 0.17);
-void vertex() {
-	float k = clamp((0.25 - VERTEX.y) / 0.5, 0.0, 1.0);   // 0 at the top, still on the jamb; 1 at the torn loose end
-	VERTEX.x += k * k * (0.09 * sin(TIME * 7.0 + VERTEX.y * 9.0) + 0.05);
-	VERTEX.z += k * 0.03 * sin(TIME * 11.0 + VERTEX.y * 14.0);
-}
-void fragment() { ALBEDO = col; ROUGHNESS = 0.5; }
-"""
+# 2026-12-28（ユーザー「ちょっと安っぽく見える…ごくリッチにしたい」）: the sheet itself, scripts/tapecut.gd. Not in the tape: the rail's camera cannot cut
+const TAPE_CUT := 3.7
+const RIPS := [[0.45, -8.0], [1.02, -13.0], [1.54, -12.0], [2.02, -6.0]]   # where the peeling jerks (tapecut.gd FRONT)
+var tcut: Node3D
+var rip_i := 0
 func _tape_cut():
-	if "--notapecut" in OS.get_cmdline_user_args(): return
-	var strip := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(0.065, 0.5); pm.subdivide_depth = 12
-	pm.orientation = PlaneMesh.FACE_X; strip.mesh = pm
-	var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = FLUTTER_SH; sm.shader = sh; strip.material_override = sm
-	strip.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	main.add_child(strip)
-	strip.global_position = gp(9.97, 5.32, 1.45)
-	var held := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(0.003, 0.9, 0.065); held.mesh = hb
-	var hm := StandardMaterial3D.new(); hm.albedo_color = Color(0.16, 0.16, 0.17); hm.roughness = 0.5; held.material_override = hm
-	main.add_child(held); held.global_position = gp(9.977, 5.318, 0.55)   # the lower half, still stuck down the seam
-	tape_cam = Camera3D.new(); tape_cam.fov = 30.0; tape_cam.near = 0.02; main.add_child(tape_cam)
-	tape_cam.global_position = gp(9.35, 4.75, 1.35)
-	tape_cam.look_at(gp(9.97, 5.32, 1.2), Vector3.UP)
-	tape_cam.make_current()
+	if tape or "--notapecut" in OS.get_cmdline_user_args(): return
+	var dn = main.get_node_or_null("Doors"); var piv: Node3D; var op := 1.6
+	if dn:
+		for d in dn.doors:
+			var ds: Dictionary = dn.doors[d]
+			if ds.key == "door_back": piv = ds.pivot; op = float(ds.open)
+	tcut = load("res://scripts/tapecut.gd").new(); main.add_child(tcut); tcut.setup(self, piv, op)
 	print("STORY ch4 tape cut")
+func _tape_cut_end():
+	if tcut == null: return
+	var piv: Node3D = tcut.pivot; var op: float = tcut.piv1; var p0: float = tcut.piv0
+	tcut.queue_free(); tcut = null
+	player.get_node("Head/Camera").make_current()
+	if piv:   # where the door would have been by now, and on from there (doors.gd open_force, 4.5 s)
+		var k := clampf(TAPE_CUT / 4.5, 0.0, 1.0); piv.rotation.y = lerpf(p0, op, 0.5 - 0.5 * cos(PI * k))
+		create_tween().tween_property(piv, "rotation:y", op, 4.5 - TAPE_CUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	print("STORY ch4 tape cut end")
 
 var up_k := 0.0
 var look_l: SpotLight3D
@@ -657,22 +651,29 @@ func _night(dt: float):
 	if door_t >= 0.0:
 		if door_t == 0.0:
 			var dn = main.get_node_or_null("Doors")
-			if dn: dn.open_force("door_back", 4.5)   # the back door, its tape torn (ch4.txt): out of sight, in the kitchen
+			var cutting := not tape and not "--notapecut" in OS.get_cmdline_user_args()
+			if dn and cutting:   # the cut has the leaf in its hand until it ends
+				for d in dn.doors:
+					if dn.doors[d].key == "door_back": dn.doors[d].locked = ""; dn.doors[d].is_open = true
+			elif dn: dn.open_force("door_back", 4.5)   # the back door, its tape torn (ch4.txt): out of sight, in the kitchen
 			_tape_cut()
 			# 2026-12-14（やること一覧 2-29。素材は「音の出どころと素材」のスレッド）: what her testimony says she heard (ch4.txt 1.5
 			# 「扉がゆっくり開く音がしたんです」): the tape on its edge tears, the door opens slowly
 			if not tape:
 				var at := door_light.global_position
-				Sound.one(self, "ch4_rip", -8.0, at)
-				get_tree().create_timer(0.3).timeout.connect(func(): Sound.one(self, "ch4_backdoor_open", -6.0, at))
+				if not cutting: Sound.one(self, "ch4_rip", -8.0, at)
+				get_tree().create_timer(0.1 if cutting else 0.3).timeout.connect(func(): Sound.one(self, "ch4_backdoor_open", -6.0, at))
 			# 試作339（ユーザー 2026-12-16「02後 03後」, 使い方.md 2回目に入れる物 2-30・3-21）: in the tape the same two sounds
 			# as the camcorder's small mic heard them, from the set (no place). --tapesndold: the tape silent here as before
 			elif not "--tapesndold" in OS.get_cmdline_user_args():
 				Sound.one(self, "tapein_rip", -8.0)
 				get_tree().create_timer(0.3).timeout.connect(func(): Sound.one(self, "tape_backdoor_open", -6.0))
 		door_t += dt
-		if tape_cam and door_t > TAPE_CUT and tape_cam.current:
-			player.get_node("Head/Camera").make_current(); print("STORY ch4 tape cut end")
+		if tcut:
+			tcut.tick(dt)
+			if rip_i < RIPS.size() and door_t >= float(RIPS[rip_i][0]):
+				Sound.one(self, "ch4_rip", float(RIPS[rip_i][1]), tcut.cam.global_position + tcut.cam.global_basis * Vector3(0, 0, -0.5)); rip_i += 1
+			if door_t > TAPE_CUT: _tape_cut_end()
 		var k := clampf(door_t / 4.5, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k)
 		door_light.light_energy = 2.2 * k
 		door_light.shadow_enabled = k > 0.01   # its shadow costs a render of the house: only once the door opens

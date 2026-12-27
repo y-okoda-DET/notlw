@@ -7,12 +7,14 @@ extends Node
 #     x y は間取りの座標（plan）、yaw・pitch は度（Godot の向き）。座標がなければ主人公の目で撮る。
 #   --snapdir=<dir>  png を書く所
 #   near を足すと、目の前 0.5m のまわり 0.6m にある物の名前と箱を出す（画に入った物の正体を調べる）。
+#   ray=x,y（画の割合）を足すと、その点の先にある物の名前を近い順に出す。
 #   clean を足すと網点なし・明かりつき、dist=<m> で look= の距離。
 # 5秒ごとに SNAPCLK を出す。
 var shots := []; var t := 0.0; var i := 0; var hold := -1; var dir := "/tmp"
 var cam: Camera3D; var prev: Camera3D; var prev_t := Transform3D(); var prev_fov := 75.0
 var full := Vector2i(960, 540)
 var lamp: OmniLight3D
+var rolling := ""; var roll_n := 0; var roll_t := 0.0
 var cur_main: Node; var st := 0.0; var wait := -1.0
 func _ready():
 	process_mode = PROCESS_MODE_ALWAYS
@@ -71,6 +73,15 @@ func _process(dt: float):
 	if small and Engine.get_process_frames() % 24 == 0:
 		for v in get_tree().root.find_children("*", "SubViewport", true, false): 
 			if not v.has_meta("snapoff"): v.set_meta("snapoff", 1); RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), false)
+	# roll=秒：その行の「いつ」から、毎コマを <名前>_0000.jpg … に撮る（短い動画用。24コマ／秒）。撮り終えたら終わる
+	if rolling != "":
+		if roll_n >= 0: get_viewport().get_texture().get_image().save_jpg("%s/%s_%04d.jpg" % [dir, rolling, roll_n], 0.96)
+		roll_n += 1; roll_t -= dt
+		if roll_t <= 0.0: print("SNAP roll end"); get_tree().quit()
+		return
+	if i < shots.size() and _due(shots[i]):
+		for wr in shots[i]:
+			if String(wr).begins_with("roll="): rolling = shots[i][0]; roll_t = float(String(wr).substr(5)); roll_n = -10; _small(false); RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), true); shown = true; print("SNAP roll st=%.2f" % st); return
 	if i < shots.size() and "bones" in shots[i]: _watch()
 	var m := _main()
 	if m != cur_main: cur_main = m; st = 0.0
@@ -104,6 +115,23 @@ func _process(dt: float):
 					if not mi.is_visible_in_tree() or mi.mesh == null: continue
 					var bb: AABB = mi.global_transform * mi.get_aabb()
 					if bb.grow(0.35).has_point(pc) and (bb.size.length() < 6.0 or "nearall" in w): print("SNAPNEAR %s %s plan(%.2f, %.2f) y=%.2f size=%s" % [w[0], mi.get_path(), bb.position.x + 4.8, bb.position.z + 6.3, bb.position.y, bb.size])
+			for wo in w:   # ray=x,y（画の割合 0〜1）：その点の先にある物を、近い順に（三角まで当てる）
+				if not String(wo).begins_with("ray="): continue
+				var rv := String(wo).substr(4).split(","); var cr: Camera3D = cam if cam else get_viewport().get_camera_3d()
+				var sp := Vector2(float(rv[0]), float(rv[1])) * get_viewport().get_visible_rect().size
+				var ro := cr.project_ray_origin(sp); var rd := cr.project_ray_normal(sp); var hits := []
+				for mi in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+					if not mi.is_visible_in_tree() or mi.mesh == null or not (mi.global_transform * mi.get_aabb()).grow(0.02).intersects_ray(ro, rd): continue
+					var iv: Transform3D = mi.global_transform.affine_inverse(); var lo: Vector3 = iv * ro; var ld: Vector3 = iv.basis * rd
+					for sf in mi.mesh.get_surface_count():
+						var ar: Array = mi.mesh.surface_get_arrays(sf); var vs: PackedVector3Array = ar[0]; var ix = ar[12]
+						var m3 = mi.get_active_material(sf); var best := 1e9
+						for k in range(0, (ix.size() if ix else vs.size()) - 2, 3):
+							var h = Geometry3D.ray_intersects_triangle(lo, ld, vs[ix[k]] if ix else vs[k], vs[ix[k + 1]] if ix else vs[k + 1], vs[ix[k + 2]] if ix else vs[k + 2])
+							if h != null: best = minf(best, (mi.global_transform * h).distance_to(ro))
+						if best < 1e8: hits.append([best, "%s #%d %s" % [mi.get_path(), sf, String(m3.resource_name) if m3 else ""], ro + rd * best])
+				hits.sort_custom(func(a, b): return a[0] < b[0])
+				for h in hits.slice(0, 6): print("SNAPRAY %s %s %.2fm %s plan(%.2f, %.2f) y=%.2f" % [w[0], wo, h[0], h[1], h[2].x + 4.8, h[2].z + 6.3, h[2].y])
 			if mm0:   # where each person stands (plan x, y, height), to find one in a wall
 				for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
 					var r0: Node3D = mm0._rig_of(who) if mm0.S.has(who + "_node") and is_instance_valid(mm0.S[who + "_node"]) else null

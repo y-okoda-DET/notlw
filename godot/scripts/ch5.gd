@@ -1345,9 +1345,16 @@ func _peel_tick(dt: float):
 		"tape": note_lb.text = T(String(D.lines("はがす.案内")[0]))
 		"back": note_lb.text = ""   # 試作277: no Ｅ at the back door: she walks out (_out_tick)
 		"cellar": note_lb.text = T(String(D.lines("地下.案内.下りる" if mk_fell else "地下.案内.呼ぶ")[0]))
-		"front": note_lb.text = T(String(D.lines("しない.玄関")[0]))
+		"front":   # 2026-12-28: no Ｅ here (pressed and refused, it was the game that stopped her): looked at, her answer comes, once
+			note_lb.text = ""; front_look += dt
+			if front_look > 0.5 and not said.has("しない.玄関"):
+				said["しない.玄関"] = true; _start(B("しない.玄関"))
+				if stage == "done": end_wait = maxf(end_wait, 22.0)
+			return
 		_: note_lb.text = ""
+	front_look = 0.0
 
+var front_look := 0.0   # how long she has looked at the front door
 func _press_peel():
 	if not stage in ["peel", "done"]: return
 	match look_k:
@@ -1368,14 +1375,6 @@ func _press_peel():
 			idle_t = 0.0
 			if mk_fell: _try_down()
 			else: _call_down()
-		"front":
-			var key: String = {"front": "しない.玄関"}[look_k]
-			var e: Array = B(key).slice(1)   # the first line is the key's own prompt
-			if said.has(key): e = e.filter(func(x): return x.has("do"))   # once: the testimony; again, only the silence
-			said[key] = true
-			if e.is_empty(): return
-			_start(e)
-			if stage == "done": end_wait = maxf(end_wait, 22.0)
 
 func _peeled(gq: Dictionary):
 	# 試作175 A19（ユーザー「剥がす順番はどこからでもよくない？」）: whichever she looks at comes off

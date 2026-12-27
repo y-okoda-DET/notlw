@@ -755,6 +755,8 @@ func _do(what: String):
 			main.set_stand("makoto", "talk/idle")
 			main.walk_to("makoto", [[4.34, 5.7, 0.0]], func(): pass, _face([4.34, 5.7], [4.9, 6.08]))
 			_line_face("taiga", ph, Color(0.82, 0.88, 1.0), 1.6, 3.0)
+		"mk_to_mio": _turn_plan("makoto", [player.global_position.x + 4.8, player.global_position.z + 6.3])   # 2026-12-28: she asks Mio, not the wall
+		"mk_to_taiga": _turn_plan("makoto", AT0.taiga)
 		"face_makoto": _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 0.9)
 		"taiga_arm":
 			talk_with = "makoto"
