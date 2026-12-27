@@ -1096,6 +1096,7 @@ func _tcam_nod():
 	if tcam == null or nsk == null or "--nonod" in OS.get_cmdline_user_args(): return
 	var B := func(n: String) -> Vector3: return nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone(n)).origin
 	var head: Vector3 = B.call("head"); var hip: Vector3 = B.call("pelvis"); var from := tcam.global_transform
+	if Vector2(head.x - from.origin.x, head.z - from.origin.z).length() > 2.4: _tcam_give(); return   # (she did not fall under it: nothing there for it to hang over)
 	var side := hip - from.origin; side.y = 0.0; side -= (head - hip).normalized() * side.dot((head - hip).normalized())   # off the post, toward her
 	var at := from.origin + side.limit_length(_arg_f("--nodside=", 0.20)) + Vector3(0.0, -0.06, 0.0)
 	var aim := head.lerp(hip, _arg_f("--nodaim=", 0.45)); var up := hip - head; up.y = 0.0
