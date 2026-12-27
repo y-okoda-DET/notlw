@@ -2552,7 +2552,7 @@ func _mk_sleeper3():
 			var lm := []
 			for l in MK_LIMBS: lm.append([sw.call(l[0]), sw.call(l[1]), Vector3(-l[2].x, l[2].y, l[2].z)])
 			lm[2] = ["upperarm_r", "lowerarm_r", Vector3(-0.05, -0.10, 0.99)]; lm[3] = ["lowerarm_r", "hand_r", Vector3(0.10, 0.98, 0.15)]   # the upper arm out before her, the forearm up along the pillow
-			fps_s.lie_as(sk, rig, gp(9.04, 0.66, F2 + 0.64), PI / 2.0, -MK_ROLL, MK_SPINE, lm, fps_s.LIE_TRUNK, [])
+			fps_s.lie_as(sk, rig, gp(9.04, 0.66, F2 + 0.64), PI / 2.0, -MK_ROLL, MK_SPINE, lm, fps_s.LIE_TRUNK, [["thigh_l", "calf_l"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"], ["calf_l", "foot_l"]])
 			# the hand out on the pillow before her face, the palm down
 			sk.force_update_all_bone_transforms()
 			var iv: Transform3D = sk.global_transform.affine_inverse(); var tw: Vector3 = gp(9.60, 1.0, F2 + MK_MAT[4] + 0.11); var t: Vector3 = iv * tw
