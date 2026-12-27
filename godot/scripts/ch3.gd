@@ -2499,12 +2499,15 @@ func _mk_phone3():
 		if sk:
 			var G := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
 			var hd: Vector3 = G.call("head"); var mi1: Vector3 = G.call("middle_01_r"); var ha: Vector3 = G.call("hand_r")
-			var al := (mi1 - ha).normalized(); var at := mi1 + al * 0.055 - Vector3.UP * 0.022
+			var al := (mi1 - ha).normalized(); var at := mi1 + al * 0.075 - Vector3.UP * 0.034
 			# under her fingers, its face up: the hand is dark on the lit glass
 			var up := (Vector3.UP + (hd - at).normalized() * 0.0).normalized(); var lg := (al - up * al.dot(up)).normalized()
 			ph.global_transform = Transform3D(Basis(up.cross(lg), up, lg), at); var zz := up
 			print("R4 head plan(%.2f,%.2f,%.2f) hand plan(%.2f,%.2f,%.2f)" % [hd.x + 4.8, hd.z + 6.3, hd.y - gp(0, 0, F2).y, ha.x + 4.8, ha.z + 6.3, ha.y - gp(0, 0, F2).y])
-			mk_glow.light_energy = _arg_f("--h3lit=", 0.55); mk_glow.omni_range = 0.8; mk_glow.shadow_enabled = true; mk_glow.global_position = at + zz * 0.035 + al * 0.05
+			mk_glow.light_energy = _arg_f("--h3lit=", 0.55); mk_glow.omni_range = 0.8; mk_glow.shadow_enabled = true; mk_glow.global_position = at + zz * 0.022 + al * 0.13
+			# the glass lights the pillow, not the back of the hand on it: her fingers are cut out against it
+			for m6 in sk.find_children("*", "MeshInstance3D", true, false): (m6 as MeshInstance3D).layers = 1 << 11
+			mk_glow.light_cull_mask = 0xFFFFFFFF & ~(1 << 11)
 
 # 真琴ちゃんは、毛布をかぶって、眠っていました: her shape under the blanket, head and all (she went up at 1:30 and was put away
 # out of sight; no lying clip). Four soft lumps in the bed's own blanket cloth, on her side facing the wall, breathing slowly
@@ -2552,7 +2555,7 @@ func _mk_sleeper3():
 			fps_s.lie_as(sk, rig, gp(9.04, 0.66, F2 + 0.64), PI / 2.0, -MK_ROLL, MK_SPINE, lm, fps_s.LIE_TRUNK, [])
 			# the hand out on the pillow before her face, the palm down
 			sk.force_update_all_bone_transforms()
-			var iv: Transform3D = sk.global_transform.affine_inverse(); var tw: Vector3 = gp(9.60, 1.0, F2 + MK_MAT[4] + 0.10); var t: Vector3 = iv * tw
+			var iv: Transform3D = sk.global_transform.affine_inverse(); var tw: Vector3 = gp(9.60, 1.0, F2 + MK_MAT[4] + 0.11); var t: Vector3 = iv * tw
 			var ua := sk.find_bone("upperarm_r"); var la := sk.find_bone("lowerarm_r"); var hb := sk.find_bone("hand_r")
 			var sp := sk.get_bone_global_pose(ua).origin; var e0 := sk.get_bone_global_pose(la).origin; var h0 := sk.get_bone_global_pose(hb).origin
 			var l1 := sp.distance_to(e0); var l2 := e0.distance_to(h0); var n := t - sp; var d := clampf(n.length(), 0.08, l1 + l2 - 0.01); n = n.normalized()
@@ -2563,9 +2566,18 @@ func _mk_sleeper3():
 			sk.set_bone_global_pose(la, Transform3D(Basis(Quaternion((h1 - g2.origin).normalized(), (sp + n * d - g2.origin).normalized())) * g2.basis, g2.origin)); sk.force_update_all_bone_transforms()
 			var gh := sk.get_bone_global_pose(hb); var ac := (sk.get_bone_global_pose(sk.find_bone("index_01_r")).origin - sk.get_bone_global_pose(sk.find_bone("pinky_01_r")).origin).normalized()
 			var alg := (sk.get_bone_global_pose(sk.find_bone("middle_01_r")).origin - gh.origin).normalized(); var nr := alg.cross(ac).normalized()
-			var fd: Vector3 = (iv.basis * Vector3(0.93, 0.0, -0.36)).normalized(); var ul: Vector3 = (iv.basis * Vector3.UP).normalized(); if not "--h3flip" in OS.get_cmdline_user_args(): nr = -nr
+			var fd: Vector3 = (iv.basis * Vector3(0.93, 0.0, -0.36)).normalized(); var ul: Vector3 = (iv.basis * Vector3.UP).normalized(); if "--h3flip" in OS.get_cmdline_user_args(): nr = -nr
 			var cu := Basis(alg, nr, alg.cross(nr)).orthonormalized(); var de := Basis(fd, ul, fd.cross(ul)).orthonormalized()
 			sk.set_bone_global_pose(hb, Transform3D(de * cu.inverse() * gh.basis, gh.origin)); sk.force_update_all_bone_transforms()
+			for f in ["index", "middle", "ring", "pinky"]:   # laid flat, not closed: they would go through the glass
+				for j in 2:
+					var fb := sk.find_bone("%s_0%d_r" % [f, j + 1]); var fc := sk.find_bone("%s_0%d_r" % [f, j + 2]); if fb < 0 or fc < 0: continue
+					sk.force_update_all_bone_transforms(); var g5 := sk.get_bone_global_pose(fb); var d5 := (sk.get_bone_global_pose(fc).origin - g5.origin).normalized()
+					var w5 := (fd - ul * (0.10 + 0.16 * j)).normalized(); sk.set_bone_global_pose(fb, Transform3D(Basis(Quaternion(d5, w5)) * g5.basis, g5.origin))
+			sk.force_update_all_bone_transforms()
+			for f in ["index", "middle", "pinky"]:
+				var a1: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(f + "_01_r")).origin; var a3: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(f + "_03_r")).origin
+				print("R4 finger %s knuckle y=%.3f end y=%.3f len %.3f, plan %.2f,%.2f" % [f, a1.y, a3.y, a1.distance_to(a3), a3.x + 4.8, a3.z + 6.3])
 		else: fps_s.lie_as(sk, rig, gp(9.04, 0.80, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
 		var dm := sk.get_node_or_null("damp")
 		if dm: dm.set("avg", {})   # damp.gd would ease her into this from her standing pose over seconds: start its average here
@@ -2611,7 +2623,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	var sh: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
 	var top := F2 + MK_MAT[4]
 	var y_top: float = gp(0, 0, top).y
-	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.09); if "--r4hand" in OS.get_cmdline_user_args(): x1 = _plan_x(sh) + _arg_f("--h3up=", 0.07); segs.append(["neck_01", "head"])
+	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.09); if "--r4hand" in OS.get_cmdline_user_args(): x1 = _plan_x(sh) + _arg_f("--h3up=", 0.095); segs.append(["neck_01", "head"])
 	var hang := 0.32
 	var NU := 34; var NV := 60
 	var H := []   # rows along her (u, plan x), across (v, plan y including the hanging sides)

@@ -3039,9 +3039,9 @@ func _do6(what: String):
 				print("R4 hands l plan(%.2f,%.2f) r plan(%.2f,%.2f)" % [hw.x + 4.8, hw.z + 6.3, hw2.x + 4.8, hw2.z + 6.3])
 				c = hw2 if not "--h6l" in OS.get_cmdline_user_args() else hw
 				from = gp(5.36, -0.45, 1.85)   # past her left shoulder and inside the door post
-				torch6.spot_angle = _arg_f("--h6ang=", 5.2); torch6.spot_angle_attenuation = 0.35; torch6.light_volumetric_fog_energy = 0.15
+				torch6.spot_angle = _arg_f("--h6ang=", 4.6); torch6.spot_angle_attenuation = 0.35; torch6.light_volumetric_fog_energy = 0.15
 			var tw := create_tween()
-			tw.tween_property(torch6, "light_energy", _arg_f("--h6lit=", 34.0) if "--r4hand" in OS.get_cmdline_user_args() else 3.4, 0.4)
+			tw.tween_property(torch6, "light_energy", _arg_f("--h6lit=", 5.5) if "--r4hand" in OS.get_cmdline_user_args() else 3.4, 0.4)
 			tw.parallel().tween_method(func(k: float): torch6.look_at_from_position(from, gp(5.2, 1.0, 0.9).lerp(gp(4.6, 5.2, 0.3), sin(k * PI)).lerp(c, smoothstep(0.55, 1.0, k)), Vector3.UP), 0.0, 1.0, 4.2).set_trans(Tween.TRANS_SINE)
 			_turn_to(c, 3.5)
 		"end":
