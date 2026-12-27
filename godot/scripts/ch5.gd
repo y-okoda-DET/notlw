@@ -1091,6 +1091,10 @@ func _do(what: String):
 				var light := func():
 					var lamp: Node3D = mt.find_child("screen", true, false) as Node3D
 					_line_face("makoto", lamp if lamp else mt, Color(0.80, 0.90, 1.0), 0.45, 2.4)
+					# 2026-12-27: lit from the phone at her side alone, the far side of her nose ran together with the eye, one black patch, in
+					# the chapter's one line. What comes back off the white cupboards behind Mio, on her head only; it stays through the candle
+					var hd: Node = mt.find_child("*_head", true, false)
+					if hd and _arg_f("--z5=", 0.08) > 0.0: preload("res://scripts/facelamp.gd").put_on(mt, hd, Vector3(-0.12, 1.42, 0.85), _arg_f("--z5=", 0.08))
 				if float(mp[0]) > 7.75 and float(mp[1]) < 6.5:
 					var d := Vector2(7.5 - float(mp[0]), 6.3 - float(mp[1])); var ln := maxf(d.length(), 0.01)
 					var k := minf(1.05, ln) / ln
