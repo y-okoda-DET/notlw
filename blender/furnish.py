@@ -293,7 +293,7 @@ def kitchen(M):
     # 2026-12-27: the user's Tripo sink (試作360「台所の洗い場、モノっぽすぎる」): 1.2 m, its tap's mouth where the water already falls
     # (ch6.gd TAP: plan 7.42, 7.70, z 1.066), 62 cm of counter left either side of it
     if kitchen_sink(M, SINK_X0, ny1):
-        for ca, cb in ((nx0, SINK_X0), (SINK_X0 + SINK_W, nx1)): counter_unit(M, ca, ny0, cb, ny1, 'n')
+        for ca, cb in ((nx0, SINK_X0), (SINK_X0 + SINK_W, nx1)): counter_unit(M, ca, ny0, cb, ny1, 'n', flip=ca > nx0)
         collide(SINK_X0, ny0, SINK_X0 + SINK_W, ny1, 0, .9)
     else:
         # 試作313 #23（ユーザー「ここもまだ箱っぽいね」、310 #5 に続いて2度目）: the sink was a slab with a darker slab on it, flush
@@ -318,7 +318,7 @@ def kitchen(M):
         o = prim('cylinder', 'furn_tap', loc=(X(7.42), Y(7.79), 1.12), rot=(math.pi / 2, 0, 0), scale=(.012, .012, .07), mat=M['steel'], vertices=8)
     # south run along the study wall, a tabletop gas stove on it, cupboards over
     sx0, sx1, sy0, sy1 = 6.6, 9.3, 3.67, 4.27
-    counter(M, sx0, sy0, sx1, sy1, 's')
+    for i in range(4): counter_unit(M, sx0 + i * .675, sy0, sx0 + (i + 1) * .675, sy1, 's', flip=i % 2 == 1)
     # 2026-11-18 the user's Tripo two-burner (front -Y in Blender = plan +y, toward the kitchen); it came 1 m wide: to .6 x .42 x .17
     if tripo_prop('gasstove', (X(7.85), Y(3.96), .86), 0.0, (.61, .48, .5), name='furn_gas'):
         gz = 1.03
@@ -327,7 +327,7 @@ def kitchen(M):
         for gx in (7.7, 8.0):
             cyl('furn_burner', gx, 3.98, .97, .985, .06, M['plastic'], 14)
         gz = .985
-    cyl('furn_pot', 7.7, 3.98, gz, gz + .165, .13, M['steel'], 20)
+    pot(M, 7.7, 3.98, gz)
     box('furn_upper', sx0, 3.67, sx1, 4.0, 1.5, 2.2, M['cabinet'])
     # 試作277: the cupboards over, doors and pulls (they were one box): the doors face plan +y, at 4.0
     nu = max(1, int((sx1 - sx0) / .45))
@@ -389,7 +389,7 @@ def kitchen(M):
     for i in range(3):
         prim('cone', 'furn_carrot', loc=(X(8.25 + i * .03), Y(7.68 - i * .05), .88), rot=(0, math.pi / 2, .2 * i), scale=(.018, .018, .09), mat=M['carrot'], vertices=10)
     box('furn_roux', 8.25, 7.45, 8.4, 7.53, .862, .895, M['roux'])
-    cyl('furn_ricecooker', 9.0, 3.95, .86, 1.08, .14, M['fridge'], 20)
+    rice_cooker(M, 9.0, 3.95, .864)
     # the light is on in here (someone started on the rice)
     cyl('furn_kcord', 7.9, 5.6, 2.0, H4.H1, .006, M['plastic'], 6)
     cyl('furn_kshade', 7.9, 5.6, 1.88, 2.02, .16, M['shade'], 24)
@@ -519,11 +519,54 @@ def kitchen_sink(M, x0, yb):
     o.data.set_sharp_from_angle(angle=math.radians(38)); o.data.update(); o.location = (X(x0), Y(yb), 0)
     return o
 
-def counter_unit(M, x0, y0, x1, y1, wall):
-    """One counter of the same set (tripo/kitchen_counter_prop.glb, when it is there), else the built one."""
+def turned(name, x, y, z, prof, mat, sx=1.0, sy=1.0, seg=36):
+    """A turned body from its profile [(radius, height), ...], smooth but for its hard edges."""
+    vs, fs = [], []
+    for r, h in prof:
+        for k in range(seg): a = 2 * math.pi * k / seg; vs.append((r * math.cos(a) * sx, r * math.sin(a) * sy, h))
+    for i in range(len(prof) - 1):
+        for k in range(seg): fs.append((i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k))
+    fs.append(tuple(range(seg))[::-1]); fs.append(tuple((len(prof) - 1) * seg + k for k in range(seg)))
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.materials.append(mat)
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); o.location = (X(x), Y(y), z)
+    for f in me.polygons: f.use_smooth = True
+    me.set_sharp_from_angle(angle=math.radians(40)); return o
+
+def rice_cooker(M, x, y, z):
+    """Late Showa, on the south counter: a rounded body on a dark foot, a steel band, a domed lid with its handle and the vent, one lever in front (plan +y)."""
+    turned('furn_ricefoot', x, y, z, [(.115, 0), (.118, .018)], M['plastic'])
+    turned('furn_ricecooker', x, y, z, [(.118, .018), (.136, .04), (.142, .09), (.142, .150)], M['fridge'])
+    turned('furn_riceband', x, y, z, [(.146, .150), (.146, .166)], M['steel'])
+    turned('furn_ricelid', x, y, z, [(.142, .166), (.138, .184), (.118, .204), (.080, .217), (.030, .222)], M['fridge'])
+    turned('furn_ricevent', x + .055, y - .03, z, [(.014, .212), (.012, .228)], M['plastic'])
+    box('furn_ricehandle', x - .045, y - .011, x + .045, y + .011, z + .232, z + .246, M['plastic'])
+    for hx in (-.040, .040): box('furn_ricehandle', x + hx - .008, y - .009, x + hx + .008, y + .009, z + .208, z + .236, M['plastic'])
+    box('furn_riceface', x - .045, y + .128, x + .045, y + .147, z + .048, z + .112, M['plastic'])
+    box('furn_ricelever', x - .014, y + .145, x + .014, y + .160, z + .060, z + .078, M['steel'])
+
+def pot(M, x, y, z):
+    """A two-handled pot, its lid on: rolled rim, the lid's knob."""
+    turned('furn_pot', x, y, z, [(.112, 0), (.126, .010), (.130, .022), (.130, .128), (.136, .134), (.134, .140)], M['steel'])
+    turned('furn_potlid', x, y, z, [(.129, .140), (.126, .147), (.080, .162), (.022, .168)], M['steel'])
+    turned('furn_potknob', x, y, z, [(.009, .167), (.009, .180), (.021, .186), (.021, .198), (.012, .203)], M['plastic'])
+    for sg in (-1, 1): box('furn_pothandle', x + sg * .148 - .022, y - .036, x + sg * .148 + .022, y + .036, z + .098, z + .112, M['plastic'])
+
+def counter_unit(M, x0, y0, x1, y1, wall, flip=False):
+    """One counter of the same set (tripo/kitchen_counter_prop.glb), else the built one. flip: its door hung on the other side.
+    The model's front is +X, its top at .395; the backsplash a little wider than the body (cut to it, or two would cross)."""
     o = tripo_prop('kitchen_counter', (0, 0, 0), 0.0, 1.0, name='furn_counterunit')
     if not o: counter(M, x0, y0, x1, y1, wall); return
-    raise SystemExit('kitchen_counter_prop.glb: measure it and set it here as kitchen_sink is')
+    w = x1 - x0; sg = 1 if wall == 'n' else -1
+    for v in o.data.vertices:
+        x, y, z = v.co
+        a = (max(-.335, min(.335, y)) / .67) * w * (-1 if flip else 1); d = (x + .346) * .62 / .692
+        v.co = (-a * sg, d * sg, (z + .49) * .974 if z < .395 else .862 + (z - .395) * 1.245)
+    cn = o.data.attributes.get('custom_normal')
+    if cn: o.data.attributes.remove(cn)
+    if flip: o.data.flip_normals()
+    o.data.set_sharp_from_angle(angle=math.radians(38)); o.data.update()
+    o.location = (X((x0 + x1) / 2), Y(y1 if wall == 'n' else y0), 0)
+    collide(x0, y0, x1, y1, 0, .9)
 
 def counter(M, x0, y0, x1, y1, wall, hole=None):
     cy0, cy1 = y0 + (.05 if wall == 'n' else 0), y1 - (.05 if wall == 's' else 0)
