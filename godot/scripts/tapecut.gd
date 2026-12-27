@@ -12,15 +12,18 @@ const HW := 0.028            # what of its width is turned the corner onto the l
 const HL := 0.047            # and what lies on the leaf
 const Z0 := 1.17             # what is built of it (the frame shows about 1.25 to 1.41)
 const Z1 := 1.49
-const ZT := 1.268            # where it tears
-const T_RIP := 0.45          # the first jerk (fps.gd plays the rip then)
-const T_TEAR := 2.05
+const ZT := 1.284            # where it tears (1.376 up)
+const MIR := 2.66            # all of it is worked out from the top down and hung upside down (z → MIR - z): the pull is at the knob (0.95 m), under the frame, and runs up
+const T_TEAR := 0.99
 const NV := 84
 const NJ := 6
 const NL := 12
-# the seam's gap (m) by the second, and how far down the peeling has come
-const GAP := [[0.0, 0.0], [0.45, 0.006], [0.9, 0.012], [1.5, 0.021], [2.05, 0.031], [2.45, 0.075], [3.0, 0.19], [3.8, 0.37]]
-const FRONT := [[0.0, 1.50], [0.45, 1.46], [0.62, 1.385], [1.00, 1.374], [1.16, 1.333], [1.50, 1.323], [1.68, 1.288], [2.05, 1.274], [2.12, 1.14]]
+# 2026-12-28 夜（ユーザー「ドアを思い切り引っ張ったときのテープの剥がれ方、それでオッケー？」）: it came off by itself, slowly, before the door had
+# moved. Now the door does it: a first pull (0.42, the tape takes it and holds), then with the whole weight (0.86): the leaf jumps
+# 5 cm, and from the knob upward the tape is off in a tenth of a second and torn. After that the door is let come slowly
+# the seam's gap (m) by the second, and how far the peeling has come
+const GAP := [[0.0, 0.0], [0.42, 0.0], [0.48, 0.011], [0.56, 0.007], [0.64, 0.009], [0.86, 0.009], [0.98, 0.056], [1.10, 0.044], [1.24, 0.050], [1.60, 0.056], [2.10, 0.10], [2.70, 0.20], [3.8, 0.38]]
+const FRONT := [[0.0, 1.50], [0.87, 1.49], [0.97, ZT + 0.004], [1.00, 1.14]]
 
 var fps
 var t := 0.0
@@ -99,7 +102,7 @@ uniform float t; uniform float amt = 0.0; uniform float z0; uniform float z1; un
 float h(float p) { return fract(sin(p * 127.1) * 43758.5453); }
 float n(float p) { float i = floor(p), f = fract(p); return mix(h(i), h(i + 1.0), f * f * (3.0 - 2.0 * f)); }
 void fragment() {
-	float z = mix(z1, z0, UV.y); float w = (0.10 + 0.32 * n(z * 90.0) + 0.10 * n(z * 700.0)) * amt; float x = abs(UV.x - 0.5);
+	float z = mix(z0, z1, UV.y); float w = (0.10 + 0.32 * n(z * 90.0) + 0.10 * n(z * 700.0)) * amt; float x = abs(UV.x - 0.5);
 	float a = 1.0 - smoothstep(w * 0.6, w + 0.05, x); a *= smoothstep(fr - 0.012, fr + 0.020, z); a *= 0.80 + 0.20 * n(t * 9.0 + z * 40.0);
 	ALBEDO = vec3(0.80, 0.90, 1.0) * 1.3 * a;
 }"""
@@ -151,7 +154,7 @@ func gap() -> float: return _key(GAP, t)
 
 func _leaf(d: float, z: float, lift := 0.0) -> Vector3:   # a point of the leaf's face, d in from its edge
 	var r := CY - 4.40 - d; var a := asin(clampf(gap() / (CY - 4.40), 0.0, 1.0))
-	return gp(CX - lift + sin(a) * r, 4.40 + cos(a) * r, z)
+	return gp(CX - lift + sin(a) * r, 4.40 + cos(a) * r, MIR - z)
 
 func _frame():
 	var g := gap(); var fr := _key(FRONT, t); var torn := t >= T_TEAR
@@ -159,10 +162,14 @@ func _frame():
 	# the camera: a hand's breadth nearer in the whole of it, and not steady only where the last of it lets go
 	var k := clampf(t / 3.7, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k)
 	cam.look_at_from_position(gp(lerpf(9.590, 9.612, k), lerpf(5.105, 5.120, k), lerpf(1.345, 1.340, k)), gp(9.972, lerpf(5.302, 5.312, k), lerpf(1.330, 1.326, k)), Vector3.UP)
+	var jolt := 0.0   # the frame it is fixed to takes the two pulls
+	if t > 0.42: jolt += 0.0011 * exp(-13.0 * (t - 0.42)) * sin(60.0 * (t - 0.42))
+	if t > 0.87: jolt += 0.0042 * exp(-7.5 * (t - 0.87)) * sin(46.0 * (t - 0.87))
+	cam.global_position += Vector3(jolt * 0.5, jolt, 0); cam.rotate_object_local(Vector3.FORWARD, jolt * 1.6)
 	var who := smoothstep(2.75, 3.45, t)
 	(card.material_override as ShaderMaterial).set_shader_parameter("t", t); (card.material_override as ShaderMaterial).set_shader_parameter("who", who)
 	var sm: ShaderMaterial = slit.material_override; sm.set_shader_parameter("t", t); sm.set_shader_parameter("fr", fr); sm.set_shader_parameter("z0", Z0); sm.set_shader_parameter("z1", Z1)
-	sm.set_shader_parameter("amt", smoothstep(0.30, 1.9, t)); var sp := _leaf(-0.001, (Z0 + Z1) * 0.5, 0.0012)
+	sm.set_shader_parameter("amt", smoothstep(0.86, 1.05, t)); var sp := _leaf(-0.001, (Z0 + Z1) * 0.5, 0.0012)
 	slit.global_transform = Transform3D(Basis.looking_at(sp - cam.global_position, Vector3.UP), sp); slit.visible = g < 0.09
 	beam.light_energy = 6.0 * (1.0 - 0.80 * smoothstep(2.95, 3.40, t))
 	key.light_energy = 0.15
@@ -179,9 +186,10 @@ func _tz(z: float) -> float:   # when the peeling comes past this height
 # a row of the free sheet: from its foot at the reveal (how much of that half has come up: up) out along it, as it swings and curls
 func _free(z: float, tau: float, up: float) -> Array:
 	var w := noise.get_noise_2d(z * 9.0, t * 1.3); var gust := 0.6 + 0.4 * sin(t * 2.3 + 1.0)
-	var sw := 1.0 - exp(-4.2 * tau) * cos(13.0 * tau)                         # it springs up off the leaf, past its rest and back
+	var sw := 1.0 - exp(-7.0 * tau) * cos(19.0 * tau)                         # it springs up off the leaf, past its rest and back
 	var after := maxf(t - T_TEAR, 0.0)
-	var kick := 0.55 * exp(-3.5 * after) * sin(15.0 * after) * smoothstep(1.45, ZT, z) if after > 0.0 else 0.0
+	var kick := 0.95 * exp(-3.8 * after) * sin(19.0 * after) * smoothstep(1.45, ZT, z) if after > 0.0 else 0.0
+	if kick < 0.0: kick *= 0.3   # (it swings back half-heartedly: all the way, it looked stuck down again)
 	var fl := gust * (0.10 * sin(t * 8.0 - z * 21.0) + 0.05 * sin(t * 13.0 + z * 37.0)) * minf(tau * 2.0, 1.0)
 	var b0 := lerpf(PI * 0.5 + 0.35 * sw, 0.95 + 0.25 * w, up) + kick * 0.5 + fl * 0.4
 	var b1 := lerpf(PI * 0.5 + (1.15 + 0.5 * w) * sw, 2.35 + 0.5 * w, up) + kick + fl
@@ -192,39 +200,39 @@ func _sheet(g: float, fr: float, torn: bool):
 	var uj := PackedVector2Array(); var ul := PackedVector2Array(); var cg := PackedColorArray()
 	var tips := []
 	for iv in NV + 1:
-		var z := lerpf(Z0, Z1, float(iv) / NV); var tau := t - _tz(z)
+		var z := lerpf(Z0, Z1, float(iv) / NV); var tau := t - _tz(z); var zz := MIR - z
 		var held := torn and z < ZT                                            # below the tear its reveal half stays down
 		var up := 0.0
-		if torn and not held: up = smoothstep(ZT + 0.095, ZT - 0.01, z) * smoothstep(0.0, 0.55, t - T_TEAR) * 0.92
-		var f := smoothstep(0.0, 0.10, tau)
+		if torn and not held: up = smoothstep(ZT + 0.095, ZT - 0.01, z) * smoothstep(0.0, 0.30, t - T_TEAR) * 0.92
+		var f := smoothstep(0.0, 0.055, tau)
 		var ang := _free(z, maxf(tau, 0.0), up)
 		var jit := noise.get_noise_2d(z * 30.0, 4.0)
 		# the reveal's half, from the corner (u 0) to its edge (u -1): the part that has come up belongs to the free sheet
-		var foot := gp(CX - up * HW, CY, z); var ln := HL + HW * up
+		var foot := gp(CX - up * HW, CY, zz); var ln := HL + HW * up
 		var pts := []                                                             # the free sheet, from its foot
 		var c := foot; var m := NJ + NL
 		for i in m + 1:
 			pts.append(c)
 			var s := (float(i) + 0.5) / m; var a: float = lerpf(ang[0], ang[1], s)
-			c += (gp(CX + cos(a), CY - sin(a), z) - gp(CX, CY, z)) * (ln / m)
+			c += (gp(CX + cos(a), CY - sin(a), zz) - gp(CX, CY, zz)) * (ln / m)
 		for i in NJ + 1:
 			var u := float(i) / NJ                                                # 0 corner .. 1 edge
-			var p := gp(CX - u * HW, CY - 0.0006 - 0.0008 * maxf(0.0, jit) * (1.0 - u), z)
+			var p := gp(CX - u * HW, CY - 0.0006 - 0.0008 * maxf(0.0, jit) * (1.0 - u), zz)
 			if u < up:   # it has come up: this far along the free sheet from its foot
 				p = _along(pts, (up - u) * HW / ln)
 			vj.append(p); uj.append(Vector2(-u, z))
 		# the leaf's half
 		var pe := clampf(g * (0.95 + 0.5 * jit) + 0.0015, 0.0, HL * 0.94)         # how far in from the edge it has let go, where it still holds
-		var lf := _leaf(pe, z, 0.0006); var cn := gp(CX, CY, z)
+		var lf := _leaf(pe, z, 0.0006); var cn := gp(CX, CY, zz)
 		for i in NL + 1:
 			var u := float(i) / NL; var d := u * HL; var p: Vector3
 			if d <= pe:
-				var k := d / maxf(pe, 0.0001); p = cn.lerp(lf, k); p += (gp(CX - 1.0, CY - 0.4, z) - gp(CX, CY, z)) * (0.10 * pe * k * (1.0 - k) * 4.0 * (0.4 + jit))   # drawn tight, a little slack here and there
+				var k := d / maxf(pe, 0.0001); p = cn.lerp(lf, k); p += (gp(CX - 1.0, CY - 0.4, zz) - gp(CX, CY, zz)) * (0.10 * pe * k * (1.0 - k) * 4.0 * (0.4 + jit))   # drawn tight, a little slack here and there
 			else: p = _leaf(d, z, 0.0006)
 			if f > 0.0: p = p.lerp(_along(pts, (up * HW + d) / ln), f)
 			vl.append(p); ul.append(Vector2(u, z)); vr.append(_leaf(d, z, 0.0008)); vg.append(_leaf(d, z, 0.0004)); cg.append(Color(smoothstep(0.02, 0.12, tau), 0, 0))
 		if tau > 0.0 and tau < 0.24 and z > ZT: tips.append([z, tau])
-	_put(0, vj, uj, NJ, PackedColorArray(), true); _put(1, vl, ul, NL, PackedColorArray(), false); _put(2, vr, ul, NL, PackedColorArray(), false); _put(3, vg, ul, NL, cg, false)
+	_put(0, vj, uj, NJ, PackedColorArray(), false); _put(1, vl, ul, NL, PackedColorArray(), true); _put(2, vr, ul, NL, PackedColorArray(), true); _put(3, vg, ul, NL, cg, true)
 	_strands(tips, vl)
 
 func _along(pts: Array, s: float) -> Vector3:
