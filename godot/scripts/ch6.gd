@@ -1050,12 +1050,13 @@ void fragment() {
 	float blood = smoothstep(0.00, 0.50, m + (n - 0.5) * 0.65) * stain * (0.60 + 0.4 * n);   // 2026-11-27 赤字 #413: thinner, patchy
 	float mm = m + (n - 0.5) * 0.4;
 	float halo = smoothstep(-0.75, -0.2, mm) * stain;
-	float ring = smoothstep(-0.75, -0.45, mm) * (1.0 - smoothstep(-0.25, 0.10, mm)) * stain;   // the edge the water carried it to
+	float tm = cap(q, vec2(0.100, 0.082), vec2(0.150, 0.072), 0.062) + (vn(q * 60.0) - 0.5) * 0.20 + (n - 0.5) * 0.06;
+	float ring = smoothstep(-0.05, 0.02, tm) * (1.0 - smoothstep(0.03, 0.13, tm)) * smoothstep(0.30, 0.62, vn(q * 45.0 + 7.0)) * stain;   // the edge the water carried it to
 	vec3 c = cloth * (0.92 + 0.08 * vn(q * vec2(900.0, 90.0)));
 	c = mix(c, c * 0.62, wet * halo);
 	c = mix(c, vec3(0.40, 0.27, 0.19), halo * wash * 0.45);
-	c = mix(c, vec3(0.13, 0.065, 0.04), ring * wash * 0.95);
-	c = mix(c, vec3(0.17, 0.012, 0.012), blood * (1.0 - smoothstep(0.15, 0.95, wash)));
+	c = mix(c, vec3(0.13, 0.065, 0.04), ring * wash * 0.55);
+	c = mix(c, vec3(0.17, 0.012, 0.012), blood * mix(1.0, 0.50, smoothstep(0.15, 0.95, wash)));
 	ALBEDO = c; ROUGHNESS = 0.95; SPECULAR = 0.15;   // (wet cloth with a gloss took the light by her eye and went white: the stain was gone from the picture)
 }
 """
@@ -1132,11 +1133,14 @@ void fragment() {
 	float blood = smoothstep(0.00, 0.50, m + (n - 0.5) * 0.65) * on * (0.60 + 0.4 * n);
 	float mm = m + (n - 0.5) * 0.4;
 	float halo = smoothstep(-0.75, -0.2, mm) * on;
-	float ring = smoothstep(-0.75, -0.45, mm) * (1.0 - smoothstep(-0.25, 0.10, mm)) * on;
+	// 2026-12-27（採点 90点3回目「四つの四角に見える」）: washed, each finger was left as an outline of itself. The fingers stay, faint and
+	// run at their edges, and the water leaves one line round all of them, broken
+	float tm = cap(q, vec2(0.100, 0.082), vec2(0.150, 0.072), 0.062) + (vn(q * 60.0) - 0.5) * 0.20 + (n - 0.5) * 0.06;
+	float ring = smoothstep(-0.05, 0.02, tm) * (1.0 - smoothstep(0.03, 0.13, tm)) * smoothstep(0.30, 0.62, vn(q * 45.0 + 7.0)) * on;
 	c = mix(c, c * 0.62, wet * halo);
 	c = mix(c, c * vec3(0.62, 0.42, 0.30), halo * wash * 0.45);
-	c = mix(c, c * vec3(0.30, 0.15, 0.10), ring * wash * 0.95);
-	c = mix(c, c * vec3(0.28, 0.12, 0.10), blood * (1.0 - smoothstep(0.15, 0.95, wash)));   // (2026-11-27: darkens the cloth, its weave kept) dried, on dark grey wool: near black (a rust was the lit sleeve's own tone in the print, and was not seen)
+	c = mix(c, c * vec3(0.30, 0.15, 0.10), ring * wash * 0.55);
+	c = mix(c, c * vec3(0.28, 0.12, 0.10), blood * mix(1.0, 0.50, smoothstep(0.15, 0.95, wash)));   // (2026-11-27: darkens the cloth, its weave kept) dried, on dark grey wool: near black (a rust was the lit sleeve's own tone in the print, and was not seen)
 	// 2026-11-29（ユーザー、試作300 #18「スマホを夏希から取る時の腕、箱に見える」）: near the eye the sleeve was one even
 	// tone edge to edge, a flat slab. Cloth round an arm darkens where it turns away (its sides), and the light is on its top
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
