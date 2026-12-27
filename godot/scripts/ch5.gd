@@ -324,6 +324,7 @@ func _natsuki():
 		at = Vector3(float(rec[0]), 0.0, float(rec[1])); yaw = float(rec[2])
 		fall_mio = Vector3(float(rec[3]), 0.0, float(rec[4]))
 	FPS.lie(nsk, nrig, at, yaw)
+	if not "--c5dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(nat, 0.22)   # 2026-12-27（採点「冷たい」の場面で、頭・腕・血が斑になり人とわからない）: as she was at half past three; her pale jersey was one tone with her arms
 	if fall_mio != Vector3.INF:
 		var hd := _nat_head()
 		var away := Vector3(fall_mio.x - hd.x, 0.0, fall_mio.z - hd.z)
