@@ -9,6 +9,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 uniform vec3 col : source_color = vec3(0.13, 0.01, 0.002);
 uniform vec3 wet : source_color = vec3(0.80, 0.36, 0.22);
 uniform float sheen = 1.0;
+uniform float film = 1.0;
 varying vec3 wp;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -24,7 +25,10 @@ void fragment() {
 	float w = 0.040 * (1.0 - smoothstep(0.0, 0.065, a));   // (0.13: it ran out over the rim and cut the pool in two)
 	float s = UV2.x * sheen * smoothstep(0.0, 0.012, w) * (1.0 - smoothstep(0.0, w + 0.001, abs(UV.x - 0.66 - (ns(wp.xz * 14.0) - 0.5) * 0.06))) * smoothstep(0.25, 0.55, ns(vec2(wp.x * 105.0, wp.z * 30.0)) + 0.2);
 	ALBEDO = mix(col, wet, min(s, 0.62) * body);
-	ALPHA = max(body, thin * 0.55);
+	// 2026-12-27（採点 90点4回目「血だまりが、床の穴に見える」）: black all the way across, it was a hole. A film on boards: their seams and
+	// their grain stay in it, faint, and it thins toward the rim (three of these lie over one another under her head)
+	float deep = 0.70 - 0.30 * smoothstep(0.45, 0.93, e) + (ns(vec2(wp.x * 60.0, wp.z * 4.0)) - 0.5) * 0.22;
+	ALPHA = clamp(max(body * mix(1.0, deep, film), thin * 0.42), 0.0, 1.0);
 }
 """
 static func _mat(glow: float) -> ShaderMaterial:

@@ -1479,7 +1479,7 @@ func _grab_start():
 	var d := m - p; d.y = 0.0
 	var L := maxf(d.length(), 0.01); d /= L
 	# a lurch, not a walk: a third of a metre at most (on the tape she stays in the frame; only her arm goes out of it, to Mio)
-	grab_p0 = p; grab_to = p + d * clampf(L - (0.86 if not tape and not ("--r4old" in OS.get_cmdline_user_args()) else 0.62), 0.0, 0.22 if tape else 0.35); grab_to.y = p.y
+	grab_p0 = p; grab_to = p + d * clampf(L - (_arg_f("--h4far=", 0.84) if not tape and not ("--r4old" in OS.get_cmdline_user_args()) else 0.62), -0.12 if not tape else 0.0, 0.22 if tape else 0.35); grab_to.y = p.y
 	grab_yaw = atan2(d.x, d.z)
 	if reach == null: reach = Reach.new(); nsk.add_child(reach)
 	reach.w = 0.0
@@ -1534,14 +1534,17 @@ var dark4: ShaderMaterial
 # against the light behind her she is black but for her edge, and for what is round the hand
 const DARK4 := """shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, depth_draw_never;
-uniform vec3 hand; uniform float k = 0.0; varying vec3 wp;
+uniform vec3 hand; uniform float k = 0.0; uniform float rim = 0.12; uniform vec3 elbow; varying vec3 wp;
+float seg(vec3 p) { vec3 a = elbow - hand; return distance(p, hand + a * clamp(dot(p - hand, a) / max(dot(a, a), 0.0001), -0.4, 1.0)); }   // her hand and her forearm
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() { float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0); ALBEDO = mix(vec3(0.004), vec3(0.62, 0.50, 0.38), smoothstep(0.35, 0.8, r)); ALPHA = k * smoothstep(0.10, 0.22, distance(wp, hand)); }
+void fragment() { float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0); ALBEDO = mix(vec3(0.004), vec3(0.62, 0.50, 0.38) * rim, smoothstep(0.35, 0.8, r)); ALPHA = k * smoothstep(0.075, 0.15, seg(wp)); }
 """
 func _grip4() -> Dictionary:   # Mio's left forearm, half raised before her, across; and the place on it that is taken hold of
 	var e := _mio_eye(); var f: Vector3 = nrig.global_position - e; f.y = 0.0; f = f.normalized(); var l := Vector3.UP.cross(f).normalized()
-	var w := e + Vector3.DOWN * 0.43 - l * 0.10 + f * 0.36; var el := e + Vector3.DOWN * 0.56 + l * 0.17 + f * 0.24
-	return {"f": f, "l": l, "w": w, "e": el, "g": w.lerp(el, 0.42)}
+	# 2026-12-27（採点 90点4回目「誰の腕か読めない」。3人とも）: held out along the way she looks, taken hold of from in front, the hand hid its own arm:
+	# a hand on a black lump. Now Mio's forearm goes up and away to the right, and Natsuki's comes to it across the picture from the left
+	var w := e + Vector3.DOWN * _arg_f("--h4wd=", 0.34) - l * _arg_f("--h4wr=", 0.13) + f * _arg_f("--h4wf=", 0.44); var el := e + Vector3.DOWN * 0.50 + l * 0.04 + f * 0.21
+	return {"f": f, "l": l, "w": w, "e": el, "g": w.lerp(el, 0.40)}
 func _grab_hand(g: float):
 	var up := smoothstep(0.30, 0.6, g) * (1.0 - smoothstep(1.9, 2.3, g))
 	lift.w = 0.0; reach.w = 0.0
@@ -1554,22 +1557,26 @@ func _grab_hand(g: float):
 		hw4 = load("res://scripts/handwork.gd").new(); add_child(hw4); hw4.setup(self); hw4.cc = player.get_node("Head/Camera"); hw4.nn = -f
 		hw4.arms["l"] = hw4._mk_arm("l")
 		for m in (hw4.arms.l.root as Node).find_children("*", "MeshInstance3D", true, false): (m as MeshInstance3D).layers |= GRAB_LAYER
-		hand4 = SpotLight3D.new(); hand4.light_color = Color(1.0, 0.86, 0.68); hand4.spot_range = 2.6; hand4.spot_angle = _arg_f("--h4ang=", 7.0); hand4.spot_angle_attenuation = 0.5; hand4.spot_attenuation = 0.6
+		hand4 = SpotLight3D.new(); hand4.light_color = Color(1.0, 0.86, 0.68); hand4.spot_range = 2.6; hand4.spot_angle = _arg_f("--h4ang=", 8.0); hand4.spot_angle_attenuation = 0.5; hand4.spot_attenuation = 0.6
 		hand4.shadow_enabled = true; hand4.light_volumetric_fog_energy = 0.0; hand4.set_meta("own_shadow", true); main.add_child(hand4)
 		for i in 2:
 			var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.82, 0.62); l.omni_range = 1.3; l.light_specular = 0.2; l.shadow_enabled = false; l.light_cull_mask = GRAB_LAYER; l.light_volumetric_fog_energy = 0.0
 			l.set_meta("own_shadow", true); main.add_child(l); rim4.append(l)
 		rh4 = load("res://scripts/reach.gd").new(); rh4.side = "r"; rh4.palm_up = true; rh4.palm_dir = Vector3.DOWN; nsk.add_child(rh4)
 	var q := _grip4(); var vf: Vector3 = q.f; var left: Vector3 = q.l; var wrist: Vector3 = q.w; var elbow: Vector3 = q.e
-	hw4._arm("l", get_process_delta_time(), wrist, (wrist - elbow).normalized() + Vector3.UP * 0.1, (Vector3.UP + vf * 0.15).normalized(), 0.45)
-	var ar: Dictionary = hw4.arms.l; var gp4: Vector3 = (ar.p as Vector3) + (ar.root as Node3D).global_basis.z.normalized() * 0.12   # (on the sleeve as it lies, a hand's breadth over the wrist)
-	dark4.set_shader_parameter("hand", gp4); dark4.set_shader_parameter("k", 0.93 * smoothstep(0.0, 0.25, g) * (1.0 - smoothstep(1.9, 2.3, g)))
-	rh4.target = gp4 + Vector3.UP * 0.05 + vf * 0.07; rh4.flat_dir = -vf + Vector3.DOWN * 0.25; rh4.curl = 0.95 * smoothstep(0.3, 0.55, g); rh4.w = smoothstep(0.1, 0.4, g) * (1.0 - smoothstep(1.5, 2.1, g))
-	hand4.light_energy = _arg_f("--h4lit=", 3.0) * up
-	var from := wrist + left * 0.55 + vf * 0.25 + Vector3.UP * 0.85
-	hand4.look_at_from_position(from, rh4.target, Vector3.UP)
+	hw4._arm("l", get_process_delta_time(), wrist, (wrist - elbow).normalized() + Vector3.UP * 0.1, (Vector3.UP + vf * 0.15).normalized(), 0.95)
+	var ar: Dictionary = hw4.arms.l; var gp4: Vector3 = (ar.p as Vector3) + (ar.root as Node3D).global_basis.z.normalized() * 0.10   # (on the sleeve as it lies, over the wrist)
+	var h4: Vector3 = rh4.hand_at if rh4.hand_at != Vector3.INF else gp4
+	dark4.set_shader_parameter("hand", h4); dark4.set_shader_parameter("elbow", h4 - (rh4.arm_dir as Vector3) * 0.26); dark4.set_shader_parameter("k", _arg_f("--h4dark=", 0.50) * smoothstep(0.0, 0.25, g) * (1.0 - smoothstep(1.9, 2.3, g)))
+	# her forearm across the picture, her fingers over the sleeve and round it, the wrist straight
+	var sd := (left * _arg_f("--h4sd=", 0.55) + vf * 0.75).normalized()     # the way from the sleeve back along her arm
+	rh4.target = gp4 + Vector3.UP * _arg_f("--h4up=", 0.045) + sd * _arg_f("--h4back=", 0.085); rh4.flat_dir = -sd + Vector3.DOWN * 0.10; rh4.pole = Vector3.DOWN * 0.3 + left * 0.8; rh4.curl = _arg_f("--h4curl=", 1.35) * smoothstep(0.3, 0.55, g); rh4.w = smoothstep(0.1, 0.4, g) * (1.0 - smoothstep(1.5, 2.1, g))
+	hand4.light_energy = _arg_f("--h4lit=", 9.0) * up
+	var from := gp4 + left * 0.35 - vf * 0.30 + Vector3.UP * 0.85
+	hand4.look_at_from_position(from, h4 - sd * 0.06, Vector3.UP)
+	if "--h4dbg" in OS.get_cmdline_user_args() and g > 0.85 and g < 0.95: print("H4 target ", rh4.target, " hand ", h4, " gp ", gp4, " shoulder ", nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("upperarm_r")).origin, " head ", _nhead(), " eye ", _mio_eye(), " f ", vf)
 	for i in 2:
-		rim4[i].light_energy = _arg_f("--h4rim=", 0.45) * (smoothstep(0.0, 0.3, g)) * (1.0 - smoothstep(1.9, 2.3, g))
+		rim4[i].light_energy = _arg_f("--h4rim=", 0.0) * (smoothstep(0.0, 0.3, g)) * (1.0 - smoothstep(1.9, 2.3, g))
 		rim4[i].global_position = _nhead() - f * 0.50 + rt * (0.38 if i == 0 else -0.38) + Vector3.UP * 0.10
 
 func _sleeve() -> Vector3:
@@ -1634,7 +1641,7 @@ func _grab_mio(dt: float):
 	var ang = func(at: Vector3) -> Vector2:
 		var d: Vector3 = at - cam.global_position
 		return Vector2(atan2(-d.x, -d.z), asin(clampf(d.normalized().y, -1.0, 1.0)))
-	var s1: Vector2 = ang.call((_grip4().g as Vector3) + (_grip4().f as Vector3) * 0.16 if not ("--r4old" in OS.get_cmdline_user_args()) else _sleeve().lerp(_nhead(), 0.45 if "--grabold" in OS.get_cmdline_user_args() else 0.88))
+	var s1: Vector2 = ang.call((_grip4().g as Vector3) + (_grip4().f as Vector3) * 0.30 + (_grip4().l as Vector3) * 0.05 + Vector3.UP * _arg_f("--h4look=", 0.16) if not ("--r4old" in OS.get_cmdline_user_args()) else _sleeve().lerp(_nhead(), 0.45 if "--grabold" in OS.get_cmdline_user_args() else 0.88))
 	var wa := smoothstep(0.4, 0.62, g) * (1.0 - (smoothstep(1.15, 1.6, g) if mio_g.tripod else smoothstep(1.2, 1.8, g)))
 	var yaw: float = lerp_angle(float(mio_g.yaw0), s1.x, wa)
 	var pit: float = lerpf(float(mio_g.pitch0), s1.y, wa)

@@ -240,8 +240,12 @@ func dawn_tick(dt: float):
 	if going and dn_done.is_valid(): dn_done.call(); dn_done = Callable()
 	dn_k = move_toward(dn_k, 0.0 if going else 1.0, dt / (3.5 if going else 5.0))
 	vp_t -= dt
-	if vp_t <= 0.0: vp_t = 1.0 / 15.0; vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	for l in lights_out: (l as Light3D).light_energy = float(l.get_meta("e")) * 1.5
+	# (2026-12-27: whoever walked past it without a look had the whole outdoors drawn a second time to the chapter's end: only while the
+	# wall or the cloth is where she looks, from this floor)
+	var near := false
+	for q in [st.gp(0.05, 3.9, 1.45), st.gp(0.6, 6.5, 1.2), _cloth_mid() if scr else st.gp(1.2, 5.6, 1.5)]: near = near or absf(cam.global_position.y - (q as Vector3).y) < 1.6 and cam.global_position.distance_to(q) < 8.5 and (-cam.global_basis.z).angle_to((q as Vector3) - cam.global_position) < deg_to_rad(62.0)
+	if vp_t <= 0.0 and (near or dn_t < 0.5): vp_t = 1.0 / 15.0; vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	for l in lights_out: (l as Light3D).light_energy = float(l.get_meta("e")) * 1.5 if near or dn_t < 0.5 else 0.0
 	if scr: proj.set_shader_parameter("scr_c", scr.global_position + Vector3(0, 1.75, 0)); proj.set_shader_parameter("scr_n", scr.global_basis.x.normalized()); proj.set_shader_parameter("scr_h", Vector2(0.78, 0.47))
 	var a := dn_k * dn_k * (3.0 - 2.0 * dn_k); proj.set_shader_parameter("amount", DN_AMT * 0.42 * a); clothed.set_shader_parameter("amount", DN_AMT * a)   # (the walls round it lower: the cloth is what is looked at)
 	if going and dn_k <= 0.0:
