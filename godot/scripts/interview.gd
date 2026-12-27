@@ -76,7 +76,7 @@ func _ready():
 	var args := OS.get_cmdline_user_args()
 	_mio_adj_args()
 	demo = "--demo" in args or "--demoslow" in args; only = "--ivonly" in args
-	demo_k = 40.0 if "--demo" in args else 1.0
+	demo_k = 40.0 if "--demo" in args and not "--ivreal" in args else 1.0
 	demo_lie = "--ivlie" in args; demo_hush = "--ivhush" in args
 	demo_hesitate = "--ivhesitate" in args
 	for a in args:

@@ -1571,7 +1571,7 @@ func _grab_hand(g: float):
 	# her forearm across the picture, her fingers over the sleeve and round it, the wrist straight
 	var sd := (left * _arg_f("--h4sd=", 0.55) + vf * 0.75).normalized()     # the way from the sleeve back along her arm
 	rh4.target = gp4 + Vector3.UP * _arg_f("--h4up=", 0.045) + sd * _arg_f("--h4back=", 0.085); rh4.flat_dir = -sd + Vector3.DOWN * 0.10; rh4.pole = Vector3.DOWN * 0.3 + left * 0.8; rh4.curl = _arg_f("--h4curl=", 1.35) * smoothstep(0.3, 0.55, g); rh4.w = smoothstep(0.1, 0.4, g) * (1.0 - smoothstep(1.5, 2.1, g))
-	hand4.light_energy = _arg_f("--h4lit=", 0.5) * up
+	hand4.light_energy = _arg_f("--h4lit=", 0.26) * up
 	var from := gp4 + left * 0.35 - vf * 0.30 + Vector3.UP * 0.85
 	hand4.look_at_from_position(from, h4 - sd * 0.06, Vector3.UP)
 	if "--h4dbg" in OS.get_cmdline_user_args() and g > 0.85 and g < 0.95: print("H4 target ", rh4.target, " hand ", h4, " gp ", gp4, " shoulder ", nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("upperarm_r")).origin, " head ", _nhead(), " eye ", _mio_eye(), " f ", vf)
