@@ -266,10 +266,16 @@ def under_stair(M):
         o = prim('cube', 'understair', loc=(X(x0) + .01, (Y(ya) + Y(yb)) / 2, (wt - .06) / 2), scale=(.02, run / 2 + .001, (wt + .06) / 2), mat=M['beadboard']); lib.uv_box(o, 1.0)
         if top > .92:
             o = prim('cube', 'understair_pl', loc=(X(x0) + .01, (Y(ya) + Y(yb)) / 2, (top + .92) / 2), scale=(.02, run / 2 + .001, (top - .92) / 2), mat=M['plaster']); lib.uv_box(o, .87)
-    ny = (.92 + .035) / rise * run   # where the stair's underside passes the chair rail's height
-    yr = y0 + ny
-    prim('cube', 'understair_rail', loc=(X(x0) - .015, (Y(yr) + Y(y1)) / 2, .94), scale=(.0175, (y1 - yr) / 2, .03), mat=M['trim'])
-    prim('cube', 'understair_base', loc=(X(x0) - .015, (Y(y0) + Y(y1)) / 2, .065), scale=(.015, (y1 - y0) / 2, .065), mat=M['trim'])
+    # 2026-12-28（ユーザー、三時半の動画「横に走ってる木がここまで来てるの変じゃないかな？」）: the rail began where the treads pass its
+    # height, so its square end ran on over the face of the slanted stringer (and stood 1 cm prouder than it). It ends under
+    # the stringer's lower edge now, cut to the same slope; the skirting likewise
+    slope = F2 / (y1 - y0); drop = .14 * math.hypot(1, slope)
+    under = lambda z: (y0 + y1) / 2 + (z - (F2 / 2 - .12 - drop)) / slope   # plan y where the stringer's lower edge is at height z
+    for nm, zc, hz, dx, hx in (('understair_rail', .94, .03, .015, .0175), ('understair_base', .065, .065, .015, .015)):
+        ya, yb = max(under(zc - hz), y0), max(under(zc + hz), y0)
+        o = prim('cube', nm, loc=(X(x0) - dx, (Y(ya) + Y(y1)) / 2, zc), scale=(hx, (y1 - ya) / 2, hz), mat=M['trim'])
+        for v in o.data.vertices:
+            if v.co.y > 0 and v.co.z > 0: v.co.y -= (yb - ya) / ((y1 - ya) / 2)
     # the cellar door's wall (plan y 5.6), full height under the landing; door leaf hung in build_house4
     wall_v4(M, ('X', 5.6, x0 - .04, 6.0 - T / 2, [(5.12, 5.93)], [], 0), 0.0, H1, SILL1, WH1)
     # a hand-written note on the cellar door (hall side)
