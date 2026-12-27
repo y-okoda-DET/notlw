@@ -107,12 +107,12 @@ def calendar_page():
     # a nail hole and the faint curl of a page that hung for a season
     d = ImageDraw.Draw(im); d.ellipse((W / 2 - 7, 10, W / 2 + 7, 24), fill=(70, 66, 60))
     # years on the wall by the stove: the paper browned from its edges, the print faded, one long run of damp
-    im = im.convert('RGB'); fade = Image.new('RGB', im.size, (206, 178, 128)); im = Image.blend(im, ImageChops.multiply(im, fade), .8)
+    im = im.convert('RGB'); fade = Image.new('RGB', im.size, (206, 178, 128)); im = Image.blend(im, ImageChops.multiply(im, fade), .45)
     m = Image.new('L', (W // 4, H // 4), 0); dm = ImageDraw.Draw(m)
     dm.rectangle((0, 0, W // 4, H // 4), outline=150, width=9)
     dm.polygon([(0, 150), (58, 176), (46, 236), (70, 288), (0, 288)], fill=120); dm.polygon([(150, 0), (192, 0), (192, 70), (172, 96), (160, 40)], fill=110)
     m = m.filter(ImageFilter.GaussianBlur(7)).resize((W, H), Image.BICUBIC)
-    im = Image.composite(ImageChops.multiply(im, Image.new('RGB', im.size, (166, 128, 82))), im, m)
+    im = Image.composite(ImageChops.multiply(im, Image.new('RGB', im.size, (196, 164, 122))), im, m)
     im.save(f'{OUT}/lived_calendar.png')
 
 def ledger_page():

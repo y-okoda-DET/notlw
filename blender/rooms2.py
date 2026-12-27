@@ -221,19 +221,21 @@ def apply_bevel(o, width, seg=3):
     return o
 
 DIRS = {'w': (-1, 0), 'e': (1, 0), 'n': (0, 1), 's': (0, -1)}   # plan directions
-def soften(name, it=7, nrm=.25):
-    """The big folds of a cloth scan without its small creases: the surface eased, the normal map turned down, no gloss."""
+def recloth(name, mat, faces=7000):
+    """A garment scan made of shreds (its triangles share no vertices, and each caught the light by itself) laid over
+    with one new skin: the big folds, the hood and the cuffs stay, the small creases go. One plain material."""
     o = bpy.data.objects.get(name)
     if not o: return
-    m = o.modifiers.new('soft', 'SMOOTH'); m.factor = .5; m.iterations = it
-    bpy.context.view_layer.objects.active = o; _apply(o, 'soft')
-    for sl in o.material_slots:
-        if not sl.material or not sl.material.use_nodes: continue
-        for n in sl.material.node_tree.nodes:
-            if n.type == 'NORMAL_MAP': n.inputs['Strength'].default_value = nrm
-            if n.type == 'BSDF_PRINCIPLED':
-                for l in list(n.inputs['Roughness'].links): sl.material.node_tree.links.remove(l)
-                n.inputs['Roughness'].default_value = 1.0
+    bpy.context.view_layer.objects.active = o
+    def put(kind, **k):
+        m = o.modifiers.new('re', kind)
+        for q, v in k.items(): setattr(m, q, v)
+        _apply(o, 're')
+    put('SOLIDIFY', thickness=.012, offset=0); put('REMESH', mode='VOXEL', voxel_size=.008); put('SMOOTH', factor=.5, iterations=4)
+    put('DECIMATE', ratio=min(1.0, faces / max(1, len(o.data.polygons))))
+    for f in o.data.polygons: f.use_smooth = True
+    o.data.materials.clear(); o.data.materials.append(mat)
+    if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
 
 def _apply(o, mod):
     with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_apply(modifier=mod)
@@ -423,7 +425,7 @@ def upstairs(M):
     if not F.tripo_prop('hoodie', (X(1.25), Y(.6), z + .64), .5, .5, name='natsuki_hoodie'):
         cloth.drop('natsuki_hoodie', (X(1.3), Y(.62)), (.55, .5), z + .9, M['hoodie'], [bpy.data.objects['bed1a_mattress']],
                    res=.025, frames=40, rumple=.12, seed=5, bend=.2, thick=.006)
-    soften('natsuki_hoodie')   # 2026-12-27（採点「丸めた銀紙に見える」）: the scan's small creases all caught the candle; brushed cotton keeps the big folds only
+    recloth('natsuki_hoodie', mat_basic('natsuki_hoodie', (.15, .15, .16), 1.0))   # 2026-12-27（採点「丸めた銀紙に見える」）: smoothing the scan as it was opened cracks between its shreds
     duffel(M, 2.75, .55, z, .25, M['bagred'], 'bag_natsuki', 'natsuki')
     bag(M, 2.6, 3.7, .55, .3, .35, M['bagnavy'], 'bag_mio', -.35, z)
     for i, (x, y) in enumerate(((2.35, 1.6), (2.35, 1.9))):
