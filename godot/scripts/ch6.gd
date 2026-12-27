@@ -151,6 +151,7 @@ func _close_tick(dt: float):
 	var c := _cam()
 	if fov0 < 0.0: fov0 = c.fov
 	var want := CLOSE_FOV if act in CLOSE_ACTS else fov0
+	if torch6 and "--r4hand" in OS.get_cmdline_user_args(): want = _arg_f("--h6fov=", 30.0); dt *= 0.45   # her eye goes where the ring goes
 	c.fov = lerpf(c.fov, want, 1.0 - exp(-dt * 3.0))
 
 func _cam() -> Camera3D:
@@ -3038,10 +3039,16 @@ func _do6(what: String):
 				var hw: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("hand_l")).origin; var hw2: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("hand_r")).origin
 				print("R4 hands l plan(%.2f,%.2f) r plan(%.2f,%.2f)" % [hw.x + 4.8, hw.z + 6.3, hw2.x + 4.8, hw2.z + 6.3])
 				c = hw2 if not "--h6l" in OS.get_cmdline_user_args() else hw
+				# the skin has to stand out from the boards in the same ring: a small light only her body takes
+				for m6 in nsk.find_children("*", "MeshInstance3D", true, false): (m6 as MeshInstance3D).layers |= 1 << 11
+				var hk := OmniLight3D.new(); hk.light_color = torch6.light_color; hk.omni_range = 0.42; hk.omni_attenuation = 0.5; hk.shadow_enabled = false; hk.light_specular = 0.0
+				hk.light_cull_mask = 1 << 11; hk.light_volumetric_fog_energy = 0.0; hk.light_energy = 0.0; main.add_child(hk); hk.global_position = c + Vector3(0.10, 0.24, -0.16)
+				create_tween().tween_property(hk, "light_energy", _arg_f("--h6skin=", 5.0), 0.9).set_delay(3.2)
+				c += Vector3(0.0, 0.0, 0.10)
 				from = gp(5.36, -0.45, 1.85)   # past her left shoulder and inside the door post
 				torch6.spot_angle = _arg_f("--h6ang=", 4.6); torch6.spot_angle_attenuation = 0.35; torch6.light_volumetric_fog_energy = 0.15
 			var tw := create_tween()
-			tw.tween_property(torch6, "light_energy", _arg_f("--h6lit=", 5.5) if "--r4hand" in OS.get_cmdline_user_args() else 3.4, 0.4)
+			tw.tween_property(torch6, "light_energy", _arg_f("--h6lit=", 4.0) if "--r4hand" in OS.get_cmdline_user_args() else 3.4, 0.4)
 			tw.parallel().tween_method(func(k: float): torch6.look_at_from_position(from, gp(5.2, 1.0, 0.9).lerp(gp(4.6, 5.2, 0.3), sin(k * PI)).lerp(c, smoothstep(0.55, 1.0, k)), Vector3.UP), 0.0, 1.0, 4.2).set_trans(Tween.TRANS_SINE)
 			_turn_to(c, 3.5)
 		"end":
