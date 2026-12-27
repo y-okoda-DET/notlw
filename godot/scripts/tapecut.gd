@@ -84,8 +84,8 @@ void fragment() {
 	vec2 u = UV; float b = 0.16 + 0.34 * smoothstep(0.75, 0.25, u.y);
 	float r = 0.0;
 	for (int i = 0; i < 3; i++) {
-		float s = 300.0 + 190.0 * float(i); float c = floor((u.x + u.y * 0.05) * s); float f = fract(u.y * (3.0 + 1.1 * float(i)) - t * (7.0 + h(vec2(c, float(i))) * 4.0) + h(vec2(c, 3.0)));
-		r += smoothstep(0.80, 1.0, f) * smoothstep(0.5, 0.15, abs(fract((u.x + u.y * 0.05) * s) - 0.5)) * step(0.72, h(vec2(c, 7.0 + float(i)))) * 0.42;
+		float s = 620.0 + 330.0 * float(i); float c = floor((u.x + u.y * 0.05) * s); float f = fract(u.y * (1.9 + 0.8 * float(i)) - t * (6.0 + h(vec2(c, float(i))) * 4.0) + h(vec2(c, 3.0)));
+		r += smoothstep(0.80, 1.0, f) * smoothstep(0.5, 0.15, abs(fract((u.x + u.y * 0.05) * s) - 0.5)) * step(0.80, h(vec2(c, 7.0 + float(i)))) * 0.42;
 	}
 	float cx = mix(1.30, 0.50, smoothstep(0.0, 1.0, who)) + 0.004 * sin(t * 2.1); float x = abs(u.x - cx) * 1.8, y = (0.5 - u.y) * 1.9;   // metres; y from 1.35
 	float hw = mix(0.055, 0.215, smoothstep(0.075, -0.07, y)); float d = min(x - hw, length(vec2(x, (y - 0.205) * 0.80)) - 0.082);
