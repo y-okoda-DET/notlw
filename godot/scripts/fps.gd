@@ -208,7 +208,7 @@ func _stage():
 	main._walk_anims("natsuki", nat)
 	nsk = nat.find_children("*", "Skeleton3D", true, false)[0]
 	nrig = nsk.get_parent() as Node3D
-	if not "--c4dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(nat, _arg_f("--c4wet=", 0.22))   # (2026-12-27: with the light on her, the dry pale jersey was one tone with her hands and her face)
+	if not "--c4dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(nat, _arg_f("--c4wet=", 0.10 if tape else 0.22))   # (2026-12-27: with the light on her, the dry pale jersey was one tone with her hands and her face)
 	nap = nat.find_children("*", "AnimationPlayer", true, false)[0]
 	nhead = nsk.find_bone("head")
 	_drawn("head"); _drawn("neck_01")
