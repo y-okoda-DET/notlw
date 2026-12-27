@@ -21,9 +21,9 @@ void fragment() {
 	float thin = 1.0 - smoothstep(0.98, 1.05, e);            // soaked in: the boards show through
 	// one line of what light there is, inside the rim on one side of the pool that has it (UV2.x), broken by the grain
 	float a = abs(UV.y - UV2.y); a = min(a, 1.0 - a);
-	float w = 0.055 * (1.0 - smoothstep(0.0, 0.13, a));
+	float w = 0.040 * (1.0 - smoothstep(0.0, 0.065, a));   // (0.13: it ran out over the rim and cut the pool in two)
 	float s = UV2.x * sheen * smoothstep(0.0, 0.012, w) * (1.0 - smoothstep(0.0, w + 0.001, abs(UV.x - 0.66 - (ns(wp.xz * 14.0) - 0.5) * 0.06))) * smoothstep(0.25, 0.55, ns(vec2(wp.x * 105.0, wp.z * 30.0)) + 0.2);
-	ALBEDO = mix(col, wet, min(s * 1.5, 1.0) * body);
+	ALBEDO = mix(col, wet, min(s, 0.62) * body);
 	ALPHA = max(body, thin * 0.55);
 }
 """
@@ -75,7 +75,7 @@ static func _blob(main: Node, c: Vector3, rx: float, rz: float, seed: int, mat: 
 			var r := (1.0 + 0.16 * sin(3.0 * a + ph[0]) + 0.09 * sin(5.0 * a + ph[1]) + 0.05 * sin(9.0 * a + ph[2])) * t * 1.18   # (the shader takes the rim back in, along the grain)
 			var p := Vector3(cos(a) * rx * r, hmax * sqrt(maxf(0.0, 1.0 - pow(t, 6.0))), sin(a) * rz * r)
 			var out := Vector3(p.x, 0.0, p.z).normalized() if t > 0.0 else Vector3.ZERO
-			st.set_uv(Vector2(t, float(ia) / NA)); st.set_uv2(Vector2(1.0 if seed == 5 else 0.0, 0.62))
+			st.set_uv(Vector2(t, float(ia) / NA)); st.set_uv2(Vector2(1.0 if seed == 5 else 0.0, 0.22))
 			st.set_normal((Vector3.UP + out * minf(6.0 * pow(t, 5.0) * hmax / maxf(rx * 0.15, 0.01), 0.35)).normalized())   # (steeper, the rim caught the dawn as a bright line across the boards)
 			st.add_vertex(p)
 	for ir in NR:
