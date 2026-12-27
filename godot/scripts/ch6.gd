@@ -565,6 +565,7 @@ func _dawn_yard(dt: float):
 func _dawn_tick(dt: float):
 	_dawn_yard(dt)
 	exp_now = move_toward(exp_now, exp_want, dt * 0.012)
+	if torch6 and "--r4hand" in OS.get_cmdline_user_args(): exp_now = move_toward(exp_now, exp_want, 0.0) if false else maxf(exp_now - dt * 0.16, _arg_f("--h6exp=", 0.34))   # his torch in her eyes: what it does not fall on goes dark
 	if main.env: main.env.tonemap_exposure = exp_now
 	var snd = main.get_node_or_null("Sound")
 	if snd and (snd.loops as Dictionary).has("rain") and is_instance_valid(snd.loops["rain"]):
@@ -770,6 +771,7 @@ func _process(dt):
 	if not bl_hands.is_empty() and blanket: _blanket_hands()
 	_lean_sleeves()
 	_dawn_tick(dt)
+	if anb6: anb6.dawn_tick(dt)
 	_air_tick(dt)
 	_ret_tick(dt)
 	_flow_tick(dt)
@@ -2983,9 +2985,12 @@ func _gen_off6():
 			var m := mi.get_surface_override_material(i) as StandardMaterial3D
 			if m: m.emission_enabled = false; m.albedo_color = m.albedo_color * Color(0.3, 0.3, 0.3, 1.0)
 
+var anb6: Node
 func _do6(what: String):
 	match what:
 		"screen_light":
+			if anb6 == null and (has_flag("anbako_seen") or "--c6seen" in OS.get_cmdline_user_args()):
+				anb6 = load("res://scripts/anbako.gd").new(); add_child(anb6); anb6.dawn(self, func(): _do6("screen_light")); return
 			# the first light through the boards of the living room's window, onto the screen: seen from the hall
 			var sp: Vector3 = _target("screen").pos
 			screen_sp = SpotLight3D.new(); screen_sp.light_color = Color(0.80, 0.88, 1.0); screen_sp.light_energy = 0.0
@@ -3027,8 +3032,15 @@ func _do6(what: String):
 			main.add_child(torch6)
 			var from := gp(5.25, -0.75, 1.25)
 			var c := _nat_chest()
+			if "--r4hand" in OS.get_cmdline_user_args():
+				# 4回目の手1: it stops on the edge of the blanket and the one hand out of it. The rest of her is in the dark
+				if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
+				var hw: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("hand_l")).origin; var hw2: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("hand_r")).origin
+				print("R4 hands l plan(%.2f,%.2f) r plan(%.2f,%.2f)" % [hw.x + 4.8, hw.z + 6.3, hw2.x + 4.8, hw2.z + 6.3])
+				c = hw if not "--h6r" in OS.get_cmdline_user_args() else hw2
+				torch6.spot_angle = _arg_f("--h6ang=", 4.6); torch6.spot_angle_attenuation = 0.35; torch6.light_volumetric_fog_energy = 0.15
 			var tw := create_tween()
-			tw.tween_property(torch6, "light_energy", 3.4, 0.4)
+			tw.tween_property(torch6, "light_energy", _arg_f("--h6lit=", 9.0) if "--r4hand" in OS.get_cmdline_user_args() else 3.4, 0.4)
 			tw.parallel().tween_method(func(k: float): torch6.look_at_from_position(from, gp(5.2, 1.0, 0.9).lerp(gp(4.6, 5.2, 0.3), sin(k * PI)).lerp(c, smoothstep(0.55, 1.0, k)), Vector3.UP), 0.0, 1.0, 4.2).set_trans(Tween.TRANS_SINE)
 			_turn_to(c, 3.5)
 		"end":

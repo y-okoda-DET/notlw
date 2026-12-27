@@ -2494,6 +2494,18 @@ func _mk_phone3():
 	mk_glow.shadow_enabled = false; mk_glow.light_specular = 0.1
 	main.add_child(mk_glow); mk_glow.global_position = gp(MK_PHONE3[0], MK_PHONE3[1], F2 + MK_PHONE3[2] + 0.12)
 	_mk_sleeper3()
+	if "--r4hand" in OS.get_cmdline_user_args():
+		var sk: Skeleton3D = null
+		for x in mk_sleep.find_children("*", "Skeleton3D", true, false): sk = x
+		if sk:
+			var G := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
+			var hd: Vector3 = G.call("head"); var ha: Vector3 = G.call("hand_r"); var mi1: Vector3 = G.call("middle_01_r")
+			print("R4 head plan(%.2f,%.2f,%.2f) hand plan(%.2f,%.2f,%.2f)" % [hd.x + 4.8, hd.z + 6.3, hd.y - gp(0, 0, F2).y, ha.x + 4.8, ha.z + 6.3, ha.y - gp(0, 0, F2).y])
+			# on its long edge against her palm, its face to hers
+			var at := mi1 + (hd - mi1).normalized() * 0.03; var zz := (hd + Vector3.UP * 0.02 - at); zz.y *= 0.5; zz = zz.normalized()
+			var xx := Vector3.UP.cross(zz).normalized()
+			ph.global_transform = Transform3D(Basis(zz.cross(xx), zz, xx).orthonormalized(), at)
+			mk_glow.light_energy = _arg_f("--h3lit=", 0.55); mk_glow.omni_range = 0.75; mk_glow.shadow_enabled = false; mk_glow.global_position = at + zz * 0.07 + Vector3.UP * 0.02
 
 # 真琴ちゃんは、毛布をかぶって、眠っていました: her shape under the blanket, head and all (she went up at 1:30 and was put away
 # out of sight; no lying clip). Four soft lumps in the bed's own blanket cloth, on her side facing the wall, breathing slowly
@@ -2532,7 +2544,14 @@ func _mk_sleeper3():
 		# upper one before her; and the bed's own blanket (put away) is laid over her from the shoulders, its height everywhere
 		# her body's under it, hanging down at the bed's sides
 		var fps_s = load("res://scripts/fps.gd")
-		fps_s.lie_as(sk, rig, gp(9.04, 0.80, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
+		if "--r4hand" in OS.get_cmdline_user_args():
+			# 4回目の手1: she fell asleep with it in her hand. Turned to the room; what shows at the blanket's mouth is the hand on the pillow, the phone in it, and what its light finds of her cheek and hair
+			var sw := func(n: String) -> String: return n.substr(0, n.length() - 1) + ("r" if n.ends_with("l") else "l")
+			var lm := []
+			for l in MK_LIMBS: lm.append([sw.call(l[0]), sw.call(l[1]), Vector3(-l[2].x, l[2].y, l[2].z)])
+			lm[2] = ["upperarm_r", "lowerarm_r", Vector3(-0.05, -0.10, 0.99)]; lm[3] = ["lowerarm_r", "hand_r", Vector3(0.10, 0.98, 0.15)]   # the upper arm out before her, the forearm up along the pillow
+			fps_s.lie_as(sk, rig, gp(9.04, 0.66, F2 + 0.64), PI / 2.0, -MK_ROLL, MK_SPINE, lm, fps_s.LIE_TRUNK, [])
+		else: fps_s.lie_as(sk, rig, gp(9.04, 0.80, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
 		var dm := sk.get_node_or_null("damp")
 		if dm: dm.set("avg", {})   # damp.gd would ease her into this from her standing pose over seconds: start its average here
 		for b in main.S.env_node.find_children("bed3_blanket*", "", true, false): if b is Node3D: (b as Node3D).visible = false
