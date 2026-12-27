@@ -14,6 +14,7 @@ var shots := []; var t := 0.0; var i := 0; var hold := -1; var dir := "/tmp"
 var cam: Camera3D; var prev: Camera3D; var prev_t := Transform3D(); var prev_fov := 75.0
 var full := Vector2i(960, 540)
 var lamp: OmniLight3D
+var rolling := ""; var roll_n := 0; var roll_t := 0.0
 var cur_main: Node; var st := 0.0; var wait := -1.0
 func _ready():
 	process_mode = PROCESS_MODE_ALWAYS
@@ -72,6 +73,15 @@ func _process(dt: float):
 	if small and Engine.get_process_frames() % 24 == 0:
 		for v in get_tree().root.find_children("*", "SubViewport", true, false): 
 			if not v.has_meta("snapoff"): v.set_meta("snapoff", 1); RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), false)
+	# roll=秒：その行の「いつ」から、毎コマを <名前>_0000.jpg … に撮る（短い動画用。24コマ／秒）。撮り終えたら終わる
+	if rolling != "":
+		if roll_n >= 0: get_viewport().get_texture().get_image().save_jpg("%s/%s_%04d.jpg" % [dir, rolling, roll_n], 0.96)
+		roll_n += 1; roll_t -= dt
+		if roll_t <= 0.0: print("SNAP roll end"); get_tree().quit()
+		return
+	if i < shots.size() and _due(shots[i]):
+		for wr in shots[i]:
+			if String(wr).begins_with("roll="): rolling = shots[i][0]; roll_t = float(String(wr).substr(5)); roll_n = -10; _small(false); RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), true); shown = true; print("SNAP roll st=%.2f" % st); return
 	if i < shots.size() and "bones" in shots[i]: _watch()
 	var m := _main()
 	if m != cur_main: cur_main = m; st = 0.0
