@@ -279,12 +279,12 @@ func _lights():
 	_band_make()
 	# 2026-12-27（採点「聞き手の服が一色につぶれる」）: against the paper her navy cardigan was one flat black. What the table and the far wall
 	# give back, low and from one side, on her alone: her sleeve comes off her body, the folds print
-	var back := DirectionalLight3D.new(); back.name = "kikite_back"; back.light_color = Color(0.97, 0.98, 1.0); back.light_energy = float(_ivarg("--kikiteback=", 0.75)); back.light_specular = 0.0
+	var back := DirectionalLight3D.new(); back.name = "kikite_back"; back.light_color = Color(0.97, 0.98, 1.0); back.light_energy = float(_ivarg("--kikiteback=", 0.50)); back.light_specular = 0.0
 	back.rotation = Vector3(deg_to_rad(-12), deg_to_rad(_ivarg("--kikiteyaw=", -52.0)), 0); back.shadow_enabled = false; back.light_cull_mask = 1 << 10
 	add_child(back); lights_3d.append(back)
 	# and the same for Mio's skirt (採点 90点2回目「スカートが影で切れる」): out of the band it was one black with the table, and began or ended where
 	# the band did. What the paper gives, low along the floor, on her alone: the pleats run on through the light and the shade
-	var side := DirectionalLight3D.new(); side.name = "mio_side"; side.light_color = Color(0.95, 0.97, 1.0); side.light_energy = _ivarg("--mioside=", 0.95); side.light_specular = 0.0
+	var side := DirectionalLight3D.new(); side.name = "mio_side"; side.light_color = Color(0.95, 0.97, 1.0); side.light_energy = _ivarg("--mioside=", 0.20); side.light_specular = 0.0
 	side.rotation = Vector3(deg_to_rad(-20), deg_to_rad(_ivarg("--miosideyaw=", 118.0)), 0); side.shadow_enabled = false; side.light_cull_mask = 1 << 12
 	if not "--nomioside" in OS.get_cmdline_user_args(): add_child(side); lights_3d.append(side)
 	if ppl.has("kikite"): _kikite_layer()
@@ -296,34 +296,73 @@ func _kikite_layer():
 	for gi in (ppl.kikite.root as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 10
 	if ppl.has("mio"): for gi in (ppl.mio.root as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 12
 
-# ================================================================ the band of light（2026-12-27、ユーザー「光源を計算し、部屋全体にそのライティングを適用。部屋の構造を変えても可」）
-# Paper lets no edge of light through, so the band comes in above it: over the shoji there is a transom window (欄間), one slot
-# open to the sky, and the sun itself (parallel, half a degree wide) comes through it. The three testimonies are one afternoon's
-# light: the sun goes down, so the band climbs — 一 on her hands, 二 at her collar, 三 on her mouth. The sun's height is worked
-# out from the slot and from where the light has to fall (_sun_calc), and the leaves' shadows on the paper lie along the same sun.
-# The same light is on in every cut of the room. In 三, as she says a lie, a cloud goes over the sun: the band goes out, the paper
-# dims (nothing on the page says so). --band0: the even room as it was (check only)
-const FALL := {1: [0.0, -0.50, 0.33], 2: [0.02, -0.64, 0.725], 3: [0.02, -0.60, 0.845]}   # where the band's middle falls (Blender's axes)
-const SUN_X := {1: 0.34, 2: 0.22, 3: 0.17}   # how far east it goes for one metre south (the sun moves west with the afternoon)
-const SLOT := [1.36, 2.035, 2.215]           # the slot: half its width, its sill, its head
+# ================================================================ the band of light
+# 2026-12-26（90点への直し 1、ユーザー「全部この案で渡す」）: the room is sunk and one slant of light comes in. It climbs by the testimony: 一 it lies
+# on her hands, 二 it has come up to her collar, 三 on her mouth. In 三, as she says a lie, it goes down off her mouth, with the fist.
+# 2026-12-27: worked out as a level slot's light over the whole room it was weaker (the band level, her clothes one even blue), ユーザー「2回目までより
+# 弱く見えるね、3回めは全然だめだ。2回目の光の強弱にすることを優先して他（そのためなら部屋？障子を変えてもOK）を整える」: the light of the second
+# round is the measure, and the room was made to give it: over the shoji's west end the transom (欄間) is open to the late sun. From there to
+# her hands, her collar, her mouth the three lines go through the wall at one place (x -1.4, 1.9 up), the sun lower each time; the leaves on the
+# paper lie at the same height of sun (_sun_calc), and the band is on in every cut that has Mio or the room in it. --band0: the even room (check only)
+const SLOT := [1.36, 2.035, 2.375]           # the slot: half its width, its sill, its head
 const SLOT_BARS := [-0.68, 0.0, 0.68]        # the muntins, 1.4 cm
 const WALL_N := 1.82                         # the north wall's inner face; it is 8 cm thick, and the nageshi stands 6 cm out under the slot
-const SUN_FAR := 24.0
-const LIT := [0.14, 0.20, 0.0, 5.0]         # the whole room: [ambient, sky, fill, band]
-const CLOUD := 0.80                          # what is left of the room's soft light under the cloud
-var band_on := true
+const BAND := {1: [[0.0, -0.50, 0.33], 0.16, 20.0], 2: [[0.02, -0.64, 0.725], 0.085, 24.0], 3: [[0.02, -0.60, 0.845], 0.085, 24.0],
+	# close on her hands: the other way over, so that it runs across the pleats and off (lying along her lap it ended with them, and the skirt looked cut off:
+	# 採点 90点2回目「スカートが影で切れる」); a little narrower each time
+	4: [[0.0, -0.50, 0.33], 0.24, -32.0], 5: [[0.0, -0.50, 0.33], 0.18, -32.0], 6: [[0.0, -0.50, 0.33], 0.13, -32.0]}   # where it falls (Blender's axes), its width there (m), its slant
+const BAND_FROM := [-1.35, 1.6, 1.75]
+const BAND_LIE := 0.755
+# how far the room is sunk: [ambient, sky, fill, band]
+const LIT_HERO := [0.12, 0.12, 0.0, 5.0]      # Mio alone
+const LIT_ROOM := [0.30, 0.42, 0.03, 5.0]     # the interviewer, the set, the room
+const HERO_CUTS := ["澪_口元", "n_澪_正面", "c_澪_正面", "選ぶ_口元", "澪_拳", "澪_手_沈黙"]
 var band: SpotLight3D
-var sunny := 1.0; var sunny_to := 1.0
-var sun_paper := 0.62
-func _slot_open(t: float) -> Array:   # [low, high] at the wall's inner face, for a sun that falls t for one metre south
-	return [maxf(float(SLOT[1]), 2.03 + 0.06 * t), float(SLOT[2]) - 0.08 * t]
-func _sun_calc():
+var band_z := 0.0; var band_to := 0.0; var band_n := 0
+func _band_on() -> bool: return band != null
+func _band_make():
+	if "--band0" in OS.get_cmdline_user_args(): return
+	band = SpotLight3D.new(); band.name = "band"; add_child(band)
+	band.light_color = Color(1.0, 0.99, 0.96); band.shadow_enabled = true; band.shadow_blur = 0.4; band.light_specular = 0.0; band.spot_range = 9.0; band.spot_angle = 44.0
+	band.spot_attenuation = 0.01; band.spot_angle_attenuation = 0.01; band.light_cull_mask = 1 | 8; band.shadow_caster_mask = 1;
+	band.light_volumetric_fog_energy = 0.0
+	_band_set(1)
+func _band_set(n: int):
+	if band == null or band_n == n: return
+	# (0.02: a slit in her sleeve's mesh threw a fine dark line, a crack, on the lit cloth. 一 has no sleeve in it, and needs the pleats' own shadow)
+	band.shadow_bias = 0.02 if n == 1 else 0.10; band.shadow_normal_bias = 1.0 if n == 1 else 3.0
+	band_n = n; var q: Array = BAND[n]; band_z = float(q[0][2]); band_to = band_z
+	var dist := (b2g(q[0]) - b2g(BAND_FROM)).length(); var span := 2.0 * dist * tan(deg_to_rad(44.0)); var hw := maxi(int(float(q[1]) / span * 512.0), 2)
+	var im := Image.create(1024, 1024, false, Image.FORMAT_RGB8); im.fill(Color.BLACK); im.fill_rect(Rect2i(0, 512 - hw, 1024, 2 * hw), Color.WHITE)
+	if n == 1: im.fill_rect(Rect2i(500, 490, 26, 16), Color.BLACK)   # a notch in its upper edge: what came in between her arm and her side lay on her skirt as a white scrap
+	band.light_projector = ImageTexture.create_from_image(im); _band_aim()
+func _band_aim():
+	var q: Array = BAND[band_n]; var lp := b2g(BAND_FROM); var la := b2g([q[0][0], q[0][1], band_z])
+	band.global_transform = Transform3D(Basis.looking_at((la - lp).normalized(), Vector3.UP), lp); band.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(float(q[2])))
+func _band_tick(dt: float):
+	if band == null or is_equal_approx(band_z, band_to): return
+	band_z = move_toward(band_z, band_to, dt * 0.075); _band_aim()
+func _lit(name: String):
+	if band == null: return
+	# the cuts of her hands alone: the band is down on them (in 三 it has gone from her mouth to her fist)
+	var hands := name in ["澪_拳", "澪_手_沈黙"]
+	_band_set(clampi(which, 1, 3) + (3 if hands else 0))
+	# 2026-12-27（採点「光の縁がぎざぎざで、手が白く飛ぶ」）: close on the hands the sleeve's shadow lay torn over the pleats; the band has its own edges there, and is lower, so that the knuckles print
+	band.shadow_caster_mask = 1 << 19 if hands else 1   # (nobody casts; with the shadow off the light has no projector, and there was no band)
+	if band_n == 3 and ppl.has("mio") and float(ppl.mio.fist_to) > 0.5 and band_to != BAND_LIE: band_z = BAND_LIE; band_to = BAND_LIE; _band_aim()   # (the lie is still said)
+	var q: Array = LIT_HERO if name in HERO_CUTS else LIT_ROOM
+	env.ambient_light_energy = q[0]
+	for l in lights_3d:
+		if l.name == "sky": l.light_energy = q[1]
+		elif l.name == "fill": l.light_energy = q[2]
+		elif l.name == "mio_side": l.light_energy = _ivarg("--mioside=", 0.2) if hands else 0.0   # (only where her skirt is the picture: on her whole body it took the dark the band is cut from)
+	band.light_energy = 0.0 if name in RECEIVE.values() else (2.6 if hands else q[3])   # (from behind the interviewer it caught one shoulder alone)
+var band_on := true
+func _sun_calc():   # the sun on the paper's back and the leaves: as high as the band's; a little less from the side (all the way over, the leaves left her paper)
 	band_on = not "--band0" in OS.get_cmdline_user_args()
 	if not band_on: return
-	var n := clampi(which, 1, 3); var f: Array = FALL[n]; var t := 0.6
-	for i in 12:
-		var o := _slot_open(t); t = ((float(o[0]) + float(o[1])) * 0.5 - float(f[2])) / (WALL_N - float(f[1]))
-	SUN_DIR = Vector3(float(SUN_X[n]), -t, 1.0)
+	var f: Array = BAND[clampi(which, 1, 3)][0]; var run := float(BAND_FROM[1]) - float(f[1])
+	SUN_DIR = Vector3([0.34, 0.22, 0.17][clampi(which, 1, 3) - 1], -(float(BAND_FROM[2]) - float(f[2])) / run, 1.0)
 func _ranma():
 	# the plaster over the shoji is taken out and put back round the slot; the eave outside (never seen) goes up, off the sun's way
 	var plaster := StandardMaterial3D.new(); plaster.roughness = 1.0; plaster.albedo_color = Color(0.62, 0.58, 0.50)
@@ -346,47 +385,6 @@ func _rbox(size: Vector3, at: Array, mat: Material, shadow := true):
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b; m.material_override = mat; m.name = "ranma"
 	if not shadow: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	room.add_child(m); m.position = b2g(at)
-func _band_make():
-	if not band_on: return
-	# the sun through the slot: a lamp far out along the sun's way (its rays part by a few degrees at most), its picture the slot as
-	# the wall and the nageshi leave it open. The wall itself is in the picture, so it casts nothing; the room and the people do
-	band = SpotLight3D.new(); band.name = "band"; add_child(band)
-	var d := SUN_DIR.normalized(); var o := _slot_open(-SUN_DIR.y); var c := b2g([0.0, WALL_N, (float(o[0]) + float(o[1])) * 0.5]); var lp := c - d * SUN_FAR
-	var ang := rad_to_deg(atan(1.75 / SUN_FAR))
-	band.light_color = Color(1.0, 0.99, 0.96); band.shadow_enabled = true; band.shadow_blur = 0.8; band.light_specular = 0.0; band.spot_range = SUN_FAR + 8.0; band.spot_angle = ang
-	band.spot_attenuation = 0.01; band.spot_angle_attenuation = 0.01; band.light_cull_mask = 1 | 8; band.shadow_bias = 0.02; band.light_volumetric_fog_energy = 0.0
-	band.global_transform = Transform3D(Basis.looking_at(d, Vector3.UP), lp)
-	var N := 1024; var im := Image.create(N, N, false, Image.FORMAT_RGB8); im.fill(Color.BLACK)
-	var bs := band.global_transform.basis; var k := tan(deg_to_rad(ang)); var soft := 0.013   # the sun is half a degree wide: 2.7 cm of soft edge at her
-	for j in N:
-		var v := (0.5 - (float(j) + 0.5) / N) * 2.0 * k
-		if absf(v) * SUN_FAR > 0.25: continue
-		for i in N:
-			var r := bs * Vector3((float(i) + 0.5 - N * 0.5) / (N * 0.5) * k, v, -1.0); var q := lp + r * ((c.z - lp.z) / r.z)   # where this ray goes through the wall's face
-			var a := smoothstep(-soft, soft, q.y - float(o[0])) * smoothstep(-soft, soft, float(o[1]) - q.y) * smoothstep(-soft, soft, float(SLOT[0]) - absf(q.x))
-			for x in SLOT_BARS: a *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.02, absf(q.x - float(x))))
-			if a > 0.0: im.set_pixel(i, j, Color(a, a, a).linear_to_srgb())
-	band.light_projector = ImageTexture.create_from_image(im)
-	for mi in find_children("*", "GeometryInstance3D", true, false):
-		var g := mi as GeometryInstance3D; var n := String(g.name)
-		if n.begins_with("ranma") or n.begins_with("nageshiN") or n.begins_with("kamoiN") or n.begins_with("hashiraN") or n.begins_with("wallN") or n.begins_with("shoji") or n.begins_with("kumiko") or n.begins_with("ceiling") or n.begins_with("saobuchi") or n.begins_with("eave"): continue
-		g.layers |= 1 << 11
-	band.shadow_caster_mask = 1 << 11
-	print("SUN testimony %d: height %.1f deg, slot open %.3f-%.3f" % [which, rad_to_deg(atan(-SUN_DIR.y / Vector2(SUN_DIR.x, 1.0).length())), o[0], o[1]])
-	_light_set()
-func _band_tick(dt: float):
-	if band == null or is_equal_approx(sunny, sunny_to): return
-	sunny = move_toward(sunny, sunny_to, dt / 1.4); _light_set()
-func _light_set():
-	if band == null: return
-	var k := lerpf(CLOUD, 1.0, sunny * sunny * (3.0 - 2.0 * sunny))
-	env.ambient_light_energy = float(LIT[0]) * k; band.light_energy = float(LIT[3]) * sunny * sunny
-	for l in lights_3d:
-		if l.name == "sky": l.light_energy = float(LIT[1]) * k
-		elif l.name == "fill": l.light_energy = float(LIT[2]) * k
-		elif l.name == "sun": l.light_energy = sun_paper * k
-		elif l.name == "mio_side": l.light_energy = _ivarg("--mioside=", 0.95) * k
-
 # ================================================================ the two people (骨つき)
 # Each is the Tripo body on the game_engine rig, its forms as one-key animations (rig2glb.py). The pose every 1/12 s is
 # the blend of two forms (from → to, eased) with what a living body adds on top: the breath, the head's small drift and
@@ -1279,7 +1277,7 @@ func _shot_frames(name: String, sec := 0.0) -> Array:
 
 # a cut: its frames laid out one per 1/12 s (hold = that many); sec > 0 stretches it to that length
 func _cut(name: String, sec := 0.0) -> float:
-	frames = []
+	frames = []; _lit(name)
 	table_k = 1.0 if name == "澪_口元" else 0.0
 	if SHOTS.has(name) and not (name.ends_with("澪_正面") and "--oldfront" in OS.get_cmdline_user_args()):
 		frames = _shot_frames(name, sec)
@@ -1304,7 +1302,7 @@ func _still(name: String):
 		var f0: Dictionary = frames[0]
 		frames = []; _set_cam(f0); return
 	if not cams.has(name): print("SCRIPT ERROR interview: no camera ", name); fails += 1; return
-	frames = []
+	frames = []; _lit(name)
 	var c: Dictionary = cams[name]
 	_set_cam({"loc": c.loc, "at": c.at, "lens": c.lens, "shift_y": c.get("shift_y", 0.0), "hide": c.get("hide", [])})
 
@@ -1603,7 +1601,7 @@ func _pick(e: Dictionary):
 		_cut("澪_口元")
 		if ppl.has("mio"):
 			ppl.mio.look_to = Vector2(0, 3.0)
-			if lie: ppl.mio.fist_to = 1.0; ppl.mio.tense = 1.0; sunny_to = 0.0 if which == 3 else 1.0
+			if lie: ppl.mio.fist_to = 1.0; ppl.mio.tense = 1.0; band_to = BAND_LIE if band_n == 3 else band_to
 			else: ppl.mio.tense = 0.2
 		if ppl.has("kikite"): ppl.kikite.look_to = Vector2.ZERO
 		# 2026-12-26（ユーザー「澪は、嘘のときだけ言いよどまない」）: on the cards no answer has a 「……」. In her mouth a true answer that
@@ -1643,7 +1641,7 @@ func _pick(e: Dictionary):
 			lb2.text = wrap_ja(part, 30); lb2.visible_characters = -1
 			_strike(lb2, 0.6)
 			if ppl.has("mio"): ppl.mio.fist_to = 0.0; ppl.mio.tense = 0.8
-			sunny_to = 1.0
+			if band: band_to = float(BAND[band_n][0][2])
 			await _hold(1.6)
 			struck_said = part
 			continue
@@ -1686,7 +1684,7 @@ func _pick(e: Dictionary):
 		await _one(r)
 
 func _unfist():
-	sunny_to = 1.0
+	if band: band_to = float(BAND[band_n][0][2])
 	if ppl.has("mio"): ppl.mio.fist_to = 0.0; ppl.mio.tense = 0.3
 
 func _demo_choice() -> int:
@@ -1712,7 +1710,7 @@ func _stills(spec: String):
 		for q in range(1, parts.size()):
 			var w := String(parts[q])
 			if w == "fist": fist = 1.0
-			elif w == "lie" and band: sunny = 0.0; sunny_to = 0.0; _light_set()
+			elif w == "lie" and band_n == 3: band_z = BAND_LIE; band_to = BAND_LIE; _band_aim()
 			elif w == "deck": _set_deck(true)
 			elif w == "meishi": meishi.visible = true
 			elif w == "cuff": cuff_on = true
