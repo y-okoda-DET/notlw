@@ -18,7 +18,7 @@ func _process_modification():
 	if sk == null: return
 	var dt := get_process_delta_time()
 	var want := 0.0
-	if host != null and ("nstate" in host) and String(host.nstate) in ["walk", "stand"]: want = 1.0
+	if host != null and ("nstate" in host) and String(host.nstate) in ["walk", "stand", "grab"]: want = 1.0   # 2026-12-27: "grab" was not here: as she took the sleeve she folded over again, a black lump under Mio's eyes
 	w = move_toward(w, want, dt * 1.5)
 	if w <= 0.001: return
 	var ip := _b(sk, "pelvis"); var inn := _b(sk, "neck_01")
@@ -27,7 +27,7 @@ func _process_modification():
 	var v := sk.get_bone_global_pose(inn).origin - sk.get_bone_global_pose(ip).origin
 	if v.length() < 0.05: return
 	var lean := v.normalized().angle_to(up)
-	var over := lean - deg_to_rad(target_deg)
+	var over := lean - deg_to_rad(20.0 if String(host.nstate) == "grab" else target_deg)
 	if over <= 0.0: return
 	var axis := v.cross(up)
 	if axis.length() < 0.0001: return

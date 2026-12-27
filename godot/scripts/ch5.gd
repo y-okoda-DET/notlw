@@ -924,9 +924,10 @@ func _do(what: String):
 			hold = true
 			main.stand_anim["makoto"] = "talk/idle"
 			main.walk_to("makoto", [[5.3, 2.4, 0.0], [at[0], at[1], 0.0]], func():
-				_kneel(); get_tree().create_timer(1.6).timeout.connect(_release), _face(at, [c.x + 4.8, c.z + 6.3 + 0.2]))
+				_kneel(); _torch_nape(); get_tree().create_timer(1.6).timeout.connect(_release), _face(at, [c.x + 4.8, c.z + 6.3 + 0.2]))
 			_turn_to(Vector3(c.x + 0.25, 0.35, c.z), 1.6)
 		"makoto_tripod":
+			torch_at = Vector3.ZERO; torch_k = 1.0
 			var r := _rig("makoto")
 			var to := gp(TRIPOD_AT[0], TRIPOD_AT[1], 0.0) - r.global_position
 			var tw := create_tween()
@@ -1182,6 +1183,13 @@ func _mk_ap() -> AnimationPlayer:
 	if not main.S.has("makoto_node"): return null
 	return main.S.makoto_node.find_children("*", "AnimationPlayer", true, false)[0]
 
+# 2026-12-27（採点 90点4回目「『冷たい』の夏希が、まだ人と読みにくい」）: her torch fell on Natsuki's hips, burnt out white, and her head, hair and blood
+# were one dark round. It goes to what she touches: the back of the neck, so a head, a shoulder and an arm are what is lit
+func _torch_nape():
+	var h := _nat_head(); var c := _nat_chest()
+	torch_at = c + Vector3.UP * 0.05; torch_k = 0.32   # (at its full strength her black hair went as pale as the boards, and the blood with it)
+	create_tween().tween_property(self, "torch_at", c.lerp(h, 0.12) + Vector3.UP * 0.06, 1.3).set_trans(Tween.TRANS_SINE)
+
 func _kneel():
 	main.set_stand("makoto", _kneel_anim(), 0.3)
 
@@ -1228,6 +1236,7 @@ func _nod(a: float, shake: bool):
 
 # Makoto's light: down ahead of her feet as main.gd aims it, or on what she looks at
 var torch_at := Vector3.ZERO
+var torch_k := 1.0
 func _torch():
 	if not main.S.has("makoto_node"): return
 	var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
@@ -1243,7 +1252,7 @@ func _torch():
 		# hand on it with it (試作150). Held near, it is a softer pool: the energy falls with the square of the nearness
 		if not sp.has_meta("e0"): sp.set_meta("e0", sp.light_energy)
 		var dist := sp.global_position.distance_to(torch_at)
-		sp.light_energy = float(sp.get_meta("e0")) * clampf(pow(dist / 1.6, 2.0), 0.3, 1.0)
+		sp.light_energy = float(sp.get_meta("e0")) * clampf(pow(dist / 1.6, 2.0), 0.3, 1.0) * torch_k
 
 # ---------------------------------------------------------------- following her to the kitchen
 func _follow_tick():

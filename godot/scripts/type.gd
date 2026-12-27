@@ -44,12 +44,17 @@ static func band(lb: Label, most := 0.38):   # most: how dark at the most
 const BAND := """shader_type canvas_item;
 uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform vec2 px = vec2(100.0); uniform float pad = 30.0; uniform vec3 ink = vec3(0.012, 0.17, 0.14); uniform float most = 0.50;
+uniform vec2 rows[4]; uniform int n = 1; uniform float over = 30.0;
 void fragment() {
 	// 2026-12-27（採点「行の一部だけに付き、汚れに見える」）: one strength along the whole line, by what lies under all of it
 	vec2 k = vec2(dFdx(SCREEN_UV.x) / dFdx(UV.x), dFdy(SCREEN_UV.y) / dFdy(UV.y)); vec2 o = SCREEN_UV - UV * k; float hi = 0.0; float av = 0.0;
 	for (int i = 0; i < 12; i++) { float l = smoothstep(0.34, 0.62, dot(textureLod(scr, o + vec2((float(i) + 0.5) / 12.0, 0.5) * k, 5.0).rgb, vec3(0.35, 0.50, 0.15))); hi = max(hi, l); av += l / 12.0; }
 	vec2 d = min(UV, 1.0 - UV) * px;   // from the band's own edge, in dots
-	COLOR = vec4(ink, most * mix(av, hi, 0.6) * smoothstep(0.0, pad * 3.4, d.x) * smoothstep(0.0, pad, d.y));
+	// 2026-12-27（採点 90点4回目「2行の台詞で、刷りが字の右へずれる」）: it ran on a hand's breadth past the letters, and as far for a short
+	// second line as for the first; on the left it was lost on dark clothes, so it stood to the right. It keeps to each line's own length now
+	float r = clamp((UV.y * px.y - pad) / (px.y - 2.0 * pad) * float(n) - 0.5, 0.0, float(n - 1)); int i0 = int(floor(r)); int i1 = min(i0 + 1, n - 1);
+	vec2 e = mix(rows[i0], rows[i1], smoothstep(0.25, 0.75, r - float(i0))); float x = UV.x * px.x;
+	COLOR = vec4(ink, most * mix(av, hi, 0.6) * smoothstep(-over, over * 0.35, min(x - e.x, e.y - x)) * smoothstep(0.0, pad, d.y));
 }"""
 
 static func soft(lb: Label, u: float) -> Label:
@@ -71,12 +76,17 @@ class Soft extends Control:
 		if BAND_SH == null: BAND_SH = Shader.new(); BAND_SH.code = BAND
 		bandr = ColorRect.new(); bandr.mouse_filter = Control.MOUSE_FILTER_IGNORE; bandr.show_behind_parent = true; bandr.visible = false
 		var m := ShaderMaterial.new(); m.shader = BAND_SH; m.set_shader_parameter("pad", 34.0 * u); m.set_shader_parameter("most", most); bandr.material = m; add_child(bandr)
-	func _band(w: float, y: float, h: float, x := 0.0):   # x: where the line starts. 2026-12-27（採点「帯が字より右へはみ出し、灰色のしみに見える」）: under a centred line it lay to the right by half of what the line left free
+	func _band(w: float, y: float, h: float, x := 0.0, rows: Array = []):   # x: where the line starts. 2026-12-27（採点「帯が字より右へはみ出し、灰色のしみに見える」）: under a centred line it lay to the right by half of what the line left free
 		if bandr == null: return
 		bandr.visible = w > 1.0
 		var o := Vector2(120.0, 34.0) * u
 		bandr.position = Vector2(x, y) - o; bandr.size = Vector2(w, h) + o * 2.0
-		(bandr.material as ShaderMaterial).set_shader_parameter("px", bandr.size)
+		var m := bandr.material as ShaderMaterial; m.set_shader_parameter("px", bandr.size); m.set_shader_parameter("over", 40.0 * u)
+		var rr := PackedVector2Array()
+		for q in rows.slice(0, 4): rr.append(Vector2(q) - Vector2(bandr.position.x, bandr.position.x))
+		m.set_shader_parameter("n", maxi(rr.size(), 1))
+		while rr.size() < 4: rr.append(rr[-1] if rr.size() > 0 else Vector2(o.x, o.x + w))
+		m.set_shader_parameter("rows", rr)
 	func _ready():
 		show_behind_parent = true; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _process(_dt):
@@ -103,7 +113,7 @@ class Soft extends Control:
 		# the letters that are out, so while a line is being typed it is as wide as those, not as the whole line, and the
 		# test on the whole line held the pool back until the last letter. The test is on what is out
 		var left: int = p.visible_characters if p.visible_characters >= 0 else 1 << 30
-		var lft := left; var x0 := INF; var x1 := -INF
+		var lft := left; var x0 := INF; var x1 := -INF; var rows := []
 		for whole in lines:
 			var out: String = whole.substr(0, clampi(lft, 0, whole.length())).replace("​", "")
 			lft -= whole.length() + 1
@@ -119,9 +129,10 @@ class Soft extends Control:
 				var x := 0.0
 				if p.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER: x = (p.size.x - w) / 2.0
 				elif p.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT: x = p.size.x - w
-				x0 = minf(x0, x); x1 = maxf(x1, x + w)
+				x0 = minf(x0, x); x1 = maxf(x1, x + w); rows.append(Vector2(x, x + w))
 				var at := Vector2(x + 1.0 * u, y + f.get_ascent(fs) + 2.0 * u)
 				for r in RINGS:
 					draw_string_outline(f, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(1, int(round(r[0] * u))), Color(SHADOW.r, SHADOW.g, SHADOW.b, minf(1.0, r[1] * k * kk)))
+			elif not rows.is_empty(): rows.append(rows[-1])   # (not typed yet: as the line over it)
 			y += lh + gap
-		_band(maxf(x1 - x0, 0.0), y - total - gap, total, x0 if x1 > x0 else 0.0)
+		_band(maxf(x1 - x0, 0.0), y - total - gap, total, x0 if x1 > x0 else 0.0, rows)
