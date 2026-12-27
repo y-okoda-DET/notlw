@@ -1075,3 +1075,4 @@ story.gd の NOTE_SFX は、ト書きの中の語を上から順に探して音�
   - `--write-movie` で録るとき、RenderingServer.render_loop_enabled=false では軽くならない（1コマ約1.3秒のまま）。**ビューポートの disable_3d を true にすると 0.13 秒**。撮りたいコマだけ 3D を描き、ほかは飛ばす。1280x720 で描いたコマは 1.5〜3.5 秒、同時に2本まで（3本でメモリ不足）。
   - 先に画面なし（--headless）で同じ引数を回し、`SOUND one` の出るコマを調べてから、撮る範囲を決める。
   - **遅い撮影では、「さっき鳴ったか」を実時間（Time.get_ticks_msec）で見る所（story.gd _note_sound）がすり抜けて、音が二重に鳴る**（第8章の夏希の咳）。ふつうに遊ぶ速さでは起きない。vcap.gd は Sound.last_at をゲームの時間に合わせて送っている。
+- Tripo の家具を点の座標から向きを変えて置くとき（furnish.py kitchen_sink）は、ファイルが持つ面の向き（custom_normal）を消してから、角を立て直す（set_sharp_from_angle）。残すと光が元の向きで当たる。
