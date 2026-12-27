@@ -1556,9 +1556,9 @@ func _grab_hand(g: float):
 		for gi in nat.find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= GRAB_LAYER
 		hw4 = load("res://scripts/handwork.gd").new(); add_child(hw4); hw4.setup(self); hw4.cc = player.get_node("Head/Camera"); hw4.nn = -f
 		hw4.arms["l"] = hw4._mk_arm("l")
-		for m in (hw4.arms.l.root as Node).find_children("*", "MeshInstance3D", true, false): (m as MeshInstance3D).layers |= GRAB_LAYER
+		(hw4.arms.l.sm as ShaderMaterial).set_shader_parameter("skin", _arg_f("--h4mio=", 0.24))   # Mio's own hand down, below Natsuki's（採点「照らすのは夏希の手と澪の袖だけに」. An overlay over this hand came out in stripes: its shader moves the points）
 		hand4 = SpotLight3D.new(); hand4.light_color = Color(1.0, 0.86, 0.68); hand4.spot_range = 2.6; hand4.spot_angle = _arg_f("--h4ang=", 8.0); hand4.spot_angle_attenuation = 0.5; hand4.spot_attenuation = 0.6
-		hand4.shadow_enabled = true; hand4.light_volumetric_fog_energy = 0.0; hand4.set_meta("own_shadow", true); main.add_child(hand4)
+		hand4.shadow_enabled = false; hand4.light_cull_mask = GRAB_LAYER; hand4.light_volumetric_fog_energy = 0.0; hand4.set_meta("own_shadow", true); main.add_child(hand4)
 		for i in 2:
 			var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.82, 0.62); l.omni_range = 1.3; l.light_specular = 0.2; l.shadow_enabled = false; l.light_cull_mask = GRAB_LAYER; l.light_volumetric_fog_energy = 0.0
 			l.set_meta("own_shadow", true); main.add_child(l); rim4.append(l)
@@ -1571,7 +1571,7 @@ func _grab_hand(g: float):
 	# her forearm across the picture, her fingers over the sleeve and round it, the wrist straight
 	var sd := (left * _arg_f("--h4sd=", 0.55) + vf * 0.75).normalized()     # the way from the sleeve back along her arm
 	rh4.target = gp4 + Vector3.UP * _arg_f("--h4up=", 0.045) + sd * _arg_f("--h4back=", 0.085); rh4.flat_dir = -sd + Vector3.DOWN * 0.10; rh4.pole = Vector3.DOWN * 0.3 + left * 0.8; rh4.curl = _arg_f("--h4curl=", 1.35) * smoothstep(0.3, 0.55, g); rh4.w = smoothstep(0.1, 0.4, g) * (1.0 - smoothstep(1.5, 2.1, g))
-	hand4.light_energy = _arg_f("--h4lit=", 9.0) * up
+	hand4.light_energy = _arg_f("--h4lit=", 0.5) * up
 	var from := gp4 + left * 0.35 - vf * 0.30 + Vector3.UP * 0.85
 	hand4.look_at_from_position(from, h4 - sd * 0.06, Vector3.UP)
 	if "--h4dbg" in OS.get_cmdline_user_args() and g > 0.85 and g < 0.95: print("H4 target ", rh4.target, " hand ", h4, " gp ", gp4, " shoulder ", nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("upperarm_r")).origin, " head ", _nhead(), " eye ", _mio_eye(), " f ", vf)

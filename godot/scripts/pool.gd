@@ -27,7 +27,7 @@ void fragment() {
 	ALBEDO = mix(col, wet, min(s, 0.62) * body);
 	// 2026-12-27（採点 90点4回目「血だまりが、床の穴に見える」）: black all the way across, it was a hole. A film on boards: their seams and
 	// their grain stay in it, faint, and it thins toward the rim (three of these lie over one another under her head)
-	float deep = 0.70 - 0.30 * smoothstep(0.45, 0.93, e) + (ns(vec2(wp.x * 60.0, wp.z * 4.0)) - 0.5) * 0.22;
+	float deep = 0.80 - 0.32 * smoothstep(0.45, 0.93, e) + (ns(vec2(wp.x * 60.0, wp.z * 4.0)) - 0.5) * 0.22;
 	ALPHA = clamp(max(body * mix(1.0, deep, film), thin * 0.42), 0.0, 1.0);
 }
 """
