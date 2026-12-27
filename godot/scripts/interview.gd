@@ -1225,7 +1225,7 @@ const MIO_LIT := {
 # every question, until the last two, from behind Mio: her back is between us and the one who asks. No light is moved. --oldask: as they were
 # name of the cut in the script -> [start, at, lens, shift_y, hide, end, seconds]; a list of them is gone through one at each use
 const ASKER := {
-	"m_聞き手_胸": [[[0.42, -1.35, 0.62], [0.05, 0.92, 0.385], 45.0, 0.0, [], [0.36, -1.18, 0.61], 9.0]],
+	"m_聞き手_胸": [[[0.42, -1.42, 0.66], [0.05, 0.92, 0.27], 45.0, 0.0, [], [0.37, -1.30, 0.65], 9.0]],
 	"p_聞き手_胸": [[[0.40, -1.10, 0.62], [0.05, 0.92, 0.385], 52.0, 0.0, [], [0.37, -1.00, 0.61], 6.0]],
 	"a_聞き手_顎": [[[1.65, 0.70, 0.62], [0.0, 0.62, 0.37], 40.0, 0.0, [], [1.52, 0.70, 0.60], 7.0]],
 	"b_T1_寄る": [[[1.15, 0.64, 0.56], [0.0, 0.70, 0.40], 45.0, 0.0, ["mio"], [0.88, 0.66, 0.52], 13.0]],
