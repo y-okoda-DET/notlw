@@ -32,7 +32,7 @@ const LOOKS := [
 	# 2026-12-20（ユーザー試作333 4時半「テープをオブジェクトにするのやめる」）: the peeled tape is no longer a thing to look at
 	["lantern", "", [5.10, 3.50, 1.42], "ランタン", "見る.ランタン"],
 	["lantern_l", "lampshade_lantern_living", [1.85, 1.6, 0.55], "ランタン", "見る.居間のランタン"],   # (2026-12-26 暗箱: only of one who put it out at one o'clock)
-	["hoodie", "natsuki_hoodie", [1.25, 0.6, F2 + 0.66], "上着", "見る.上着"],
+	["hoodie", "natsuki_hoodie", [1.08, 0.6, F2 + 0.68], "上着", "見る.上着"],
 	["bag_n", "bag_natsuki", [2.75, 0.55, F2 + 0.15], "鞄", "見る.夏希の鞄"],
 	["window", "", [1.5, 0.06, F2 + 1.3], "窓", "見る.窓"],
 	["makeup", "makeup_box", [3.6, 5.0, F2 + 0.78], "道具箱", "見る.メイク道具"],
@@ -151,6 +151,7 @@ func _close_tick(dt: float):
 	var c := _cam()
 	if fov0 < 0.0: fov0 = c.fov
 	var want := CLOSE_FOV if act in CLOSE_ACTS else fov0
+	if torch6 and not ("--r4old" in OS.get_cmdline_user_args()): want = _arg_f("--h6fov=", 30.0); dt *= 0.45   # her eye goes where the ring goes
 	c.fov = lerpf(c.fov, want, 1.0 - exp(-dt * 3.0))
 
 func _cam() -> Camera3D:
@@ -565,6 +566,7 @@ func _dawn_yard(dt: float):
 func _dawn_tick(dt: float):
 	_dawn_yard(dt)
 	exp_now = move_toward(exp_now, exp_want, dt * 0.012)
+	if torch6 and not ("--r4old" in OS.get_cmdline_user_args()): exp_now = maxf(exp_now - dt * 0.16, _arg_f("--h6exp=", 0.28))   # his torch in her eyes: what it does not fall on goes dark
 	if main.env: main.env.tonemap_exposure = exp_now
 	var snd = main.get_node_or_null("Sound")
 	if snd and (snd.loops as Dictionary).has("rain") and is_instance_valid(snd.loops["rain"]):
@@ -770,6 +772,7 @@ func _process(dt):
 	if not bl_hands.is_empty() and blanket: _blanket_hands()
 	_lean_sleeves()
 	_dawn_tick(dt)
+	if anb6: anb6.dawn_tick(dt)
 	_air_tick(dt)
 	_ret_tick(dt)
 	_flow_tick(dt)
@@ -1047,12 +1050,13 @@ void fragment() {
 	float blood = smoothstep(0.00, 0.50, m + (n - 0.5) * 0.65) * stain * (0.60 + 0.4 * n);   // 2026-11-27 赤字 #413: thinner, patchy
 	float mm = m + (n - 0.5) * 0.4;
 	float halo = smoothstep(-0.75, -0.2, mm) * stain;
-	float ring = smoothstep(-0.75, -0.45, mm) * (1.0 - smoothstep(-0.25, 0.10, mm)) * stain;   // the edge the water carried it to
+	float tm = cap(q, vec2(0.100, 0.082), vec2(0.150, 0.072), 0.062) + (vn(q * 60.0) - 0.5) * 0.20 + (n - 0.5) * 0.06;
+	float ring = smoothstep(-0.05, 0.02, tm) * (1.0 - smoothstep(0.03, 0.13, tm)) * smoothstep(0.30, 0.62, vn(q * 45.0 + 7.0)) * stain;   // the edge the water carried it to
 	vec3 c = cloth * (0.92 + 0.08 * vn(q * vec2(900.0, 90.0)));
 	c = mix(c, c * 0.62, wet * halo);
 	c = mix(c, vec3(0.40, 0.27, 0.19), halo * wash * 0.45);
-	c = mix(c, vec3(0.13, 0.065, 0.04), ring * wash * 0.95);
-	c = mix(c, vec3(0.17, 0.012, 0.012), blood * (1.0 - smoothstep(0.15, 0.95, wash)));
+	c = mix(c, vec3(0.13, 0.065, 0.04), ring * wash * 0.55);
+	c = mix(c, vec3(0.17, 0.012, 0.012), blood * mix(1.0, 0.50, smoothstep(0.15, 0.95, wash)));
 	ALBEDO = c; ROUGHNESS = 0.95; SPECULAR = 0.15;   // (wet cloth with a gloss took the light by her eye and went white: the stain was gone from the picture)
 }
 """
@@ -1129,11 +1133,14 @@ void fragment() {
 	float blood = smoothstep(0.00, 0.50, m + (n - 0.5) * 0.65) * on * (0.60 + 0.4 * n);
 	float mm = m + (n - 0.5) * 0.4;
 	float halo = smoothstep(-0.75, -0.2, mm) * on;
-	float ring = smoothstep(-0.75, -0.45, mm) * (1.0 - smoothstep(-0.25, 0.10, mm)) * on;
+	// 2026-12-27（採点 90点3回目「四つの四角に見える」）: washed, each finger was left as an outline of itself. The fingers stay, faint and
+	// run at their edges, and the water leaves one line round all of them, broken
+	float tm = cap(q, vec2(0.100, 0.082), vec2(0.150, 0.072), 0.062) + (vn(q * 60.0) - 0.5) * 0.20 + (n - 0.5) * 0.06;
+	float ring = smoothstep(-0.05, 0.02, tm) * (1.0 - smoothstep(0.03, 0.13, tm)) * smoothstep(0.30, 0.62, vn(q * 45.0 + 7.0)) * on;
 	c = mix(c, c * 0.62, wet * halo);
 	c = mix(c, c * vec3(0.62, 0.42, 0.30), halo * wash * 0.45);
-	c = mix(c, c * vec3(0.30, 0.15, 0.10), ring * wash * 0.95);
-	c = mix(c, c * vec3(0.28, 0.12, 0.10), blood * (1.0 - smoothstep(0.15, 0.95, wash)));   // (2026-11-27: darkens the cloth, its weave kept) dried, on dark grey wool: near black (a rust was the lit sleeve's own tone in the print, and was not seen)
+	c = mix(c, c * vec3(0.30, 0.15, 0.10), ring * wash * 0.55);
+	c = mix(c, c * vec3(0.28, 0.12, 0.10), blood * mix(1.0, 0.50, smoothstep(0.15, 0.95, wash)));   // (2026-11-27: darkens the cloth, its weave kept) dried, on dark grey wool: near black (a rust was the lit sleeve's own tone in the print, and was not seen)
 	// 2026-11-29（ユーザー、試作300 #18「スマホを夏希から取る時の腕、箱に見える」）: near the eye the sleeve was one even
 	// tone edge to edge, a flat slab. Cloth round an arm darkens where it turns away (its sides), and the light is on its top
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
@@ -2631,7 +2638,7 @@ func _sink6():
 	add_child(water_p); water_p.global_position = tp
 	if not "--oldsink" in OS.get_cmdline_user_args():   # 2026-12-23 (#24): scripts/sink.gd
 		sink = load("res://scripts/sink.gd").new(); main.add_child(sink)
-		sink.setup(tp + Vector3(0, 0.046, -0.095), gp(7.425, 7.625, 0.675))
+		sink.setup(tp + Vector3(0, 0.046, -0.095), gp(7.532, 7.60, 0.651), Vector2(0.0, 0.09), false)   # 2026-12-27: the user's sink (furnish.py kitchen_sink)
 
 # 2026-12-23（ユーザー「ここの一連、ビジュアルと動き、リッチにして」）: scripts/sink.gd shows the water, the blood and the light. Here, what
 # her body does: she starts carefully, then scrubs, harder than it needs; half way her hands stop under the water with the tap
@@ -2983,9 +2990,12 @@ func _gen_off6():
 			var m := mi.get_surface_override_material(i) as StandardMaterial3D
 			if m: m.emission_enabled = false; m.albedo_color = m.albedo_color * Color(0.3, 0.3, 0.3, 1.0)
 
+var anb6: Node
 func _do6(what: String):
 	match what:
 		"screen_light":
+			if anb6 == null and (has_flag("anbako_seen") or "--c6seen" in OS.get_cmdline_user_args()):
+				anb6 = load("res://scripts/anbako.gd").new(); add_child(anb6); anb6.dawn(self, func(): _do6("screen_light")); return
 			# the first light through the boards of the living room's window, onto the screen: seen from the hall
 			var sp: Vector3 = _target("screen").pos
 			screen_sp = SpotLight3D.new(); screen_sp.light_color = Color(0.80, 0.88, 1.0); screen_sp.light_energy = 0.0
@@ -3027,8 +3037,22 @@ func _do6(what: String):
 			main.add_child(torch6)
 			var from := gp(5.25, -0.75, 1.25)
 			var c := _nat_chest()
+			if not ("--r4old" in OS.get_cmdline_user_args()):
+				# 4回目の手1: it stops on the edge of the blanket and the one hand out of it. The rest of her is in the dark
+				if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
+				var hw: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("hand_l")).origin; var hw2: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("hand_r")).origin
+				print("R4 hands l plan(%.2f,%.2f) r plan(%.2f,%.2f)" % [hw.x + 4.8, hw.z + 6.3, hw2.x + 4.8, hw2.z + 6.3])
+				c = hw2 if not "--h6l" in OS.get_cmdline_user_args() else hw
+				# the skin has to stand out from the boards in the same ring: a small light only her body takes
+				for m6 in nsk.find_children("*", "MeshInstance3D", true, false): (m6 as MeshInstance3D).layers |= 1 << 11
+				var hk := OmniLight3D.new(); hk.light_color = torch6.light_color; hk.omni_range = 0.42; hk.omni_attenuation = 0.5; hk.shadow_enabled = false; hk.light_specular = 0.0
+				hk.light_cull_mask = 1 << 11; hk.light_volumetric_fog_energy = 0.0; hk.light_energy = 0.0; main.add_child(hk); hk.global_position = c + Vector3(0.10, 0.24, -0.16)
+				create_tween().tween_property(hk, "light_energy", _arg_f("--h6skin=", 5.0), 0.9).set_delay(3.2)
+				c += Vector3(0.0, 0.0, 0.10)
+				from = gp(5.36, -0.45, 1.85)   # past her left shoulder and inside the door post
+				torch6.spot_angle = _arg_f("--h6ang=", 4.6); torch6.spot_angle_attenuation = 0.35; torch6.light_volumetric_fog_energy = 0.15
 			var tw := create_tween()
-			tw.tween_property(torch6, "light_energy", 3.4, 0.4)
+			tw.tween_property(torch6, "light_energy", _arg_f("--h6lit=", 4.0) if not ("--r4old" in OS.get_cmdline_user_args()) else 3.4, 0.4)
 			tw.parallel().tween_method(func(k: float): torch6.look_at_from_position(from, gp(5.2, 1.0, 0.9).lerp(gp(4.6, 5.2, 0.3), sin(k * PI)).lerp(c, smoothstep(0.55, 1.0, k)), Vector3.UP), 0.0, 1.0, 4.2).set_trans(Tween.TRANS_SINE)
 			_turn_to(c, 3.5)
 		"end":

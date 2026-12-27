@@ -221,6 +221,7 @@ def apply_bevel(o, width, seg=3):
     return o
 
 DIRS = {'w': (-1, 0), 'e': (1, 0), 'n': (0, 1), 's': (0, -1)}   # plan directions
+
 def bed(M, cx, cy, head='w', blanket=None, rumpled=0.0, name='bed', z=0.0, seed=1):
     """The owner's old iron bed (Poly Haven old_bed_frame: the rental kept his beds), a thin mattress, a pillow, and a
     blanket dropped on it by the cloth simulation; slept in (rumpled > 0), it is shoved back toward the foot."""
@@ -403,9 +404,8 @@ def upstairs(M):
     bed(M, 1.1, 3.62, 'w', M['blanket2'], rumpled=0.0, name='bed1b', z=z, seed=12)
     lived.phm('painted_wooden_nightstand', .38, 2.1, z, rz=math.pi / 2, name='bed1_table')   # under the west window's sill
     collide(.12, 1.84, .64, 2.36, z, z + .62)
-    if not F.tripo_prop('hoodie', (X(1.25), Y(.6), z + .64), .5, .5, name='natsuki_hoodie'):
-        cloth.drop('natsuki_hoodie', (X(1.3), Y(.62)), (.55, .5), z + .9, M['hoodie'], [bpy.data.objects['bed1a_mattress']],
-                   res=.025, frames=40, rumple=.12, seed=5, bend=.2, thick=.006)
+    import hoodie, paths as P   # 2026-12-27: cut and dropped as a garment (the scan was a ball of shreds; flat, a bag)
+    hoodie.make('natsuki_hoodie', (X(1.10), Y(.61)), math.radians(86), .88, z + .64, hoodie.material(f'{P.WORK}/hoodie_cloth.png'), [bpy.data.objects['bed1a_mattress']])
     duffel(M, 2.75, .55, z, .25, M['bagred'], 'bag_natsuki', 'natsuki')
     bag(M, 2.6, 3.7, .55, .3, .35, M['bagnavy'], 'bag_mio', -.35, z)
     for i, (x, y) in enumerate(((2.35, 1.6), (2.35, 1.9))):

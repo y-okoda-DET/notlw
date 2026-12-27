@@ -580,6 +580,7 @@ uniform vec2 fsc = vec2(1.65, 2.2);   // glass to picture: the head about a thir
 uniform vec2 fc = vec2(0.5, 0.40);    // her head in the glass
 uniform vec2 fp = vec2(0.5, 0.45);    // her head in the picture
 void vertex() { vec2 n = UV * 2.0 - 1.0; VERTEX.z += bulge * (1.0 - 0.8 * n.x * n.x) * (1.0 - 0.8 * n.y * n.y); }
+uniform float hold = 0.0;
 uniform vec2 glass = vec2(1.0, 1.0);   // the set's own glass, as a part of the quad (the Tripo set's opening is a little lower than 4:3)
 float h(float x) { return fract(sin(x * 91.17) * 43758.5453); }
 void fragment() {
@@ -594,11 +595,12 @@ void fragment() {
 	// wider and more of them the further off; whole picture slides and its top hooks over
 	float roll = fract(uv.y * 1.6 + tm * 0.23);
 	float band = smoothstep(0.0, 0.04, roll) * (1.0 - smoothstep(0.10 + 0.55 * err, 0.16 + 0.6 * err, roll));
+	band *= mix(1.0, 1.0 - smoothstep(0.06, 0.15, uv.y), hold);   // 2026-12-27（採点 90点4回目「殴る瞬間が、塊に見える」）: for the second of a blow the heads fall on the track by themselves
 	float tear = (h(ln * 0.37 + floor(tm * 24.0)) - 0.5) * 0.34 * err * band;
-	tear += 0.05 * err * sin(uv.y * 31.0 + tm * 5.0);
+	tear += 0.05 * err * (1.0 - 0.88 * hold) * sin(uv.y * 31.0 + tm * 5.0);
 	tear += 0.08 * smoothstep(0.92, 1.0, uv.y) * (0.25 + err) * (h(ln + floor(tm * 12.0)) - 0.2);   // the head switch, at the foot, always
 	uv.x += tear;
-	uv.y = mix(uv.y, fract(uv.y + 0.18 * sin(tm * 0.7)), step(0.75, err));
+	uv.y = mix(uv.y, fract(uv.y + 0.18 * sin(tm * 0.7)), step(0.75, err) * (1.0 - step(0.5, hold)));
 	vec3 c = texture(tex, uv).rgb;
 	float out_x = step(uv.x, 0.0) + step(1.0, uv.x);
 	c = mix(c, vec3(0.02), clamp(out_x, 0.0, 1.0));
@@ -943,6 +945,9 @@ func _room_tick(dt: float):
 	var e := _err()
 	# 試作281（ユーザー「早送り中は映像の乱れをなくす」）: the picture no longer tears while it runs fast
 	scr_mat.set_shader_parameter("tm", room_t)
+	var hw_ := tswing >= 0.0 and tswing < 0.9 and not post and not "--noblowhold" in OS.get_cmdline_user_args()
+	hold_in = 0.9 if hw_ else hold_in - dt
+	hold_k = move_toward(hold_k, 1.0 if hold_in > 0.0 else 0.0, dt / (0.10 if hold_in > 0.0 else 0.5)); scr_mat.set_shader_parameter("hold", hold_k)
 	scr_mat.set_shader_parameter("err", 0.0 if ff_on or rew_on else e)   # the tracking's tearing too: running fast, the picture holds still
 	# 試作220：before E the set is on the deck's blue (never the dead glass); off only at the end
 	scr_mat.set_shader_parameter("on", 1.0 if st == PLAYING else (3.0 if off_t >= 0.0 else 2.0))
@@ -1083,16 +1088,27 @@ func _do4(what: String):
 # 2026-12-27（採点 90点2回目「4時のテープで、倒れた夏希とわかる物が映らない」）: she lies straight under the camera, and what stood in the
 # frame below it was the newel post, seen down its length (a black wedge), with her shins beside it. The clamp on the rail gives after the
 # blows: the camera swings off the post's side and hangs, and it has her, from her feet to her head and the blood. (--nonod: as it was)
+# 2026-12-27（採点 90点3回目「カメラが急に真上から見る理由がわからない」、2人）: the clamp gives a little with each blow, on the tape, before their eyes; at the
+# last it lets go
+var give_n := 0
+var hold_k := 0.0; var hold_in := 0.0
+func _tcam_give():
+	if tcam == null or give_n >= 3 or "--nonod" in OS.get_cmdline_user_args(): return
+	give_n += 1
+	var a := tcam.global_transform; var b := Transform3D(a.basis * Basis(Vector3.BACK, 0.075) * Basis(Vector3.RIGHT, -0.045), a.origin + Vector3(0.0, -0.008, 0.0))
+	create_tween().tween_method(func(k: float): tcam.global_transform = Transform3D(a.basis.orthonormalized().slerp(b.basis.orthonormalized(), k), a.origin.lerp(b.origin, k)), 0.0, 1.0, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
 func _tcam_nod():
 	if tcam == null or nsk == null or "--nonod" in OS.get_cmdline_user_args(): return
 	var B := func(n: String) -> Vector3: return nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone(n)).origin
 	var head: Vector3 = B.call("head"); var hip: Vector3 = B.call("pelvis"); var from := tcam.global_transform
+	if Vector2(head.x - from.origin.x, head.z - from.origin.z).length() > 2.4: _tcam_give(); return   # (she did not fall under it: nothing there for it to hang over)
 	var side := hip - from.origin; side.y = 0.0; side -= (head - hip).normalized() * side.dot((head - hip).normalized())   # off the post, toward her
 	var at := from.origin + side.limit_length(_arg_f("--nodside=", 0.20)) + Vector3(0.0, -0.06, 0.0)
 	var aim := head.lerp(hip, _arg_f("--nodaim=", 0.45)); var up := hip - head; up.y = 0.0
 	var to := Transform3D(Basis.looking_at(aim - at, up.normalized()) * Basis(Vector3.BACK, 0.10), at)
 	print("NOD from %s to %s head %s" % [from.origin, at, head])
-	create_tween().tween_method(func(k: float): tcam.global_transform = Transform3D(from.basis.orthonormalized().slerp(to.basis.orthonormalized(), k), from.origin.lerp(to.origin, clampf(k, 0.0, 1.0))), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	create_tween().tween_method(func(k: float): tcam.global_transform = Transform3D(from.basis.orthonormalized().slerp(to.basis.orthonormalized(), k), from.origin.lerp(to.origin, clampf(k, 0.0, 1.0))), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # Mio is under the camera, out of its frame. The tripod is in her hands from the second she took it up in 第4章;
 # what the tape has of her is the tripod coming into the frame, twice.
@@ -1167,7 +1183,7 @@ func _tape_swing(dt: float):
 		else: ang = lerp(1.55, -0.22, smoothstep(0.5, 1.0, k))
 		if k >= 0.44 and not swing_hit:
 			swing_hit = true
-			if tswing_what != "miss": _blow(tswing_what == "head")
+			if tswing_what != "miss": _blow(tswing_what == "head"); _tcam_give()
 		if k >= 1.0: tswing = -1.0; swing_hit = false
 	# 2026-11-29（ユーザー、試作300 #40「三脚が映り続けているのはおかしいか」）: after the second blow to the head she stood on
 	# with it upright at her shoulder, in the picture to the tape's end. A little after she is down, it comes down out of the

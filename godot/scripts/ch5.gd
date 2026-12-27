@@ -324,6 +324,7 @@ func _natsuki():
 		at = Vector3(float(rec[0]), 0.0, float(rec[1])); yaw = float(rec[2])
 		fall_mio = Vector3(float(rec[3]), 0.0, float(rec[4]))
 	FPS.lie(nsk, nrig, at, yaw)
+	if not "--c5dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(nat, 0.22)   # 2026-12-27（採点「冷たい」の場面で、頭・腕・血が斑になり人とわからない）: as she was at half past three; her pale jersey was one tone with her arms
 	if fall_mio != Vector3.INF:
 		var hd := _nat_head()
 		var away := Vector3(fall_mio.x - hd.x, 0.0, fall_mio.z - hd.z)
@@ -676,12 +677,26 @@ func _cand_hand(dt: float):
 
 var candle_held := false
 var candle_down := false   # (stood on the ground while both her hands work: _peel_tick)
+# 2026-12-27（採点「手が壁や扉に埋まる」）: close to a wall or a door's frame she draws the light in to herself, as one does; the dish and
+# her fingers stay a hand's breadth off it (off: from her eye, in the world)
+var cand_in := 0.0
+func _candle_clear(off: Vector3, dt: float) -> Vector3:
+	var cam: Camera3D = player.get_node("Head/Camera"); var h := Vector3(off.x, 0.0, off.z); var len := h.length()
+	if len < 0.05: return off
+	var d := h / len; var o := Vector3(cam.global_position.x, cam.global_position.y + off.y, cam.global_position.z); var want := 0.0
+	for a in [-0.35, 0.0, 0.35]:
+		var q := PhysicsRayQueryParameters3D.create(o, o + d.rotated(Vector3.UP, a) * (len + 0.16)); q.exclude = [player.get_rid()]
+		var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty(): want = maxf(want, len + 0.16 - o.distance_to(hit.position))
+	cand_in = lerpf(cand_in, minf(want, len - 0.17), 1.0 - exp(-dt * 9.0))
+	return off - d * cand_in - Vector3.UP * cand_in * 0.12
+
 func _candle_tick(dt: float):
 	if not candle.visible: return
 	if candle_held:
 		var cam: Camera3D = player.get_node("Head/Camera")
 		# low in her right hand, before her: it keeps upright whatever she looks at
-		var p: Vector3 = cam.global_position + Basis(Vector3.UP, player.yaw) * Vector3(0.2, -0.36, -0.42)
+		var p: Vector3 = cam.global_position + _candle_clear(Basis(Vector3.UP, player.yaw) * Vector3(0.2, -0.36, -0.42), dt)
 		candle.global_transform = Transform3D(Basis(), p)
 		_cand_hand(dt)
 	elif cand_hand: cand_hand.visible = false
@@ -909,9 +924,10 @@ func _do(what: String):
 			hold = true
 			main.stand_anim["makoto"] = "talk/idle"
 			main.walk_to("makoto", [[5.3, 2.4, 0.0], [at[0], at[1], 0.0]], func():
-				_kneel(); get_tree().create_timer(1.6).timeout.connect(_release), _face(at, [c.x + 4.8, c.z + 6.3 + 0.2]))
+				_kneel(); _torch_nape(); get_tree().create_timer(1.6).timeout.connect(_release), _face(at, [c.x + 4.8, c.z + 6.3 + 0.2]))
 			_turn_to(Vector3(c.x + 0.25, 0.35, c.z), 1.6)
 		"makoto_tripod":
+			torch_at = Vector3.ZERO; torch_k = 1.0
 			var r := _rig("makoto")
 			var to := gp(TRIPOD_AT[0], TRIPOD_AT[1], 0.0) - r.global_position
 			var tw := create_tween()
@@ -1076,6 +1092,10 @@ func _do(what: String):
 				var light := func():
 					var lamp: Node3D = mt.find_child("screen", true, false) as Node3D
 					_line_face("makoto", lamp if lamp else mt, Color(0.80, 0.90, 1.0), 0.45, 2.4)
+					# 2026-12-27: lit from the phone at her side alone, the far side of her nose ran together with the eye, one black patch, in
+					# the chapter's one line. What comes back off the white cupboards behind Mio, on her head only; it stays through the candle
+					var hd: Node = mt.find_child("*_head", true, false)
+					if hd and _arg_f("--z5=", 0.08) > 0.0: preload("res://scripts/facelamp.gd").put_on(mt, hd, Vector3(-0.12, 1.42, 0.85), _arg_f("--z5=", 0.08))
 				if float(mp[0]) > 7.75 and float(mp[1]) < 6.5:
 					var d := Vector2(7.5 - float(mp[0]), 6.3 - float(mp[1])); var ln := maxf(d.length(), 0.01)
 					var k := minf(1.05, ln) / ln
@@ -1163,6 +1183,13 @@ func _mk_ap() -> AnimationPlayer:
 	if not main.S.has("makoto_node"): return null
 	return main.S.makoto_node.find_children("*", "AnimationPlayer", true, false)[0]
 
+# 2026-12-27（採点 90点4回目「『冷たい』の夏希が、まだ人と読みにくい」）: her torch fell on Natsuki's hips, burnt out white, and her head, hair and blood
+# were one dark round. It goes to what she touches: the back of the neck, so a head, a shoulder and an arm are what is lit
+func _torch_nape():
+	var h := _nat_head(); var c := _nat_chest()
+	torch_at = c + Vector3.UP * 0.05; torch_k = 0.32   # (at its full strength her black hair went as pale as the boards, and the blood with it)
+	create_tween().tween_property(self, "torch_at", c.lerp(h, 0.12) + Vector3.UP * 0.06, 1.3).set_trans(Tween.TRANS_SINE)
+
 func _kneel():
 	main.set_stand("makoto", _kneel_anim(), 0.3)
 
@@ -1209,6 +1236,7 @@ func _nod(a: float, shake: bool):
 
 # Makoto's light: down ahead of her feet as main.gd aims it, or on what she looks at
 var torch_at := Vector3.ZERO
+var torch_k := 1.0
 func _torch():
 	if not main.S.has("makoto_node"): return
 	var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
@@ -1224,7 +1252,7 @@ func _torch():
 		# hand on it with it (試作150). Held near, it is a softer pool: the energy falls with the square of the nearness
 		if not sp.has_meta("e0"): sp.set_meta("e0", sp.light_energy)
 		var dist := sp.global_position.distance_to(torch_at)
-		sp.light_energy = float(sp.get_meta("e0")) * clampf(pow(dist / 1.6, 2.0), 0.3, 1.0)
+		sp.light_energy = float(sp.get_meta("e0")) * clampf(pow(dist / 1.6, 2.0), 0.3, 1.0) * torch_k
 
 # ---------------------------------------------------------------- following her to the kitchen
 func _follow_tick():

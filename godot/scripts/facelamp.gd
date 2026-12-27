@@ -5,6 +5,7 @@ extends RefCounted
 const LAYER := 1 << 16
 static func put_on(who: Node3D, head: Node, at := Vector3(0.34, 1.50, 0.62), e := 0.17):
 	if "--faceold" in OS.get_cmdline_user_args() or who.has_node("facelamp"): return
+	if head is GeometryInstance3D: (head as GeometryInstance3D).layers |= LAYER
 	for gi in head.find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= LAYER
 	var l := OmniLight3D.new(); l.name = "facelamp"; l.light_color = Color(1.0, 0.9, 0.76); l.light_energy = e; l.omni_range = 1.4; l.omni_attenuation = 1.0
 	l.light_specular = 0.0; l.light_volumetric_fog_energy = 0.0; l.shadow_enabled = false; l.light_cull_mask = LAYER; l.set_meta("own_shadow", true)

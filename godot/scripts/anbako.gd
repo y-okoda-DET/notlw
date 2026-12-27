@@ -215,6 +215,43 @@ func _lamp(k: String, to: bool):
 	print("ANBAKO lamp %s %s t=%.1f" % [k, to, st.t_now])
 	if k == "lantern_living" and not to and nat == "wave" and flap: offs += 1; last_off = t; print("ANBAKO off ", offs)
 
+# ---------------------------------------------------------------- 第6章の夜明け（指示文【5】、4回目の手2）: of those who saw it at one. The boards let the first
+# light in, and before it is only light it is, for some seconds, what stands outside: the car, upside down, where it was. No one by it.
+# It stays until she has had it before her (from the hall, or in the room), then goes over into the white (＞screen_light's own). Nothing says so
+const DAWN_SCR := [1.25, 2.75]   # where the car falls on it, turned half to the hall: seen square from the door
+var dn_t := -1.0; var dn_see := 0.0; var dn_k := 0.0; var dn_done: Callable
+func dawn(story: Node, done: Callable):
+	setup(story); dn_done = done; on.lantern_living = false; on.candle_dining = false
+	if scr:
+		var p: Vector3 = st.gp(DAWN_SCR[0], DAWN_SCR[1], 0.0); var h: Vector3 = (hole - p).normalized() + (st.gp(4.2, 3.3, 0.0) - p).normalized()
+		scr.global_position = p; scr.global_rotation.y = atan2(-h.z, h.x); scr_moved = true
+	_make(); leaks.clear()
+	var ev := Environment.new(); ev.background_mode = Environment.BG_COLOR; ev.background_color = Color(0.80, 0.88, 1.0); ev.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; ev.ambient_light_color = Color(0.70, 0.80, 1.0); ev.ambient_light_energy = 0.55
+	eye.environment = ev; dn_t = 0.0
+	print("ANBAKO dawn t=%.1f" % st.t_now)
+var DN_AMT := 2.0
+func dawn_tick(dt: float):
+	if dn_t < 0.0: return
+	dn_t += dt
+	for a_ in OS.get_cmdline_user_args(): if a_.begins_with("--dnamt="): DN_AMT = float(a_.substr(8))   # check only
+	var cam: Camera3D = player.get_node("Head/Camera")
+	if dn_k > 0.8 and (_sees(cam, st.gp(0.05, 3.9, 1.45)) or scr and _sees(cam, _cloth_mid())): dn_see += dt
+	var going := dn_see > 4.5
+	if going and dn_done.is_valid(): dn_done.call(); dn_done = Callable()
+	dn_k = move_toward(dn_k, 0.0 if going else 1.0, dt / (3.5 if going else 5.0))
+	vp_t -= dt
+	# (2026-12-27: whoever walked past it without a look had the whole outdoors drawn a second time to the chapter's end: only while the
+	# wall or the cloth is where she looks, from this floor)
+	var near := false
+	for q in [st.gp(0.05, 3.9, 1.45), st.gp(0.6, 6.5, 1.2), _cloth_mid() if scr else st.gp(1.2, 5.6, 1.5)]: near = near or absf(cam.global_position.y - (q as Vector3).y) < 1.6 and cam.global_position.distance_to(q) < 8.5 and (-cam.global_basis.z).angle_to((q as Vector3) - cam.global_position) < deg_to_rad(62.0)
+	if vp_t <= 0.0 and (near or dn_t < 0.5): vp_t = 1.0 / 15.0; vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	for l in lights_out: (l as Light3D).light_energy = float(l.get_meta("e")) * 1.5 if near or dn_t < 0.5 else 0.0
+	if scr: proj.set_shader_parameter("scr_c", scr.global_position + Vector3(0, 1.75, 0)); proj.set_shader_parameter("scr_n", scr.global_basis.x.normalized()); proj.set_shader_parameter("scr_h", Vector2(0.78, 0.47))
+	var a := dn_k * dn_k * (3.0 - 2.0 * dn_k); proj.set_shader_parameter("amount", DN_AMT * 0.42 * a); clothed.set_shader_parameter("amount", DN_AMT * a)   # (the walls round it lower: the cloth is what is looked at)
+	if going and dn_k <= 0.0:
+		dn_t = -1.0; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		for l in lights_out: (l as Light3D).light_energy = 0.0
+
 func is_dark() -> bool: return not on.lantern_living and not on.candle_dining
 
 # ---------------------------------------------------------------- the picture

@@ -18,7 +18,8 @@ cp "$(dirname "$0")/snap.gd" $O/snap.gd
 python3 - "$O/boot.gd" <<'PY'
 import sys; p=sys.argv[1]; s=open(p).read()
 if "snap.gd" not in s:
-    s=s.rstrip("\n")+"\n\tif not has_node(\"/root/Snap\"):\n\t\tvar sn: Node = load(\"res://snap.gd\").new(); sn.name = \"Snap\"; get_tree().root.add_child.call_deferred(sn)\n"
+    # （証言の部屋は、main の _ready の中で場面を替える。終わりに足すと届かないので、頭で足す）
+    s=s.replace("func _ready():\n","func _ready():\n\tif not has_node(\"/root/Snap\"):\n\t\tvar sn: Node = load(\"res://snap.gd\").new(); sn.name = \"Snap\"; get_tree().root.add_child.call_deferred(sn)\n",1)
 open(p,'w').write(s)
 PY
 cd /tmp

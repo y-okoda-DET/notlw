@@ -76,7 +76,7 @@ func _ready():
 	var args := OS.get_cmdline_user_args()
 	_mio_adj_args()
 	demo = "--demo" in args or "--demoslow" in args; only = "--ivonly" in args
-	demo_k = 40.0 if "--demo" in args else 1.0
+	demo_k = 40.0 if "--demo" in args and not "--ivreal" in args else 1.0
 	demo_lie = "--ivlie" in args; demo_hush = "--ivhush" in args
 	demo_hesitate = "--ivhesitate" in args
 	for a in args:
@@ -393,7 +393,7 @@ func _lit(name: String):
 	for l in lights_3d:
 		if l.name == "sky": l.light_energy = q[1]
 		elif l.name == "fill": l.light_energy = q[2]
-	band.light_energy = 0.0 if name in RECEIVE.values() else (2.6 if hands else q[3])   # (from behind the interviewer it caught one shoulder alone)
+	band.light_energy = 0.0 if name in RECEIVE.values() or name.begins_with("受_") else (2.6 if hands else q[3])   # (from behind the interviewer it caught one shoulder alone)
 	if "--westsun" in OS.get_cmdline_user_args():
 		if west == null: _west_sun()
 		west.light_energy = band.light_energy; band.light_energy = 0.0
@@ -1219,6 +1219,30 @@ const MIO_LIT := {
 	2: [[0.70, 0.50, 0.72], [-0.27, -0.72, 0.655], 60.0, 0.0, ["people"], [0.67, 0.46, 0.72], 4.0],
 	3: [[0.62, 0.45, 0.76], [-0.25, -0.72, 0.745], 74.0, 0.0, ["people"], [0.60, 0.42, 0.76], 4.0],
 }
+# 2026-12-28（採点「聞き手の側が3回とも同じ障子と上着で、何回目かわからない」、ユーザー「映画的なカット、カメラあったらより良くなるように試してみていいよ」）:
+# where she is looked at from says how near she has come. 一: across the table, past Mio's shoulder, a stranger small in the paper light. 二: from the window's side, she is dark
+# against the room, the set with the tape behind her, her hands on the notes. 三: from the recorder on the table, low, leaning over it, nearer at
+# every question, until the last two, from behind Mio: her back is between us and the one who asks. No light is moved. The words
+# at the foot of 一 lie on the table's dark side, not on its white top. --oldask: as they were
+# name of the cut in the script -> [start, at, lens, shift_y, hide, end, seconds]; a list of them is gone through one at each use
+const ASKER := {
+	"m_聞き手_胸": [[[0.42, -1.42, 0.66], [0.05, 0.92, 0.27], 45.0, 0.0, [], [0.37, -1.30, 0.65], 9.0]],
+	"p_聞き手_胸": [[[-0.44, -1.42, 0.66], [0.0, 0.92, 0.27], 45.0, 0.0, [], [-0.40, -1.34, 0.65], 6.0]],
+	"a_聞き手_顎": [[[1.65, 0.70, 0.62], [0.0, 0.62, 0.37], 40.0, 0.0, [], [1.52, 0.70, 0.60], 7.0]],
+	"b_T1_寄る": [[[1.15, 0.64, 0.56], [0.0, 0.70, 0.40], 45.0, 0.0, ["mio"], [0.88, 0.66, 0.52], 13.0]],
+	"i_聞き手_顎": [[[1.20, 0.60, 0.50], [0.05, 0.74, 0.42], 58.0, 0.0, ["mio"], [1.08, 0.61, 0.50], 6.0]],
+	"k3b_聞き手_顎": [[[1.30, 0.74, 0.60], [0.0, 0.80, 0.50], 52.0, 0.0, ["mio"], [1.22, 0.74, 0.60], 6.0]],
+	# the receiving cut on a true answer, her mouth out of it (the model's smile: 2026-11-23); 一 keeps its chest from the front
+	"受_二": [[[0.86, 0.50, 0.70], [0.02, 0.62, 0.34], 45.0, 0.0, ["mio"], [0.80, 0.52, 0.68], 6.0]],
+	"受_三": [[[0.05, -0.06, 0.41], [0.02, 0.92, 0.50], 40.0, 0.0, ["mio"], [0.05, -0.02, 0.41], 8.0]],
+	"受_三_嘘": [[[0.05, -0.06, 0.41], [0.02, 0.92, 0.62], 42.0, 0.0, ["mio"], [0.05, 0.02, 0.41], 8.0]],
+	"q_聞き手_口元": [[[0.02, -0.22, 0.40], [0.02, 0.92, 0.56], 35.0, 0.0, ["mio"], [0.02, -0.12, 0.40], 12.0]],
+	"k3c_聞き手_口元": [
+		[[0.05, -0.06, 0.41], [0.02, 0.92, 0.60], 38.0, 0.0, ["mio"], [0.05, -0.02, 0.41], 10.0],
+		[[0.05, 0.02, 0.42], [0.02, 0.92, 0.70], 42.0, 0.0, ["mio"], [0.05, 0.08, 0.42], 10.0],
+		[[0.0, -1.62, 0.84], [0.0, 0.92, 0.50], 50.0, 0.0, [], [0.0, -1.50, 0.84], 8.0]],
+}
+var ask_i := {}
 const ASK_LIT := {   # before the question is hers: the same side, a little farther off
 	"n_澪_正面": [[0.92, 0.22, 0.66], [-0.14, -0.62, 0.42], 40.0, 0.0, ["people"], [0.86, 0.16, 0.64], 2.5],
 	"c_澪_正面": [[0.80, 0.62, 0.72], [-0.25, -0.72, 0.60], 48.0, 0.0, ["people"], [0.75, 0.56, 0.72], 2.5],
@@ -1271,8 +1295,11 @@ func _set_cam(f: Dictionary):
 			tr.rotate_x(0.02 * sin(t)); tr.rotate_z(-0.035 * sin(t + 0.7)); tr.position.x = tree_base.origin.x + 0.03 * sin(t + 1.3)
 
 # a shot of SHOTS as frames at 12 a second: from its start to its end over its seconds, slow at both ends
+func _asks(name: String) -> bool: return ASKER.has(name) and not "--oldask" in OS.get_cmdline_user_args()
+func _asker(name: String) -> Array: return ASKER[name][mini(int(ask_i.get(name, 0)), ASKER[name].size() - 1)]
+
 func _shot_frames(name: String, sec := 0.0) -> Array:
-	var s: Array = SHOTS[name]
+	var s: Array = _asker(name) if _asks(name) else SHOTS[name]
 	if name == "澪_口元" and not "--oldfront" in OS.get_cmdline_user_args():
 		s = ((MIO_LIT if band else MIO_FRONT)[clampi(which, 1, 3)] as Array).duplicate(true)
 		for a in OS.get_cmdline_user_args():
@@ -1292,7 +1319,9 @@ func _shot_frames(name: String, sec := 0.0) -> Array:
 func _cut(name: String, sec := 0.0) -> float:
 	frames = []; _lit(name)
 	table_k = 1.0 if name == "澪_口元" else 0.0
-	if SHOTS.has(name) and not (name.ends_with("澪_正面") and "--oldfront" in OS.get_cmdline_user_args()):
+	if _asks(name):
+		frames = _shot_frames(name, sec); frame_dt = 1.0 / FPS; ask_i[name] = int(ask_i.get(name, 0)) + 1
+	elif SHOTS.has(name) and not (name.ends_with("澪_正面") and "--oldfront" in OS.get_cmdline_user_args()):
 		frames = _shot_frames(name, sec)
 		frame_dt = 1.0 / FPS
 	elif cuts.shots.has(name):
@@ -1316,6 +1345,7 @@ func _still(name: String):
 		return
 	# 件 7: the still of her front (＞cam k4_澪_口元) is the new answer's framing too
 	if name == "k4_澪_口元" and not "--oldfront" in OS.get_cmdline_user_args(): name = "澪_口元"
+	if _asks(name): _cut(name); return
 	if SHOTS.has(name):
 		_cut(name)
 		var f0: Dictionary = frames[0]
@@ -1602,7 +1632,7 @@ func _pick(e: Dictionary):
 					for r in pick_rows: _strike(r.lb)
 					print("SAY 澪：（沈黙・20秒）"); print("IV answer 沈黙")
 					await _hold(1.6); _clear(lines_box)
-					_still(RECEIVE[1])
+					_receive(false)
 					await _block(b)
 					return
 				if demo and demo_hush: continue
@@ -1696,11 +1726,15 @@ func _pick(e: Dictionary):
 	# 試作276 の感想（点検5「本当の答えのとき、聞き手の口元が笑って見える」、ユーザー OK 2026-11-23）: the head has no mouth that
 	# moves (one Tripo mesh, its smile in it). On a true answer the receiving cut stays at her chest, the pen in it: the mouth
 	# out of the picture. On a lie it goes down to the chin and the mouth, as before (the smile then reads as knowing)
-	_still(RECEIVE[which] if lie else RECEIVE[1])
+	_receive(lie)
 	if lie: get_tree().create_timer(3.0 / demo_k).timeout.connect(_unfist)
 	for r in card.reply:
 		if String(r.get("do", "")) in ["pen_stop", "pen_write"]: continue
 		await _one(r)
+
+func _receive(lie: bool):
+	if "--oldask" in OS.get_cmdline_user_args(): _still(RECEIVE[which] if lie else RECEIVE[1]); return
+	_still({1: "k3a_聞き手_胸", 2: "k3b_聞き手_顎" if lie else "受_二", 3: "受_三_嘘" if lie else "受_三"}[clampi(which, 1, 3)])
 
 func _unfist():
 	if band: band_to = float(BAND[band_n][0][2])
@@ -1742,7 +1776,7 @@ func _stills(spec: String):
 		if ppl.has("mio"): ppl.mio.fist = fist; ppl.mio.fist_to = fist
 		for p in ppl: _pose(ppl[p], 0.0)
 		if cuff_on and not cuff_done: cuff_done = true; _cuff_stain()
-		if SHOTS.has(nm) or cuts.shots.has(nm):
+		if SHOTS.has(nm) or cuts.shots.has(nm) or ASKER.has(nm):
 			_cut(nm); var fs := frames; frames = []; _set_cam(fs[clampi(fr, 0, fs.size() - 1)])
 		else: _still(nm)
 		for i in 8: await get_tree().process_frame
@@ -1826,7 +1860,7 @@ func _one(e: Dictionary):
 			_: print("SCRIPT ERROR interview: ＞", e["do"]); fails += 1
 
 func _moves(name: String) -> bool:
-	if SHOTS.has(name): return true
+	if SHOTS.has(name) or ASKER.has(name): return true
 	if not cuts.shots.has(name): return false
 	var fs: Array = cuts.shots[name]
 	return fs.size() > 1 and (fs[0].loc != fs[-1].loc or fs[0].at != fs[-1].at or fs[0].lens != fs[-1].lens)

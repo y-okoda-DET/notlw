@@ -218,6 +218,7 @@ def tripo_prop(n, loc, rot_z=0.0, scale=1.0, name=None):
     for e in new:
         if e is not o: bpy.data.objects.remove(e)
     o.parent = None; o.name = name or f'prop_{n}'
+    if n in ('woodstove', 'gasstove', 'chair', 'fridge', 'bathtub', 'washer', 'makeupkit', 'washstand'): weld(o.data)   # 2026-12-27: as the sink's (weld)
     o.rotation_mode = 'XYZ'   # the glTF importer leaves it on quaternions, and rotation_euler did nothing
     o.rotation_euler = (0, 0, rot_z); o.scale = tuple(scale) if isinstance(scale, (tuple, list)) else (scale, scale, scale); o.location = loc
     bpy.context.view_layer.update()
@@ -290,29 +291,35 @@ def chair(M, x, y, side):
 def kitchen(M):
     # north run under the window: cabinets, stainless top, the sink in the middle of the window
     nx0, nx1, ny0, ny1 = 6.07, 8.53, 7.33, 7.93
-    # 試作313 #23（ユーザー「ここもまだ箱っぽいね」、310 #5 に続いて2度目）: the sink was a slab with a darker slab on it, flush
-    # with the top: from her eye it read as a dark card on a box. A real bowl now: the top is cut round it, a stainless rim
-    # 5 mm proud, four walls 18 cm down, the floor falling to the drain, the cabinet under it stopping short
-    counter(M, nx0, ny0, nx1, ny1, 'n', hole=(7.12, 7.45, 7.73, 7.80))
-    rz = .867
-    for (a0, b0, a1, b1) in ((7.1, 7.43, 7.75, 7.45), (7.1, 7.80, 7.75, 7.82), (7.1, 7.45, 7.12, 7.80), (7.73, 7.45, 7.75, 7.80)):
-        o = box('furn_sink', a0, b0, a1, b1, .84, rz, M['steel'])
-    for (a0, b0, a1, b1) in ((7.12, 7.45, 7.73, 7.457), (7.12, 7.793, 7.73, 7.80), (7.12, 7.45, 7.127, 7.80), (7.723, 7.45, 7.73, 7.80)):
-        box('furn_sinkwall', a0, b0, a1, b1, .685, .862, M['steel'])
-    import bmesh
-    o = prim('cube', 'furn_sinkbowl', loc=(X(7.425), Y(7.625), .68), mat=M['steel'])
-    bm = bmesh.new(); bm.from_mesh(o.data)
-    for v in bm.verts:   # the floor: 61 x 35 cm, 1 cm thick, 1.5 cm lower at the drain
-        v.co.x *= .3; v.co.y *= .17; v.co.z *= .005
-        if v.co.z > 0 and abs(v.co.x) < .2 and abs(v.co.y) < .1: v.co.z -= .015
-    bm.to_mesh(o.data); bm.free()
-    cyl('furn_sinkdrain', 7.425, 7.625, .67, .672, .04, M['plastic'], 16)
-    cyl('furn_sinkdrainrim', 7.425, 7.625, .672, .675, .045, M['steel'], 16)
-    cyl('furn_tap', 7.42, 7.86, .862, 1.12, .012, M['steel'], 8)
-    o = prim('cylinder', 'furn_tap', loc=(X(7.42), Y(7.79), 1.12), rot=(math.pi / 2, 0, 0), scale=(.012, .012, .07), mat=M['steel'], vertices=8)
+    # 2026-12-27: the user's Tripo sink (試作360「台所の洗い場、モノっぽすぎる」): 1.2 m, its tap's mouth where the water already falls
+    # (ch6.gd TAP: plan 7.42, 7.70, z 1.066), 62 cm of counter left either side of it
+    if kitchen_sink(M, SINK_X0, ny1):
+        for ca, cb in ((nx0, SINK_X0), (SINK_X0 + SINK_W, nx1)): counter_unit(M, ca, ny0, cb, ny1, 'n', flip=ca > nx0)
+        collide(SINK_X0, ny0, SINK_X0 + SINK_W, ny1, 0, .9)
+    else:
+        # 試作313 #23（ユーザー「ここもまだ箱っぽいね」、310 #5 に続いて2度目）: the sink was a slab with a darker slab on it, flush
+        # with the top: from her eye it read as a dark card on a box. A real bowl now: the top is cut round it, a stainless rim
+        # 5 mm proud, four walls 18 cm down, the floor falling to the drain, the cabinet under it stopping short
+        counter(M, nx0, ny0, nx1, ny1, 'n', hole=(7.12, 7.45, 7.73, 7.80))
+        rz = .867
+        for (a0, b0, a1, b1) in ((7.1, 7.43, 7.75, 7.45), (7.1, 7.80, 7.75, 7.82), (7.1, 7.45, 7.12, 7.80), (7.73, 7.45, 7.75, 7.80)):
+            o = box('furn_sink', a0, b0, a1, b1, .84, rz, M['steel'])
+        for (a0, b0, a1, b1) in ((7.12, 7.45, 7.73, 7.457), (7.12, 7.793, 7.73, 7.80), (7.12, 7.45, 7.127, 7.80), (7.723, 7.45, 7.73, 7.80)):
+            box('furn_sinkwall', a0, b0, a1, b1, .685, .862, M['steel'])
+        import bmesh
+        o = prim('cube', 'furn_sinkbowl', loc=(X(7.425), Y(7.625), .68), mat=M['steel'])
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        for v in bm.verts:   # the floor: 61 x 35 cm, 1 cm thick, 1.5 cm lower at the drain
+            v.co.x *= .3; v.co.y *= .17; v.co.z *= .005
+            if v.co.z > 0 and abs(v.co.x) < .2 and abs(v.co.y) < .1: v.co.z -= .015
+        bm.to_mesh(o.data); bm.free()
+        cyl('furn_sinkdrain', 7.425, 7.625, .67, .672, .04, M['plastic'], 16)
+        cyl('furn_sinkdrainrim', 7.425, 7.625, .672, .675, .045, M['steel'], 16)
+        cyl('furn_tap', 7.42, 7.86, .862, 1.12, .012, M['steel'], 8)
+        o = prim('cylinder', 'furn_tap', loc=(X(7.42), Y(7.79), 1.12), rot=(math.pi / 2, 0, 0), scale=(.012, .012, .07), mat=M['steel'], vertices=8)
     # south run along the study wall, a tabletop gas stove on it, cupboards over
     sx0, sx1, sy0, sy1 = 6.6, 9.3, 3.67, 4.27
-    counter(M, sx0, sy0, sx1, sy1, 's')
+    for i in range(4): counter_unit(M, sx0 + i * .675, sy0, sx0 + (i + 1) * .675, sy1, 's', flip=i % 2 == 1)
     # 2026-11-18 the user's Tripo two-burner (front -Y in Blender = plan +y, toward the kitchen); it came 1 m wide: to .6 x .42 x .17
     if tripo_prop('gasstove', (X(7.85), Y(3.96), .86), 0.0, (.61, .48, .5), name='furn_gas'):
         gz = 1.03
@@ -321,7 +328,7 @@ def kitchen(M):
         for gx in (7.7, 8.0):
             cyl('furn_burner', gx, 3.98, .97, .985, .06, M['plastic'], 14)
         gz = .985
-    cyl('furn_pot', 7.7, 3.98, gz, gz + .165, .13, M['steel'], 20)
+    pot(M, 7.7, 3.98, gz)
     box('furn_upper', sx0, 3.67, sx1, 4.0, 1.5, 2.2, M['cabinet'])
     # 試作277: the cupboards over, doors and pulls (they were one box): the doors face plan +y, at 4.0
     nu = max(1, int((sx1 - sx0) / .45))
@@ -345,7 +352,8 @@ def kitchen(M):
     # the curry things on the north counter: a paper bag, onions, potatoes, carrots, the roux; the rice cooker
     # 試作297（赤字 #17「箱にしか見えない。もう少し実在感のあるなにかに」）: the paper bag was a closed block. An open kraft bag,
     # its walls 1 cm, the mouth rolled down once, the shopping standing up out of it: leeks, a loaf, a milk carton
-    bx0, by0, bx1, by1, bz0, bz1 = 6.3, 7.5, 6.62, 7.72, .862, 1.17
+    # 2026-12-27（採点「腕が袖を突き抜ける」、第5章のテープ）: it was the bag's rim going into her sleeve as she reached for the tape's end: 20 cm toward the corner
+    bdx = -.20; bx0, by0, bx1, by1, bz0, bz1 = 6.3 + bdx, 7.5, 6.62 + bdx, 7.72, .862, 1.17
     # 試作313 #23: the bag was four flat walls, square at every corner: a box. Paper that has been carried: the walls bow,
     # creases run down them, the corners are soft, the mouth rolled down unevenly and leaning a little
     import bmesh, random
@@ -371,10 +379,10 @@ def kitchen(M):
     o2.scale = (hx * 1.03, hy * 1.03, 1.0); o2.data.transform(__import__('mathutils').Matrix.Diagonal((1, 1, .14, 1)))   # the rolled mouth, flattened
     o2.rotation_euler = (.05, -.04, 0)
     for i, (x, y, h) in enumerate(((6.38, 7.66, .40), (6.42, 7.62, .44), (6.36, 7.59, .37))):   # leeks: white stalk, green tops
-        cyl('furn_leek', x, y, bz0 + .01, bz0 + h, .014, M['leek'], 10)
+        x += bdx; cyl('furn_leek', x, y, bz0 + .01, bz0 + h, .014, M['leek'], 10)
         o = cyl('furn_leektop', x, y, bz0 + h, bz0 + h + .16, .016, M['leekg'], 10); o.rotation_euler = (.12 * (i - 1), .1, 0)
-    box('furn_milk', 6.5, 7.62, 6.57, 7.69, bz0 + .01, bz0 + .25, M['milk'])
-    prim('uv_sphere', 'furn_loaf', loc=(X(6.5), Y(7.55), bz1 - .01), scale=(.08, .045, .045), rot=(0, .35, 0), mat=M['loaf'], segments=14, ring_count=8)
+    box('furn_milk', 6.5 + bdx, 7.62, 6.57 + bdx, 7.69, bz0 + .01, bz0 + .25, M['milk'])
+    prim('uv_sphere', 'furn_loaf', loc=(X(6.5 + bdx), Y(7.55), bz1 - .01), scale=(.08, .045, .045), rot=(0, .35, 0), mat=M['loaf'], segments=14, ring_count=8)
     for i, (x, y) in enumerate(((6.8, 7.5), (6.88, 7.62), (6.74, 7.66))):
         prim('uv_sphere', 'furn_onion', loc=(X(x), Y(y), .9), scale=(.04, .04, .036), mat=M['onion'], segments=12, ring_count=8)
     for i, (x, y) in enumerate(((7.95, 7.5), (8.05, 7.56), (7.98, 7.64), (8.1, 7.45))):
@@ -382,7 +390,7 @@ def kitchen(M):
     for i in range(3):
         prim('cone', 'furn_carrot', loc=(X(8.25 + i * .03), Y(7.68 - i * .05), .88), rot=(0, math.pi / 2, .2 * i), scale=(.018, .018, .09), mat=M['carrot'], vertices=10)
     box('furn_roux', 8.25, 7.45, 8.4, 7.53, .862, .895, M['roux'])
-    cyl('furn_ricecooker', 9.0, 3.95, .86, 1.08, .14, M['fridge'], 20)
+    rice_cooker(M, 9.0, 3.95, .864)
     # the light is on in here (someone started on the rice)
     cyl('furn_kcord', 7.9, 5.6, 2.0, H4.H1, .006, M['plastic'], 6)
     cyl('furn_kshade', 7.9, 5.6, 1.88, 2.02, .16, M['shade'], 24)
@@ -496,6 +504,85 @@ def pantry(M):
     collide(8.72, 7.15, 9.58, 7.6, 0, .45)
     for n, v in tp_master.items():
         if v: bpy.data.objects.remove(v[0])
+
+SINK_X0, SINK_W = 6.692, 1.2
+def weld(me):
+    """2026-12-27 (試作368, the picture: small lit triangles on the doors and in the bowl): Tripo's mesh comes cut along every seam
+    of its texture, 422 loose pieces for the sink; each became its own scrap of the lightmap with its own light, and its own
+    shading. Joined again (the texture's coordinates sit on the corners and stay), and its flat faces shaded flat."""
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=3e-4); bm.to_mesh(me); bm.free()
+
+def flat_faces(o):
+    o.data.set_sharp_from_angle(angle=math.radians(38)); o.data.update()
+    md = o.modifiers.new('wn', 'WEIGHTED_NORMAL'); md.keep_sharp = True; md.weight = 90
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]): bpy.ops.object.modifier_apply(modifier='wn')
+
+def kitchen_sink(M, x0, yb):
+    """tripo/kitchen_sink_prop.glb: its back on plan y = yb, its left end (the drainboard) at plan x0. The model's front is +X,
+    its bowl toward -Y; it came with its top falling 5 cm in a metre to the front: levelled."""
+    o = tripo_prop('kitchen_sink', (0, 0, 0), 0.0, 1.0, name='furn_sinkunit')
+    if not o: return None
+    weld(o.data)
+    for v in o.data.vertices:
+        x, y, z = v.co
+        u = max(0.0, min(1.0, (z + .369) / .57)); z += .050 * (x + .19) * u
+        lx, ly, lz = ( .490 - y) * SINK_W / .980, (x + .231) * .60 / .462, (z + .369) * 1.507
+        if math.hypot(lx - .84, ly - .24) < .06 and .661 < lz < .74: lz = .661 + (lz - .661) * .3   # its strainer stood 4 cm up out of the bowl's floor
+        v.co = (lx, ly, lz)
+    cn = o.data.attributes.get('custom_normal')   # (the file's own normals still point the old way)
+    if cn: o.data.attributes.remove(cn)
+    flat_faces(o); o.location = (X(x0), Y(yb), 0)
+    return o
+
+def turned(name, x, y, z, prof, mat, sx=1.0, sy=1.0, seg=36):
+    """A turned body from its profile [(radius, height), ...], smooth but for its hard edges."""
+    vs, fs = [], []
+    for r, h in prof:
+        for k in range(seg): a = 2 * math.pi * k / seg; vs.append((r * math.cos(a) * sx, r * math.sin(a) * sy, h))
+    for i in range(len(prof) - 1):
+        for k in range(seg): fs.append((i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k))
+    fs.append(tuple(range(seg))[::-1]); fs.append(tuple((len(prof) - 1) * seg + k for k in range(seg)))
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.materials.append(mat)
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); o.location = (X(x), Y(y), z)
+    for f in me.polygons: f.use_smooth = True
+    me.set_sharp_from_angle(angle=math.radians(40)); return o
+
+def rice_cooker(M, x, y, z):
+    """Late Showa, on the south counter: a rounded body on a dark foot, a steel band, a domed lid with its handle and the vent, one lever in front (plan +y)."""
+    turned('furn_ricefoot', x, y, z, [(.115, 0), (.118, .018)], M['plastic'])
+    turned('furn_ricecooker', x, y, z, [(.118, .018), (.136, .04), (.142, .09), (.142, .150)], M['fridge'])
+    turned('furn_riceband', x, y, z, [(.146, .150), (.146, .166)], M['steel'])
+    turned('furn_ricelid', x, y, z, [(.142, .166), (.138, .184), (.118, .204), (.080, .217), (.030, .222)], M['fridge'])
+    turned('furn_ricevent', x + .055, y - .03, z, [(.014, .212), (.012, .228)], M['plastic'])
+    box('furn_ricehandle', x - .045, y - .011, x + .045, y + .011, z + .232, z + .246, M['plastic'])
+    for hx in (-.040, .040): box('furn_ricehandle', x + hx - .008, y - .009, x + hx + .008, y + .009, z + .208, z + .236, M['plastic'])
+    box('furn_riceface', x - .045, y + .128, x + .045, y + .147, z + .048, z + .112, M['plastic'])
+    box('furn_ricelever', x - .014, y + .145, x + .014, y + .160, z + .060, z + .078, M['steel'])
+
+def pot(M, x, y, z):
+    """A two-handled pot, its lid on: rolled rim, the lid's knob."""
+    turned('furn_pot', x, y, z, [(.112, 0), (.126, .010), (.130, .022), (.130, .128), (.136, .134), (.134, .140)], M['steel'])
+    turned('furn_potlid', x, y, z, [(.129, .140), (.126, .147), (.080, .162), (.022, .168)], M['steel'])
+    turned('furn_potknob', x, y, z, [(.009, .167), (.009, .180), (.021, .186), (.021, .198), (.012, .203)], M['plastic'])
+    for sg in (-1, 1): box('furn_pothandle', x + sg * .148 - .022, y - .036, x + sg * .148 + .022, y + .036, z + .098, z + .112, M['plastic'])
+
+def counter_unit(M, x0, y0, x1, y1, wall, flip=False):
+    """One counter of the same set (tripo/kitchen_counter_prop.glb), else the built one. flip: its door hung on the other side.
+    The model's front is +X, its top at .395; the backsplash a little wider than the body (cut to it, or two would cross)."""
+    o = tripo_prop('kitchen_counter', (0, 0, 0), 0.0, 1.0, name='furn_counterunit')
+    if not o: counter(M, x0, y0, x1, y1, wall); return
+    weld(o.data); w = x1 - x0; sg = 1 if wall == 'n' else -1
+    for v in o.data.vertices:
+        x, y, z = v.co
+        a = (max(-.335, min(.335, y)) / .67) * w * (-1 if flip else 1); d = (x + .346) * .62 / .692
+        v.co = (-a * sg, d * sg, (z + .49) * .974 if z < .395 else .862 + (z - .395) * 1.245)
+    cn = o.data.attributes.get('custom_normal')
+    if cn: o.data.attributes.remove(cn)
+    if flip: o.data.flip_normals()
+    flat_faces(o)
+    o.location = (X((x0 + x1) / 2), Y(y1 if wall == 'n' else y0), 0)
+    collide(x0, y0, x1, y1, 0, .9)
 
 def counter(M, x0, y0, x1, y1, wall, hole=None):
     cy0, cy1 = y0 + (.05 if wall == 'n' else 0), y1 - (.05 if wall == 's' else 0)
