@@ -1479,7 +1479,7 @@ func _grab_start():
 	var d := m - p; d.y = 0.0
 	var L := maxf(d.length(), 0.01); d /= L
 	# a lurch, not a walk: a third of a metre at most (on the tape she stays in the frame; only her arm goes out of it, to Mio)
-	grab_p0 = p; grab_to = p + d * clampf(L - (0.86 if not tape and "--r4hand" in OS.get_cmdline_user_args() else 0.62), 0.0, 0.22 if tape else 0.35); grab_to.y = p.y
+	grab_p0 = p; grab_to = p + d * clampf(L - (0.86 if not tape and not ("--r4old" in OS.get_cmdline_user_args()) else 0.62), 0.0, 0.22 if tape else 0.35); grab_to.y = p.y
 	grab_yaw = atan2(d.x, d.z)
 	if reach == null: reach = Reach.new(); nsk.add_child(reach)
 	reach.w = 0.0
@@ -1515,7 +1515,7 @@ var grab_lamp: OmniLight3D
 const GRAB_LAYER := 1 << 15
 func _grab_face(g: float):
 	if "--grabold" in OS.get_cmdline_user_args(): return
-	if "--r4hand" in OS.get_cmdline_user_args(): _grab_hand(g); return
+	if not ("--r4old" in OS.get_cmdline_user_args()): _grab_hand(g); return
 	var up := smoothstep(0.35, 0.75, g) * (1.0 - smoothstep(1.7, 2.3, g))
 	lift.w = up
 	if grab_lamp == null:
@@ -1634,7 +1634,7 @@ func _grab_mio(dt: float):
 	var ang = func(at: Vector3) -> Vector2:
 		var d: Vector3 = at - cam.global_position
 		return Vector2(atan2(-d.x, -d.z), asin(clampf(d.normalized().y, -1.0, 1.0)))
-	var s1: Vector2 = ang.call((_grip4().g as Vector3) + (_grip4().f as Vector3) * 0.16 if "--r4hand" in OS.get_cmdline_user_args() else _sleeve().lerp(_nhead(), 0.45 if "--grabold" in OS.get_cmdline_user_args() else 0.88))
+	var s1: Vector2 = ang.call((_grip4().g as Vector3) + (_grip4().f as Vector3) * 0.16 if not ("--r4old" in OS.get_cmdline_user_args()) else _sleeve().lerp(_nhead(), 0.45 if "--grabold" in OS.get_cmdline_user_args() else 0.88))
 	var wa := smoothstep(0.4, 0.62, g) * (1.0 - (smoothstep(1.15, 1.6, g) if mio_g.tripod else smoothstep(1.2, 1.8, g)))
 	var yaw: float = lerp_angle(float(mio_g.yaw0), s1.x, wa)
 	var pit: float = lerpf(float(mio_g.pitch0), s1.y, wa)

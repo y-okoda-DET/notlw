@@ -151,7 +151,7 @@ func _close_tick(dt: float):
 	var c := _cam()
 	if fov0 < 0.0: fov0 = c.fov
 	var want := CLOSE_FOV if act in CLOSE_ACTS else fov0
-	if torch6 and "--r4hand" in OS.get_cmdline_user_args(): want = _arg_f("--h6fov=", 30.0); dt *= 0.45   # her eye goes where the ring goes
+	if torch6 and not ("--r4old" in OS.get_cmdline_user_args()): want = _arg_f("--h6fov=", 30.0); dt *= 0.45   # her eye goes where the ring goes
 	c.fov = lerpf(c.fov, want, 1.0 - exp(-dt * 3.0))
 
 func _cam() -> Camera3D:
@@ -566,7 +566,7 @@ func _dawn_yard(dt: float):
 func _dawn_tick(dt: float):
 	_dawn_yard(dt)
 	exp_now = move_toward(exp_now, exp_want, dt * 0.012)
-	if torch6 and "--r4hand" in OS.get_cmdline_user_args(): exp_now = move_toward(exp_now, exp_want, 0.0) if false else maxf(exp_now - dt * 0.16, _arg_f("--h6exp=", 0.28))   # his torch in her eyes: what it does not fall on goes dark
+	if torch6 and not ("--r4old" in OS.get_cmdline_user_args()): exp_now = maxf(exp_now - dt * 0.16, _arg_f("--h6exp=", 0.28))   # his torch in her eyes: what it does not fall on goes dark
 	if main.env: main.env.tonemap_exposure = exp_now
 	var snd = main.get_node_or_null("Sound")
 	if snd and (snd.loops as Dictionary).has("rain") and is_instance_valid(snd.loops["rain"]):
@@ -3037,7 +3037,7 @@ func _do6(what: String):
 			main.add_child(torch6)
 			var from := gp(5.25, -0.75, 1.25)
 			var c := _nat_chest()
-			if "--r4hand" in OS.get_cmdline_user_args():
+			if not ("--r4old" in OS.get_cmdline_user_args()):
 				# 4回目の手1: it stops on the edge of the blanket and the one hand out of it. The rest of her is in the dark
 				if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
 				var hw: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("hand_l")).origin; var hw2: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("hand_r")).origin
@@ -3052,7 +3052,7 @@ func _do6(what: String):
 				from = gp(5.36, -0.45, 1.85)   # past her left shoulder and inside the door post
 				torch6.spot_angle = _arg_f("--h6ang=", 4.6); torch6.spot_angle_attenuation = 0.35; torch6.light_volumetric_fog_energy = 0.15
 			var tw := create_tween()
-			tw.tween_property(torch6, "light_energy", _arg_f("--h6lit=", 4.0) if "--r4hand" in OS.get_cmdline_user_args() else 3.4, 0.4)
+			tw.tween_property(torch6, "light_energy", _arg_f("--h6lit=", 4.0) if not ("--r4old" in OS.get_cmdline_user_args()) else 3.4, 0.4)
 			tw.parallel().tween_method(func(k: float): torch6.look_at_from_position(from, gp(5.2, 1.0, 0.9).lerp(gp(4.6, 5.2, 0.3), sin(k * PI)).lerp(c, smoothstep(0.55, 1.0, k)), Vector3.UP), 0.0, 1.0, 4.2).set_trans(Tween.TRANS_SINE)
 			_turn_to(c, 3.5)
 		"end":
