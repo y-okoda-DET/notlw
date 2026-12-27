@@ -2495,17 +2495,16 @@ func _mk_phone3():
 	main.add_child(mk_glow); mk_glow.global_position = gp(MK_PHONE3[0], MK_PHONE3[1], F2 + MK_PHONE3[2] + 0.12)
 	_mk_sleeper3()
 	if "--r4hand" in OS.get_cmdline_user_args():
-		var sk: Skeleton3D = null
-		for x in mk_sleep.find_children("*", "Skeleton3D", true, false): sk = x
+		var sk: Skeleton3D = _rig("makoto").find_children("*", "Skeleton3D", true, false)[0]
 		if sk:
 			var G := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
-			var hd: Vector3 = G.call("head"); var ha: Vector3 = G.call("hand_r"); var mi1: Vector3 = G.call("middle_01_r")
+			var hd: Vector3 = G.call("head"); var mi1: Vector3 = G.call("middle_01_r"); var ha: Vector3 = G.call("hand_r")
+			var al := (mi1 - ha).normalized(); var at := mi1 + al * 0.055 - Vector3.UP * 0.022
+			# under her fingers, its face up: the hand is dark on the lit glass
+			var up := (Vector3.UP + (hd - at).normalized() * 0.0).normalized(); var lg := (al - up * al.dot(up)).normalized()
+			ph.global_transform = Transform3D(Basis(up.cross(lg), up, lg), at); var zz := up
 			print("R4 head plan(%.2f,%.2f,%.2f) hand plan(%.2f,%.2f,%.2f)" % [hd.x + 4.8, hd.z + 6.3, hd.y - gp(0, 0, F2).y, ha.x + 4.8, ha.z + 6.3, ha.y - gp(0, 0, F2).y])
-			# on its long edge against her palm, its face to hers
-			var at := mi1 + (hd - mi1).normalized() * 0.03; var zz := (hd + Vector3.UP * 0.02 - at); zz.y *= 0.5; zz = zz.normalized()
-			var xx := Vector3.UP.cross(zz).normalized()
-			ph.global_transform = Transform3D(Basis(zz.cross(xx), zz, xx).orthonormalized(), at)
-			mk_glow.light_energy = _arg_f("--h3lit=", 0.55); mk_glow.omni_range = 0.75; mk_glow.shadow_enabled = false; mk_glow.global_position = at + zz * 0.07 + Vector3.UP * 0.02
+			mk_glow.light_energy = _arg_f("--h3lit=", 0.55); mk_glow.omni_range = 0.8; mk_glow.shadow_enabled = true; mk_glow.global_position = at + zz * 0.035 + al * 0.05
 
 # 真琴ちゃんは、毛布をかぶって、眠っていました: her shape under the blanket, head and all (she went up at 1:30 and was put away
 # out of sight; no lying clip). Four soft lumps in the bed's own blanket cloth, on her side facing the wall, breathing slowly
@@ -2551,6 +2550,22 @@ func _mk_sleeper3():
 			for l in MK_LIMBS: lm.append([sw.call(l[0]), sw.call(l[1]), Vector3(-l[2].x, l[2].y, l[2].z)])
 			lm[2] = ["upperarm_r", "lowerarm_r", Vector3(-0.05, -0.10, 0.99)]; lm[3] = ["lowerarm_r", "hand_r", Vector3(0.10, 0.98, 0.15)]   # the upper arm out before her, the forearm up along the pillow
 			fps_s.lie_as(sk, rig, gp(9.04, 0.66, F2 + 0.64), PI / 2.0, -MK_ROLL, MK_SPINE, lm, fps_s.LIE_TRUNK, [])
+			# the hand out on the pillow before her face, the palm down
+			sk.force_update_all_bone_transforms()
+			var iv: Transform3D = sk.global_transform.affine_inverse(); var tw: Vector3 = gp(9.60, 1.0, F2 + MK_MAT[4] + 0.10); var t: Vector3 = iv * tw
+			var ua := sk.find_bone("upperarm_r"); var la := sk.find_bone("lowerarm_r"); var hb := sk.find_bone("hand_r")
+			var sp := sk.get_bone_global_pose(ua).origin; var e0 := sk.get_bone_global_pose(la).origin; var h0 := sk.get_bone_global_pose(hb).origin
+			var l1 := sp.distance_to(e0); var l2 := e0.distance_to(h0); var n := t - sp; var d := clampf(n.length(), 0.08, l1 + l2 - 0.01); n = n.normalized()
+			var pl: Vector3 = iv.basis * (gp(8.9, 1.12, F2) - gp(9.3, 0.8, F2)); pl = (pl - n * pl.dot(n)).normalized(); var q0 := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+			var el := sp + n * q0 + pl * sqrt(maxf(l1 * l1 - q0 * q0, 0.0)); var g1 := sk.get_bone_global_pose(ua)
+			sk.set_bone_global_pose(ua, Transform3D(Basis(Quaternion((e0 - sp).normalized(), (el - sp).normalized())) * g1.basis, g1.origin)); sk.force_update_all_bone_transforms()
+			var g2 := sk.get_bone_global_pose(la); var h1 := sk.get_bone_global_pose(hb).origin
+			sk.set_bone_global_pose(la, Transform3D(Basis(Quaternion((h1 - g2.origin).normalized(), (sp + n * d - g2.origin).normalized())) * g2.basis, g2.origin)); sk.force_update_all_bone_transforms()
+			var gh := sk.get_bone_global_pose(hb); var ac := (sk.get_bone_global_pose(sk.find_bone("index_01_r")).origin - sk.get_bone_global_pose(sk.find_bone("pinky_01_r")).origin).normalized()
+			var alg := (sk.get_bone_global_pose(sk.find_bone("middle_01_r")).origin - gh.origin).normalized(); var nr := alg.cross(ac).normalized()
+			var fd: Vector3 = (iv.basis * Vector3(0.93, 0.0, -0.36)).normalized(); var ul: Vector3 = (iv.basis * Vector3.UP).normalized(); if not "--h3flip" in OS.get_cmdline_user_args(): nr = -nr
+			var cu := Basis(alg, nr, alg.cross(nr)).orthonormalized(); var de := Basis(fd, ul, fd.cross(ul)).orthonormalized()
+			sk.set_bone_global_pose(hb, Transform3D(de * cu.inverse() * gh.basis, gh.origin)); sk.force_update_all_bone_transforms()
 		else: fps_s.lie_as(sk, rig, gp(9.04, 0.80, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
 		var dm := sk.get_node_or_null("damp")
 		if dm: dm.set("avg", {})   # damp.gd would ease her into this from her standing pose over seconds: start its average here
@@ -2596,7 +2611,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	var sh: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
 	var top := F2 + MK_MAT[4]
 	var y_top: float = gp(0, 0, top).y
-	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.09)
+	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.09); if "--r4hand" in OS.get_cmdline_user_args(): x1 = _plan_x(sh) + _arg_f("--h3up=", 0.07); segs.append(["neck_01", "head"])
 	var hang := 0.32
 	var NU := 34; var NV := 60
 	var H := []   # rows along her (u, plan x), across (v, plan y including the hanging sides)
@@ -2661,6 +2676,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	var B := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
 	var hip: Vector3 = B.call("pelvis"); var knee: Vector3 = B.call("calf_l"); var foot: Vector3 = B.call("foot_l")
 	var rid := [[foot, 0.17, 0.12], [knee, 0.23, 0.15], [hip, 0.36, 0.20], [hip.lerp(sh, 0.5), 0.27, 0.18], [hip.lerp(sh, 0.88), 0.40, 0.24], [sh, 0.34, 0.20]]
+	if "--r4hand" in OS.get_cmdline_user_args(): for q in rid: q[1] *= 0.66
 	for iu in NU + 1:
 		for iv in NV + 1:
 			var w := gp(lerpf(x0, x1, float(iu) / NU), lerpf(MK_MAT[1] - hang, MK_MAT[3] + hang, float(iv) / NV), top); var best := 0.0
@@ -2693,7 +2709,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 			var fall := clampf(1.0 - float(H[iu][iv]) / maxf(top_h, 0.01), 0.0, 1.0)
 			var a := (pu - x0) * 34.0 + 2.2 * sin(pv * 5.0 + pu * 3.0) + 1.3 * sin(pu * 9.0)
 			var edge := clampf((x1 - pu) / 0.12, 0.0, 1.0)
-			H[iu][iv] = float(H[iu][iv]) + 0.016 * sin(a) * smoothstep(0.08, 0.45, fall) * edge
+			H[iu][iv] = float(H[iu][iv]) + (0.007 if "--r4hand" in OS.get_cmdline_user_args() else 0.016) * sin(a) * smoothstep(0.08, 0.45, fall) * edge
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for iu in NU + 1:
 		for iv in NV + 1:
@@ -2719,7 +2735,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 			m2.albedo_color = Color(m2.albedo_color.r * 1.9, m2.albedo_color.g * 2.1, m2.albedo_color.b * 2.2)   # the brown wool printed as one black block at 3:00
 			# high on the wall's side: the whole length of her has a lit top and a dark near side (from the window's side it lit the near side flat, and
 			# her hip and her legs were one tone with the wall)
-			var wl := OmniLight3D.new(); wl.light_color = Color(0.72, 0.82, 1.0); wl.light_energy = _arg_f("--mklit=", 0.45); wl.omni_range = 2.6; wl.omni_attenuation = 0.9
+			var wl := OmniLight3D.new(); wl.light_color = Color(0.72, 0.82, 1.0); wl.light_energy = _arg_f("--mklit=", 0.16 if "--r4hand" in OS.get_cmdline_user_args() else 0.45); wl.omni_range = 2.6; wl.omni_attenuation = 0.9
 			wl.light_cull_mask = MK_LAYER; wl.light_specular = 0.0; wl.light_volumetric_fog_energy = 0.0; wl.shadow_enabled = false; wl.light_bake_mode = Light3D.BAKE_DISABLED
 			mk_sleep.add_child(wl); wl.global_position = gp(_arg_f("--mklx=", 9.0), MK_MAT[1] + 0.05, F2 + _arg_f("--mklh=", 1.45))
 	for gi: GeometryInstance3D in [mi] + sk.find_children("*", "GeometryInstance3D", true, false): gi.layers |= MK_LAYER
@@ -2738,7 +2754,7 @@ func _mk_sleeper3_old(rig: Node3D, mat: Material):
 
 var back3_said := false
 func _up3_tick(_dt: float):
-	if mk_glow: mk_glow.light_energy = 0.45 + 0.05 * sin(t_now * 1.3)
+	if mk_glow: mk_glow.light_energy = (0.45 + 0.05 * sin(t_now * 1.3)) * (_arg_f("--h3lit=", 1.6) if "--r4hand" in OS.get_cmdline_user_args() else 1.0)
 	if mk_sleep: mk_sleep.scale = Vector3(1.0, 1.0 + 0.018 * sin(t_now * 1.7), 1.0)   # her breath, slow
 	if mode != FREE: return
 	var mp := _plan_of(player)

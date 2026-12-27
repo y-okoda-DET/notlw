@@ -565,7 +565,7 @@ func _dawn_yard(dt: float):
 func _dawn_tick(dt: float):
 	_dawn_yard(dt)
 	exp_now = move_toward(exp_now, exp_want, dt * 0.012)
-	if torch6 and "--r4hand" in OS.get_cmdline_user_args(): exp_now = move_toward(exp_now, exp_want, 0.0) if false else maxf(exp_now - dt * 0.16, _arg_f("--h6exp=", 0.34))   # his torch in her eyes: what it does not fall on goes dark
+	if torch6 and "--r4hand" in OS.get_cmdline_user_args(): exp_now = move_toward(exp_now, exp_want, 0.0) if false else maxf(exp_now - dt * 0.16, _arg_f("--h6exp=", 0.28))   # his torch in her eyes: what it does not fall on goes dark
 	if main.env: main.env.tonemap_exposure = exp_now
 	var snd = main.get_node_or_null("Sound")
 	if snd and (snd.loops as Dictionary).has("rain") and is_instance_valid(snd.loops["rain"]):
@@ -3037,10 +3037,11 @@ func _do6(what: String):
 				if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
 				var hw: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("hand_l")).origin; var hw2: Vector3 = nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("hand_r")).origin
 				print("R4 hands l plan(%.2f,%.2f) r plan(%.2f,%.2f)" % [hw.x + 4.8, hw.z + 6.3, hw2.x + 4.8, hw2.z + 6.3])
-				c = hw if not "--h6r" in OS.get_cmdline_user_args() else hw2
-				torch6.spot_angle = _arg_f("--h6ang=", 4.6); torch6.spot_angle_attenuation = 0.35; torch6.light_volumetric_fog_energy = 0.15
+				c = hw2 if not "--h6l" in OS.get_cmdline_user_args() else hw
+				from = gp(5.36, -0.45, 1.85)   # past her left shoulder and inside the door post
+				torch6.spot_angle = _arg_f("--h6ang=", 5.2); torch6.spot_angle_attenuation = 0.35; torch6.light_volumetric_fog_energy = 0.15
 			var tw := create_tween()
-			tw.tween_property(torch6, "light_energy", _arg_f("--h6lit=", 9.0) if "--r4hand" in OS.get_cmdline_user_args() else 3.4, 0.4)
+			tw.tween_property(torch6, "light_energy", _arg_f("--h6lit=", 34.0) if "--r4hand" in OS.get_cmdline_user_args() else 3.4, 0.4)
 			tw.parallel().tween_method(func(k: float): torch6.look_at_from_position(from, gp(5.2, 1.0, 0.9).lerp(gp(4.6, 5.2, 0.3), sin(k * PI)).lerp(c, smoothstep(0.55, 1.0, k)), Vector3.UP), 0.0, 1.0, 4.2).set_trans(Tween.TRANS_SINE)
 			_turn_to(c, 3.5)
 		"end":
