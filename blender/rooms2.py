@@ -221,6 +221,23 @@ def apply_bevel(o, width, seg=3):
     return o
 
 DIRS = {'w': (-1, 0), 'e': (1, 0), 'n': (0, 1), 's': (0, -1)}   # plan directions
+def soften(name, it=7, nrm=.25):
+    """The big folds of a cloth scan without its small creases: the surface eased, the normal map turned down, no gloss."""
+    o = bpy.data.objects.get(name)
+    if not o: return
+    m = o.modifiers.new('soft', 'SMOOTH'); m.factor = .5; m.iterations = it
+    bpy.context.view_layer.objects.active = o; _apply(o, 'soft')
+    for sl in o.material_slots:
+        if not sl.material or not sl.material.use_nodes: continue
+        for n in sl.material.node_tree.nodes:
+            if n.type == 'NORMAL_MAP': n.inputs['Strength'].default_value = nrm
+            if n.type == 'BSDF_PRINCIPLED':
+                for l in list(n.inputs['Roughness'].links): sl.material.node_tree.links.remove(l)
+                n.inputs['Roughness'].default_value = 1.0
+
+def _apply(o, mod):
+    with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_apply(modifier=mod)
+
 def bed(M, cx, cy, head='w', blanket=None, rumpled=0.0, name='bed', z=0.0, seed=1):
     """The owner's old iron bed (Poly Haven old_bed_frame: the rental kept his beds), a thin mattress, a pillow, and a
     blanket dropped on it by the cloth simulation; slept in (rumpled > 0), it is shoved back toward the foot."""
@@ -406,6 +423,7 @@ def upstairs(M):
     if not F.tripo_prop('hoodie', (X(1.25), Y(.6), z + .64), .5, .5, name='natsuki_hoodie'):
         cloth.drop('natsuki_hoodie', (X(1.3), Y(.62)), (.55, .5), z + .9, M['hoodie'], [bpy.data.objects['bed1a_mattress']],
                    res=.025, frames=40, rumple=.12, seed=5, bend=.2, thick=.006)
+    soften('natsuki_hoodie')   # 2026-12-27（採点「丸めた銀紙に見える」）: the scan's small creases all caught the candle; brushed cotton keeps the big folds only
     duffel(M, 2.75, .55, z, .25, M['bagred'], 'bag_natsuki', 'natsuki')
     bag(M, 2.6, 3.7, .55, .3, .35, M['bagnavy'], 'bag_mio', -.35, z)
     for i, (x, y) in enumerate(((2.35, 1.6), (2.35, 1.9))):
