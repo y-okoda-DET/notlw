@@ -45,7 +45,7 @@ const STAND_EYE := 1.52
 # upstairs: what she can look at, and the block it gives (the node in env.glb gives the place; the plan point if not found)
 const UP_ITEMS := [
 	["blanket", "bed1b_blanket", [1.2, 3.62, F2 + 0.6], "毛布", "二階.毛布"],
-	["hoodie", "natsuki_hoodie", [1.25, 0.6, F2 + 0.66], "上着", "二階.上着"],
+	["hoodie", "natsuki_hoodie", [1.08, 0.6, F2 + 0.68], "上着", "二階.上着"],
 	["bag_n", "bag_natsuki", [2.75, 0.55, F2 + 0.15], "鞄", "二階.夏希の鞄"],
 	["bag_m", "bag_mio", [2.55, 3.85, F2 + 0.2], "鞄", "二階.澪の鞄"],
 	["window", "", [1.5, 0.06, F2 + 1.3], "窓", "二階.窓"],

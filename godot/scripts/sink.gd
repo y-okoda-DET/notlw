@@ -2,7 +2,7 @@
 ## that goes with it to the drain, and the first light that comes in at the window while she washes. ch6.gd holds the hands
 ## and the time (wash 0..1); this only shows it: set(on, wash) every frame.
 extends Node3D
-const BOWL := Vector2(0.46, 0.35)          # the bowl's floor (m)
+const BOWL := Vector2(0.46, 0.39)          # the bowl's floor (m); 2026-12-27: a little over the user's bowl (0.42 x 0.36, its corners round): the film meets the bowl's own rise, so no straight edge of it shows
 var tp := Vector3.ZERO                      # the tap's mouth
 var floor_y := 0.0
 var drain := Vector3.ZERO
@@ -66,6 +66,7 @@ uniform float amount = 0.0;
 uniform float red = 0.0;
 uniform float tm = 0.0;
 uniform float drop = 9.0;
+uniform float holed = 1.0;   // 0: the bowl has its own strainer (the user's Tripo sink), standing up through the water
 varying vec2 p;
 float h2(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 float n2(vec2 q) { vec2 i = floor(q); vec2 f = fract(q); f = f * f * (3.0 - 2.0 * f);
@@ -94,7 +95,7 @@ void fragment() {
 	float near = exp(-length(p - hit) * 5.0);
 	float way = max(near, exp(-abs(dot(q, vec2(-(hit - drn).y, (hit - drn).x)) / max(length(hit - drn), 0.01)) * 14.0) * step(r, length(hit - drn) + 0.05));
 	float b = smoothstep(0.62 - 0.40 * red, 0.80 - 0.22 * red, th * 0.8 + 0.42 * way + 0.12 * red) * smoothstep(0.0, 0.12, red);
-	float hole = 1.0 - smoothstep(0.034, 0.040, r);
+	float hole = (1.0 - smoothstep(0.034, 0.040, r)) * holed;
 	vec3 metal = vec3(0.30, 0.32, 0.34) * (0.92 + 0.08 * n2(p * vec2(12.0, 420.0)));
 	vec3 water = mix(metal, vec3(0.055, 0.085, 0.12), 0.72 * clamp(amount * 1.4, 0.0, 1.0));
 	vec3 c = mix(water, vec3(0.62, 0.075, 0.03), b * 0.94);
@@ -139,14 +140,14 @@ func _drops(n: int, life: float, r: float) -> CPUParticles3D:
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(c); return c
 
 # drain_at: the middle of the bowl's floor; off: from it to the drain (x, z)
-func setup(tap: Vector3, drain_at: Vector3, off := Vector2.ZERO):
+func setup(tap: Vector3, drain_at: Vector3, off := Vector2.ZERO, holed := true):
 	tp = tap; drain = drain_at; floor_y = drain_at.y
 	var cy := CylinderMesh.new(); cy.top_radius = 0.0100; cy.bottom_radius = 0.0100; cy.height = 1.0; cy.radial_segments = 20; cy.rings = 40; cy.cap_top = false; cy.cap_bottom = false
 	sm = _mat(STREAM_SH); stream = _mi(cy, sm)
 	below = _mi(cy, _mat(STREAM_SH)); (below.material_override as ShaderMaterial).set_shader_parameter("broken", 1.0)
 	var pm := PlaneMesh.new(); pm.size = BOWL; fm = _mat(FILM_SH); film = _mi(pm, fm)
 	film.global_position = Vector3(drain.x, floor_y + 0.012, drain.z)
-	fm.set_shader_parameter("drn", off)
+	fm.set_shader_parameter("drn", off); fm.set_shader_parameter("holed", 1.0 if holed else 0.0)
 	var tb := CylinderMesh.new(); tb.top_radius = 0.034; tb.bottom_radius = 0.040; tb.height = 0.17; tb.radial_segments = 28; tb.rings = 8; tb.cap_top = false; tb.cap_bottom = false
 	rm = _mat(RUN_SH); run = _mi(tb, rm)
 	crown = _drops(90, 0.42, 0.0017); crown.direction = Vector3.UP; crown.spread = 68.0

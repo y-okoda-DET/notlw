@@ -32,7 +32,7 @@ const LOOKS := [
 	# 2026-12-20（ユーザー試作333 4時半「テープをオブジェクトにするのやめる」）: the peeled tape is no longer a thing to look at
 	["lantern", "", [5.10, 3.50, 1.42], "ランタン", "見る.ランタン"],
 	["lantern_l", "lampshade_lantern_living", [1.85, 1.6, 0.55], "ランタン", "見る.居間のランタン"],   # (2026-12-26 暗箱: only of one who put it out at one o'clock)
-	["hoodie", "natsuki_hoodie", [1.25, 0.6, F2 + 0.66], "上着", "見る.上着"],
+	["hoodie", "natsuki_hoodie", [1.08, 0.6, F2 + 0.68], "上着", "見る.上着"],
 	["bag_n", "bag_natsuki", [2.75, 0.55, F2 + 0.15], "鞄", "見る.夏希の鞄"],
 	["window", "", [1.5, 0.06, F2 + 1.3], "窓", "見る.窓"],
 	["makeup", "makeup_box", [3.6, 5.0, F2 + 0.78], "道具箱", "見る.メイク道具"],
@@ -2638,7 +2638,7 @@ func _sink6():
 	add_child(water_p); water_p.global_position = tp
 	if not "--oldsink" in OS.get_cmdline_user_args():   # 2026-12-23 (#24): scripts/sink.gd
 		sink = load("res://scripts/sink.gd").new(); main.add_child(sink)
-		sink.setup(tp + Vector3(0, 0.046, -0.095), gp(7.565, 7.655, 0.652), Vector2(-0.045, 0.02))   # 2026-12-27: the user's sink (furnish.py kitchen_sink)
+		sink.setup(tp + Vector3(0, 0.046, -0.095), gp(7.532, 7.60, 0.651), Vector2(0.0, 0.09), false)   # 2026-12-27: the user's sink (furnish.py kitchen_sink)
 
 # 2026-12-23（ユーザー「ここの一連、ビジュアルと動き、リッチにして」）: scripts/sink.gd shows the water, the blood and the light. Here, what
 # her body does: she starts carefully, then scrubs, harder than it needs; half way her hands stop under the water with the tap

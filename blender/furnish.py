@@ -218,6 +218,7 @@ def tripo_prop(n, loc, rot_z=0.0, scale=1.0, name=None):
     for e in new:
         if e is not o: bpy.data.objects.remove(e)
     o.parent = None; o.name = name or f'prop_{n}'
+    if n in ('woodstove', 'gasstove', 'chair', 'fridge', 'bathtub', 'washer', 'makeupkit', 'washstand'): weld(o.data)   # 2026-12-27: as the sink's (weld)
     o.rotation_mode = 'XYZ'   # the glTF importer leaves it on quaternions, and rotation_euler did nothing
     o.rotation_euler = (0, 0, rot_z); o.scale = tuple(scale) if isinstance(scale, (tuple, list)) else (scale, scale, scale); o.location = loc
     bpy.context.view_layer.update()
@@ -505,18 +506,33 @@ def pantry(M):
         if v: bpy.data.objects.remove(v[0])
 
 SINK_X0, SINK_W = 6.692, 1.2
+def weld(me):
+    """2026-12-27 (試作368, the picture: small lit triangles on the doors and in the bowl): Tripo's mesh comes cut along every seam
+    of its texture, 422 loose pieces for the sink; each became its own scrap of the lightmap with its own light, and its own
+    shading. Joined again (the texture's coordinates sit on the corners and stay), and its flat faces shaded flat."""
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=3e-4); bm.to_mesh(me); bm.free()
+
+def flat_faces(o):
+    o.data.set_sharp_from_angle(angle=math.radians(38)); o.data.update()
+    md = o.modifiers.new('wn', 'WEIGHTED_NORMAL'); md.keep_sharp = True; md.weight = 90
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]): bpy.ops.object.modifier_apply(modifier='wn')
+
 def kitchen_sink(M, x0, yb):
     """tripo/kitchen_sink_prop.glb: its back on plan y = yb, its left end (the drainboard) at plan x0. The model's front is +X,
     its bowl toward -Y; it came with its top falling 5 cm in a metre to the front: levelled."""
     o = tripo_prop('kitchen_sink', (0, 0, 0), 0.0, 1.0, name='furn_sinkunit')
     if not o: return None
+    weld(o.data)
     for v in o.data.vertices:
         x, y, z = v.co
         u = max(0.0, min(1.0, (z + .369) / .57)); z += .050 * (x + .19) * u
-        v.co = (( .490 - y) * SINK_W / .980, (x + .231) * .60 / .462, (z + .369) * 1.507)
+        lx, ly, lz = ( .490 - y) * SINK_W / .980, (x + .231) * .60 / .462, (z + .369) * 1.507
+        if math.hypot(lx - .84, ly - .24) < .06 and .661 < lz < .74: lz = .661 + (lz - .661) * .3   # its strainer stood 4 cm up out of the bowl's floor
+        v.co = (lx, ly, lz)
     cn = o.data.attributes.get('custom_normal')   # (the file's own normals still point the old way)
     if cn: o.data.attributes.remove(cn)
-    o.data.set_sharp_from_angle(angle=math.radians(38)); o.data.update(); o.location = (X(x0), Y(yb), 0)
+    flat_faces(o); o.location = (X(x0), Y(yb), 0)
     return o
 
 def turned(name, x, y, z, prof, mat, sx=1.0, sy=1.0, seg=36):
@@ -556,7 +572,7 @@ def counter_unit(M, x0, y0, x1, y1, wall, flip=False):
     The model's front is +X, its top at .395; the backsplash a little wider than the body (cut to it, or two would cross)."""
     o = tripo_prop('kitchen_counter', (0, 0, 0), 0.0, 1.0, name='furn_counterunit')
     if not o: counter(M, x0, y0, x1, y1, wall); return
-    w = x1 - x0; sg = 1 if wall == 'n' else -1
+    weld(o.data); w = x1 - x0; sg = 1 if wall == 'n' else -1
     for v in o.data.vertices:
         x, y, z = v.co
         a = (max(-.335, min(.335, y)) / .67) * w * (-1 if flip else 1); d = (x + .346) * .62 / .692
@@ -564,7 +580,7 @@ def counter_unit(M, x0, y0, x1, y1, wall, flip=False):
     cn = o.data.attributes.get('custom_normal')
     if cn: o.data.attributes.remove(cn)
     if flip: o.data.flip_normals()
-    o.data.set_sharp_from_angle(angle=math.radians(38)); o.data.update()
+    flat_faces(o)
     o.location = (X((x0 + x1) / 2), Y(y1 if wall == 'n' else y0), 0)
     collide(x0, y0, x1, y1, 0, .9)
 
