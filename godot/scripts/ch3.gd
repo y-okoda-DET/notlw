@@ -2552,7 +2552,7 @@ func _mk_sleeper3():
 			var lm := []
 			for l in MK_LIMBS: lm.append([sw.call(l[0]), sw.call(l[1]), Vector3(-l[2].x, l[2].y, l[2].z)])
 			lm[2] = ["upperarm_r", "lowerarm_r", Vector3(-0.05, -0.10, 0.99)]; lm[3] = ["lowerarm_r", "hand_r", Vector3(0.10, 0.98, 0.15)]   # the upper arm out before her, the forearm up along the pillow
-			fps_s.lie_as(sk, rig, gp(9.04, 0.66, F2 + 0.64), PI / 2.0, -MK_ROLL, MK_SPINE, lm, fps_s.LIE_TRUNK, [["thigh_l", "calf_l"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"], ["calf_l", "foot_l"]])
+			fps_s.lie_as(sk, rig, gp(9.04, 0.66, F2 + 0.64 - _arg_f("--mkdrop=", 0.06)), PI / 2.0, -MK_ROLL, MK_SPINE, lm, fps_s.LIE_TRUNK, [["thigh_l", "calf_l"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"], ["calf_l", "foot_l"]])
 			# the hand out on the pillow before her face, the palm down
 			sk.force_update_all_bone_transforms()
 			var iv: Transform3D = sk.global_transform.affine_inverse(); var tw: Vector3 = gp(9.60, 1.0, F2 + MK_MAT[4] + 0.11); var t: Vector3 = iv * tw
@@ -2613,17 +2613,18 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
 	var FL: Dictionary = load("res://scripts/fps.gd").FLESH
 	var segs := [["pelvis", "spine_02"], ["spine_02", "spine_03"], ["spine_03", "neck_01"], ["thigh_l", "calf_l"], ["calf_l", "foot_l"],
-		["thigh_r", "calf_r"], ["calf_r", "foot_r"], ["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"], ["upperarm_r", "lowerarm_r"], ["pelvis", "thigh_l"], ["pelvis", "thigh_r"]]
+		["thigh_r", "calf_r"], ["calf_r", "foot_r"], ["foot_l", "ball_l"], ["foot_r", "ball_r"], ["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"], ["upperarm_r", "lowerarm_r"], ["pelvis", "thigh_l"], ["pelvis", "thigh_r"]]
 	var caps := []
 	for sg in segs:
 		var i0 := sk.find_bone(sg[0]); var i1 := sk.find_bone(sg[1])
 		if i0 < 0 or i1 < 0: continue
-		var r := maxf(float(FL.get(sg[0], 0.06)), 0.05) * (1.45 if sg[0] in ["pelvis", "spine_03", "thigh_l"] else 1.2)
+		var r := maxf(float(FL.get(sg[0], 0.06)), 0.05) * (_arg_f("--mkr=", 1.35) if sg[0] in ["pelvis", "thigh_l", "thigh_r"] else 1.15)
+		if String(sg[0]).begins_with("calf"): r = 0.115   # (her trousers' wide hems: they came through the wool as a dark slit)
 		caps.append([sk.global_transform * sk.get_bone_global_pose(i0).origin, sk.global_transform * sk.get_bone_global_pose(i1).origin, r])
 	var sh: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
 	var top := F2 + MK_MAT[4]
 	var y_top: float = gp(0, 0, top).y
-	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.09); if not ("--r4old" in OS.get_cmdline_user_args()): x1 = _plan_x(sh) + _arg_f("--h3up=", 0.095); segs.append(["neck_01", "head"])
+	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.09); if not ("--r4old" in OS.get_cmdline_user_args()): x1 = _plan_x(sh) + _arg_f("--h3up=", -0.22); segs.append(["neck_01", "head"])
 	var hang := 0.32
 	var NU := 34; var NV := 60
 	var H := []   # rows along her (u, plan x), across (v, plan y including the hanging sides)
