@@ -1154,7 +1154,7 @@ func _hands(dt: float):
 				# the hand on its edge, the thumb's side to her eye: thumb and forefinger shut on the end (back up, four fingertips stood before a strip that ran behind them)
 				var fp := (Vector3.UP * 0.62 - x * 0.62 - nn * 0.30).normalized(); var bp := (x * 0.66 + Vector3.UP * 0.52 + nn * 0.34).normalized()
 				_arm("r", dt, loop_h - fp * 0.098 + bp * 0.026, fp, bp, 0.62, 0.62); arms.r["pinch"] = true; (arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.42); (arms.r.sm as ShaderMaterial).set_shader_parameter("rim", 1.7)   # (the candle is on her cuff)
-			else: _arm("r", dt, P(ru, rv, 0.03) - (fr - nn * 0.35).normalized() * 0.145 + nn * 0.058, (fr - nn * 0.35).normalized(), (nn + Vector3.UP * 0.4).normalized(), 0.24); arms.r.erase("pinch"); (arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.48); (arms.r.sm as ShaderMaterial).set_shader_parameter("rim", 1.0)
+			else: _arm("r", dt, P(ru, rv, 0.03) - (fr - nn * 0.10).normalized() * 0.145 + nn * 0.030, (fr - nn * 0.10).normalized(), (nn + Vector3.UP * 0.4).normalized(), 0.10); arms.r.erase("pinch"); (arms.r.sm as ShaderMaterial).set_shader_parameter("skin", 0.48); (arms.r.sm as ShaderMaterial).set_shader_parameter("rim", 1.0)
 			if is_instance_valid(hold_l):   # the candle on her left palm, by the seam: its flame goes over as the seam opens
 				var hx := (P(ru, rv) - cc.global_position).dot(x)
 				var at := cc.global_position + x * clampf(hx - 0.26, -0.35, -0.27) - y * (0.176 + 0.05 * smoothstep(-0.05, -0.25, hx)) - cc.global_basis.z * 0.44
