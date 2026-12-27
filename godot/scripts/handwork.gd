@@ -1288,6 +1288,7 @@ const GLOW_SH := """shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 instance uniform vec2 glow = vec2(1.0);   // at its left and its right
 instance uniform vec2 ends = vec2(1.0);   // the haze round it goes out toward the ends
+instance uniform vec2 cut = vec2(1.0);   // 0 where the boards lie past the window, on the wall
 instance uniform vec2 spill = vec2(0.0);   // at its left and its right
 instance uniform float open_h = 0.02;   // metres
 uniform float tall = 0.24;
@@ -1297,7 +1298,7 @@ void fragment() {
 	float core = smoothstep(open_h * 0.5, open_h * 0.2, d);
 	float hw = max(open_h * 1.2, 0.03); float halo = exp(-d * d * 7.0 / (hw * hw)) * 0.22;
 	float wash = exp(-d * d / (0.042 * 0.042)) * 0.75 * mix(spill.x, spill.y, UV.x) * smoothstep(tall * 0.5, tall * 0.35, d);
-	ALBEDO = gain * vec3(0.72, 0.80, 1.0) * ((core * 1.5 + halo * mix(ends.x, ends.y, UV.x)) * mix(glow.x, glow.y, UV.x) + wash);
+	ALBEDO = gain * vec3(0.72, 0.80, 1.0) * ((core * 1.5 * mix(cut.x, cut.y, UV.x) + halo * mix(ends.x, ends.y, UV.x)) * mix(glow.x, glow.y, UV.x) + wash);
 }
 """
 func _mk_glow():
@@ -1312,6 +1313,10 @@ func _mk_glow():
 		g.global_transform = Transform3D(Basis(ud, vd, ud.cross(vd)), P((b + 0.5) * seg, 0.0, -0.001))
 		g.set_instance_shader_parameter("glow", Vector2.ZERO); g.set_instance_shader_parameter("open_h", clampf(h, 0.008, 0.075))
 		g.set_instance_shader_parameter("ends", Vector2(clampf(b / 2.0, 0.0, 1.0), clampf((nb - 1 - b) / 2.0, 0.0, 1.0)))
+		# 2026-12-27（採点「白い帯が窓枠の外の壁まで伸び、蛍光灯に見える」）: the boards are nailed 6–14 cm past the opening on either side, and behind them there is wall
+		if corner <= 0.0 and L > 0.6:
+			var cu := func(u: float) -> float: return smoothstep(0.08, 0.17, minf(u, L - u))
+			g.set_instance_shader_parameter("cut", Vector2(cu.call(b * seg), cu.call((b + 1) * seg))); g.set_instance_shader_parameter("ends", Vector2(cu.call(b * seg), cu.call((b + 1) * seg)))
 		if corner > 0.0: _corner_glow(g, m, seg)
 		glow.append(g); glow_v.append(1.0)
 
