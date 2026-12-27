@@ -35,7 +35,7 @@ void fragment() {
 	ALBEDO = mix(c, w, knit) * tint.rgb; ROUGHNESS = mix(0.8, 0.6, knit); SPECULAR = mix(0.2, 0.35, knit);
 }
 """
-static func put_on(inst: Node, wet := 0.40):
+static func put_on(inst: Node, wet := 0.40, keep := false):   # keep: the hands' own ink (faceink.gd put_skin) stays on it
 	for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
 		if String(mi.name).contains("head") or mi.mesh == null: continue
 		for si in mi.mesh.get_surface_count():
@@ -44,5 +44,6 @@ static func put_on(inst: Node, wet := 0.40):
 			var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = WET_SHADER; sm.shader = sh
 			sm.set_shader_parameter("wet", wet); sm.set_shader_parameter("tex", bm.albedo_texture); sm.set_shader_parameter("tint", bm.albedo_color)
 			if bm.normal_enabled and bm.normal_texture: sm.set_shader_parameter("nrm", bm.normal_texture); sm.set_shader_parameter("has_nrm", true)
+			if keep: sm.next_pass = bm.next_pass
 			mi.set_surface_override_material(si, sm)
 			print("WET %s/%d %s" % [mi.name, si, bm.resource_name])

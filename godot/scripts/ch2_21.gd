@@ -160,6 +160,8 @@ func _set_part(p: int):
 	part = p
 	_faces21(p == 21)
 	_hair_edge.call_deferred("makoto", 0.045); _hair_edge.call_deferred("natsuki", 0.05)
+	# 2026-12-27（22時の玄関：明かりの下で、淡い服と腕が一つの色に刷られ、裸に見える）: the jersey a shade down from her skin, its ribs deep enough to print
+	if not "--n22dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on.call_deferred(main.S.natsuki_node, _arg_f("--n22=", 0.42), true)
 	main.clock_at(21 if p == 21 else 22, 0)
 	_clear_page(); _set_mission("")
 	if p == 21:
