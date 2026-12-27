@@ -55,6 +55,7 @@ var zoom_want := -1.0          # the operator's own zoom (the car: in on her, th
 var zoom_v := 0.0
 var zoom_snd_t := 0.0
 var cam_light: OmniLight3D
+var nat_body: OmniLight3D
 var nat_calm: Node = null
 var nat_face: OmniLight3D
 var nat_line_i := 0
@@ -81,6 +82,8 @@ var blanket: MeshInstance3D
 var nat_phone: OmniLight3D
 var nat_phone_want := 0.0
 var nat_rim: OmniLight3D
+var nat_to: FaceTo
+var nat_face_e := 0.3        # (0.9 burnt her face to bare paper, the eyes with it)
 var nat_head_ba: BoneAttachment3D
 const NAT_HAIR_LAYER := 1 << 12
 var knocks := 0
@@ -119,6 +122,32 @@ class Shake extends SkeletonModifier3D:
 			if pair[0] < 0: continue
 			var p := sk.get_bone_global_pose(pair[0])
 			sk.set_bone_global_pose(pair[0], Transform3D(Basis(up_sk, a * pair[1]) * p.basis, p.origin))
+
+# her face turned up to the one she speaks to (the camera at his eye): the talk clips hold the head bent, and from his height
+# her fringe came down over her eyes
+class FaceTo extends SkeletonModifier3D:
+	var cam: Camera3D
+	var rig: Node3D
+	var k := 0.0               # 0 the clip's own head, 1 to the camera
+	const MOST := 0.45         # rad, the most the neck gives
+	func _process_modification():
+		var sk := get_skeleton()
+		if sk == null or cam == null or k < 0.001: return
+		var hb := sk.find_bone("head"); var nb := sk.find_bone("neck_01")
+		if hb < 0 or nb < 0: return
+		var inv := sk.global_basis.inverse()
+		var p := sk.get_bone_global_pose(hb)
+		var front := (p.basis * sk.get_bone_global_rest(hb).basis.inverse() * (inv * rig.global_basis.z)).normalized()
+		var eyes := sk.global_transform * p.origin + Vector3.UP * 0.09
+		var to := (inv * (cam.global_position - eyes)).normalized()
+		var ax := front.cross(to)
+		if ax.length() < 0.001: return
+		var a := minf(front.angle_to(to), MOST) * k
+		ax = ax.normalized()
+		var n := sk.get_bone_global_pose(nb)
+		sk.set_bone_global_pose(nb, Transform3D(Basis(ax, a * 0.35) * n.basis, n.origin))
+		p = sk.get_bone_global_pose(hb)
+		sk.set_bone_global_pose(hb, Transform3D(Basis(ax, a * 0.65) * p.basis, p.origin))
 
 func _ready():
 	player = main.player
@@ -283,6 +312,7 @@ func _load_natsuki():
 	nat_rim = OmniLight3D.new(); nat_rim.light_color = Color(0.72, 0.8, 0.95); nat_rim.light_energy = _natrim_e()
 	nat_rim.omni_range = 0.75; nat_rim.omni_attenuation = 0.8; nat_rim.shadow_enabled = false; nat_rim.light_specular = 0.3
 	nat_rim.light_cull_mask = NAT_HAIR_LAYER; nat_rim.light_bake_mode = Light3D.BAKE_DISABLED
+	if not "--c8dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(inst, _arg_f("--wet=", 0.08))
 	var hd := inst.find_child("natsuki_head", true, false) as MeshInstance3D
 	if hd:
 		hd.layers |= NAT_HAIR_LAYER
@@ -297,6 +327,8 @@ func _load_natsuki():
 		if hb >= 0: nat_head_ba = BoneAttachment3D.new(); nat_head_ba.bone_idx = hb; sk.add_child(nat_head_ba)
 	main._rig_of("natsuki").add_child(nat_rim); nat_rim.position = Vector3(0.0, 1.8, -0.22)
 	_hide("natsuki")
+
+func _nbk() -> float: return _arg_f("--nbody=", 3.0)
 
 # 澪の体（第7章のスレッドの export_ch7.py。ch7.gd _load_mio と同じ持ち方）。この章では口元から下しか画に入らない
 func _load_mio():
@@ -505,6 +537,11 @@ func _car():
 class Finder8 extends Control:
 	var st
 	var fnt: Font
+	# 2026-12-26: the finder's letters have the black edge a camera's own display gives them: over the white roof of the car
+	# (REC) and the lamp's ground (the clock) they went into the picture
+	func _osd(at: Vector2, txt: String, al: int, w: float, fs: int, c: Color):
+		draw_string_outline(fnt, at, txt, al, w, fs, maxi(int(fs * 0.42), 2), Color(0.02, 0.025, 0.03, c.a))
+		draw_string(fnt, at, txt, al, w, fs, c)
 	var u := 1.0
 	var glitch := 0.0
 	var drops: Array = []     # [pos (0..1 in the picture), radius, age]
@@ -551,20 +588,20 @@ class Finder8 extends Control:
 		var fs := int(32 * u)
 		var blink: bool = fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.6
 		if end_mark:
-			if blink: draw_string(fnt, Vector2(x0, y0 + h * 0.5), "TAPE END", HORIZONTAL_ALIGNMENT_CENTER, w, int(48 * u), lc)
-		elif st.rec8: draw_string(fnt, Vector2(x0 + 26 * u, y0 + 46 * u), "● REC", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.35, 0.15))
-		else: draw_string(fnt, Vector2(x0 + 26 * u, y0 + 46 * u), "STBY", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, lc)
+			if blink: _osd(Vector2(x0, y0 + h * 0.5), "TAPE END", HORIZONTAL_ALIGNMENT_CENTER, w, int(48 * u), lc)
+		elif st.rec8: _osd(Vector2(x0 + 26 * u, y0 + 46 * u), "● REC", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, lc)   # (it was orange: over white it printed as the same blue as its edge)
+		else: _osd(Vector2(x0 + 26 * u, y0 + 46 * u), "STBY", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, lc)
 		# the tape's counter (from where he pressed) top right; the clock bottom left
 		var tc := "%d:%02d:%02d" % [int(st.rec_t / 3600.0), int(st.rec_t / 60.0) % 60, int(st.rec_t) % 60]
-		draw_string(fnt, Vector2(x0 + w - 230 * u, y0 + 46 * u), tc, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, lc)
+		_osd(Vector2(x0 + w - 230 * u, y0 + 46 * u), tc, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, lc)
 		var ck: float = st.clock
 		var hh := int(ck / 3600.0) % 24; var mm := int(ck / 60.0) % 60
-		draw_string(fnt, Vector2(x0 + 26 * u, y0 + h - 24 * u), "AM %d:%02d" % [hh, mm], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
+		_osd(Vector2(x0 + 26 * u, y0 + h - 24 * u), "AM %d:%02d" % [hh, mm], HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
 		# the zoom: W ▬▬▬▬ T
 		var zx: float = x0 + w * 0.5 - 90 * u; var zy: float = y0 + h - 34 * u
 		if st.zoom_show > 0.0:
-			draw_string(fnt, Vector2(zx - 34 * u, zy + 10 * u), "W", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
-			draw_string(fnt, Vector2(zx + 190 * u, zy + 10 * u), "T", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
+			_osd(Vector2(zx - 34 * u, zy + 10 * u), "W", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
+			_osd(Vector2(zx + 190 * u, zy + 10 * u), "T", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * u), lc)
 			draw_line(Vector2(zx, zy), Vector2(zx + 180 * u, zy), lc, 2.0 * u)
 			draw_rect(Rect2(zx + st.zoom * 172 * u, zy - 9 * u, 8 * u, 18 * u), lc)
 		# the battery: three bars, two by the road, the last one blinking under the sky
@@ -633,7 +670,7 @@ void fragment() {
 """
 
 func _fin8(on: bool):
-	fin_on = on
+	fin_on = on; _fin_page(on)
 	_cam().fov = lerpf(FOV_WIDE, FOV_TELE, zoom) if on else 70.0
 	if main.get_viewport().use_occlusion_culling and on: pass
 
@@ -847,7 +884,7 @@ func _begin(st: String):
 				_put("mio", CEL_MIO, _face(CEL_MIO, [5.5, 2.2]), CEL_Z)
 				_bar_shut8()
 			_start(B("八.二階"))
-			_one("ch3_moan", -16.0, gp(5.5, 2.6, -1.4))
+			_one("ch3_moan1", -12.0, gp(5.5, 2.6, -1.4))
 			_after(2.6, func(): _one("ch3_cough", -12.0, gp(8.5, 1.5, F2 + 0.8)))
 		"to_car":
 			_set_mission(String(D.lines("八.録画")[-1]).substr(1))
@@ -856,6 +893,7 @@ func _begin(st: String):
 		"road":
 			_road_start()
 		"corner":
+			main.pace["natsuki"] = 1.0; player.walk_speed = 1.12
 			_start(B("八.角"))
 		"edge":
 			edge_t = 0.0
@@ -922,7 +960,7 @@ func _do(what: String):
 		"car_door":
 			_one("car_door", -6.0, car_at)
 			_natsuki_out()
-			_after(3.0, func(): if stage == "car": zoom_want = 0.5)
+			_after(3.0, func(): if stage == "car": zoom_want = 0.85)   # 2026-12-26: 0.5 -> 0.85, so that her eyes are more than a dot or two of the print
 		"to_knock":
 			stage = "to_knock"; t_stage = 0.0; player.look_enabled = true; zoom_want = 0.0
 			clock = 2.0 * 3600.0 + 29.0 * 60.0 + 30.0
@@ -1001,8 +1039,10 @@ func _left():
 		_after(0.2, func(): stage = "to_car"; _begin("to_car")))
 
 # ---------------------------------------------------------------- 車の夏希
+var nat_getting_out := false
 func _natsuki_out():
 	if not _has("natsuki"): return
+	nat_getting_out = true
 	# she gets out on the side of the car he sees, and comes round to him, and stops when he says so
 	var me := Vector3(player.global_position.x, 0, player.global_position.z); var c := Vector3(car_at.x, 0, car_at.z)
 	var away := (c - me).normalized(); var side := away.cross(Vector3.UP)
@@ -1027,17 +1067,39 @@ func _natsuki_out():
 	if car_dome: car_dome.global_position = (c + side * 0.95 if nodoor else seat) + Vector3(0, car_at.y + 0.5, 0)
 	_show("natsuki")
 	_put("natsuki", pl.call(p0), _face(pl.call(seat), pl.call(p0)), _ground(pl.call(p0)[0], pl.call(p0)[1]))
-	# 試作277（ユーザー「パッと、夏希が急に現れるように見える。自然なスピードで扉開けて出てくるように見せたい」）: she comes up
-	# out of her seat: from inside, low (the car hides her legs), up and out over 1.3 s, a breath after the door's sound
+	# 試作277（ユーザー「パッと、夏希が急に現れるように見える。自然なスピードで扉開けて出てくるように見せたい」）
+	# 2026-12-25（ユーザー、試作360 #30「夏希が車から出てくるところのアニメーションがまた変になっている」）: she rose out of the seat standing, stiff, like a
+	# lift. Now she sits at the wheel (第1章の車と同じ座り姿), turns on the seat to the open door, leans forward and stands up out of it
 	var r: Node3D = main._rig_of("natsuki")
 	var at := r.global_position
-	r.global_position = Vector3(seat.x, at.y - 0.5, seat.z)
-	main.set_stand("natsuki", "talk/idle", 0.0)
-	if not nodoor: _car_door_swing(true, 0.55)
+	var ap: AnimationPlayer = (main.S.natsuki_node as Node).find_children("*", "AnimationPlayer", true, false)[0]
+	const SIT := "res://assets/dusk/natsuki_c7.res"
+	if not nodoor and ResourceLoader.exists(SIT) and (load(SIT) as AnimationLibrary).has_animation("sit_idle") and not ap.has_animation_library("car"):
+		var lib := AnimationLibrary.new(); var an: Animation = (load(SIT) as AnimationLibrary).get_animation("sit_idle").duplicate()
+		an.loop_mode = Animation.LOOP_LINEAR; lib.add_animation("sit", an); ap.add_animation_library("car", lib)
 	var tw := create_tween()
-	tw.tween_interval(0.5)
-	tw.tween_property(r, "global_position", at.lerp(Vector3(seat.x, at.y, seat.z), 0.55) + Vector3(0, -0.12, 0), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tw.tween_property(r, "global_position", at, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if ap.has_animation("car/sit"):
+		var fw := car_body.global_transform.basis.z; var o_w: Vector3 = dr.out
+		var y_in := atan2(fw.x, fw.z); var y_out := y_in + wrapf(atan2(o_w.x, o_w.z) - y_in, -PI, PI)
+		var flat := func(k: float) -> Vector3: return Vector3(dr.c.x, 0, dr.c.z) + o_w * k
+		var bend: Node = load("res://scripts/bend.gd").new(); (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0].add_child(bend)
+		main.walkers.erase("natsuki"); ap.play("car/sit", 0.0); ap.advance(0.0)
+		var place := func(k: float, yw: float, up: float): var q: Vector3 = flat.call(k); r.global_position = Vector3(q.x, at.y + up, q.z); r.rotation.y = yw
+		place.call(-0.42, y_in, 0.10)
+		_car_door_swing(true, 0.6)
+		tw.tween_interval(0.35)
+		tw.tween_method(func(k: float): place.call(lerpf(-0.42, -0.24, k), lerpf(y_in, y_out, k), 0.10); bend.pitch = 0.25 * k, 0.0, 1.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(func(): ap.play("talk/idle", 1.0))
+		tw.tween_method(func(k: float): place.call(lerpf(-0.24, 0.34, k), y_out, 0.10 * (1.0 - k)); bend.pitch = 0.25 * (1.0 - k) + 0.55 * sin(PI * minf(1.0, k * 1.15)) * (1.0 - k * 0.3), 0.0, 1.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_method(func(k: float): place.call(lerpf(0.34, 0.6, k), y_out, 0.0), 0.0, 1.0, 0.3)
+		tw.tween_callback(func(): bend.queue_free(); main.set_stand("natsuki", "talk/idle", 0.3))
+	else:
+		r.global_position = Vector3(seat.x, at.y - 0.5, seat.z)
+		main.set_stand("natsuki", "talk/idle", 0.0)
+		if not nodoor: _car_door_swing(true, 0.55)
+		tw.tween_interval(0.5)
+		tw.tween_property(r, "global_position", at.lerp(Vector3(seat.x, at.y, seat.z), 0.55) + Vector3(0, -0.12, 0), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(r, "global_position", at, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not nodoor:
 		tw.tween_interval(0.25)
 		tw.tween_callback(func(): _car_door_swing(false, 0.35))
@@ -1045,7 +1107,7 @@ func _natsuki_out():
 	# 試作232（全体レビュー6「約50秒の会話の間、腕を下ろした棒立ち」）: where she stops she talks with her hands (talk_a), not idle
 	# 試作333 の感想（ユーザー「夏希のモデル、アニメーション、全体的におかしい。スクショは人間の体の動きになっていない」）: talk_a's
 	# hands-at-the-hips read as a doll's bent arms in the viewfinder. She stands (idle), cold, as she says she is
-	tw.tween_callback(func(): main.walk_to("natsuki", _way([pl.call(p1), pl.call(p2)]), func(): main.set_stand("natsuki", "talk/idle", 0.5), _face(pl.call(p2), _plan())))
+	tw.tween_callback(func(): nat_getting_out = false; main.walk_to("natsuki", _way([pl.call(p1), pl.call(p2)]), func(): main.set_stand("natsuki", "talk/idle", 0.5), _face(pl.call(p2), _plan())))
 	talk_with = "natsuki"
 
 # #30 the door. The Tripo car (tripo/car_prop.glb, 0.446 x 0.383 x 0.982 before its scale of 4; Blender's front -Y is the
@@ -1180,7 +1242,7 @@ func _dflow_tick(dt: float):
 		if not d_asks.is_empty() and d_t >= float(d_asks[0][0]):
 			var a: Array = d_asks.pop_front()
 			var ch: Array = D.entries("八.扉.問い")
-			if not ch.is_empty() and int(a[1]) < (ch[0].then as Array).size(): d_q = ((ch[0].then as Array)[int(a[1])] as Array).duplicate(true)
+			if not ch.is_empty() and int(a[1]) < (ch[0].then as Array).size(): d_q = _only_if(((ch[0].then as Array)[int(a[1])] as Array).duplicate(true))
 			print("CH8 door ask %d at %.1f" % [int(a[1]), d_t])
 		else:
 			while d_fi < d_flow.size() and d_t >= float(d_flow[d_fi].t):
@@ -1311,6 +1373,7 @@ func _cel_done():
 	_set_mission("")
 
 func _knock():
+	knocks += 1
 	# 試作232（ユーザー「ここ、叩いてる動きを入れたい」）: his free hand comes into the picture from the lower right and strikes
 	# the door three times, on the sound (the camera is in his other hand)
 	var arm := _knock_arm()
@@ -1408,6 +1471,16 @@ func _road_start():
 	nat_way = _way([[5.55, -1.8], [5.3, -2.15], [5.2, -2.55]] + DRIVE.slice(1) + ROAD + [CORNER_AT]); nat_i = 0
 	_set_mission(String(D.lines("八.扉.流れ")[-1]).substr(1))
 	nat_phone_want = 1.0
+
+# 2026-12-25（ユーザー、試作360 #32「夏希が画面から消える瞬間がある」）: they set off down the same line at the same pace, thirty centimetres apart: he
+# walked inside her, and she was gone from the picture till she had drawn clear. She steps out quicker while he is close
+# behind, and he does not walk up her heels
+func _nat_lead():
+	if not _has("natsuki"): return
+	var me := _plan(); var n := _plan_of("natsuki"); var to := Vector2(n[0] - me[0], n[1] - me[1]); var d := to.length()
+	main.pace["natsuki"] = lerpf(1.4, 1.0, smoothstep(1.7, 3.4, d))
+	var v := Vector2(player.velocity.x, player.velocity.z); var at := v.normalized().dot(to / maxf(d, 0.01)) if v.length() > 0.02 else 1.0
+	player.walk_speed = 1.12 * (lerpf(0.1, 1.0, smoothstep(0.9, 2.0, d)) if at > 0.2 else 1.0)
 
 func _nat_tick():
 	if not _has("natsuki") or nat_wait or nat_i >= nat_way.size(): return
@@ -1586,7 +1659,7 @@ func _end():
 	if stage == "end": return
 	stage = "end"
 	_clear_page(); note_lb.text = ""
-	fin_on = false
+	fin_on = false; _fin_page(false)
 	card = main.make_card(self, [["", 46, 0]], Type.card())
 	card.visible = true
 	for k in loops8: _loop_db(k, -60.0, 1.5)
@@ -1603,7 +1676,7 @@ func _process(dt):
 	if clock_run: clock += dt
 	if rec8: rec_t = maxf(0.0, clock - rec_c0)
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
@@ -1658,13 +1731,13 @@ func _process(dt):
 			"to_car":
 				if mode == FREE and t_stage > 1.0:
 					var d := Vector2(player.global_position.x - car_at.x, player.global_position.z - car_at.z).length()
-					if d < car_r + 4.0: stage = "car"; t_stage = 0.0; _set_mission(""); player.look_enabled = false; player.auto_path = []; demo_goal = []; demo_route = []; _start(B("八.車"))
+					if d < car_r + 4.0: stage = "car"; t_stage = 0.0; _set_mission(""); player.look_enabled = false; player.auto_path = []; demo_goal = []; demo_route = []; set_flag("anb_yard", has_flag("anbako_answer") and has_flag("yard_seen")); _start(B("八.車"))
 			"to_knock":
 				if _near_door(2.2): _begin("door"); clock = maxf(clock, 2.0 * 3600.0 + 30.0 * 60.0 + 40.0)
 			"door":
-				if _near_door(1.5) and _plan()[1] < -0.2: note = String(D.lines("八.扉")[0])
+				if knocks < 2 and _near_door(1.5) and _plan()[1] < -0.2: note = String(D.lines("八.扉")[0])
 			"road":
-				_nat_tick(); _road_tick()
+				_nat_tick(); _nat_lead(); _road_tick()
 			"corner":
 				pass
 			"edge":
@@ -1672,7 +1745,7 @@ func _process(dt):
 	if stage == "car":
 		_frame8("natsuki", 1.3, dt)
 		# 話している間は話す動き、聞いている間は立ち姿（立ったままの棒立ちに見えた：2026-11-19 ユーザー）
-		if _has("natsuki") and not main.walkers.has("natsuki"):
+		if _has("natsuki") and not main.walkers.has("natsuki") and not nat_getting_out:
 			var nap: AnimationPlayer = (main.S.natsuki_node as Node).find_children("*", "AnimationPlayer", true, false)[0]
 			# 2026-11-22（全体レビュー 3、まだ棒立ちに見えた）：話す行ごとに手の動きを替え（talk_a・argue・talk_b）、聞く間は
 			# 腕を組んで考える形と立ち姿を替える。寒い外で、じっとしていない
@@ -1687,22 +1760,40 @@ func _process(dt):
 			if nat_calm == null:   # 試作297（赤字 #23）: the sway kept, at about half
 				var sk8: Skeleton3D = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0]
 				nat_calm = load("res://scripts/calm.gd").new(); nat_calm.k = 0.8; sk8.add_child(nat_calm)
+				var uc := sk8.find_child("underchin", true, false) as Decal   # the lamp before her face lights her throat too, to the tone of the wet sweater
+				if uc: uc.modulate = Color(0.5, 0.5, 0.5) if "--c8body0" in OS.get_cmdline_user_args() else Color(0.6, 0.6, 0.6)
+				if uc and not "--c8body0" in OS.get_cmdline_user_args(): uc.albedo_mix = 0.6   # (2026-12-26: under the white face it printed as a black collar)
+				if not "--c8face0" in OS.get_cmdline_user_args():   # (check only: as it was)
+					nat_to = FaceTo.new(); nat_to.cam = _cam(); nat_to.rig = main._rig_of("natsuki"); sk8.add_child(nat_to)
 			nat_calm.active = true
+			if nat_to: nat_to.k = move_toward(nat_to.k, 1.0, dt * 0.9)
 			# her face: the camera's lamp, as far as it reaches her (it lit the ground and left her a shape against the car)
 			if nat_face == null:
 				nat_face = OmniLight3D.new(); nat_face.light_color = Color(1.0, 0.86, 0.68); nat_face.omni_range = 1.1; nat_face.omni_attenuation = 1.2
-				nat_face.shadow_enabled = false; nat_face.light_specular = 0.1; nat_face.light_cull_mask = 1 << 15
+				nat_face.shadow_enabled = false; nat_face.light_specular = 0.1 if "--c8face0" in OS.get_cmdline_user_args() else 0.0   # 2026-12-26: this light stands before her face, and her wet hair's sheen (_ready) threw it back as a white disc in the middle of the fringe. The sheen from above and behind (nat_rim) stays
+				nat_face.light_cull_mask = 1 << 15
 				for gi in (main.S.natsuki_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 15
 				add_child(nat_face)
+				# 2026-12-26（採点「監督の章の車の横の夏希：青い服が背景に近い」）: the same lamp, down to her chest. Her pale jersey was left the blue of the page round the finder
+				if not "--c8body0" in OS.get_cmdline_user_args():
+					nat_body = nat_face.duplicate(); nat_body.light_color = Color(0.90, 0.95, 1.0); nat_body.omni_range = 1.5; nat_body.omni_attenuation = 0.9; nat_body.light_energy = 0.0; add_child(nat_body)
 			var hd: Vector3 = main._rig_of("natsuki").global_position + Vector3(0, 1.45, 0)
 			nat_face.global_position = hd + (_cam().global_position - hd).normalized() * 0.6
-			nat_face.light_energy = move_toward(nat_face.light_energy, 0.9 * cam_light.light_energy / 0.55, dt)
+			nat_face.light_energy = move_toward(nat_face.light_energy, nat_face_e * cam_light.light_energy / 0.55, dt)
+			if nat_body:
+				var bd: Vector3 = hd + Vector3(0, -0.38, 0)
+				
+				var tc: Vector3 = (_cam().global_position - bd).normalized()
+				nat_body.global_position = bd + tc * 0.80 + Vector3.UP.cross(tc) * _arg_f("--nbside=", 0.45) + Vector3(0, 0.05, 0)   # from one side: the ribs, the arm against the body
+				nat_body.light_energy = nat_face.light_energy * _nbk()
+	if stage != "car" and nat_to and nat_to.k > 0.0: nat_to.k = move_toward(nat_to.k, 0.0, dt * 1.2)
 	if stage != "car" and nat_calm and nat_calm.active:
 		nat_calm.active = false
 		var nap0: Array = (main.S.natsuki_node as Node).find_children("*", "AnimationPlayer", true, false)
 		if nap0.size() > 0: (nap0[0] as AnimationPlayer).speed_scale = 1.0
 	if stage != "car" and nat_face and nat_face.light_energy > 0.0:
 		nat_face.light_energy = move_toward(nat_face.light_energy, 0.0, dt)
+		if nat_body: nat_body.light_energy = nat_face.light_energy * _nbk()
 	if stage == "door": _dflow_tick(dt)
 	if stage == "fall": _fall_tick(dt)
 	if stage == "sky": _sky_tick(dt)
@@ -1983,7 +2074,7 @@ func _probe():
 # 自分で据えたので、頭の上が少し空きすぎ、体は真ん中から少しずれている。
 func _portrait(path: String):
 	for i in 30: await get_tree().process_frame
-	stage = "end"; fin_on = false; card_t = 0.0
+	stage = "end"; fin_on = false; _fin_page(false); card_t = 0.0
 	if card and is_instance_valid(card): card.visible = false
 	var at := [300.0, 300.0]; var z := 40.0
 	_show("natsuki"); _put("natsuki", at, 0.0, z)

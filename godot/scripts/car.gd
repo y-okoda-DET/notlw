@@ -904,7 +904,7 @@ func _one(name: String, db := 0.0):
 func _process(dt: float):
 	if not is_inside_tree() or not car.is_inside_tree(): return
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.look_enabled = false
 		if card_t <= 0.0: card.visible = false; player.look_enabled = true; stage = "drive"; t_stage = 0.0; _radio()
 		_drive(0.0)
@@ -978,8 +978,8 @@ func _drive(dt: float):
 				_card_now()
 				# (ユーザー試作333「BGMがぱすっと切れるのが不自然」) every sound here fades out under the card
 				for ap in find_children("*", "AudioStreamPlayer", true, false) + find_children("*", "AudioStreamPlayer3D", true, false):
-					create_tween().tween_property(ap, "volume_db", -60.0, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-				get_tree().create_timer(1.7).timeout.connect(_to_dusk)
+					create_tween().tween_property(ap, "volume_db", -60.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+				get_tree().create_timer(0.5).timeout.connect(_to_dusk)
 			elif title_mode != "stop" and t_stage > (12.5 if title_mode == "full" else 9.5):   # (full: the house held, the name, then the house again)
 				stage = "out"; t_stage = 0.0
 				var tw := create_tween(); tw.tween_property(black, "color:a", 1.0, 1.6)
@@ -1065,7 +1065,7 @@ func _card_now():
 	var layer: CanvasLayer = c.get_parent()
 	for h in layer.get_children(): if "up" in h and "card" in h: h.free()   # (the hush would cut the music at once)
 	holder.remove_child(layer); layer.owner = null; get_tree().root.add_child(layer); holder.free()
-	layer.layer = 100; main.COVER = layer
+	layer.layer = 100; main.COVER = layer; main.leaving = true   # (it stays up until the house's own card draws)
 
 func _to_dusk():
 	main._save_settings(); main.SCENE = "house"; main.NEXT_PLAY = "ch1"; main.FROM_CAR = true   # a --play= on the command line must not bring the car back
@@ -1422,8 +1422,10 @@ class ReachIK extends SkeletonModifier3D:
 			if a >= 0 and b >= 0 and c >= 0: arms.append([a, b, c, -1.0 if s == "l" else 1.0, sk.find_bone("clavicle_" + s)])
 	# 2026-12-23（ユーザー、試作349「左腕の肘が身体にめり込んでいるように見える」、夕方の車）: turned to Mio, her near elbow stood out straight at
 	# the eye, before her waist: end-on, it read as a stump gone into her. It is back beside her now, and the forearm lies along her thigh
-	var lap_at := Vector3(0.04, 0.12, -0.10)
-	var lap_pole := Vector3(-0.2, -0.3, 0.5)
+	# 2026-12-25（ユーザー、試作360 #1「腕が身体（服）にめり込んでる」）: 10 cm before the hip joint and inward, the hand drew the forearm through her
+	# belly. Out on the thigh, the elbow at her side, clear of the sweater
+	var lap_at := Vector3(-0.03, 0.11, -0.22)
+	var lap_pole := Vector3(-0.7, -0.5, 0.3)
 	var lab: Array = []
 	var lab_t := 0.0
 	func _process_modification():

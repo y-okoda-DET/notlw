@@ -6,10 +6,13 @@ extends Node
 #           式の中では m＝main、s＝main.story、st＝いまの場面が始まってからの秒。例 @m.play=="h21"&&st>20、@s.hs==5
 #     x y は間取りの座標（plan）、yaw・pitch は度（Godot の向き）。座標がなければ主人公の目で撮る。
 #   --snapdir=<dir>  png を書く所
+#   near を足すと、目の前 0.5m のまわり 0.6m にある物の名前と箱を出す（画に入った物の正体を調べる）。
+#   clean を足すと網点なし・明かりつき、dist=<m> で look= の距離。
 # 5秒ごとに SNAPCLK を出す。
 var shots := []; var t := 0.0; var i := 0; var hold := -1; var dir := "/tmp"
 var cam: Camera3D; var prev: Camera3D; var prev_t := Transform3D(); var prev_fov := 75.0
 var full := Vector2i(960, 540)
+var lamp: OmniLight3D
 var cur_main: Node; var st := 0.0; var wait := -1.0
 func _ready():
 	process_mode = PROCESS_MODE_ALWAYS
@@ -23,17 +26,24 @@ func _ready():
 	full = get_window().size
 	_small(true)
 
+var small := false
+var shown := true   # the window's viewport is drawn
+func _subs():   # the small screens too (a camera's finder, a monitor): the scene drawn again for each kept the runs slow
+	for v in get_tree().root.find_children("*", "SubViewport", true, false):
+		(v as SubViewport).disable_3d = small
+		if not small and v.has_meta("snapoff"): v.remove_meta("snapoff"); RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), true)
+
 func _small(on: bool):
-	get_viewport().disable_3d = on
+	get_viewport().disable_3d = on; small = on; _subs()
 	# the window keeps its size: story.gd sizes its type by the window when a scene starts (u), so a small window made the lines unreadable
 
 
 func _main() -> Node:
 	var c := get_tree().current_scene
 	if c == null: return null
-	if "story" in c: return c
+	if "story" in c or "ppl" in c: return c   # （ppl：証言の部屋 interview.gd）
 	for n in c.get_children():
-		if "story" in n: return n
+		if "story" in n or "ppl" in n: return n
 	return null
 
 func _coords(w: Array) -> Array:
@@ -53,16 +63,30 @@ func _due(w: Array) -> bool:
 	return not e.has_execute_failed() and bool(v)
 
 func _process(dt: float):
-	if int((t + dt) / 5.0) != int(t / 5.0): print("SNAPCLK %.1f" % (t + dt))
+	if int((t + dt) / 5.0) != int(t / 5.0): print("SNAPCLK %.1f drawn %d of %d, %.0fs" % [t + dt, Engine.get_frames_drawn(), Engine.get_process_frames(), Time.get_ticks_msec() / 1000.0])
 	t += dt
+	if small and Engine.get_process_frames() % 24 == 0: _subs()
+	# between the pictures the window's viewport is not drawn at all: its lines, cards and print alone took 0.2 s a frame here
+	if shown == small: shown = not small; RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), shown)
+	if small and Engine.get_process_frames() % 24 == 0:
+		for v in get_tree().root.find_children("*", "SubViewport", true, false): 
+			if not v.has_meta("snapoff"): v.set_meta("snapoff", 1); RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), false)
+	if i < shots.size() and "bones" in shots[i]: _watch()
 	var m := _main()
 	if m != cur_main: cur_main = m; st = 0.0
 	st += dt
 	if i >= shots.size():
 		if shots.size() > 0: get_tree().quit()
 		return
+	if hold < 0 and wait < 0.0 and "--snapany" in OS.get_cmdline_user_args():   # --snapany：行の順でなく、来た所から撮る（通しを1回で回し、来なかった行で止まらない）
+		for j in range(i, shots.size()):
+			if _due(shots[j]): var sw: Array = shots[j]; shots[j] = shots[i]; shots[i] = sw; break
 	var w: Array = shots[i]
 	if hold >= 0:
+		if hold == 0 and "clean" in w and m and m.get("riso"):   # clean：網点を切り、目の横に白い明かりを足す（体の形を見るため。見せる画には使わない）
+			m.riso.set_shader_parameter("enabled", 0.0)
+			lamp = OmniLight3D.new(); lamp.light_energy = 1.2; lamp.omni_range = 5.0; lamp.shadow_enabled = false; get_tree().root.add_child(lamp)
+			lamp.global_position = (cam if cam else get_viewport().get_camera_3d()).global_position + Vector3(0, 0.3, 0)
 		hold += 1
 		if cam:
 			cam.make_current()
@@ -71,15 +95,33 @@ func _process(dt: float):
 			get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, w[0]])
 			print("SNAP %s t=%.1f st=%.1f" % [w[0], t, st])
 			var mm0 := _main()
+			if mm0 and not ("S" in mm0): mm0 = null
 			if prev and is_instance_valid(prev): print("SNAPCAM %s plan(%.2f, %.2f) y=%.2f" % [w[0], prev.global_position.x + 4.8, prev.global_position.z + 6.3, prev.global_position.y])
+			if "near" in w:
+				var cn: Camera3D = cam if cam else get_viewport().get_camera_3d()
+				var pc := cn.global_position - cn.global_basis.z * 0.5
+				for mi in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+					if not mi.is_visible_in_tree() or mi.mesh == null: continue
+					var bb: AABB = mi.global_transform * mi.get_aabb()
+					if bb.grow(0.35).has_point(pc) and (bb.size.length() < 6.0 or "nearall" in w): print("SNAPNEAR %s %s plan(%.2f, %.2f) y=%.2f size=%s" % [w[0], mi.get_path(), bb.position.x + 4.8, bb.position.z + 6.3, bb.position.y, bb.size])
 			if mm0:   # where each person stands (plan x, y, height), to find one in a wall
 				for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
 					var r0: Node3D = mm0._rig_of(who) if mm0.S.has(who + "_node") and is_instance_valid(mm0.S[who + "_node"]) else null
 					if r0 and is_instance_valid(r0) and r0.is_visible_in_tree(): print("SNAPWHO %s %s plan(%.2f, %.2f) y=%.2f yaw=%.0f" % [w[0], who, r0.global_position.x + 4.8, r0.global_position.z + 6.3, r0.global_position.y, rad_to_deg(r0.global_rotation.y)])
+			if "bones" in w and mm0:   # bones：頭のまわりの骨の動き（休みの形から）を出す。顔の比を face_ratio.py で測る
+				for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
+					if not mm0.S.has(who + "_node") or not is_instance_valid(mm0.S[who + "_node"]): continue
+					for sk: Skeleton3D in (mm0.S[who + "_node"] as Node).find_children("*", "Skeleton3D", true, false):
+						for b in ["head", "neck_01", "spine_03"]:
+							var ba := bone_seen(sk, b)
+							print("SNAPBONE %s %s %s %s %s" % [w[0], who, b, ",".join(ba), (mm0.S[who + "_node"] as Node).scene_file_path.trim_prefix("res://assets/")])
 			if cam:
 				cam.queue_free(); cam = null
 				if prev and is_instance_valid(prev): prev.transform = prev_t; prev.fov = prev_fov
 			if prev and is_instance_valid(prev): prev.make_current()
+			if lamp:
+				lamp.queue_free(); lamp = null
+				if m and m.get("riso"): m.riso.set_shader_parameter("enabled", 1.0)
 			_small(true); hold = -1; i += 1; wait = -1.0
 		return
 	if wait < 0.0 and _due(w):
@@ -101,10 +143,20 @@ func _process(dt: float):
 						var f := r.global_basis.z; f.y = 0.0; f = f.normalized().rotated(Vector3.UP, ang)
 						var sx := f.cross(Vector3.DOWN).normalized()
 						var eye := r.global_position + f * 1.8 + sx * 0.5 + Vector3.UP * 1.5
+						for k9 in w:   # dist=<m>：近づく・離れる（既定 1.8）
+							if String(k9).begins_with("dist="): eye = r.global_position + f * float(String(k9).substr(5)) + Vector3.UP * 1.35
 						var at := r.global_position + Vector3.UP * 1.1
 						cam = Camera3D.new(); get_tree().root.add_child(cam)
 						if prev: cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes
 						cam.near = 0.03; cam.look_at_from_position(eye, at, Vector3.UP); cam.make_current()
+			if "lights" in w: _lights_on(w[0])
+			for k in w:   # aim=<人>：主人公の目の位置のまま、その人の顔へ向けて撮る（自動の通しは話す人を見ていないことがある）
+				if String(k).begins_with("aim=") and prev and _main():
+					var hn := _head_of(_main(), String(k).substr(4))
+					if hn != Vector3.INF:
+						print("SNAPAIM %s %s %.2fm" % [w[0], k, prev.global_position.distance_to(hn)])
+						cam = Camera3D.new(); get_tree().root.add_child(cam); cam.fov = prev.fov; cam.near = prev.near; cam.environment = prev.environment; cam.attributes = prev.attributes; cam.cull_mask = prev.cull_mask
+						cam.look_at_from_position(prev.global_position, hn + Vector3.DOWN * 0.16, Vector3.UP); cam.make_current()
 			# tilt=<度>：主人公の目のまま、下へ（負）・上へ（正）向けて撮る。pan=<度>：主人公の目のまま、左へ（正）・右へ（負）回す
 			var tl := 0.0; var pn := 0.0; var tp := false
 			for k in w:
@@ -133,3 +185,58 @@ func _process(dt: float):
 				var mm2 := _main()
 				if "lookrec" in w and mm2 and mm2.get("story") and mm2.story.get("fixed_cam") and is_instance_valid(mm2.story.fixed_cam):
 					cam.look_at(mm2.story.fixed_cam.global_position + Vector3(0, 0.05, 0) + Vector3(0, float(c[5]) if c.size() > 5 else 0.0, 0), Vector3.UP)
+
+
+var seen := {}   # the poses as the skin gets them (after the modifiers: Skeleton3D puts the clip's own back afterwards)
+func bone_seen(sk: Skeleton3D, b: String) -> Array:
+	var x: Transform3D = seen.get("%d %s" % [sk.get_instance_id(), b], sk.get_bone_global_pose(sk.find_bone(b)) * _bind(sk, b))
+	var r := []
+	for v in [x.basis.x, x.basis.y, x.basis.z, x.origin]: r.append_array(["%.5f" % v.x, "%.5f" % v.y, "%.5f" % v.z])
+	return r
+
+func _watch():
+	var m := _main()
+	if m == null: return
+	for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
+		if not m.S.has(who + "_node") or not is_instance_valid(m.S[who + "_node"]): continue
+		for sk: Skeleton3D in (m.S[who + "_node"] as Node).find_children("*", "Skeleton3D", true, false):
+			if sk.has_meta("snapw") or sk.find_bone("head") < 0: continue
+			sk.set_meta("snapw", true)
+			sk.skeleton_updated.connect(func():
+				for b in ["head", "neck_01", "spine_03"]:
+					var bi := sk.find_bone(b)
+					if bi >= 0: seen["%d %s" % [sk.get_instance_id(), b]] = sk.get_bone_global_pose(bi) * _bind(sk, b))
+
+func _bind(sk: Skeleton3D, b: String) -> Transform3D:   # the skin's own bind: the import may have turned the bones since the glb
+	for me: MeshInstance3D in sk.find_children("*_head*", "MeshInstance3D", true, false):
+		if me.skin == null: continue
+		for i in me.skin.get_bind_count():
+			var n := me.skin.get_bind_name(i)
+			if n == b or (n == "" and me.skin.get_bind_bone(i) == sk.find_bone(b)): return me.skin.get_bind_pose(i)
+	return Transform3D()
+
+# lights：撮る人たちの顔に、どの灯りがどれだけ届いているか（影は見ない。白く飛ぶ元を探す）
+func _lights_on(n: String):
+	var m := _main()
+	for who in ["kiryu", "taiga", "makoto", "natsuki"]:
+		var h := _head_of(m, who) if m else Vector3.INF
+		if h == Vector3.INF: continue
+		h.y += 0.05; var o := []
+		for l: Light3D in get_tree().root.find_children("*", "Light3D", true, false):
+			if not l.is_visible_in_tree() or l.light_energy < 0.001: continue
+			var e := l.light_energy
+			if l is OmniLight3D or l is SpotLight3D:
+				var rg: float = l.get("omni_range") if l is OmniLight3D else l.get("spot_range"); var d := l.global_position.distance_to(h); if d > rg: continue
+				e *= pow(maxf(1.0 - pow(d / rg, 4.0), 0.0), 2.0) * pow(maxf(d, 0.05), -(l.get("omni_attenuation") if l is OmniLight3D else l.get("spot_attenuation")))
+				if l is SpotLight3D and (-l.global_basis.z).angle_to(h - l.global_position) > deg_to_rad(l.get("spot_angle")): continue
+			if e > 0.03: o.append([e, "%s/%s %.2f at %s%s" % [l.get_parent().name, l.name, e, (l.global_position + Vector3(4.8, 0, 6.3)).snappedf(0.01), " 影" if l.shadow_enabled else ""]])
+		o.sort_custom(func(a, b): return a[0] > b[0])
+		print("SNAPLIT %s %s: " % [n, who], " | ".join(o.slice(0, 6).map(func(q): return q[1])))
+
+func _head_of(m: Node, who: String) -> Vector3:
+	var n: Node = m.S.get(who + "_node") if m.S.has(who + "_node") else null
+	if n == null or not is_instance_valid(n): return Vector3.INF
+	for sk: Skeleton3D in n.find_children("*", "Skeleton3D", true, false):
+		var h := sk.find_bone("head")
+		if h >= 0 and sk.is_visible_in_tree(): return sk.global_transform * sk.get_bone_global_pose(h).origin
+	return Vector3.INF

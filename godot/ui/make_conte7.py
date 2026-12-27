@@ -7,6 +7,8 @@
   conte7_ok2.png    コマ2に済みの丸
   conte7_add.png    2時に描き足すコマ3「裏の窓」（急いだ線。枠も手で引く）
 """
+import sys
+if "--overwrite-handdrawn" not in sys.argv: sys.exit("止めた：絵コンテはユーザーの手描き（2026-12-26）。ここを走らせると手描きが消える")
 import os, math
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter

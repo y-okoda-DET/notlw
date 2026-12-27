@@ -25,7 +25,7 @@ for p in sorted(glob.glob(G + '/scripts/*.gd')):
     for line in open(p, encoding='utf-8'):
         code = line.split('#', 1)[0] if '"' not in line else line
         for s in re.findall(r'"((?:[^"\\]|\\.)*)"', code):
-            if JP.search(s) and s not in keys and s not in NAMES and s.replace('%d', '1') not in NAMES: keys.append(s)
+            if JP.search(s) and not s.startswith('said:') and s != '声=' and s not in keys and s not in NAMES and s.replace('%d', '1') not in NAMES: keys.append(s)
 # the chapter files (story/*.txt, 書式は story/README.md): the words as the game looks them up, with the marks it strips
 # taken off (lang/story_lines.py: time, ［flag］, 名前：, ？, the interview's ・ and ｜本当, ×/↩, %s → 右/左)
 import story_lines

@@ -11,6 +11,7 @@ const START := [0.24, 6.70]          # (Blender x, y) on the porch, the front do
 const NG_AT := [0.12, 5.34]          # how far he gets before she laughs
 const HIT_AT := [0.22, 5.40]         # where he stops before Mio (2026-12-23: both 0.2-0.3 m short of the raised floor's edge, y 5.03: his leading foot went through it)
 const MARK := [0.28, 4.00]           # Natsuki's tape: Mio stands in on it
+const SWING_AT := [0.26, 4.42]       # 2026-12-25（ユーザー、試作360「距離が遠い」）: a step past the tape: his feet cannot come over the floor's edge
 const TRIPOD := [-0.45, 4.47]
 const SPEED := 0.42                  # m/s: slow, not so slow that the joke dies
 const REACH := 1.75
@@ -96,9 +97,12 @@ func does(what: String) -> bool:
 		"cam_off":        # Kiryu takes the camera off its legs; Natsuki gives up her mark
 			_camera_to_kiryu(); _back(); return true
 		"tripod_give":    # hers to take (E)
-			want_take = true; st.script_q.clear(); st.mode = st.FREE
+			st.script_q.clear(); st.mode = st.FREE
 			_natsuki_aside()
-			_walk_mio([[0.12, 3.56, 14.0, -6.0], [0.12, 3.62, 33.0, -16.0]], 2.4); return true
+			# 2026-12-25（ユーザー、試作360「三脚まで寄ってからEが表示されるようにしたい」）: E was up while she still stood by the living
+			# room's door with the tripod behind Kiryu. She lets Natsuki by, goes up to it, and only then is it hers to take
+			_walk_mio([[0.12, 3.56, 14.0, -6.0], [0.12, 3.60, 28.0, -10.0], [-0.06, 3.84, 34.0, -22.0]], 3.4)
+			get_tree().create_timer(3.5).timeout.connect(func(): want_take = true); return true
 		"zom_again":      # to her on the mark
 			st.script_q.clear(); st.mode = st.FREE; stopped = false; can_swing = true; t_wait = 0.0
 			waiting = true; _lamp(); return true
@@ -160,7 +164,7 @@ func _come(from: Array, to: Array):
 	trig.global_transform = Transform3D(Basis(Vector3.UP, _yaw(from, to)), _at(from))
 	goal = _at(to); nstate = "walk"
 	if tap.has_animation("take/z"): tap.play("take/z", 0.0, SPEED / clip_speed)
-	Sound.one(self, "ch3_moan2", -6.0, _head())
+	Sound.one(self, "ch3_moan2", -9.0, _head())
 
 # back to the door on his own feet; when he is there and it is time, he comes again (waiting)
 var waiting := false
@@ -233,7 +237,7 @@ func _take():
 	_held(0.0)
 	Sound.one(self, "tripod_bump", -10.0, st.player.global_position + Vector3.UP)
 	print("STORY take tripod t=%.1f" % st.t_now)
-	_walk_mio([[MARK[0], MARK[1], 0.0, -2.0]], 1.6)
+	_walk_mio([[MARK[0], MARK[1], 6.0, -4.0], [SWING_AT[0], SWING_AT[1], 0.0, -2.0]], 2.2)
 	st._start(st.B("本番.寸止め"))
 
 # 2026-12-23（ユーザー、試作349「一瞬で夏希が移動するのが変。直す」）: she was put by the wall in one frame. She walks there, as Mio is
@@ -276,8 +280,11 @@ func _held(k: float):
 		var q2 := (k - 0.3) / 0.2; q2 = q2 * q2; b = up.slerp(down, q2); hand = Vector3(0.30, -0.36, -0.36).lerp(Vector3(0.12, -0.50, -0.50), q2)
 	weapon.transform = Transform3D(b, hand) * Transform3D(Basis(), Vector3(0, -0.42, 0))
 
+# offered (and answered) only when he is within the tripod's length: it said 「振る」 from the moment he came in at the door
+func _within() -> bool: return nstate != "none" and _reach_d() <= REACH - 0.25
+func _reach_d() -> float: return (_head() - (st.player.get_node("Head/Camera") as Node3D).global_position).length()
 func swing():
-	if not can_swing or swing_t >= 0.0 or nstate == "none": return
+	if not can_swing or swing_t >= 0.0 or not _within(): return
 	swing_t = 0.0; swings += 1
 
 func _swing_tick(dt: float):
@@ -325,7 +332,7 @@ func _process(dt):
 	if st.mode == st.END: can_swing = false; want_take = false; return
 	st.player.move_enabled = false
 	if want_take: st.note_lb.text = st.T("［Ｅ　三脚］")
-	elif can_swing and swing_t < 0.0 and nstate != "none": st.note_lb.text = st.T("［左クリック　振る］")
+	elif can_swing and swing_t < 0.0 and _within(): st.note_lb.text = st.T("［左クリック　振る］")
 	elif holding: st.note_lb.text = ""
 	_swing_tick(dt)
 	if waiting and not main.walkers.has("taiga") and swing_t < 0.0 and st.player.auto_path.is_empty(): waiting = false; _come(START, HIT_AT)
@@ -345,8 +352,8 @@ func _process(dt):
 		if want_take:
 			t_wait += dt
 			if t_wait > 2.2: t_wait = 0.0; _take()
-		elif can_swing and swing_t < 0.0 and nstate != "none":
+		elif can_swing and swing_t < 0.0 and _within():
 			var cam: Camera3D = st.player.get_node("Head/Camera"); var to := _head() - cam.global_position
 			st.player.yaw = lerp_angle(st.player.yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 5.0))
 			st.player.pitch = lerpf(st.player.pitch, asin(clampf(to.normalized().y, -1.0, 1.0)), 1.0 - exp(-dt * 5.0))
-			if to.length() < (2.2 if swings == 0 else 1.4) or nstate == "stand": swing()
+			if to.length() < (1.45 if swings == 0 else 1.3) or nstate == "stand": swing()

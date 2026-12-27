@@ -96,7 +96,7 @@ func _setup(win_c: Vector3, env_boards: Array):
 	W["env"] = []
 	for b in env_boards: W.env.append(String((b as Node).name)); (b as Node3D).visible = false
 	mat = board_mat(env_boards[0].get_active_material(0) if env_boards.size() > 0 else null)
-	steel = StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.72, 0.74); steel.metallic = 0.6; steel.roughness = 0.3
+	steel = StandardMaterial3D.new(); steel.albedo_color = Color(0.09, 0.09, 0.1); steel.metallic = 0.2; steel.roughness = 0.55
 
 func prepare(win_c: Vector3, env_boards: Array):
 	_setup(win_c, env_boards)
@@ -316,7 +316,19 @@ func tick(dt: float):
 	# 2026-12-23（ユーザー、試作349「アクションができない」、板打ちの窓の前）: a body or a table's box there pushed her on toward the
 	# window, over the pile: it lay straight under her, lower than she can look, and was never offered. She is held in her place
 	if W.has("me") and player is CharacterBody3D:
+		# 2026-12-25（ユーザー、試作360「腕が長過ぎる気持ち悪い見せ方変えて」）: she drove both ends' nails from one spot a metre off the
+		# wall, 1.3 m from the far one, and her arm was drawn out to reach it. She steps over to the nail, and up to the wall
 		var mp: Vector3 = W.me
+		if phase in ["nail", "place"] and not bd.is_empty():
+			var sx: float = (clampf(aim.x, -W.w * 0.5 - 0.05, W.w * 0.5 + 0.05) * 0.8) if phase == "nail" else 0.0
+			var foot: Vector3 = W.o + W.s * sx + W.out * (0.66 if phase == "nail" else 0.85)
+			mp = Vector3(foot.x, mp.y, foot.z)
+		else: mp = W.o + W.out * 0.95 - W.s * float(W.sp) * 0.22
+		var now := Vector2(player.global_position.x, player.global_position.z); var tgt := Vector2(mp.x, mp.z)
+		if not W.has("walked"): W["walked"] = now
+		now = (W.walked as Vector2)
+		now = now.move_toward(tgt, dt * minf(1.0, 0.12 + now.distance_to(tgt) * 3.0)); W["walked"] = now
+		mp.x = now.x; mp.z = now.y
 		player.global_position.x = mp.x; player.global_position.z = mp.z; player.velocity.x = 0.0; player.velocity.z = 0.0
 	var held: bool = Input.is_key_pressed(KEY_E) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if st.demo_on: held = _demo_held(dt)
@@ -471,9 +483,9 @@ func _clamp_aim():
 
 func _new_nail():
 	var nail := Node3D.new(); add_child(nail)
-	var sh := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.0028; cy.bottom_radius = 0.0028; cy.height = 0.06
+	var sh := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.0034; cy.bottom_radius = 0.0034; cy.height = 0.06
 	sh.mesh = cy; sh.material_override = steel; sh.rotation.x = PI / 2; sh.position = Vector3(0, 0, -0.03); nail.add_child(sh)
-	var hd := MeshInstance3D.new(); var cy2 := CylinderMesh.new(); cy2.top_radius = 0.0075; cy2.bottom_radius = 0.0075; cy2.height = 0.003
+	var hd := MeshInstance3D.new(); var cy2 := CylinderMesh.new(); cy2.top_radius = 0.0095; cy2.bottom_radius = 0.0095; cy2.height = 0.003
 	hd.mesh = cy2; hd.material_override = steel; hd.rotation.x = PI / 2; nail.add_child(hd)
 	nail_cur = {"n": nail, "p": aim, "sunk": 0.0, "bent": false}
 	_nail_pose(nail_cur)
@@ -489,7 +501,7 @@ func _nail_tick(dt: float, held: bool):
 	if nail_cur.is_empty(): return
 	if float(nail_cur.sunk) <= 0.0: nail_cur.p = aim   # not in yet: the nail goes where she puts it
 	_nail_pose(nail_cur)
-	_eye_to(Vector2(bd.s, bd.h).lerp(aim, 0.45))   # (all the way to the end turned her head 45° along the wall)
+	_eye_to(Vector2(bd.s, bd.h).lerp(aim, 0.85))   # (she stands before the nail now (2026-12-25): at 0.45, from there, the nail and her hammer were at the edge of the picture)
 	match swing:
 		"ready":
 			ang = move_toward(ang, 14.0, dt * 60.0)
@@ -914,7 +926,7 @@ static func apply(m: Node):
 	for mi in root.find_children("board_*", "MeshInstance3D", true, false):
 		bmat = board_mat((mi as MeshInstance3D).get_active_material(0))
 		break
-	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.72, 0.74); steel.metallic = 0.6; steel.roughness = 0.3
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.09, 0.09, 0.1); steel.metallic = 0.2; steel.roughness = 0.55
 	var dent := StandardMaterial3D.new(); dent.albedo_color = Color(0.16, 0.11, 0.07, 0.85); dent.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var hid := 0
 	for rec in all:
@@ -929,9 +941,9 @@ static func apply(m: Node):
 			if b.loose: n.set_meta("loose", true)
 		for tf in rec.nails:
 			var nail := Node3D.new(); holder.add_child(nail); nail.global_transform = tf
-			var sh := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.0028; cy.bottom_radius = 0.0028; cy.height = 0.06
+			var sh := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.0034; cy.bottom_radius = 0.0034; cy.height = 0.06
 			sh.mesh = cy; sh.material_override = steel; sh.rotation.x = PI / 2; sh.position = Vector3(0, 0, -0.03); nail.add_child(sh)
-			var hd := MeshInstance3D.new(); var cy2 := CylinderMesh.new(); cy2.top_radius = 0.0075; cy2.bottom_radius = 0.0075; cy2.height = 0.003
+			var hd := MeshInstance3D.new(); var cy2 := CylinderMesh.new(); cy2.top_radius = 0.0095; cy2.bottom_radius = 0.0095; cy2.height = 0.003
 			hd.mesh = cy2; hd.material_override = steel; hd.rotation.x = PI / 2; nail.add_child(hd)
 		for tf in rec.scars:
 			var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(0.026, 0.018); q.mesh = qm; q.material_override = dent

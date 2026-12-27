@@ -46,6 +46,7 @@ ebb539	聞き手：陽太さんのことを、聞いてもいいですか。	May
 fbe810	聞き手：ええ。みなさん、そうおっしゃったそうですね。同じ言葉で。	Yes. I'm told that's what all of you said. In the same words.
 1d36d7	？……二時に、玄関を叩いていました。私と夏希は、起きていました。｜本当	...At two, he was knocking on the front door. Natsuki and I were awake.
 0180ed	聞き手：そう、ですか。	I... see.
+399954	聞き手：真琴さんには、言えたんですね。	So you were able to tell Makoto-san.
 9bb342	？いたずらばかりする人でした。……ゾンビのメイクで、窓を叩いたり。｜本当	He was always playing pranks. ...Knocking on windows in zombie makeup.
 5563d4	聞き手：ええ。そう、伺っています。	Yes. So I've heard.
 13c269	聞き手：八月の、同じ日だったそうですね。去年も。	It was the same day in August, I understand. Last year, too.
@@ -136,3 +137,34 @@ f6858b	自分の、いちばんいいカメラを、私に貸してくれる人�
 67c083	n_澪_正面	n_澪_正面
 c5c4f4	c_澪_正面	c_澪_正面
 1dc6de	澪_正面	澪_正面
+#【試作361】
+4b1689	聞き手：三時半になる前、あなたは、どこにいましたか。	Just before three-thirty, where were you?
+#【2026-12-26 台詞の直し】
+10f3ee	夏希が、戻ったらノックするって、思ってたんです。夏希の音じゃ、なかったから。	I thought Natsuki would knock when she got back. It wasn't her knock.
+7c82de	二時に、玄関を叩いていました。……私と夏希は、起きていました。	At two, he was knocking on the front door. ...Natsuki and I were awake.
+8d8b9a	二時に、玄関を叩いていました。私と夏希は、起きていました。	At two, he was knocking on the front door. Natsuki and I were awake.
+02618e	いたずらばかりする人でした。ゾンビのメイクで、窓を叩いたり。	He was always playing pranks. Knocking on windows in zombie makeup.
+1b9b69	二時に、陽太くんが玄関を叩いていました。真琴ちゃんにだけ、言いました。……返事は、ありませんでした。	At two, Yota was knocking on the front door. I told Makoto-chan. Only her. ...She didn't answer.
+4ddb5f	二時に、陽太くんが玄関を叩いていました。真琴ちゃんにだけ、言いました。返事は、ありませんでした。	At two, Yota was knocking on the front door. I told Makoto-chan. Only her. She didn't answer.
+da0529	真琴ちゃんにも、去年のことを聞かれました。……朝になったら話すって、言いました。	Makoto-chan asked me about last year, too. ...I said I'd tell her in the morning.
+922a80	真琴ちゃんにも、去年のことを聞かれました。朝になったら話すって、言いました。	Makoto-chan asked me about last year, too. I said I'd tell her in the morning.
+881498	ええ。	Yes.
+c9249b	真琴ちゃんにも、去年のことを聞かれました。……答えませんでした。	Makoto-chan asked me about last year, too. ...I didn't answer.
+fe0952	真琴ちゃんにも、去年のことを聞かれました。答えませんでした。	Makoto-chan asked me about last year, too. I didn't answer.
+973e62	『ここじゃなかった』と。……途切れながら、聞こえました。	"It wasn't here." ...It came through in pieces.
+708769	『ここじゃなかった』と。途切れながら、聞こえました。	"It wasn't here." It came through in pieces.
+9dcda9	『澪、ここじゃなかった。放送』。……そう、聞こえました。	"Mio, it wasn't here. The broadcast." ...That's what I heard.
+c32d87	『澪、ここじゃなかった。放送』。そう、聞こえました。	"Mio, it wasn't here. The broadcast." That's what I heard.
+bdb4d3	一度だけ、二階へ。真琴ちゃんの様子を、見に。その間に、裏で、扉が鳴りました。……見には、行きませんでした。	Just once, I went upstairs. To check on Makoto-chan. While I was up there, a door banged at the back. ...I didn't look.
+fa6770	一度だけ、二階へ。真琴ちゃんの様子を、見に。その間に、裏で、扉が鳴りました。見には、行きませんでした。	Just once, I went upstairs. To check on Makoto-chan. While I was up there, a door banged at the back. I didn't look.
+00cb5a	誰かが、来て。……私は、三脚を取りました。	Someone came. ...I grabbed the tripod.
+053b8b	誰かが、来て。私は、三脚を取りました。	Someone came. I grabbed the tripod.
+d96dd2	みんなが、いてくれたから。ひとりじゃ、むりでした。	Because everyone was there for me. I couldn't have done it alone.
+85a0c4	朝まで、……誰も入れなかったので。	Because... I didn't let anyone in till morning.
+339627	朝まで、誰も入れなかったので。	Because I didn't let anyone in till morning.
+# 2026-12-26 暗箱の返し・90点への直し
+7b6d9d	聞き手：あなたの声も、入っています。「さっきの光、数えてた？」って。	Your voice is on it, too. "The light before—were you counting?" you say.
+7db05d	聞き手：居間の明かりのことも、テープに入っていました。夏希さんが、話しています。	The living room light is on the tape, too. Natsuki-san talks about it.
+a6361b	・電池が、切れかけていました。｜嘘	The battery was running out.
+8df74d	聞き手：電池が。	The battery.
+cc8e62	・私です。夏希も、同じ回数、返してくれました。｜本当	It was me. Natsuki answered, the same number of times.

@@ -120,13 +120,12 @@ func _ready():
 		if "--hamnow" in OS.get_cmdline_user_args():   # stills only: straight to the hammer at the cellar window
 			get_tree().create_timer(_arg_f("--hamat=", 40.0)).timeout.connect(func():
 				_boards_start(); player.global_position = gp(CELLAR_WIN[0] + 0.95, CELLAR_WIN[1], -1.88); _hammer_start()
-				if "--hamlast" in OS.get_cmdline_user_args():   # stills only: the last board, two nails in, the third to go (the hose)
+				if "--hamlast" in OS.get_cmdline_user_args():   # stills only: the last board, two nails in, the third to go
 					for j in ham_nails.size(): (ham_nails[j].n as Node3D).visible = false
 					ham_board = cellar_boards.size() - 1; _ham_show(ham_board); ham_hits = 2
 					for j in 2:
 						ham_nails[j].sunk = 1.0; (ham_nails[j].n as Node3D).global_position = ham_nails[j].at
-					ham_hose_o = maxf(0.03 * (1.0 - 0.33 * 2.0), HOSE_R * 1.12); _ham_hose_squash(ham_hose_o)
-					(ham_b[ham_board] as Node3D).global_position = (ham_org[ham_board] as Vector3) + ham_out * ham_hose_o)
+					(ham_b[ham_board] as Node3D).global_position = (ham_org[ham_board] as Vector3) + ham_out * 0.0102)
 		return
 	# the handrail's top line (house4.stairs_up): z_rail(y) = 2.295 + (y_plan - 4.215) * .9167, plan y = 6.3 - Y
 	var a := _rail_z(3.65); var b := _rail_z(0.95)
@@ -177,7 +176,8 @@ static func set_flag(k: String, v = true):
 static func has_flag(k: String) -> bool:
 	if k.begins_with("not_"): return not has_flag(k.substr(4))
 	var f: Dictionary = Engine.get_meta("night_flags", {})
-	return f.has(k) and f[k] != null and f[k] != false
+	var v = f.get(k)
+	return v != null and not (v is bool and not v)   # (a record may be a number or a Dictionary: 3 != false is an error in GDScript, and the line would never come)
 
 static func get_flag(k: String, def = null):
 	return (Engine.get_meta("night_flags", {}) as Dictionary).get(k, def)
@@ -195,9 +195,12 @@ func _only_if(es: Array) -> Array:
 
 # a ＞name that is only a mark in the night's record (said_nail, talked_kiryu_1am, ...): set it, and say it was one
 const FLAG_DOS := ["said_nail", "talked_kiryu_1am", "said_rule", "guestbook_hidden", "went_out_4am", "hands_cut", "tried", "tape_seen",
-	"stay_watch", "stay_knock", "stay_air"]   # 試作281: 零時半、玄関に残る訳（証言一で拾う）
+	"stay_watch", "stay_knock", "stay_air", "promise_told", "promise_later", "promise_quiet",
+	"car_quiet", "car_with", "car_kiryu", "side_yes", "side_think", "side_no"]   # 2026-12-26: 第1章の返事が、監督の章と第6章の終わりで返る。 試作281: 零時半、玄関に残る訳（証言一で拾う）
 func _flag_do(d: String) -> bool:
-	if d in FLAG_DOS: set_flag(d); return true
+	if d in FLAG_DOS:
+		for g in ["car_", "side_"]: if d.begins_with(g): for o in FLAG_DOS: if o.begins_with(g) and o != d and has_flag(o): set_flag(o, null)   # (one answer to one question, the chapter played again too)
+		set_flag(d); return true
 	return false
 
 # 2026-11-20 a hand in the first person (blender/export_mio_arms.py: the wrist at the origin, the fingers -Z, the palm -Y,
@@ -220,7 +223,7 @@ func _fp_arm(who: String, side: String, d: Vector3, up: Vector3, k: float) -> No
 	var to_h := Transform3D(); var nd: Node3D = sk
 	while nd != root: to_h = nd.transform * to_h; nd = nd.get_parent()
 	var to_a := inst.transform.affine_inverse() * to_h
-	var pose := []
+	var pose := []; var axes := []   # axes: [bone, rest, the axis it closes about, its share, thumb] (handwork.gd closes them as it works)
 	for f in ["index", "middle", "ring", "pinky", "thumb"]:
 		for j in 3:
 			var bi := sk.find_bone("%s_0%d_%s" % [f, j + 1, side])
@@ -230,8 +233,11 @@ func _fp_arm(who: String, side: String, d: Vector3, up: Vector3, k: float) -> No
 			if f == "thumb":
 				var o: Vector3 = (to_a * sk.get_bone_global_rest(bi)).origin
 				ax = gb.y.cross((Vector3(0.0, -0.035, -0.075) - o).normalized()).normalized()
-			var ang: float = k * ((1.3 * 0.6 * [0.30, 0.55, 0.40][j]) if f == "thumb" else (1.65 * [0.80, 1.05, 0.70][j]))
-			pose.append([bi, sk.get_bone_rest(bi).basis.get_rotation_quaternion() * Quaternion((gb.inverse() * ax).normalized(), ang)])
+			var w: float = (1.3 * 0.6 * [0.30, 0.55, 0.40][j]) if f == "thumb" else (1.65 * [0.80, 1.05, 0.70][j])
+			var q0 := sk.get_bone_rest(bi).basis.get_rotation_quaternion(); var la := (gb.inverse() * ax).normalized()
+			axes.append([bi, q0, la, w, f == "thumb"])
+			pose.append([bi, q0 * Quaternion(la, k * w)])
+	root.set_meta("axes", axes)
 	player.get_node("Head/Camera").add_child(root); root.visible = false
 	for b in pose: sk.set_bone_pose_rotation(b[0], b[1])   # once it is in the tree (a pose set before was reset)
 	return root
@@ -367,12 +373,16 @@ static func wrap_text(text: String, font: Font, fs: int, width: float) -> String
 	return out + "".join(line)
 
 func _wrap_row(text: String, size := SAY_SIZE) -> String:
-	var w: float = 0.56 * get_viewport().get_visible_rect().size.x   # a subtitle's measure: about 30 characters
+	var w: float = (0.84 if in_fin and size < 30.0 else 0.56) * get_viewport().get_visible_rect().size.x   # a subtitle's measure: about 30 characters (at the finder her answers have the whole width of its rim: one line)
 	return wrap_text(text, font, int(size * u), w)
 
 # numbers in the transcript: kanji while the words are Japanese (also where no translation exists yet), figures in a translation
 static func num(n: int) -> String:
 	return _kan(n) if T("（沈黙・%s秒）") == "（沈黙・%s秒）" else str(n)
+
+# 「（沈黙・〇秒）」 read as a broken number (採点 90点2回目): the seconds are written once there is one
+static func sil(sec: float) -> String:
+	return T("（沈黙）") if sec < 1.0 else T("（沈黙・%s秒）") % num(int(sec))
 
 static func _kan(n: int) -> String:
 	var d := ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
@@ -397,6 +407,19 @@ func _label(size: float, col := Color(0, 0, 0, 0), shadow := true) -> Label:
 	lb.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # translated by T() before it is set (typed text is partial)
 	return lb
+
+# 2026-12-26（採点「のぞき窓で、澪の文と STBY、字幕と時刻が重なる」）: while the picture is the camera's, the page's words leave it. What she
+# answers and has to do stands on the dark rim over the picture, what is said on the rim under it, one line at a time
+var in_fin := false
+func _fin_page(on: bool):
+	if on == in_fin or lines_box == null or "--oldfin" in OS.get_cmdline_user_args(): return
+	in_fin = on
+	for b in [tes_box, mission_box]:
+		b.offset_top = (18.0 if on else 92.0) * u; b.anchor_right = 0.95 if on else 0.62
+	lines_box.offset_bottom = (-10.0 if on else -64.0) * u
+	note_lb.anchor_left = 0.012 if on else 0.075
+	if mission != "": mission_lb.text = _wrap_row(Tw(mission), 24.0)
+	_fit_lines()
 
 func _page():
 	var layer := CanvasLayer.new(); layer.layer = 13; add_child(layer)
@@ -424,7 +447,7 @@ func _page():
 	var mrule := ColorRect.new(); mrule.color = Color(paper.r, paper.g, paper.b, 0.85)
 	mrule.custom_minimum_size = Vector2(26 * u, 2 * u); mrule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mission_box.add_child(mrule)
-	mission_lb = _label(24); mission_box.add_child(mission_lb)
+	mission_lb = _label(24); Type.band(mission_lb); mission_box.add_child(mission_lb)
 	mission_box.visible = false
 	page.add_child(mission_box)
 	note_lb = _label(26)
@@ -438,10 +461,10 @@ const SAY_SIZE := 32.0   # ユーザー 2026-11-11: 32 is the default (46 and 42
 # 試作304（#1「必要じゃないト書きはとりたい。入れなければいけない音も入れたい」）: a bracketed note that only says what is heard
 # or done（（ノックの音）（間）（閂の音））is no longer printed: the sound says it. If nothing played its sound around it, the
 # note plays it (NOTE_SFX). Notes with words after the bracket（（声）……ねえ。）and the ［Ｅ …］ prompts stay
-const NOTE_SFX := [["ノック", "knock", -4.0], ["うめき", "ch3_moan", -10.0], ["閂", "ch3_bar", -6.0], ["鍵の音", "lock", -8.0],
+const NOTE_SFX := [["ノック", "knock", -4.0], ["うめき", "ch3_moan1", -8.0], ["閂", "ch3_bar", -6.0], ["鍵の音", "lock", -8.0],
 	["扉の閉まる", "door_close", -8.0], ["叩きつけ", "shutter_slam", -4.0], ["夏希が咳", "natsuki_cough_door", -8.0], ["扉の向こうで、咳", "natsuki_cough_door", -10.0], ["咳", "ch3_cough", -8.0], ["足音", "ch3_steps", -10.0],
 	["サイレン", "siren_far", -14.0], ["車のドア", "car_door", -14.0], ["倒れ", "ch3_thud", -4.0], ["ずれ", "ch3_thud", -6.0],
-	["鈍い音", "ch3_thud", -4.0], ["裂ける", "tape_rip", -6.0], ["止まる", "generator_stop", -8.0], ["カチッ", "tape_clunk", -6.0],
+	["鈍い音", "ch3_thud", -4.0], ["裂ける", "tape_rip", -6.0], ["発電機の音が止まる", "generator_stop", -8.0], ["カチッ", "tape_clunk", -6.0],
 	["滑る", "c7_slip", -8.0], ["笑い声", "c7_laugh", -12.0], ["肩で押す", "ch3_rattle", -6.0]]
 static func note_hidden(text: String) -> bool:
 	var t := text.strip_edges()
@@ -482,7 +505,10 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 	if not tes and kind != "choose": _choice_unplace()
 	var box: VBoxContainer = tes_box if tes else lines_box
 	if tes: _clear_box(tes_box)
+	if kind == "note":   # 2026-12-27（採点「（うめき声）が三段に積み重なる」）: the same sound again takes the place of the line it was, it does not stand under it
+		for c in box.get_children(): if String(c.get_meta("note", "")) == jk: box.remove_child(c); c.queue_free()
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", int(14 * u))
+	if kind == "note": row.set_meta("note", jk)
 	row.alignment = BoxContainer.ALIGNMENT_BEGIN if tes else BoxContainer.ALIGNMENT_CENTER
 	if tes:
 		var rule := ColorRect.new(); rule.color = Color(paper.r, paper.g, paper.b, 0.85)
@@ -496,6 +522,7 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 	var t := _label(sz); t.text = _wrap_row(Tw(text), sz)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if tes else HORIZONTAL_ALIGNMENT_CENTER
 	if tes: t.add_theme_constant_override("line_spacing", int(6 * u))
+	Type.band(t, 0.38 if tes else 0.30)   # (what is said: half as dark, or it reads as a plate under the words) 2026-12-26: under what is said too（採点「スマホの白に字が重なる」、ch5「ゾンビなんて、いない。」）
 	row.add_child(t)
 	box.add_child(row)
 	if kind == "say" and who != "": last_who = who
@@ -521,10 +548,15 @@ static func row_lines(row: Node) -> int:
 	return maxi(n, 1)
 func _fit_lines():
 	if lines_box == null: return
+	var most := MAX_SUB_LINES
+	if in_fin:
+		most = 1
+		for c in lines_box.get_children():
+			if c.has_meta("choice"): most = MAX_SUB_LINES
 	while lines_box.get_child_count() > 1:
 		var total := 0
 		for c in lines_box.get_children(): total += row_lines(c)
-		if total <= MAX_SUB_LINES: break
+		if total <= most: break
 		var c0 := lines_box.get_child(0)
 		var after := 0
 		for k in range(lines_box.get_child_count() - 1, -1, -1):
@@ -567,7 +599,8 @@ func _board():
 	board_layer = CanvasLayer.new(); board_layer.layer = 12; add_child(board_layer)
 	board_shadow = ColorRect.new(); board_shadow.color = Color(0.0, 0.33, 0.6, 0.85); board_layer.add_child(board_shadow)
 	board_rect = TextureRect.new()
-	var p := "res://ui/conte_12.png"
+	var p := "res://ui/conte_12.png"   # ユーザーの手描き（2026-12-26）。英語は字だけ書き直した紙
+	if TranslationServer.get_locale().begins_with("en") and ResourceLoader.exists("res://ui/conte_12_en.png"): p = "res://ui/conte_12_en.png"
 	if ResourceLoader.exists(p): board_rect.texture = load(p)
 	board_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	board_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
@@ -586,7 +619,7 @@ func _place_board():
 		board_rect.rotation = deg_to_rad(-2.5)
 	else:        # held up in the left hand
 		board_rect.size = Vector2(vs.y * 0.62 * 1.414, vs.y * 0.62)
-		board_rect.position = Vector2(vs.x * 0.06, vs.y * 0.34)
+		board_rect.position = Vector2(vs.x * 0.06, vs.y * 0.21)   # its lower edge clear of two lines of subtitle (white on the paper does not read)
 		board_rect.rotation = deg_to_rad(-4.0)
 	board_shadow.size = board_rect.size; board_shadow.rotation = board_rect.rotation
 	board_shadow.position = board_rect.position + Vector2(7, 6) * u
@@ -856,8 +889,9 @@ func _lookers():
 
 # 試作315 #19（ユーザー「6章の始まり、左上のテキスト、前からの修正が未だに反映されていない」）: ch6 runs its own
 # _process and never called _update_looks, so its mission line (the motive ◇ among them) was never shown. ch8 is not Mio's view (281)
+var mission_off := false   # (暗箱: an errand done with does not stand over the dark she is looking at)
 func _mission_vis():
-	if mission_box: mission_box.visible = mission != "" and tes_box.get_child_count() == 0 and mission_top
+	if mission_box: mission_box.visible = mission != "" and not mission_off and tes_box.get_child_count() == 0 and mission_top
 
 func _update_looks():
 	# 試作127（ユーザー「5箇所貼ったら…「最後に、玄関を見ました。」を左上に表示させる。※左上表示されないこともしばしば」）:
@@ -954,6 +988,7 @@ func _process(dt):
 	else:
 		cam.current = true
 	finder_layer.visible = finder and holding_cam
+	_fin_page(finder and holding_cam)
 	# 2026-11-14（ユーザー「カメラを覗くと家の外の杉の木が消える」）：のぞく位置は手すりや壁ぎわで、壁の遮蔽の箱（main._house_cheaper）の
 	# 中や裏に入り、窓の外の杉が隠れていた。のぞいている間は遮蔽を切る
 	var occ: bool = not (finder and holding_cam) and not main.ARGS.has("noocc")
@@ -1188,6 +1223,8 @@ func _start(entries: Array):
 	radio_up = false
 	_next()
 
+var falter_next := false      # ＞falter: her next line stops once, at its 「……」, before she can go on
+const FALTER := 0.8
 var nod_hold := false
 var hush_next := false
 func _next():
@@ -1221,6 +1258,7 @@ func _next():
 				nod_hold = false
 				if mode != END: _next())
 			return
+		if d == "falter": falter_next = true; _next(); return
 		_do(d)
 		# 試作277（ユーザー「首を振ってから「そっか」にする」「首を振ってから、真琴の台詞を表示」）：首を振る・うなずくは、
 		# 振り終えてから次の行へ。The head's shake or nod is over before the next line comes.
@@ -1250,6 +1288,10 @@ func _next():
 	if ch2 and cur.who_key != "": talk_with = cur.who_key
 	var r2 = _line_row(cur.who, "", SAY_SIZE, "testimony" if cur.get("testimony", false) else "say")
 	cur_lb = r2[1]
+	if falter_next:
+		falter_next = false
+		var fi := maxi(String(cur.text).find("…", 1), String(cur.text).find("...", 1))   # (the English: "...")
+		if fi > 0: cur["falter"] = fi; cur["falter_t"] = FALTER
 	if hush_next: hush_next = false; cur["hush"] = true   # it stays a while alone (_talk_tick)
 
 # 試作281（別のスレッド「選ぶ行は人物と明るい所を避けた位置に」：車の明るい窓、零時半の真琴の胸）: when the choices come,
@@ -1433,6 +1475,14 @@ func _line_face(k: String, src: Node3D, col: Color, energy: float, rng := 2.4):
 		if a.begins_with("--facemul="): energy *= float(a.substr(10))   # check stills: try a weaker / stronger light
 	create_tween().tween_property(f, "light_energy", energy, 0.6).set_trans(Tween.TRANS_SINE)
 	print("STORY line_face %s head=%s cam=%s" % [k, hp, (player.get_node("Head/Camera") as Node3D).global_position])
+# 見直し2回目（別の担当「地下の大河、小さい横顔が白い斑だけで、目が読めない」）: by the generator only his chin was lit, from below. What comes
+# back off the whitewashed wall, on him alone
+func _gen_face():
+	if not main.S.has("taiga_node"): return
+	var l := OmniLight3D.new(); l.name = "gen_face"; l.light_color = Color(0.92, 0.95, 1.0); l.light_energy = 0.55; l.omni_range = 2.0; l.omni_attenuation = 0.6
+	l.shadow_enabled = false; l.light_specular = 0.05; l.light_volumetric_fog_energy = 0.0; l.light_cull_mask = 1 << 12; l.light_bake_mode = Light3D.BAKE_DISABLED
+	for q: MeshInstance3D in main.S.taiga_node.find_children("*", "MeshInstance3D", true, false): q.layers |= 1 << 12
+	add_child(l); l.global_position = gp(9.25, 5.6, ZB + 1.75)
 func _line_face_off():
 	if line_light == null or not is_instance_valid(line_light): line_light = null; return
 	var f := line_light; line_light = null
@@ -1495,6 +1545,7 @@ func _choose():
 	# the picked row always goes; what she said is the one ordinary line. When the answer does not begin with her own line, her
 	# words (the row's) are put in as her line first
 	var said0: Dictionary = then[0] if not then.is_empty() and then[0] is Dictionary else {}
+	if String(said0.get("do", "")) == "falter" and then.size() > 1 and then[1] is Dictionary: said0 = then[1]   # (＞falter only says how her line is typed: it was said twice, 2026-12-26)
 	var prow := (choice_lbs[choice_idx] as Control).get_parent() as Control if choice_idx < choice_lbs.size() else null
 	if prow:
 		var tw2 := prow.create_tween(); tw2.tween_property(prow, "modulate:a", 0.0, 0.2)
@@ -1514,7 +1565,7 @@ func _note_pick():
 	all.append(words); set_flag("said_all", all)
 
 func _set_mission(words: String):
-	mission = words
+	mission = words; mission_off = false
 	mission_lb.text = _wrap_row(Tw(words), 24.0) if words != "" else ""
 	if board_note: board_note.text = ("— " + Tw(words)) if words != "" else ""
 
@@ -1534,6 +1585,8 @@ func _talk_tick(dt):
 	if cur.has("text"):
 		var n: int = String(cur.text).length()
 		if typed < n:
+			if cur.has("falter") and typed >= float(cur.falter) + 1.0 and float(cur.falter_t) > 0.0:
+				cur["falter_t"] = float(cur.falter_t) - dt; return
 			typed = min(float(n), typed + dt * (20.0 if cur.get("testimony", false) else 24.0))
 			_type(cur_lb, String(cur.text), int(typed))
 			read_t = -2.5 if cur.get("hush", false) else 0.0
@@ -2298,6 +2351,10 @@ func _house_tick(dt):
 		var head: Vector3 = items.taiga.pos
 		if not cam.is_position_in_frustum(head) or head.distance_to(cam.global_position) > 7.0:
 			_move_taiga(taiga_after); taiga_after = ""
+	# 2026-12-25（ユーザー、試作360「ここカメラが切り替わるのやめる」）: no camera changed there. As she came up to the generator the light his phone
+	# throws back came on whole, and the owner's tapes went off the machine, in the one frame of his first word: it read as a
+	# cut to another shot. Both are done while she is still on the stair, and the light comes up slowly
+	if hs == 1 and pz < -0.5 and not main.has_node("gen_spill"): _gen_marks()
 	if hs == 1 and mode == FREE:
 		if taiga_at == "door" and items.taiga.pos.distance_to(cam.global_position) < 2.4 and not talked.has("t_stair"):
 			talked["t_stair"] = 1; talk_with = "taiga"
@@ -2307,9 +2364,12 @@ func _house_tick(dt):
 		if taiga_at == "gen" and pz < ZB + 0.5 and player.global_position.distance_to(gp(GEN_P, GEN_Y, ZB)) < 3.6:
 			hs = 2; _gen_items(); talk_with = "taiga"; gen.sw = true   # 2026-12-10: he puts the switch on himself
 			_start(B("発電機.着いた"))
+			_gen_face()
 	if hs == 2 and not taiga_moving and taiga_at == "gen": main.torch_at["taiga"] = _gen_next()
 	else: main.torch_at.erase("taiga")
-	if hs != 2 and main.has_node("gen_spill"): main.get_node("gen_spill").queue_free()
+	if hs > 2 and main.has_node("gen_spill"):
+		var gs: Node = main.get_node("gen_spill"); gs.name = "gen_spill_out"
+		var gt := create_tween(); gt.tween_property(gs, "light_energy", 0.0, 1.5); gt.tween_callback(gs.queue_free)
 	# a running engine with the choke still out floods and dies
 	if gen.run and gen.choke:
 		gen.run_t += dt
@@ -2336,7 +2396,7 @@ func _gen_items():
 	add.call("g_choke", gp(x, GEN_Y + 0.03, ZB + 0.44), 0.06, "チョーク")
 	add.call("g_pull", gp(GEN_P, GEN_Y - 0.42, ZB + 0.42), 0.08, "引き綱")
 	add.call("g_gauge", gp(GEN_P, GEN_Y + 0.1, ZB + 0.66), 0.07, "燃料の目盛り")
-	_gen_marks()
+	if not main.has_node("gen_spill"): _gen_marks()
 
 # 試作313 #7（ユーザー「発電機のテープ、読めないので、いっそのことなしにしようか。でも、どこでインタラクトできるのかはある程度
 # 分かるようにもしたい」）: the owner's tapes go. What she can work is what is painted: the fuel tap's yellow lever, the red choke
@@ -2347,9 +2407,10 @@ func _gen_marks():
 	_hide_surfaces("crew_gen"); _hide_surfaces("crew_gas")
 	# what his phone's light throws back off the wall and the concrete: without it only the spot he points at was there, and one
 	# did not see that it was a machine, or him behind his arm. Out when the bulb comes on
-	var spill := OmniLight3D.new(); spill.name = "gen_spill"; spill.light_color = Color(0.84, 0.89, 1.0); spill.light_energy = 0.3
+	var spill := OmniLight3D.new(); spill.name = "gen_spill"; spill.light_color = Color(0.84, 0.89, 1.0); spill.light_energy = 0.0
 	spill.omni_range = 2.6; spill.omni_attenuation = 1.1; spill.shadow_enabled = false; spill.light_specular = 0.2; spill.light_volumetric_fog_energy = 0.0
 	main.add_child(spill); spill.global_position = gp(GEN_P - 1.0, GEN_Y - 0.25, ZB + 1.35)
+	create_tween().tween_property(spill, "light_energy", 0.3, 3.0)
 	var x := GEN_P - 0.3
 	# they are the parts themselves, in their paint: a lever with a ball end, a knob on its stem, a rocker, a rounded grip on its cord.
 	# (as flat boxes that shone they printed white, and one read them as blank tape again)
@@ -2574,6 +2635,22 @@ func _front_knob(near: Vector3) -> Node3D:
 		var c: Vector3 = ((mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()).get_center()
 		if c.distance_to(near) < bd: bd = c.distance_to(near); best = mi
 	return best
+
+# 2026-12-26（採点「耳が白くとがって出る」「22時の夏希は首が無く見える」）: dark hair before a dark wall prints as one black, and leaves
+# the ears, or a jersey with no head on it. A thin edge on the hair where it turns away from the eye: the head's own outline
+# (faceink.gd draws it: the hair and the face are one mesh)
+func _hair_edge(k: String, amt := 0.05, ear := 0.85):
+	amt = _farg_edge(amt)
+	var r: Node3D = main._rig_of(k)
+	if r == null: return
+	for q: MeshInstance3D in r.find_children("*_head", "MeshInstance3D", true, false):
+		for i in q.get_surface_override_material_count():
+			var d := q.get_surface_override_material(i)
+			if d and d.next_pass is ShaderMaterial: (d.next_pass as ShaderMaterial).set_shader_parameter("hair_edge", amt); (d.next_pass as ShaderMaterial).set_shader_parameter("ear", ear if amt > 0.0 else 0.0)
+func _farg_edge(d: float) -> float:   # check only: --hairedge=N
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hairedge="): return float(a.substr(11))
+	return d
 
 func _reach(k: String, to: Node3D, fallback: Vector3) -> Node:
 	var sk: Skeleton3D = main.S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
@@ -2828,7 +2905,7 @@ func _boards_next():
 # ちょっと別の絵になってもいい。ベストなやり方を」）: a cut to the board from beside it, lit by Taiga's phone held over it. Her
 # right hand and the hammer in it come in from the right. Ｅ held draws the hammer back; let go, it comes down on the nail.
 # Drawn back well (a breath), the nail goes a third in; let go at once, it only taps; held too long, the arm shakes and the
-# nail bends. Three nails a board, four boards; the last nail of the last board will not go home (the hose under it: 第5章).
+# nail bends. Three nails a board, four boards.
 # No gauge, no count: the nail heads and the sound say it. The bracketed key is there until the first nail is in
 var ham_on := false
 var ham: Node3D                 # the swing's pivot (her elbow), hammer and arm under it
@@ -2912,8 +2989,8 @@ func _hammer_start():
 	ham_light.look_at_from_position(ham_mid + ham_out * 0.9 + ham_side * 0.3 + Vector3.UP * 0.75, ham_mid, Vector3.UP)
 	# 試作310 の感想 #19（ユーザー「暗いので、横からスマホの光とかいれましょうか」）: Taiga's phone held low from the left,
 	# raking across the boards (their grain, the nail heads and their shadows read), and brighter
-	ham_light.light_energy = 0.6   # (2.6 with the pale new boards printed them blank)
-	var side_l := SpotLight3D.new(); side_l.light_color = Color(0.88, 0.92, 1.0); side_l.light_energy = 0.75
+	ham_light.light_energy = 0.42   # (2.6 with the pale new boards printed them blank)
+	var side_l := SpotLight3D.new(); side_l.light_color = Color(0.88, 0.92, 1.0); side_l.light_energy = 0.55
 	side_l.spot_range = 2.5; side_l.spot_angle = 40.0; side_l.spot_attenuation = 1.1; side_l.shadow_enabled = true; side_l.light_volumetric_fog_energy = 0.0
 	ham_set.add_child(side_l)
 	side_l.look_at_from_position(ham_mid - ham_side * 0.75 + ham_out * 0.35 + Vector3.UP * 0.12, ham_mid + ham_side * 0.1, Vector3.UP)
@@ -2925,17 +3002,6 @@ func _hammer_start():
 	note_lb.text = T(HAM_KEY)
 
 const HAM_SET := Vector3(0.0, -60.0, 0.0)
-const HOSE_R := 0.011
-var ham_hose: MeshInstance3D
-var ham_hose_at := Vector3.ZERO
-var ham_hose_o := 0.03
-
-# the hose's depth follows the board's back: o = the board's offset out of the wall's plane (0.03 when laid on)
-func _ham_hose_squash(o: float):
-	if not is_instance_valid(ham_hose): return
-	var d := clampf((o + 0.001) / (2.0 * HOSE_R), 0.5, 1.0)   # its depth over its round width
-	var w := 1.0 / sqrt(d)
-	ham_hose.global_transform = Transform3D(Basis(ham_side * w, Vector3.UP, ham_out * d), ham_hose_at - ham_out * HOSE_R * (1.0 - d))
 const HAM_KEY := "［Ｅ を押したまま振り上げて、離して打つ］"
 var ham_set: Node3D
 var ham_b := []                 # the set's copies of the cellar boards
@@ -2959,29 +3025,19 @@ func _ham_show(i: int):
 	if i == 0: ham_cam.global_transform = tf
 	else: create_tween().tween_property(ham_cam, "global_transform", tf, 0.4).set_trans(Tween.TRANS_SINE)
 	n.visible = true; n.global_position = (ham_org[i] as Vector3) + ham_out * 0.03
-	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.72, 0.74); steel.metallic = 0.6; steel.roughness = 0.3
+	# 2026-12-25（ユーザー、試作360「釘が見えない」）: bright steel on a pale board printed as the board. Dark wire nails with a wider head,
+	# standing a little further out, and a shadow under each
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.09, 0.09, 0.1); steel.metallic = 0.2; steel.roughness = 0.55
 	for j in 3:
 		var nail := Node3D.new(); ham_set.add_child(nail)
-		var sh := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.0028; cy.bottom_radius = 0.0028; cy.height = 0.06
+		var sh := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.0034; cy.bottom_radius = 0.0034; cy.height = 0.06
 		sh.mesh = cy; sh.material_override = steel; sh.rotation.x = PI / 2; sh.position = Vector3(0, 0, -0.03); nail.add_child(sh)
-		var hd := MeshInstance3D.new(); var cy2 := CylinderMesh.new(); cy2.top_radius = 0.0075; cy2.bottom_radius = 0.0075; cy2.height = 0.003
+		var hd := MeshInstance3D.new(); var cy2 := CylinderMesh.new(); cy2.top_radius = 0.0095; cy2.bottom_radius = 0.0095; cy2.height = 0.003
 		hd.mesh = cy2; hd.material_override = steel; hd.rotation.x = PI / 2; nail.add_child(hd)
 		var at: Vector3 = (ham_rest[i] as Vector3) + ham_out * (0.03 + float(ham_face[i])) + (ham_axis[i] as Vector3) * (float(j - 1) * 0.16)
 		nail.global_position = at + ham_out * 0.04
 		nail.look_at(nail.global_position - ham_out, Vector3.UP)   # 試作285（ユーザー「釘の頭の向きが逆」）: -Z local into the board, the shank there; the head at the origin, toward her
 		ham_nails.append({"n": nail, "at": at, "sunk": 0.0})
-	# 試作282（ユーザー「ホースを挟んでしまうところを上手く見せたいけど、どうしたらいいだろうな」）: on the last board, a grey garden
-	# hose runs down the wall behind it, by the third nail, in sight above and below the board. As that board goes in, the hose
-	# flattens under it (_ham_hose_squash); the last nail stops with the board still proud of the wall. No word and no sound of its own
-	if is_instance_valid(ham_hose): ham_hose.queue_free()
-	if i == ham_b.size() - 1:
-		ham_hose = MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = HOSE_R; hc.bottom_radius = HOSE_R; hc.height = 0.9
-		hc.radial_segments = 18; ham_hose.mesh = hc
-		var rub := StandardMaterial3D.new(); rub.albedo_color = Color(0.62, 0.7, 0.56); rub.roughness = 0.5   # a pale green garden hose: it reads on the window's black
-		ham_hose.material_override = rub; ham_set.add_child(ham_hose)
-		ham_hose_at = (ham_rest[i] as Vector3) + (ham_axis[i] as Vector3) * 0.08 + ham_out * (HOSE_R + 0.001 - float(ham_face[i])) - Vector3.UP * 0.22
-		ham_hose_o = 0.03; _ham_hose_squash(0.03)
-		print("HAM hose at ", ham_hose_at, " board ", ham_rest[i], " face ", ham_face[i], " axis ", ham_axis[i], " out ", ham_out, " cam ", ham_cam.global_position)
 
 func _arg_f(pre: String, dflt: float) -> float:   # (stills: a number from the command line)
 	for a in OS.get_cmdline_user_args():
@@ -3061,7 +3117,11 @@ func _ham_hand():
 		_ham_fit_fist(arm, grip, Vector3(0, -0.205, 0.035), fore)
 		# 2026-12-23: the model ends at the elbow, and from where she stands now that end was in the picture, a sleeve cut off in the
 		# air. The rest of the sleeve goes on from it to her shoulder, out of the frame at her own side (_ham_pose lays it)
-		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham)])
+		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham, Color(0.15, 0.155, 0.165))])
+		# 2026-12-25: a step nearer the nail, the light by her eye burnt the fist white and the grey sleeve went into the boards' own grey
+		for mi in arm.find_children("*", "MeshInstance3D", true, false):
+			var sm := (mi as MeshInstance3D).get_active_material(0)
+			if sm is BaseMaterial3D: var dk := sm.duplicate() as BaseMaterial3D; dk.albedo_color = (sm as BaseMaterial3D).albedo_color * Color(0.76, 0.74, 0.72); (mi as MeshInstance3D).material_override = dk
 	# 試作282（ユーザー「釘にかなづちがヒットしてない。当てて、釘が入り込んでいくようにする」）: the pivot put the grip's origin (the
 	# handle's top) on the nail's head, so the face came down 3.5 cm above it and 3.7 cm into the board. Now the face's
 	# middle (0, hy, -0.0368) is what lands on the head
@@ -3076,7 +3136,7 @@ func _ham_hand():
 	if camn:
 		var fill := OmniLight3D.new(); fill.name = "arm_fill"
 		fill.light_cull_mask = ARM_LAYER; fill.shadow_enabled = false
-		fill.light_color = Color(0.86, 0.88, 0.95); fill.light_energy = 0.55; fill.omni_range = 2.2; fill.omni_attenuation = 1.2
+		fill.light_color = Color(0.86, 0.88, 0.95); fill.light_energy = 0.42; fill.omni_range = 2.2; fill.omni_attenuation = 1.2
 		ham.add_child(fill); fill.top_level = true   # (stays by her eye while the hammer swings)
 		fill.global_position = camn.global_position + camn.global_basis.y * 0.25 - camn.global_basis.x * 0.2
 	_ham_pose()
@@ -3247,7 +3307,6 @@ func _ham_blow():
 	if ham_board >= cellar_boards.size() or ham_nails.is_empty() or ham_hits >= 3: return
 	var held := ham_hold
 	var nl: Dictionary = ham_nails[mini(ham_hits, 2)]
-	var last := ham_board == cellar_boards.size() - 1 and ham_hits == 2
 	var S := preload("res://scripts/sound.gd")
 	if held > HAM_GOOD[1] and ham_miss < 2:   # held too long: the arm shook, the nail bends over
 		ham_miss += 1; ham_bent += 1
@@ -3262,30 +3321,15 @@ func _ham_blow():
 		get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(fresh): fresh.visible = true)
 		return
 	var add := 0.17 if held < HAM_GOOD[0] else 0.5
-	# 2026-12-05（決定事項、レビュー③「地下の四枚、特に四枚目の小さな音を際立たせる」）: the last nail of the fourth board will
-	# not go in: a good blow sinks it a little (four of them to where it stops), a tap hardly at all. On the third good one
-	# a small sound under the board (the hose), quiet, no word; on the fourth the next window's shutter slams and covers it
-	var sunk0 := float(nl.sunk)
-	if last: add = 0.06 if held < HAM_GOOD[0] else 0.18
+	# 2026-12-25（ユーザー、試作360「地下の小窓から伸びているホースなしに」）: there is no hose under the fourth board, and its last nail
+	# goes home like the rest
 	nl.sunk = minf(1.0, float(nl.sunk) + add)
-	if last: nl.sunk = minf(float(nl.sunk), 0.72)   # the last one does not go home
-	if last and sunk0 < 0.5 and float(nl.sunk) >= 0.5:
-		get_tree().create_timer(0.18).timeout.connect(func(): S.one(self, "c7_slip", -17.0, ham_hose_at if is_instance_valid(ham_hose) else nl.at))
-	# 2026-12-20（ユーザー試作333「雨戸の流れまるっとなくす」）: no shutter slams on the last nail any more
-	if last and float(nl.sunk) >= 0.72 and not ham_slammed: ham_slammed = true
-	S.one(self, "ch3_thud" if (last and float(nl.sunk) >= 0.72) else "nail%d" % (randi() % 5 + 1), -6.0 if add > 0.3 else -14.0, nl.at)   # 2026-12-14（2-33）: the nails' own strokes
+	S.one(self, "nail%d" % (randi() % 5 + 1), -6.0 if add > 0.3 else -14.0, nl.at)   # 2026-12-14（2-33）: the nails' own strokes
 	(nl.n as Node3D).global_position = nl.at + ham_out * (0.04 * (1.0 - float(nl.sunk)))
 	var n := ham_b[ham_board] as Node3D
 	var o := 0.03 * (1.0 - 0.33 * (ham_hits + float(nl.sunk)))
-	if is_instance_valid(ham_hose) and ham_board == cellar_boards.size() - 1:
-		o = maxf(o, HOSE_R * 1.12)   # the hose under it: the board will not lie flat
-		var tw0 := create_tween(); tw0.tween_method(_ham_hose_squash, ham_hose_o, o, 0.06)
-		if last:   # each blow on the last nail squeezes it flatter for a moment, and it comes back: the nail will not go in over it
-			tw0.tween_method(_ham_hose_squash, o, o - HOSE_R * 0.35, 0.05)
-			tw0.tween_method(_ham_hose_squash, o - HOSE_R * 0.35, o, 0.35).set_trans(Tween.TRANS_SINE)
-		ham_hose_o = o
 	var tw := create_tween(); tw.tween_property(n, "global_position", (ham_org[ham_board] as Vector3) + ham_out * o, 0.06)
-	if float(nl.sunk) >= 1.0 or (last and float(nl.sunk) >= 0.72):
+	if float(nl.sunk) >= 1.0:
 		ham_miss = 0; ham_hits += 1
 		if not ham_any: ham_any = true; note_lb.text = ""
 		if ham_hits >= 3:
@@ -3311,7 +3355,6 @@ func _hammer_end():
 	if is_instance_valid(ham_light): ham_light.queue_free()
 	if is_instance_valid(ham_cam): ham_cam.queue_free()
 	if is_instance_valid(ham_set): ham_set.queue_free()
-	ham_hose = null
 	for bd in cellar_boards: (bd as Node3D).visible = true   # the house's own, nailed where they were laid
 	(player.get_node("Head/Camera") as Camera3D).make_current()
 	note_lb.text = ""

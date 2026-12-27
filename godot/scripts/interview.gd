@@ -23,7 +23,7 @@ const INK := Color(0.06, 0.08, 0.14)
 const CARD_SEC := 3.2
 const AMBIENT := 0.5
 static var HAND_K := 0.75           # --handk= for trying
-const SUN_DIR := Vector3(0.4, -0.45, 1.0)   # the way the sun goes (blender/interview/build.py: (0.4, -1.0, -0.45))
+var SUN_DIR := Vector3(0.4, -0.45, 1.0)   # the way the sun goes; from _sun_calc by the testimony (--band0: blender/interview/build.py's (0.4, -1.0, -0.45))
 const SAY_SIZE := 32.0
 const PICK_SIZE := 28.0
 
@@ -88,7 +88,7 @@ func _ready():
 	_read_script()
 	cuts = JSON.parse_string(FileAccess.get_file_as_string(A + "cuts.json"))
 	cams = JSON.parse_string(FileAccess.get_file_as_string(A + "cameras.json"))
-	_environment(); _room(); _people(); _tv(); _meishi(); _clipping(); _lights(); _camera(); _print_layer(); _page()
+	_sun_calc(); _environment(); _room(); _people(); _tv(); _meishi(); _clipping(); _lights(); _camera(); _print_layer(); _page()
 	Type.Soft.k = 2.2   # the day room is paper white where the night was ink: the pool under the type is made heavier here only
 	_sounds()
 	_run.call_deferred()
@@ -136,10 +136,11 @@ func _read_script():
 			cond = l.substr(1, l.find("］") - 1); l2 = l.substr(l.find("］") + 1)
 		if l2.begins_with("・") and not last_pick.is_empty():
 			var parts := l2.substr(1).split("｜")
-			last_card = {"text": parts[0].strip_edges(), "truth": true, "lie": "", "reply": [], "cond": cond}
+			last_card = {"text": parts[0].strip_edges(), "truth": true, "lie": "", "say": "", "reply": [], "cond": cond}
 			for k in range(1, parts.size()):
 				var p := parts[k].strip_edges()
 				if p.begins_with("嘘"): last_card.truth = false; last_card.lie = p.substr(2) if p.length() > 2 else "?"
+				elif p.begins_with("声="): last_card.say = p.substr(2).strip_edges()
 			(last_pick.cards as Array).append(last_card); continue
 		last_card = {}
 		var e := _entry(l)
@@ -185,6 +186,7 @@ func _room():
 		if n.begins_with("rec_time") or n.begins_with("recorder_display"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_post_s()
+	if band_on: _ranma()
 	var probe := ReflectionProbe.new(); probe.position = Vector3(0, 0.9, 0); probe.size = Vector3(3.7, 2.4, 3.7)   # the low table's lacquer shows the shoji
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.interior = true; probe.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
 	probe.cull_mask = 1 | 2; probe.box_projection = true; probe.intensity = 1.0
@@ -198,6 +200,24 @@ uniform vec3 tint : source_color = vec3(0.84, 0.84, 0.85);
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() { if (wp.x < x0 || wp.x > x1 || wp.y < y0 || wp.y > y1) discard; ALBEDO = tint; }"""
+# 2026-12-27（採点 90点2回目「聞き手の画が三回とも同じ白い障子」）: as the sun goes down the shade of the roof across the garden climbs the paper
+# behind her: 一 none yet, 二 up to the table's height, 三 to her breast. Its edge is soft (the roof is 8 m off) and leans with the sun
+const ROOF_SH := """shader_type spatial;
+render_mode unshaded, blend_mul, cull_disabled, shadows_disabled;
+uniform float line = 0.0; uniform float lean = 0.0; uniform vec3 tint : source_color = vec3(0.70, 0.73, 0.79);
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() { float e = line + lean * wp.x; ALBEDO = mix(tint, vec3(1.0), smoothstep(e - 0.035, e + 0.035, wp.y)); }"""
+const ROOF := {1: [-9.0, 0.0], 2: [0.72, -0.10], 3: [1.06, -0.13]}
+func _roof_shade(bb: AABB):
+	if not band_on or "--noroof" in OS.get_cmdline_user_args(): return
+	var r: Array = ROOF[clampi(which, 1, 3)]
+	if float(r[0]) < 0.0: return
+	var sh := Shader.new(); sh.code = ROOF_SH; var m := ShaderMaterial.new(); m.shader = sh
+	m.set_shader_parameter("line", _ivarg("--roofline=", float(r[0]))); m.set_shader_parameter("lean", float(r[1]))
+	var q := QuadMesh.new(); q.size = Vector2(bb.size.x, bb.size.y); var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); mi.global_position = Vector3(bb.get_center().x, bb.get_center().y, bb.end.z + 0.006)
+
 var trees: Array = []
 func _leaf_shadow(paper: MeshInstance3D):
 	if not ResourceLoader.exists(A + "tree.glb"): return
@@ -210,6 +230,7 @@ func _leaf_shadow(paper: MeshInstance3D):
 	var lm := ShaderMaterial.new(); lm.shader = sh
 	lm.set_shader_parameter("x0", bb.position.x); lm.set_shader_parameter("x1", bb.end.x)
 	lm.set_shader_parameter("y0", bb.position.y); lm.set_shader_parameter("y1", bb.end.y)
+	_roof_shade(bb)
 	for mi in t.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(mi as MeshInstance3D).material_override = lm
@@ -255,7 +276,115 @@ func _lights():
 	sun.shadow_enabled = false
 	sun.light_cull_mask = 2
 	add_child(sun); lights_3d.append(sun)
+	_band_make()
+	# 2026-12-27（採点「聞き手の服が一色につぶれる」）: against the paper her navy cardigan was one flat black. What the table and the far wall
+	# give back, low and from one side, on her alone: her sleeve comes off her body, the folds print
+	var back := DirectionalLight3D.new(); back.name = "kikite_back"; back.light_color = Color(0.97, 0.98, 1.0); back.light_energy = float(_ivarg("--kikiteback=", 0.50)); back.light_specular = 0.0
+	back.rotation = Vector3(deg_to_rad(-12), deg_to_rad(_ivarg("--kikiteyaw=", -52.0)), 0); back.shadow_enabled = false; back.light_cull_mask = 1 << 10
+	add_child(back); lights_3d.append(back)
+	# and the same for Mio's skirt (採点 90点2回目「スカートが影で切れる」): out of the band it was one black with the table, and began or ended where
+	# the band did. What the paper gives, low along the floor, on her alone: the pleats run on through the light and the shade
+	var side := DirectionalLight3D.new(); side.name = "mio_side"; side.light_color = Color(0.95, 0.97, 1.0); side.light_energy = _ivarg("--mioside=", 0.20); side.light_specular = 0.0
+	side.rotation = Vector3(deg_to_rad(-20), deg_to_rad(_ivarg("--miosideyaw=", 118.0)), 0); side.shadow_enabled = false; side.light_cull_mask = 1 << 12
+	if not "--nomioside" in OS.get_cmdline_user_args(): add_child(side); lights_3d.append(side)
+	if ppl.has("kikite"): _kikite_layer()
 
+func _ivarg(k: String, d: float) -> float:
+	for a in OS.get_cmdline_user_args(): if a.begins_with(k): return float(a.substr(k.length()))
+	return d
+func _kikite_layer():
+	for gi in (ppl.kikite.root as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 10
+	if ppl.has("mio"): for gi in (ppl.mio.root as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 12
+
+# ================================================================ the band of light
+# 2026-12-26（90点への直し 1、ユーザー「全部この案で渡す」）: the room is sunk and one slant of light comes in. It climbs by the testimony: 一 it lies
+# on her hands, 二 it has come up to her collar, 三 on her mouth. In 三, as she says a lie, it goes down off her mouth, with the fist.
+# 2026-12-27: worked out as a level slot's light over the whole room it was weaker (the band level, her clothes one even blue), ユーザー「2回目までより
+# 弱く見えるね、3回めは全然だめだ。2回目の光の強弱にすることを優先して他（そのためなら部屋？障子を変えてもOK）を整える」: the light of the second
+# round is the measure, and the room was made to give it: over the shoji's west end the transom (欄間) is open to the late sun. From there to
+# her hands, her collar, her mouth the three lines go through the wall at one place (x -1.4, 1.9 up), the sun lower each time; the leaves on the
+# paper lie at the same height of sun (_sun_calc), and the band is on in every cut that has Mio or the room in it. --band0: the even room (check only)
+const SLOT := [1.36, 2.035, 2.375]           # the slot: half its width, its sill, its head
+const SLOT_BARS := [-0.68, 0.0, 0.68]        # the muntins, 1.4 cm
+const WALL_N := 1.82                         # the north wall's inner face; it is 8 cm thick, and the nageshi stands 6 cm out under the slot
+const BAND := {1: [[0.0, -0.50, 0.33], 0.16, 20.0], 2: [[0.02, -0.64, 0.725], 0.085, 24.0], 3: [[0.02, -0.60, 0.845], 0.085, 24.0],
+	# close on her hands: the other way over, so that it runs across the pleats and off (lying along her lap it ended with them, and the skirt looked cut off:
+	# 採点 90点2回目「スカートが影で切れる」); a little narrower each time
+	4: [[0.0, -0.50, 0.33], 0.24, -32.0], 5: [[0.0, -0.50, 0.33], 0.18, -32.0], 6: [[0.0, -0.50, 0.33], 0.13, -32.0]}   # where it falls (Blender's axes), its width there (m), its slant
+const BAND_FROM := [-1.35, 1.6, 1.75]
+const BAND_LIE := 0.755
+# how far the room is sunk: [ambient, sky, fill, band]
+const LIT_HERO := [0.12, 0.12, 0.0, 5.0]      # Mio alone
+const LIT_ROOM := [0.30, 0.42, 0.03, 5.0]     # the interviewer, the set, the room
+const HERO_CUTS := ["澪_口元", "n_澪_正面", "c_澪_正面", "選ぶ_口元", "澪_拳", "澪_手_沈黙"]
+var band: SpotLight3D
+var band_z := 0.0; var band_to := 0.0; var band_n := 0
+func _band_on() -> bool: return band != null
+func _band_make():
+	if "--band0" in OS.get_cmdline_user_args(): return
+	band = SpotLight3D.new(); band.name = "band"; add_child(band)
+	band.light_color = Color(1.0, 0.99, 0.96); band.shadow_enabled = true; band.shadow_blur = 0.4; band.light_specular = 0.0; band.spot_range = 9.0; band.spot_angle = 44.0
+	band.spot_attenuation = 0.01; band.spot_angle_attenuation = 0.01; band.light_cull_mask = 1 | 8; band.shadow_caster_mask = 1;
+	band.light_volumetric_fog_energy = 0.0
+	_band_set(1)
+func _band_set(n: int):
+	if band == null or band_n == n: return
+	# (0.02: a slit in her sleeve's mesh threw a fine dark line, a crack, on the lit cloth. 一 has no sleeve in it, and needs the pleats' own shadow)
+	band.shadow_bias = 0.02 if n == 1 else 0.10; band.shadow_normal_bias = 1.0 if n == 1 else 3.0
+	band_n = n; var q: Array = BAND[n]; band_z = float(q[0][2]); band_to = band_z
+	var dist := (b2g(q[0]) - b2g(BAND_FROM)).length(); var span := 2.0 * dist * tan(deg_to_rad(44.0)); var hw := maxi(int(float(q[1]) / span * 512.0), 2)
+	var im := Image.create(1024, 1024, false, Image.FORMAT_RGB8); im.fill(Color.BLACK); im.fill_rect(Rect2i(0, 512 - hw, 1024, 2 * hw), Color.WHITE)
+	if n == 1: im.fill_rect(Rect2i(500, 490, 26, 16), Color.BLACK)   # a notch in its upper edge: what came in between her arm and her side lay on her skirt as a white scrap
+	band.light_projector = ImageTexture.create_from_image(im); _band_aim()
+func _band_aim():
+	var q: Array = BAND[band_n]; var lp := b2g(BAND_FROM); var la := b2g([q[0][0], q[0][1], band_z])
+	band.global_transform = Transform3D(Basis.looking_at((la - lp).normalized(), Vector3.UP), lp); band.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(float(q[2])))
+func _band_tick(dt: float):
+	if band == null or is_equal_approx(band_z, band_to): return
+	band_z = move_toward(band_z, band_to, dt * 0.075); _band_aim()
+func _lit(name: String):
+	if band == null: return
+	# the cuts of her hands alone: the band is down on them (in 三 it has gone from her mouth to her fist)
+	var hands := name in ["澪_拳", "澪_手_沈黙"]
+	_band_set(clampi(which, 1, 3) + (3 if hands else 0))
+	# 2026-12-27（採点「光の縁がぎざぎざで、手が白く飛ぶ」）: close on the hands the sleeve's shadow lay torn over the pleats; the band has its own edges there, and is lower, so that the knuckles print
+	band.shadow_caster_mask = 1 << 19 if hands else 1   # (nobody casts; with the shadow off the light has no projector, and there was no band)
+	if band_n == 3 and ppl.has("mio") and float(ppl.mio.fist_to) > 0.5 and band_to != BAND_LIE: band_z = BAND_LIE; band_to = BAND_LIE; _band_aim()   # (the lie is still said)
+	var q: Array = LIT_HERO if name in HERO_CUTS else LIT_ROOM
+	env.ambient_light_energy = q[0]
+	for l in lights_3d:
+		if l.name == "sky": l.light_energy = q[1]
+		elif l.name == "fill": l.light_energy = q[2]
+		elif l.name == "mio_side": l.light_energy = _ivarg("--mioside=", 0.2) if hands else 0.0   # (only where her skirt is the picture: on her whole body it took the dark the band is cut from)
+	band.light_energy = 0.0 if name in RECEIVE.values() else (2.6 if hands else q[3])   # (from behind the interviewer it caught one shoulder alone)
+var band_on := true
+func _sun_calc():   # the sun on the paper's back and the leaves: as high as the band's; a little less from the side (all the way over, the leaves left her paper)
+	band_on = not "--band0" in OS.get_cmdline_user_args()
+	if not band_on: return
+	var f: Array = BAND[clampi(which, 1, 3)][0]; var run := float(BAND_FROM[1]) - float(f[1])
+	SUN_DIR = Vector3([0.34, 0.22, 0.17][clampi(which, 1, 3) - 1], -(float(BAND_FROM[2]) - float(f[2])) / run, 1.0)
+func _ranma():
+	# the plaster over the shoji is taken out and put back round the slot; the eave outside (never seen) goes up, off the sun's way
+	var plaster := StandardMaterial3D.new(); plaster.roughness = 1.0; plaster.albedo_color = Color(0.62, 0.58, 0.50)
+	for mi in room.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D; var n := String(m.name)
+		if n.begins_with("kokabeN"):
+			var pm: Material = m.get_active_material(0)
+			if pm is BaseMaterial3D: plaster.albedo_color = (pm as BaseMaterial3D).albedo_color; plaster.albedo_texture = (pm as BaseMaterial3D).albedo_texture
+			m.visible = false
+		elif n.begins_with("eave"): m.visible = false
+	var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.34, 0.25, 0.17); wood.roughness = 0.8
+	var sky := StandardMaterial3D.new(); sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sky.albedo_color = Color(0.93, 0.92, 0.89)
+	var w: float = SLOT[0]; var lo: float = SLOT[1]; var hi: float = SLOT[2]; var y := WALL_N + 0.04
+	_rbox(Vector3(2.0 * w + 0.1, lo - 0.02 - 1.81, 0.08), [0.0, y, (1.81 + lo - 0.02) * 0.5], plaster)
+	_rbox(Vector3(2.0 * w + 0.1, 2.4 - hi - 0.02, 0.08), [0.0, y, (2.4 + hi + 0.02) * 0.5], plaster)
+	_rbox(Vector3(2.0 * w + 0.1, 0.02, 0.10), [0.0, y, lo - 0.01], wood); _rbox(Vector3(2.0 * w + 0.1, 0.02, 0.10), [0.0, y, hi + 0.01], wood)
+	for x in SLOT_BARS: _rbox(Vector3(0.014, hi - lo, 0.03), [x, y, (lo + hi) * 0.5], wood)
+	_rbox(Vector3(2.0 * w, hi - lo, 0.002), [0.0, WALL_N + 0.079, (lo + hi) * 0.5], sky, false)
+func _rbox(size: Vector3, at: Array, mat: Material, shadow := true):
+	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b; m.material_override = mat; m.name = "ranma"
+	if not shadow: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	room.add_child(m); m.position = b2g(at)
 # ================================================================ the two people (骨つき)
 # Each is the Tripo body on the game_engine rig, its forms as one-key animations (rig2glb.py). The pose every 1/12 s is
 # the blend of two forms (from → to, eased) with what a living body adds on top: the breath, the head's small drift and
@@ -267,9 +396,10 @@ const BREATH := {"kikite": [4.6, 1.0], "mio": [3.7, 1.0]}   # period (s), depth
 func _people():
 	if ResourceLoader.exists(A + "kikite_rig.glb"): ppl["kikite"] = _person("kikite", "kikite_rig.glb", "seiza", 1.0)
 	if ResourceLoader.exists(A + "mio_rig.glb"): ppl["mio"] = _person("mio", "mio_rig.glb", "lap", -1.0)
-	if ppl.has("kikite"): _pencil(ppl.kikite)
+	if ppl.has("kikite"): _pencil(ppl.kikite); _kikite_layer()
 	# (件 7 の「手は天板の上」: tried with a reach from the shoulder; her arms are too short for this low table and came out
 	# straight and stiff, a standing woman's. Left in the lap as before; --handtable to see the try)
+	if ppl.has("mio") and not "--laphandsold" in OS.get_cmdline_user_args(): _lap_hands(ppl.mio)
 	if ppl.has("mio") and "--handtable" in OS.get_cmdline_user_args(): _table_hands(ppl.mio)
 	# 2026-12-10（ユーザー、試作320 18「影、不自然なのでもとに戻す」）: the knuckles' shading (件 18) is off; --knuckles to see it
 	if "--knuckles" in OS.get_cmdline_user_args():
@@ -310,6 +440,7 @@ class TableHand extends SkeletonModifier3D:
 	var target := Vector3.ZERO
 	var pole := Vector3.ZERO
 	var w := 0.0
+	var turn = null                # the hand's own way in the world, kept (Basis); null: it goes with the forearm
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null or w <= 0.001: return
@@ -330,6 +461,33 @@ class TableHand extends SkeletonModifier3D:
 		var g2 := sk.get_bone_global_pose(la)
 		var q2 := Quaternion((sk.get_bone_global_pose(ha).origin - g2.origin).normalized(), (sp + n * d - g2.origin).normalized())
 		sk.set_bone_global_pose(la, Transform3D(Basis(Quaternion().slerp(q2, w)) * g2.basis, g2.origin))
+		if turn != null:
+			var g3 := sk.get_bone_global_pose(ha)
+			sk.set_bone_global_pose(ha, Transform3D(Basis((inv.basis.orthonormalized() * (turn as Basis)).get_rotation_quaternion()).scaled(g3.basis.get_scale()), g3.origin))
+
+# 2026-12-25（ユーザー、試作360 #37「澪の手が身体にめり込む」）: the forms rest her hands on her lap, but her back is then rounded, turned
+# and tipped (MIO_SIT), and her arms went with it, the hands down through her thighs. They are held where the form has them
+var lap_iks: Array = []
+var lap_at := {}               # side -> [[wrist, hand's way] lying open, closed]
+func _lap_hands(p: Dictionary):
+	var sk: Skeleton3D = p.sk
+	if not (p.forms as Dictionary).has("fist"): return
+	for side in ["l", "r"]: lap_at[side] = []
+	for f in ["lap", "fist"]:
+		_set_form_pose(p, f, f, 1.0); sk.force_update_all_bone_transforms()
+		for side in ["l", "r"]:
+			var g := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + side))
+			lap_at[side].append([g.origin + Vector3(0, 0.003, 0), g.basis.orthonormalized(), (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("lowerarm_" + side))).origin])
+	_set_form_pose(p, "lap", "lap", 1.0)
+	for side in ["l", "r"]:
+		var th := TableHand.new(); th.side = side; th.name = "lap_" + side; th.w = 1.0; sk.add_child(th); lap_iks.append(th)
+	_lap_tick(0.0)
+
+func _lap_tick(fist: float):
+	for ik in lap_iks:
+		var a: Array = lap_at[ik.side][0]; var b: Array = lap_at[ik.side][1]
+		ik.target = (a[0] as Vector3).lerp(b[0], fist); ik.turn = (a[1] as Basis).slerp(b[1], fist)
+		ik.pole = (a[2] as Vector3) - (ik.target as Vector3) + Vector3(0, -0.2, 0)
 
 func _table_hands(p: Dictionary):
 	var sk: Skeleton3D = p.sk
@@ -474,6 +632,48 @@ func _stump_in(root: Node, cx: float, cz: float, hb: float):
 			nm.surface_set_material(si, am.surface_get_material(si))
 		(mi as MeshInstance3D).mesh = nm
 		print("STUMP_IN moved ", moved)
+# 2026-12-27（採点 90点2回目「聞き手の襟が割れた紙に見える」）: the generated blouse collar is a few flat plates set at angles, each
+# lit as its own tone, with cracks drawn between them in the texture and its normal map. Its white points take one round normal (out from the
+# neck, and up), and where a point has only white round it, one clean spot of the cloth: a plain band of white cotton
+const SOFT_Y := 0.075; const SOFT_R := 0.115
+func _collar_soft(root: Node):
+	for mi: MeshInstance3D in root.find_children("kikite_body*", "MeshInstance3D", true, false):
+		var am := mi.mesh as ArrayMesh
+		if am == null: continue
+		var top := am.get_aabb().end.y; var nm := ArrayMesh.new(); var soft := 0; var plain := 0
+		for si in am.get_surface_count():
+			var arr := am.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]; var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var bm := mi.get_active_material(si) as BaseMaterial3D
+			var near := PackedInt32Array(); var cx := 0.0; var cz := 0.0
+			for i in v.size():
+				if v[i].y > top - SOFT_Y and absf(v[i].x) < SOFT_R: near.append(i); cx += v[i].x; cz += v[i].z
+			if bm and bm.albedo_texture and near.size() > 20:
+				cx /= near.size(); cz /= near.size()
+				var im := bm.albedo_texture.get_image()
+				if im.is_compressed(): im.decompress()
+				var white := PackedByteArray(); white.resize(v.size()); var W := im.get_width(); var H := im.get_height()
+				var best := -1; var bv := 0.0
+				for i in near:
+					var c := im.get_pixel(clampi(int(fposmod(uv[i].x, 1.0) * W), 0, W - 1), clampi(int(fposmod(uv[i].y, 1.0) * H), 0, H - 1))
+					if c.v > 0.30 and c.s < 0.24:   # (the skin of the neck's stump is warmer, the cardigan dark)
+						white[i] = 1
+						if c.v > bv and c.v < 0.93: bv = c.v; best = i
+				var inner := white.duplicate()
+				for t in range(0, idx.size(), 3):
+					if white[idx[t]] + white[idx[t + 1]] + white[idx[t + 2]] < 3: for k in 3: inner[idx[t + k]] = 0
+				for i in near:
+					if white[i] == 0: continue
+					var r := Vector3(v[i].x - cx, 0.0, v[i].z - cz).normalized()
+					n[i] = (r + Vector3.UP * 0.55 + n[i] * 0.12).normalized(); soft += 1
+					if inner[i] and best >= 0: uv[i] = uv[best]; plain += 1
+				arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = uv
+			nm.add_surface_from_arrays(am.surface_get_primitive_type(si), arr, am.surface_get_blend_shape_arrays(si), {}, am.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			nm.surface_set_material(si, am.surface_get_material(si))
+		mi.mesh = nm
+		print("COLLAR_SOFT %d plain %d top %.3f" % [soft, plain, top])
+
 func _neck_dbg(root: Node):   # check only: head green, body red, the back patch blue
 	for mi in root.find_children("kikite_*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -490,6 +690,7 @@ func _person(key: String, file: String, rest_form: String, facing: float) -> Dic
 	_two_sided(root)
 	if key == "kikite" and COLLAR_FIX > 0.0: _collar_fix(root)
 	if key == "kikite" and NECK_EXT > 0.0: _neck_ext(root)
+	if key == "kikite" and not "--collarhard" in OS.get_cmdline_user_args(): _collar_soft(root)
 	if key == "kikite" and "--neckdbg" in OS.get_cmdline_user_args(): _neck_dbg(root)
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
 	var ap: AnimationPlayer = root.find_children("*", "AnimationPlayer", true, false)[0]
@@ -635,6 +836,7 @@ func _pose(p: Dictionary, dt: float):
 		if "--ikdbg" in OS.get_cmdline_user_args() and not table_iks.is_empty():
 			var sk2: Skeleton3D = p.sk; var hb := sk2.find_bone("hand_l")
 			print("IKDBG k=%.2f hand_l=%s target=%s active=%s" % [table_k, str(sk2.global_transform * sk2.get_bone_global_pose(hb).origin), str(b2g(TABLE_HANDS.l)), str((table_iks[0] as TableHand).w)])
+	if p.key == "mio": _lap_tick(float(p.fist))
 	if p.key == "mio" and float(p.fist) > 0.0:
 		_set_form_pose(p, "lap", "fist", float(p.fist), x)
 	else:
@@ -683,7 +885,24 @@ func _pencil(p: Dictionary):
 		var g := (n as Node3D).global_transform
 		pencil_rel.append(hg.affine_inverse() * g)
 		pencil_rest.append(grest * (gw.affine_inverse() * g))
+	# 2026-12-25（ユーザー、試作360 #28「鉛筆が机にめり込んでいる」）: its height was one written number. It lies on what is under it: its lowest
+	# point on the page's top
+	page_top = -99.0
+	for n in find_children("notebook*", "MeshInstance3D", true, false): page_top = maxf(page_top, ((n as Node3D).global_transform * (n as MeshInstance3D).get_aabb()).end.y)
+	if page_top > -90.0:
+		var low := _pencil_low(pencil_rest)
+		print("IV pencil rest low %.4f page %.4f" % [low, page_top])
+		for i in pencil_rest.size(): pencil_rest[i].origin.y += page_top + 0.0005 - low
 	_set_form_pose(p, "seiza", "seiza", 1.0)
+
+var page_top := -99.0
+func _pencil_low(at: Array) -> float:
+	var low := 99.0
+	for i in pencil.size():
+		var m := (pencil[i] as MeshInstance3D).mesh
+		for sf in m.get_surface_count():
+			for v in (m.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX] as PackedVector3Array): low = minf(low, (at[i] * v).y)
+	return low
 
 # moves the notebook (and its pages) in its own plane so the lower of the two ends given is 4 cm inside it; returns the move
 func _notebook_under(e0: Vector3, e1: Vector3) -> Vector3:
@@ -715,8 +934,12 @@ func _pencil_tick(p: Dictionary):
 	var held: bool = (p.to == "write" and float(p.k) > 0.5) or (p.from == "write" and float(p.k) < 0.5)
 	var sk: Skeleton3D = p.sk
 	var hg: Transform3D = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(p.pen_hand))
-	for i in pencil.size():
-		(pencil[i] as Node3D).global_transform = (hg * pencil_rel[i]) if held else pencil_rest[i]
+	var at := []
+	for i in pencil.size(): at.append((hg * pencil_rel[i]) if held else pencil_rest[i])
+	if held and page_top > -90.0:   # its point on the page, not through it
+		var up := clampf(page_top + 0.0003 - _pencil_low(at), 0.0, 0.03)
+		for i in at.size(): at[i].origin.y += up
+	for i in pencil.size(): (pencil[i] as Node3D).global_transform = at[i]
 
 func _show_people():
 	if ppl.has("kikite"): (ppl.kikite.root as Node3D).visible = not ("people" in hide_now)
@@ -948,7 +1171,7 @@ const SHOTS := {
 	"選ぶ_肩越し": [[0.55, -1.50, 0.84], [-0.06, 0.80, 0.24], 58.0, 0.0, [], [0.48, -1.28, 0.82], 8.0],
 	"選ぶ_手元": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 38.0, 0.0, ["people"], [-0.70, -0.54, 0.42], 10.0],
 	# 2026-11-22（全体レビュー 2）：口元の二つは顎から下しか入っていなかった。20 cm 上げて、鼻から胸までに
-	"選ぶ_口元": [[0.0, 0.45, 0.70], [0.0, -0.72, 0.70], 40.0, 0.17, ["people"], [0.0, 0.20, 0.70], 14.0],
+	"選ぶ_口元": [[0.0, 0.45, 0.52], [0.0, -0.72, 0.52], 40.0, 0.0, ["people"], [0.0, 0.20, 0.50], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
 	"澪_口元": [[0.0, 0.42, 0.70], [0.0, -0.72, 0.70], 42.0, 0.17, ["people"], [0.0, 0.38, 0.70], 4.0],
 	# a lie: after her words, her hands in her lap closing (from her side, under the table's edge)
 	"澪_拳": [[-0.80, -0.52, 0.42], [0.0, -0.60, 0.28], 46.0, 0.0, ["people"], [-0.74, -0.53, 0.41], 3.0],
@@ -976,6 +1199,16 @@ const MIO_FRONT := {
 	1: [[0.55, 1.50, 0.95], [0.0, -0.72, 0.30], 55.0, 0.0, [], [0.53, 1.44, 0.95], 4.0],
 	2: [[0.55, 1.50, 0.95], [0.0, -0.72, 0.42], 55.0, 0.0, [], [0.53, 1.44, 0.95], 4.0],
 	3: [[0.55, 1.50, 0.95], [0.0, -0.72, 0.555], 70.0, 0.0, [], [0.53, 1.44, 0.95], 4.0],
+}
+# 2026-12-26: with the band of light (BAND) from nearer, she at the side of the picture and the wall empty before her
+const MIO_LIT := {
+	1: [[0.80, 0.10, 0.62], [-0.16, -0.62, 0.38], 46.0, 0.0, ["people"], [0.76, 0.07, 0.61], 4.0],
+	2: [[0.70, 0.50, 0.72], [-0.27, -0.72, 0.655], 60.0, 0.0, ["people"], [0.67, 0.46, 0.72], 4.0],
+	3: [[0.62, 0.45, 0.76], [-0.25, -0.72, 0.745], 74.0, 0.0, ["people"], [0.60, 0.42, 0.76], 4.0],
+}
+const ASK_LIT := {   # before the question is hers: the same side, a little farther off
+	"n_澪_正面": [[0.92, 0.22, 0.66], [-0.14, -0.62, 0.42], 40.0, 0.0, ["people"], [0.86, 0.16, 0.64], 2.5],
+	"c_澪_正面": [[0.80, 0.62, 0.72], [-0.25, -0.72, 0.60], 48.0, 0.0, ["people"], [0.75, 0.56, 0.72], 2.5],
 }
 var POST_X := -0.6   # the post in the south wall (Blender x): off her shoulder, the frame split at its left third
 
@@ -1028,9 +1261,10 @@ func _set_cam(f: Dictionary):
 func _shot_frames(name: String, sec := 0.0) -> Array:
 	var s: Array = SHOTS[name]
 	if name == "澪_口元" and not "--oldfront" in OS.get_cmdline_user_args():
-		s = (MIO_FRONT[clampi(which, 1, 3)] as Array).duplicate(true)
+		s = ((MIO_LIT if band else MIO_FRONT)[clampi(which, 1, 3)] as Array).duplicate(true)
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--frontx="): var dx := float(a.substr(9)); s[0][0] += dx; s[5][0] += dx
+	if band and ASK_LIT.has(name): s = ASK_LIT[name]
 	var dur: float = sec if sec > 0.0 else float(s[6])
 	var n := maxi(int(dur * FPS), 1)
 	var out: Array = []
@@ -1043,7 +1277,7 @@ func _shot_frames(name: String, sec := 0.0) -> Array:
 
 # a cut: its frames laid out one per 1/12 s (hold = that many); sec > 0 stretches it to that length
 func _cut(name: String, sec := 0.0) -> float:
-	frames = []
+	frames = []; _lit(name)
 	table_k = 1.0 if name == "澪_口元" else 0.0
 	if SHOTS.has(name) and not (name.ends_with("澪_正面") and "--oldfront" in OS.get_cmdline_user_args()):
 		frames = _shot_frames(name, sec)
@@ -1068,13 +1302,13 @@ func _still(name: String):
 		var f0: Dictionary = frames[0]
 		frames = []; _set_cam(f0); return
 	if not cams.has(name): print("SCRIPT ERROR interview: no camera ", name); fails += 1; return
-	frames = []
+	frames = []; _lit(name)
 	var c: Dictionary = cams[name]
 	_set_cam({"loc": c.loc, "at": c.at, "lens": c.lens, "shift_y": c.get("shift_y", 0.0), "hide": c.get("hide", [])})
 
 func _process(dt: float):
 	t_scene += dt
-	_people_tick(dt)
+	_people_tick(dt); _band_tick(dt)
 	if frames.size() > 0:
 		frame_t += dt
 		var i := mini(int(frame_t / frame_dt), frames.size() - 1)
@@ -1123,7 +1357,9 @@ func _label(size: float, col := Color(0, 0, 0, 0), shadow := true) -> Label:
 	lb.add_theme_font_override("font", font)
 	lb.add_theme_font_size_override("font_size", int(size * u))
 	lb.add_theme_color_override("font_color", PAPER if col.a == 0.0 else col)
-	if shadow: Type.soft(lb, u)
+	if shadow:
+		Type.soft(lb, u)
+		if size >= 26.0: Type.band(lb, 0.40)   # (2026-12-26: the band of light passes under the words; not the speaker's small name, a plate came under it)
 	# 2026-12-11（ユーザー、試作321 #22「袋文字はやめたい」）: no ink edge round the letters (試作232 had one); the soft shadow stays
 	lb.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -1211,7 +1447,7 @@ func _type(lb: Label, cps := 22.0, hold := 1.4):
 	while t * cps < n:
 		await get_tree().process_frame
 		if not is_instance_valid(lb): return
-		t += get_process_delta_time() * demo_k
+		t += minf(get_process_delta_time(), 0.25) * demo_k
 		if skip: skip = false; break
 		lb.visible_characters = mini(n, int(t * cps))
 	lb.visible_characters = -1
@@ -1222,7 +1458,7 @@ func _hold(sec: float):
 	skip = false
 	while t < sec:
 		await get_tree().process_frame
-		t += get_process_delta_time() * demo_k
+		t += minf(get_process_delta_time(), 0.25) * demo_k
 		if skip: skip = false; break
 
 func _unhandled_input(e):
@@ -1249,6 +1485,7 @@ var picking := false
 var pick_go := false
 var pick_idx := 0
 var pick_rows: Array = []         # [{card, lb}]
+const FALTER := 0.8               # s she stops at the 「……」 of a true answer
 var said_whole_once := false      # (レビュー④) the note on holding the key goes once a line has been said whole
 var demo_hesitate := false        # --ivhesitate: the unattended run lets go half way through the first answer (check stills)
 var hesitated := false
@@ -1338,7 +1575,7 @@ func _pick(e: Dictionary):
 				if sec >= 0.0:
 					if hush_lb == null:
 						hush_lb = _hush_row()
-					hush_lb.text = T("（沈黙・%s秒）") % (load("res://scripts/story.gd").num(int(sec)))
+					hush_lb.text = load("res://scripts/story.gd").sil(sec)
 				elif hush_lb: (hush_lb.get_parent() as Control).queue_free(); hush_lb = null
 				if sec >= HUSH_END:
 					picking = false
@@ -1364,20 +1601,29 @@ func _pick(e: Dictionary):
 		_cut("澪_口元")
 		if ppl.has("mio"):
 			ppl.mio.look_to = Vector2(0, 3.0)
-			if lie: ppl.mio.fist_to = 1.0; ppl.mio.tense = 1.0
+			if lie: ppl.mio.fist_to = 1.0; ppl.mio.tense = 1.0; band_to = BAND_LIE if band_n == 3 else band_to
 			else: ppl.mio.tense = 0.2
 		if ppl.has("kikite"): ppl.kikite.look_to = Vector2.ZERO
-		lb2 = _say_row("澪", String(card.text))
+		# 2026-12-26（ユーザー「澪は、嘘のときだけ言いよどまない」）: on the cards no answer has a 「……」. In her mouth a true answer that
+		# weighs stops once, at its 「……」 (｜声=…), the key held or not; a lie runs to its end
+		var said: String = String(card.say) if String(card.say) != "" else String(card.text)
+		lb2 = _say_row("澪", said)
 		n = lb2.text.length()
 		lb2.visible_characters = 0
 		if not said_whole_once: note_lb.text = T("［Ｅ（押したまま）　言う］")
 		var t := 0.0
 		var started := false
 		var let_go := false
+		var stop_at := _dots(lb2.text) if String(card.say) != "" else -1
+		var stop_t := FALTER
 		var fresh := true        # the key that chose is still down: it does not count until it has been let go once
 		while t * 20.0 < n:
 			await get_tree().process_frame
 			var down := demo or _speak_held()
+			if stop_at > 0 and stop_t > 0.0 and lb2.visible_characters > stop_at:
+				stop_t -= get_process_delta_time() * demo_k
+				if stop_t <= 0.0 and not down: started = false   # let go while she stood still: she has not given it up; the key goes on with it
+				continue
 			if fresh:
 				if not down or demo: fresh = false
 				continue
@@ -1395,12 +1641,13 @@ func _pick(e: Dictionary):
 			lb2.text = wrap_ja(part, 30); lb2.visible_characters = -1
 			_strike(lb2, 0.6)
 			if ppl.has("mio"): ppl.mio.fist_to = 0.0; ppl.mio.tense = 0.8
+			if band: band_to = float(BAND[band_n][0][2])
 			await _hold(1.6)
 			struck_said = part
 			continue
 		break
 	said_whole_once = true; note_lb.text = ""; hush = ""
-	print("SAY 澪：%s" % String(card.text))
+	print("SAY 澪：%s" % (String(card.say) if String(card.say) != "" else String(card.text)))
 	print("IV answer %s %s" % ["嘘=" + String(card.lie) if lie else "本当", String(card.text).substr(0, 12)])
 	lb2.visible_characters = -1
 	if lie: _cut("澪_拳")   # 2026-11-22（全体レビュー 2）: the fist was never in a picture; it closes here, seen
@@ -1437,10 +1684,13 @@ func _pick(e: Dictionary):
 		await _one(r)
 
 func _unfist():
+	if band: band_to = float(BAND[band_n][0][2])
 	if ppl.has("mio"): ppl.mio.fist_to = 0.0; ppl.mio.tense = 0.3
 
 func _demo_choice() -> int:
 	# the unattended run: the lie where there is one (--ivlie), else the first true answer
+	for i in pick_rows.size():   # (2026-12-26: the card the night with Makoto adds in 証言二, so that the run says it)
+		if not demo_lie and String(pick_rows[i].card.cond).begins_with("promise_"): return i
 	for i in pick_rows.size():
 		if demo_lie != bool(pick_rows[i].card.truth): return i
 	return 0
@@ -1460,6 +1710,7 @@ func _stills(spec: String):
 		for q in range(1, parts.size()):
 			var w := String(parts[q])
 			if w == "fist": fist = 1.0
+			elif w == "lie" and band_n == 3: band_z = BAND_LIE; band_to = BAND_LIE; _band_aim()
 			elif w == "deck": _set_deck(true)
 			elif w == "meishi": meishi.visible = true
 			elif w == "cuff": cuff_on = true
@@ -1634,7 +1885,7 @@ func _card(arg: String):
 	var rows := [[p[0].strip_edges(), 46, 40], [p[1].strip_edges() if p.size() > 1 else "", 150, 0]]
 	var c: ColorRect = Main.make_card(self, rows, Type.card())
 	print("SAY （カード）%s" % rows[1][0])
-	await get_tree().process_frame; await get_tree().process_frame
+	for i in Main.CARD_SETTLE: await get_tree().process_frame   # (試作361 #8: the long first frames of loading do not count as the card's time)
 	if Main.COVER and is_instance_valid(Main.COVER): Main.COVER.queue_free()
 	Main.COVER = null
 	await _hold(CARD_SEC)
@@ -1714,3 +1965,6 @@ func _knuckle_tick(p: Dictionary):
 		var tip: Vector3 = q[2] + (q[2] - q[1]) * 0.85
 		A.append(q[0]); B.append(q[1]); A.append(q[1]); B.append(q[2]); A.append(q[2]); B.append(tip)
 	mat.set_shader_parameter("seg_a", A); mat.set_shader_parameter("seg_b", B)
+
+func _dots(s: String) -> int:   # where her voice stops: the 「……」, or the English "..."
+	return maxi(s.find("…", 1), s.find("...", 1))

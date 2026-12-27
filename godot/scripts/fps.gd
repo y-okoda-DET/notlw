@@ -208,8 +208,10 @@ func _stage():
 	main._walk_anims("natsuki", nat)
 	nsk = nat.find_children("*", "Skeleton3D", true, false)[0]
 	nrig = nsk.get_parent() as Node3D
+	if not "--c4dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(nat, _arg_f("--c4wet=", 0.22))   # (2026-12-27: with the light on her, the dry pale jersey was one tone with her hands and her face)
 	nap = nat.find_children("*", "AnimationPlayer", true, false)[0]
 	nhead = nsk.find_bone("head")
+	_drawn("head"); _drawn("neck_01")
 	nap.stop(); nsk.reset_bone_poses()
 	_zombie_walk()
 	if not "--noupright" in OS.get_cmdline_user_args():
@@ -227,6 +229,7 @@ func _stage():
 	for ba in nsk.find_children("nphone*", "BoneAttachment3D", true, false): (ba as Node3D).visible = false   # no phone: its battery went hours ago
 	if not "--d4noblood" in OS.get_cmdline_user_args(): _blood()
 	_lookers()
+	lift = Lift.new(); nsk.add_child(lift)   # (before Hold: her hand stays on the wound as the head comes up)
 	hold = Hold.new(); nsk.add_child(hold)
 	unbow = Unbow.new(); nsk.add_child(unbow)
 	nrig.global_transform = Transform3D(Basis(Vector3.UP, 0.0), gp(_np()[0][0], _np()[0][1], _np()[0][2]))
@@ -506,7 +509,7 @@ func _hud():
 func _clock(dt: float) -> bool:
 	# the chapter's card first; the night's clock starts when it has gone
 	if card4 and card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card4.visible = false; player.move_enabled = true; player.look_enabled = true
@@ -527,6 +530,7 @@ func _process(dt):
 	mio_shadow.rotation.y = player.yaw
 	_feet(dt)
 	_rise(dt)
+	_shrink(dt)
 	_look_at_things()
 	_grab_mio(dt)
 	_aim_pull(dt)
@@ -698,7 +702,12 @@ func _night(dt: float):
 				for gi in nrig.find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 13
 			look_l.look_at_from_position(_rail_cam().origin + Vector3(0.0, -0.05, 0.0), _nhead() + Vector3(0, -0.02, 0), Vector3.UP)
 			look_l.light_energy = 1.3 * uk
-		lm.max_yaw = 0.9 if up_now else 0.56; lm.max_pitch = 1.1 * uk; lm.lift = 0.65 * uk
+		lm.max_yaw = 0.9 if up_now else 0.56; lm.max_pitch = 0.75 * uk; lm.lift = 0.12 * uk
+		# 2026-12-25（ユーザー、試作360 #19「体が歪んで、化物みたいになってる」）: the face went up to the rail from a back still bowed 30 degrees,
+		# all of it in the neck: the head lay back in the collar. Her back comes up with it, and the neck does only the rest
+		var upm := nsk.get_node_or_null("upright")
+		if upm: upm.target_deg = lerpf(24.0, 8.0, uk)
+		if hold and nstate in ["walk", "stand"]: hold.w = 1.0 - uk   # her hand comes down from the wound as she looks up, and goes back
 	_wobble(dt)
 	if unbow and nstate in ["grab", "stand", "walk"]:
 		unbow.w = move_toward(unbow.w, 1.0 if caught else 0.0, dt * 1.1)
@@ -820,7 +829,17 @@ static func _ease_in(a: float, b: float, t: float) -> float:
 	var k := clampf((t - a) / (b - a), 0.0, 1.0)
 	return k * k
 
+var fresh := []
+func _fresh(t: float):      # the blood that comes out from under her head once it is on the boards (pool.gd fresh)
+	if t < FALL_HIT + 0.35 or "--nofresh" in OS.get_cmdline_user_args(): return
+	if fresh.is_empty():
+		var h: Vector3 = fall_lie.head
+		fresh = preload("res://scripts/pool.gd").fresh(main, h, (fall_lie.at as Vector3) - h)
+	var k := clampf((t - FALL_HIT - 0.35) / 3.2, 0.0, 1.0)
+	preload("res://scripts/pool.gd").spread(fresh, 1.0 - pow(1.0 - k, 2.2))
+
 func _fall_pose(t: float):
+	_fresh(t)
 	if t >= FALL_END:
 		for i in lie_rot: nsk.set_bone_pose_position(i, lie_rot[i][0]); nsk.set_bone_pose_rotation(i, lie_rot[i][1])
 		nrig.global_transform = lie_xf
@@ -891,6 +910,11 @@ func _fall_pose(t: float):
 # the same every time. at: her hips, on the boards; yaw: from her hips toward her head.
 const LIE_AT := [4.58, 3.84]      # plan: her hips. On the stair's side of the hall (1 m wide here, x 4.05..5.05): the tripod Mio drops lies along the other side (ch5.gd TRIPOD_AT)
 const LIE_YAW := -3.03            # toward Mio, down the hall
+# where her head lies on the boards, from the bones themselves (the pool under it)
+static func head_top(sk: Skeleton3D) -> Vector3:
+	var h: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin
+	var n: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
+	return h + (h - n).normalized() * 0.09
 # 2026-12-21（ユーザー、試作338「序章の夏希は…かたちとかが変」「人間がその場に倒れているように見せたい」）: on her side with
 # the knees drawn up, from Mio's place at the head end she was the hump of a shoulder with nothing beyond it. The user's
 # photographs (docs/参考写真/うつ伏せに倒れた人_毛布あり_なし_6枚_2026-12-21.png): flat on her face, the arms out to both
@@ -1008,7 +1032,7 @@ class Hold extends SkeletonModifier3D:
 	var w := 1.0
 	var last := {}           # bone -> the rotation it was given this frame
 	const WRIST := Vector3(0.100, 1.320, 0.075)     # where her wrist is when the palm is on the wound (rest pose: x her left, y up, z forward)
-	const POLE := Vector3(0.45, -0.95, 0.40)        # where the elbow hangs
+	const POLE := Vector3(0.10, -1.0, 0.55)        # where the elbow hangs: down before her ribs (2026-12-25, 360 #19: out to the side it stood at her shoulder's height, and the sleeve took half her face)
 	const FINGERS := Vector3(-0.30, 0.80, -0.50)    # (2026-12-22) the hand lies along the side of her head, not on up past it as the forearm points (in the tape, from behind, she waved)
 	func _process_modification():
 		var sk := get_skeleton()
@@ -1141,11 +1165,19 @@ func _mio_eye() -> Vector3:
 	if tape: return gp(TAPE_MIO[0], TAPE_MIO[1], 1.5)
 	return (player.get_node("Head/Camera") as Camera3D).global_position
 
+# 2026-12-25（ユーザー、試作360 #20「叩いても反応しない」）: the skeleton's own pose, read here, is the clip's, before the modifiers
+# (upright.gd, Unbow) bring her trunk up: the head the blow was tried against hung at her waist while Mio aimed at the one
+# on the screen. The joints as they are drawn come from attachments, which follow the last modifier
+var drawn := {}          # bone -> BoneAttachment3D
+func _drawn(bone: String) -> Vector3:
+	if not drawn.has(bone):
+		var ba := BoneAttachment3D.new(); ba.name = "drawn_" + bone; nsk.add_child(ba); ba.bone_name = bone; drawn[bone] = ba
+		return nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone(bone)).origin
+	return (drawn[bone] as Node3D).global_position
+
 func _nhead() -> Vector3:
-	if nstate == "reel" and not tape:   # her head hangs over after the first blow: its middle lies on along the neck, not straight up
-		var nb := nsk.find_bone("neck_01"); var h0 := nsk.get_bone_global_pose(nhead).origin
-		if nb >= 0: return nsk.global_transform * (h0 + (h0 - nsk.get_bone_global_pose(nb).origin).normalized() * 0.09)
-	return nsk.global_transform * (nsk.get_bone_global_pose(nhead).origin + Vector3(0, 0.09, 0.0))
+	var h0 := _drawn("head"); var n0 := _drawn("neck_01")
+	return h0 + (h0 - n0).normalized() * 0.09   # her head's middle lies on along the neck
 
 # ================================================================ the tripod in her hands
 func _look_at_things():
@@ -1464,6 +1496,36 @@ func _grab_start():
 	else:
 		mio_g["to"] = d * 0.22; mio_g["tripod"] = false
 
+# 2026-12-27（採点 90点2回目「つかみかかる夏希の頭が、黒い塊に見える」）: she took the sleeve with her head hung, and Mio looks
+# down on her: only the crown of black hair was in the picture. As she has hold of it her face comes up toward Mio, and the
+# light of the living room, from her side, catches one half of it and the shoulder under it (--grabold: as it was)
+class Lift extends SkeletonModifier3D:
+	var w := 0.0
+	const PARTS := [["neck_01", 0.42], ["head", 0.78]]
+	func _process_modification():
+		var sk := get_skeleton()
+		if sk == null or w <= 0.001: return
+		for p in PARTS:
+			var b := sk.find_bone(p[0])
+			if b < 0: continue
+			var g := sk.get_bone_global_pose(b)
+			sk.set_bone_global_pose(b, Transform3D(Basis(Vector3.RIGHT, -float(p[1]) * w) * g.basis, g.origin))
+var lift: Lift
+var grab_lamp: OmniLight3D
+const GRAB_LAYER := 1 << 15
+func _grab_face(g: float):
+	if "--grabold" in OS.get_cmdline_user_args(): return
+	var up := smoothstep(0.35, 0.75, g) * (1.0 - smoothstep(1.7, 2.3, g))
+	lift.w = up
+	if grab_lamp == null:
+		for gi in nat.find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= GRAB_LAYER
+		grab_lamp = OmniLight3D.new(); grab_lamp.light_color = Color(1.0, 0.82, 0.62); grab_lamp.omni_range = 1.5; grab_lamp.omni_attenuation = 1.0
+		grab_lamp.light_specular = 0.0; grab_lamp.light_volumetric_fog_energy = 0.0; grab_lamp.shadow_enabled = false
+		grab_lamp.light_cull_mask = GRAB_LAYER; grab_lamp.set_meta("own_shadow", true); main.add_child(grab_lamp)
+	grab_lamp.light_energy = _arg_f("--grablit=", 0.45) * up; grab_lamp.visible = up > 0.001
+	var rt := Basis(Vector3.UP, grab_yaw) * Vector3(1, 0, 0)   # her left (the living room's side is Mio's: set on a still)
+	grab_lamp.global_position = _nhead() + rt * _arg_f("--grabside=", -0.62) + Vector3(0, 0.12, 0) + Basis(Vector3.UP, grab_yaw) * Vector3(0, 0, 0.42)
+
 func _sleeve() -> Vector3:
 	# Mio's left forearm: below her eye, to her left, a little toward Natsuki
 	var e := _mio_eye()
@@ -1484,6 +1546,7 @@ func _grab_nat(dt: float):
 	nrig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean), p)
 	reach.target = _sleeve()
 	reach.w = smoothstep(0.1, 0.4, g) * (1.0 - smoothstep(1.4, 2.0, g))
+	_grab_face(g)
 	if g >= 2.3:
 		reach.w = 0.0; nstate = "stand"; ni = _np().size(); grab_t = -1.0
 		nrig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.12), p)
@@ -1525,13 +1588,13 @@ func _grab_mio(dt: float):
 	var ang = func(at: Vector3) -> Vector2:
 		var d: Vector3 = at - cam.global_position
 		return Vector2(atan2(-d.x, -d.z), asin(clampf(d.normalized().y, -1.0, 1.0)))
-	var s1: Vector2 = ang.call(_sleeve().lerp(_nhead(), 0.45))
-	var wa := smoothstep(0.4, 0.62, g) * (1.0 - (smoothstep(0.85, 1.3, g) if mio_g.tripod else smoothstep(1.2, 1.8, g)))
+	var s1: Vector2 = ang.call(_sleeve().lerp(_nhead(), 0.45 if "--grabold" in OS.get_cmdline_user_args() else 0.88))
+	var wa := smoothstep(0.4, 0.62, g) * (1.0 - (smoothstep(1.15, 1.6, g) if mio_g.tripod else smoothstep(1.2, 1.8, g)))
 	var yaw: float = lerp_angle(float(mio_g.yaw0), s1.x, wa)
 	var pit: float = lerpf(float(mio_g.pitch0), s1.y, wa)
 	if mio_g.tripod:
 		var s2: Vector2 = ang.call(weapon.global_position + Vector3(0, 0.75, 0))
-		var wb := 0.85 * smoothstep(0.85, 1.3, g)
+		var wb := 0.85 * smoothstep(1.15, 1.6, g)
 		yaw = lerp_angle(yaw, s2.x, wb); pit = lerpf(pit, s2.y, wb)
 		if not mio_g.hit and g >= 1.2:
 			mio_g.hit = true; wob_t = 0.0; wob_side = false
@@ -1576,6 +1639,20 @@ class HandSize extends SkeletonModifier3D:
 		for bn in ["hand_l", "hand_r"]:
 			var b := sk.find_bone(bn)
 			if b >= 0: sk.set_bone_pose_scale(b, Vector3(K, K, K))
+
+# 2026-12-25（ユーザー、試作360 #22）: as she goes by, half a metre off, Mio draws back from her: her head goes back and down a few
+# centimetres
+var shrink := 0.0; var shrunk := Vector3.ZERO
+func _shrink(dt: float):
+	var cam: Camera3D = player.get_node("Head/Camera")
+	var d: Vector3 = nrig.global_position - player.global_position; d.y = 0.0
+	var by: bool = nstate == "walk" and ni in [2, 3, 4] and clock < TURN_AT and d.length() < 1.15
+	shrink = move_toward(shrink, 1.0 if by else 0.0, dt * (1.6 if by else 0.5))
+	var e := shrink * shrink * (3.0 - 2.0 * shrink)
+	cam.position -= shrunk
+	shrunk = Vector3.ZERO
+	if e > 0.0 and d.length() > 0.05: shrunk = (cam.get_parent() as Node3D).global_basis.inverse() * (-d.normalized() * 0.085 - Vector3.UP * 0.03) * e
+	cam.position += shrunk
 
 # Natsuki's right hand to Mio's sleeve (two-bone reach, as Hold; w 0 leaves the clip's arm)
 class Reach extends SkeletonModifier3D:

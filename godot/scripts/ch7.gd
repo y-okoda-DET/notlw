@@ -72,6 +72,7 @@ var drunk := 0.0               # 0..1
 var limp := 0.0                # 0..1
 var watch: Node3D
 var watch_up := false
+var watch_band := []           # the band's materials (_watch_night)
 var watch_k := 0.0
 var watch_lit := false
 var watch_said := false
@@ -204,9 +205,58 @@ func _load_mio():
 			for ext in ["jpg", "png"]:
 				var pj := "res://assets/faces/mio_%s.%s" % [st, ext]
 				if ResourceLoader.exists(pj): tex[st] = load(pj) as Texture2D
-		if tex.size() == 3:
+		if tex.size() != 3 and m.albedo_texture: tex = {"open": m.albedo_texture, "closed": m.albedo_texture}   # (the three pictures are not in the pck: her mouth never moved. What it needs is drawn from the one she wears)
+		if tex.has("open"):
 			m.albedo_texture = tex.open
+			if not "--noshock" in OS.get_cmdline_user_args():
+				if not tex.has("talk"): tex["talk"] = _mouth(tex.open, 15.0, 0.0)
+				tex["shock"] = _mouth(tex.open, 46.0, 12.0); tex["after"] = _mouth(tex.open, 9.0, 11.0)   # (after: her breath not back yet, the eyes still wide, while she says 「もう」)
+			for q in ["talk", "shock", "after"]: if tex.get(q) == null: tex[q] = tex.open
 			main.faces["mio"] = {"mat": m, "tex": tex, "next": randf_range(1.0, 4.0), "until": 0.0, "state": "open"}
+
+# 2026-12-26（採点「驚いた直後の澪が無表情」）: the one time her face is seen from the front, as Yota springs out at her, it was the face
+# she stands with. The picture of her face is drawn out here (no new file in the pck): the upper lip stays, the lower lip and the
+# chin's shade drop, dark between them, the corners come in; the lower lids drop, so the white shows under the iris.
+func _mouth(from: Texture2D, drop: float, eyes: float) -> Texture2D:
+	var a := from.get_image()
+	if a == null or a.get_width() != a.get_height(): print("CH7 mouth: no picture"); return null
+	a = a.duplicate() as Image
+	if a.is_compressed() and a.decompress() != OK: return null
+	a.clear_mipmaps(); a.convert(Image.FORMAT_RGB8)
+	var k := a.get_width() / 2048.0; var o := a.duplicate() as Image; var t0 := Time.get_ticks_msec()
+	var cx := 980.0; var cy := 1566.0; var hw := 84.0
+	for y in range(int(1450 * k), int(1725 * k)):
+		for x in range(int(800 * k), int(1160 * k)):
+			var px := x / k; var py := y / k; var u := clampf(absf(px - cx) / hw, 0.0, 1.0); var d := drop * sqrt(maxf(1.0 - pow(u, 2.4), 0.0)); var sy := py
+			if py > cy: sy = cy if py < cy + d else py - d * clampf(1.0 - (py - cy - d) / 110.0, 0.0, 1.0)
+			var sx := px + signf(px - cx) * drop * 0.4 * clampf(1.0 - absf(py - cy) / 90.0, 0.0, 1.0) * clampf(1.0 - absf(absf(px - cx) - hw) / 70.0, 0.0, 1.0)
+			var c := _px(a, sx * k, sy * k)
+			o.set_pixel(x, y, c.lerp(Color8(38, 14, 14), smoothstep(-3.0, 3.0, py - cy) * smoothstep(-2.0, 2.0, cy + d - py) * smoothstep(0.0, 6.0, d)))
+	for e: Vector2 in ([] if eyes <= 0.0 else [Vector2(783, 1292), Vector2(1167, 1290)]):
+		for y in range(int((e.y - 14.0) * k), int((e.y + 92.0) * k)):
+			for x in range(int((e.x - 92.0) * k), int((e.x + 92.0) * k)):
+				var q := eyes * maxf(1.0 - pow((x / k - e.x) / 92.0, 2.0), 0.0); var t := y / k - (e.y - 14.0)
+				o.set_pixel(x, y, _px(a, x, y - k * q * (clampf(t / 40.0, 0.0, 1.0) if t < 46.0 + q else clampf(1.0 - (t - 46.0 - q) / 46.0, 0.0, 1.0))))
+	o.generate_mipmaps(); print("CH7 mouth %.0f of %d px: %d ms" % [drop, a.get_width(), Time.get_ticks_msec() - t0])
+	return ImageTexture.create_from_image(o)
+func _px(a: Image, x: float, y: float) -> Color:
+	var i := int(x); var j := int(y)
+	return a.get_pixel(i, j).lerp(a.get_pixel(i + 1, j), x - i).lerp(a.get_pixel(i, j + 1).lerp(a.get_pixel(i + 1, j + 1), x - i), y - j)
+# 2026-12-26（採点「夏希の顔が暗い」、去年の夏の玄関）: behind Mio, the camera up, her face lay in her own fringe's shadow while her jersey
+# stood white. What the porch lamp gives back off the hall's wall, on her head alone, from the door's side
+func _nat_hall():
+	if not _has("natsuki") or "--nathall0" in OS.get_cmdline_user_args(): return
+	var l := OmniLight3D.new(); l.name = "nat_hall"; l.light_color = Color(1.0, 0.92, 0.82); l.light_energy = 0.30; l.omni_range = 1.5; l.omni_attenuation = 0.8
+	l.shadow_enabled = false; l.light_specular = 0.0; l.light_volumetric_fog_energy = 0.0; l.light_cull_mask = 1 << 15; l.light_bake_mode = Light3D.BAKE_DISABLED
+	for q: MeshInstance3D in (main.S.natsuki_node as Node).find_children("*_head", "MeshInstance3D", true, false): q.layers |= 1 << 15
+	main._rig_of("natsuki").add_child(l); l.position = Vector3(0.12, 1.30, 0.75)
+	_after(30.0, func(): if is_instance_valid(l): l.queue_free())
+func _shock(to: String):
+	if not main.faces.has("mio") or not main.faces.mio.tex.has("shock"): return
+	var f: Dictionary = main.faces.mio
+	if to != "": f["held"] = to
+	else: f.erase("held")
+	if f.mat.next_pass is ShaderMaterial: f.mat.next_pass.set_shader_parameter("tex", f.tex[to] if to != "" else f.tex.open)   # (the drawn lines are the picture's own)
 
 func _has(k: String) -> bool:
 	return main.S.has(k + "_node")
@@ -409,6 +459,18 @@ func _anim7(k: String, names: Array) -> String:
 
 # one movement, then back to how he sat or stood
 var busy7 := {}
+# 試作360 #33: startled, she goes back on her own feet: the walk played backwards, her chest thrown back over it
+func _mio_back(by: Vector3, sec: float):
+	main.walkers.erase("mio")
+	var rig: Node3D = main._rig_of("mio"); var ap := _ap("mio"); var sk: Skeleton3D = (main.S.mio_node as Node).find_children("*", "Skeleton3D", true, false)[0]
+	var bend: Node = load("res://scripts/bend.gd").new(); sk.add_child(bend)
+	if ap.has_animation("walk/walk"): ap.play("walk/walk", 0.08, -1.7, true)
+	var p0 := rig.global_position; var tw := create_tween()
+	tw.tween_property(rig, "global_position", p0 + by, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(bend, "pitch", -0.26, sec * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(bend, "pitch", 0.0, 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(bend.queue_free)
+
 func _once7(k: String, names: Array, back: String, hold := 0.0):
 	var a := _anim7(k, names)
 	if a == "" or busy7.has(k): return
@@ -602,7 +664,7 @@ func _begin(st: String):
 		"door2":
 			pass
 		"to_back":
-			pass
+			_back_porch()
 
 # ================================================================ 21時半
 func _ready_night():
@@ -630,7 +692,7 @@ func _ready_night():
 # The room is lit (the mains), but the night print leaves the four as flat ink: the walls carry the baked light, people only
 # what a lamp throws on them straight, and the stand lamp is behind the sofa. The lit ceiling's share for people alone
 # (their meshes also on layer 32; Mio's are on 8, see door_sky7): faces read round the table, the room's print stays
-var party7: OmniLight3D
+var party7: OmniLight3D; var party7b: OmniLight3D
 func _party_light():
 	for k in ["kiryu", "taiga", "natsuki"]:
 		if not _has(k): continue
@@ -639,6 +701,8 @@ func _party_light():
 	party7.omni_range = 4.2; party7.omni_attenuation = 0.8; party7.shadow_enabled = false; party7.light_specular = 0.05
 	party7.light_cull_mask = 32 | 8; party7.light_bake_mode = Light3D.BAKE_DISABLED
 	main.add_child(party7); party7.global_position = gp(TABLE[0] + 0.3, TABLE[1] + 0.1, 2.05)
+	# 見直し2回目（別の担当「桐生の顔に目も鼻も口もない」）: who looks down at the table had only that light on his crown: the table top's share, from below
+	party7b = party7.duplicate(); party7b.light_energy = 0.55; party7b.omni_range = 2.6; main.add_child(party7b); party7b.global_position = gp(TABLE[0] + 0.1, TABLE[1] + 0.1, 0.72)
 
 func _talk_target() -> String:
 	if stage != "party" or mode != FREE: return ""
@@ -709,6 +773,7 @@ func _place_two():
 			_stand_at([5.0, -2.4], DOOR, 0.0); _fade(0.0, 0.5); hour = 2; minute = 4; _begin("door2"); _set_mission("戻る")
 		"back":
 			_stand_at([5.0, -0.9], DOOR, 0.0); _fade(0.0, 0.5); hour = 2; minute = 7; knocks = KNOCKS_TO_END; _door_end()
+		"ravine": _ravine()   # (check stills)
 		_:
 			_stand_at(WAKE_AT, [WAKE_AT[0] - 3.0, WAKE_AT[1] + 2.0], 38.0)
 			player.eye_height = 0.4; player.get_node("Head").position.y = 0.4
@@ -775,20 +840,15 @@ func _do(what: String):
 				_one("door_open", -4.0, gp(DOOR[0], DOOR[1], 1.0))
 				_door_to(82.0, 0.7)
 				if _has("mio"):
-					var rig: Node3D = main._rig_of("mio")
-					var out := gp(DOOR[0] - 0.05, 0.18, -0.18)
-					var tm := create_tween()
-					tm.tween_interval(0.5)
-					tm.tween_property(rig, "global_position", out, 0.9).set_trans(Tween.TRANS_SINE)
-					# 2026-12-20（ユーザー試作333「ここ、澪一回転するのは変。もっとシンプルに驚いている姿を見せたい」）: the turn to him was
-					# tweened to the angle as written, the long way round (a whole turn); now the short way
-					tm.parallel().tween_property(rig, "rotation:y", rig.rotation.y + wrapf(_face([DOOR[0], 0.18], SIDE_AT) - rig.rotation.y, -PI, PI), 0.9).set_delay(0.3))
+					# 2026-12-25（ユーザー、試作360 #33「この直前、澪がスライドして移動する。変」）: her body was moved to the step standing still. She walks it
+					# (0.67 m: two short steps), and turns to him from the waist as she looks for him (試作333: never the long way round)
+					_after(0.35, func(): main.walk_to("mio", [[DOOR[0] - 0.03, 0.24, -0.18]], Callable(), _face([DOOR[0], 0.24], SIDE_AT))))
 			talk_with = "mio"
 		"lunge":
-			_lunge()
+			_lunge(); _nat_hall(); _shock("shock"); _after(2.4, func(): _shock("after")); _after(8.0, func(): _shock(""))
 			# 2026-11-29（ユーザー、試作300「澪、驚く瞬間ターンしてる。変」）: the startle clip turns her on the spot. Only the small
 			# step back of react, facing him as she stands
-			_once7("mio", ["talk/react"], "talk/idle")
+			_after(0.45, func(): _once7("mio", ["talk/react"], "talk/idle"))   # (after her two steps back: _mio_back)
 			conte_done[1] = true; _conte_fill()
 		"fade_out":
 			stage = "fade"; script_q.clear(); mode = FREE
@@ -839,7 +899,8 @@ func _do(what: String):
 				_next_part("ch7b"))
 		"wake":
 			_fade(0.0, 4.0)
-			_after(5.0, func(): _eye_to(EYE - 0.12, 2.6); create_tween().tween_property(player, "pitch", deg_to_rad(-6.0), 2.6).set_trans(Tween.TRANS_SINE))
+			# 2026-12-25（ユーザー、試作360 #35「アイレベルが低く感じる」）: he stood up to 1.48 m, under Mio's own eye. His own height now, the dip on the bad foot less
+			_after(5.0, func(): _eye_to(EYE, 2.6); create_tween().tween_property(player, "pitch", deg_to_rad(-6.0), 2.6).set_trans(Tween.TRANS_SINE))
 		"watch":
 			watch_said = true
 			_watch_show(true); _after(3.2, func(): if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): _watch_show(false))
@@ -903,6 +964,7 @@ func _do(what: String):
 const RV_AT := [17.0, 3.0]          # plan: down the east slope, below the back porch
 const RV_WIN := [10.06, 1.9, 4.1]   # the upstairs east window (house4 F2_WALLS: y 1.2..2.6, sill F2 + 0.8)
 const RV_PORCH := [10.15, 4.86, 2.2]   # over the back door
+const RV_FILL := [[9.5, -3.2, 3.6, 0.5], [13.2, -0.6, 3.8, 0.6], [13.0, 3.6, 3.8, 0.5]]   # plan x y z, energy
 var ravine_on := false
 var ravine_t0 := 0.0
 var rv_base := Vector2.ZERO
@@ -929,11 +991,8 @@ func _ravine():
 	rv_win.global_position = gp(RV_WIN[0], RV_WIN[1], RV_WIN[2]); rv_win.rotation.y = PI / 2
 	rv_win_l = OmniLight3D.new(); rv_win_l.light_color = Color(1.0, 0.8, 0.55); rv_win_l.light_energy = 0.6; rv_win_l.omni_range = 4.0
 	main.add_child(rv_win_l); rv_win_l.global_position = gp(RV_WIN[0] + 0.5, RV_WIN[1], RV_WIN[2])
-	var pb := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.07; sm.height = 0.14; pb.mesh = sm
-	var pm := StandardMaterial3D.new(); pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pm.albedo_color = Color(1.0, 0.9, 0.7)
-	pb.material_override = pm; main.add_child(pb); pb.global_position = gp(RV_PORCH[0], RV_PORCH[1], RV_PORCH[2])
-	var pl := OmniLight3D.new(); pl.light_color = Color(1.0, 0.85, 0.6); pl.light_energy = 0.9; pl.omni_range = 5.0
-	main.add_child(pl); pl.global_position = pb.global_position + Vector3(0.25, -0.1, 0)
+	_back_porch()
+	rv_fill.visible = false   # (down on the slope only the two lights)
 	_loop_db("c7_crickets", -7.0, 0.1)
 	_loop7("c7_stream", -16.0, gp(RV_AT[0] + 1.2, RV_AT[1] + 0.6, (player.global_position.y + 0.1)))
 	_loop7("c7_breath", -14.0)
@@ -941,6 +1000,36 @@ func _ravine():
 	_fade(0.0, 3.0)
 	_after(1.0, func(): _start(B("七.沢")))
 	print("STORY ch7 ravine at y=%.2f t=%.1f" % [gy, t_now])
+
+# the lamp over the back door. On from the moment he sets off round the house (user, 試作360 #36「陽太の章、暗くて何も
+# わからない」): the east side lies in the house's own moon shadow, so nothing told him where to walk. The lamp shows
+# past the corner, and the ground and the wall on the way read by a cool sky fill.
+var rv_porch: OmniLight3D
+var rv_fill: Node3D
+func _back_porch():
+	if rv_porch: return
+	var pb := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.07; sm.height = 0.14; pb.mesh = sm
+	var pm := StandardMaterial3D.new(); pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pm.albedo_color = Color(1.0, 0.9, 0.7)
+	pb.material_override = pm; main.add_child(pb); pb.global_position = gp(RV_PORCH[0], RV_PORCH[1], RV_PORCH[2])
+	rv_porch = OmniLight3D.new(); rv_porch.light_color = Color(1.0, 0.85, 0.6); rv_porch.light_energy = 0.9; rv_porch.omni_range = 5.0
+	main.add_child(rv_porch); rv_porch.global_position = pb.global_position + Vector3(0.25, -0.1, 0)
+	rv_fill = Node3D.new(); main.add_child(rv_fill)
+	# the earth of this night is darkened for the car's lamps in front (main.gd _night_ground); behind there are none, and it was
+	# one black sheet: here it is as light as the storm's (t02)
+	var seen := {}
+	for mi in main.S.env_node.find_children("ext_*", "MeshInstance3D", true, false):
+		for i in (mi as MeshInstance3D).get_surface_override_material_count():
+			var gm := (mi as MeshInstance3D).get_surface_override_material(i) as ShaderMaterial
+			if gm == null or seen.has(gm) or not gm.get_shader_parameter("col") is Color: continue
+			seen[gm] = true; var c: Color = gm.get_shader_parameter("col"); gm.set_shader_parameter("col", Color(c.r * 5.2, c.g * 5.5, c.b * 5.7, c.a))
+	for q in RV_FILL:
+		var l := OmniLight3D.new(); l.light_color = Color(0.72, 0.84, 1.0); l.light_energy = q[3]; l.omni_range = 6.5; l.omni_attenuation = 0.8
+		l.shadow_enabled = false; l.light_specular = 0.0; rv_fill.add_child(l); l.global_position = gp(q[0], q[1], q[2])
+		# the earth is dark (main.gd _night_ground) and was black under these: a pool of its own on the ground, straight down, that
+		# only grazes the wall
+		var dn := SpotLight3D.new(); dn.light_color = Color(1.0, 0.88, 0.68) if q == RV_FILL[1] else Color(0.74, 0.85, 1.0); dn.light_energy = 4.0
+		dn.spot_range = 8.0; dn.spot_angle = 60.0; dn.spot_angle_attenuation = 0.6; dn.spot_attenuation = 0.7; dn.shadow_enabled = false; dn.light_specular = 0.1
+		rv_fill.add_child(dn); dn.global_position = gp(q[0], q[1], q[2] + 0.6); dn.global_basis = Basis(Vector3.RIGHT, -PI * 0.5)
 
 func _ravine_tick(_dt: float):
 	if not ravine_on: return
@@ -1031,6 +1120,7 @@ uniform float dbg = 0.0;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
 uniform vec4 albedo_col : source_color = vec4(1.0);
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
+uniform float night = 0.0;                                          // 2026-12-26 the watch, by its own light (_watch_show): see below
 uniform float use_normal = 0.0;                                     // the mesh's space to the arm's (the wrist's) frame
 varying vec3 p;
 float h1(vec3 q) { return fract(sin(dot(q, vec3(12.9898, 78.233, 37.719)) + seed) * 43758.5453); }
@@ -1048,12 +1138,15 @@ void fragment() {
 	float f = fbm(p * 38.0);
 	// 試作232（全体レビュー7「陽太の手が白い手袋のように見え、血糊とラテックスの傷に読めない」）: more of the hand coated, a
 	// latex gash across the back of the hand (a raised pale-pink lip round a dark split), and the skin itself a shade down
-	float coat = smoothstep(0.52 - 0.30 * along, 0.57 - 0.30 * along, f) * hand;
+	// 2026-12-26（レビュー「陽太の手がちぎれて見える」）: in the dark a coat this dark printed as the black of the road, and only
+	// the clean back of the hand was left. There the skin shows between the patches out to the nails, and the blood is lit
+	float cth = 0.52 - 0.30 * along + night * (0.10 + 0.16 * clamp(along, 0.0, 1.0));
+	float coat = smoothstep(cth, cth + 0.05, f) * hand;
 	float gx = p.x * 1.0 + (p.z + 0.07) * 0.55;
 	float gash = step(0.0, p.y) * smoothstep(0.012, 0.004, abs(gx)) * smoothstep(0.02, 0.05, along) * smoothstep(0.75, 0.55, along);
 	float lip = step(0.0, p.y) * smoothstep(0.022, 0.012, abs(gx)) * (1.0 - gash) * smoothstep(0.02, 0.05, along) * smoothstep(0.75, 0.55, along);
 	// runs toward the wrist (+Z): thin lines in the cross-section, each starting somewhere on the hand and of its own length
-	float cx = p.x * 110.0 + (p.y > 0.0 ? 0.0 : 37.0);
+	float cx = p.x * 110.0 + (p.y > 0.0 ? 0.0 : 37.0) + 1.1 * (n3(p * 55.0) - 0.5) + 0.5 * (n3(p * 140.0) - 0.5);   // 2026-12-26（レビュー「腕を横切る黒い線」）: they wander over the skin, and stop at the cuff: a straight one across the white sleeve read as a pin
 	float id = floor(cx); float fx = fract(cx);
 	float r = h1(vec3(id, 3.1, 7.7));
 	float start = mix(0.25, 0.85, h1(vec3(id, 5.3, 1.1))); float len = mix(0.15, 0.6, h1(vec3(id, 9.2, 4.4)));
@@ -1061,16 +1154,19 @@ void fragment() {
 	float wid = mix(0.34, 0.12, clamp(t, 0.0, 1.0));
 	float run = step(0.55, r) * step(0.0, t) * step(t, 1.0) * smoothstep(wid, wid * 0.4, abs(fx - 0.5));
 	float bead = step(0.55, r) * smoothstep(0.09, 0.03, length(vec2((fx - 0.5) / 110.0, (along - (start - len)) * 0.15)) * 110.0 / 5.0);
+	float cuff = smoothstep(-0.02, 0.05, along); run *= cuff; bead *= cuff;
 	float a = clamp(max(max(coat, run), bead), 0.0, 1.0);
 	vec3 base = texture(albedo_tex, UV).rgb * albedo_col.rgb;
 	if (use_normal > 0.5) NORMAL_MAP = texture(normal_tex, UV).rgb;
 	float wet = smoothstep(0.7, 0.85, fbm(p * 70.0 + 3.0));
 	vec3 blood = mix(vec3(0.15, 0.003, 0.002), vec3(0.26, 0.005, 0.003), wet);   // linear (sRGB about 0.42 and 0.55 red)
+	blood = mix(blood, vec3(0.80, 0.075, 0.035), 0.85 * night);   // 見直し2回目（別の担当「手のひらの濃い影が穴のように見え、指の本数が読めない」）: by the watch's light it prints orange, not as a hole
 	a *= 0.97;
 	vec3 skin = base * 0.8;
 	skin = mix(skin, vec3(0.55, 0.3, 0.28), lip * 0.8);
 	ALBEDO = mix(skin, blood, a);
-	ALBEDO = mix(ALBEDO, vec3(0.05, 0.002, 0.002), gash);
+	ALBEDO = mix(ALBEDO, mix(vec3(0.05, 0.002, 0.002), vec3(0.30, 0.03, 0.025), night), gash);
+	ALBEDO *= mix(1.0, smoothstep(0.02, 0.62, abs(dot(normalize(NORMAL), normalize(VIEW)))) * 0.85 + 0.15, night);   // each finger has its edge
 	if (dbg > 0.5) ALBEDO = vec3(fract(p.x * 20.0), fract(-p.z * 6.67), step(0.0, p.y));
 	ROUGHNESS = mix(0.8, mix(0.35, 0.12, wet), a);
 	SPECULAR = mix(0.5, 0.6, a);
@@ -1119,11 +1215,19 @@ func _hand_away(h: Node3D, dur := 0.5):
 
 # the fist on the door: three raps (play: quick and loud; real: slower, the third weaker)
 const KNOCK_POS := Vector3(0.13, -0.14, -0.36)
-const KNOCK_DEG := Vector3(62, 8, -78)
+const KNOCK_DEG := Vector3(70, 5, -40)   # 2026-12-27: (62, 8, -78) showed the open ring of the forefinger and thumb, not the knuckles
+func _kn(k: String, d: float) -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--kn%s=" % k): return float(a.split("=")[1])
+	return d
 func _knock_hand(play: bool):
 	if hand_r == null: return
-	_curl(hand_r, 1.25)
-	var tw := _hand_to(hand_r, KNOCK_POS, KNOCK_DEG, 0.22)
+	_curl(hand_r, float(_kn("c", 1.6)))
+	var tw := _hand_to(hand_r, KNOCK_POS, Vector3(_kn("x", KNOCK_DEG.x), _kn("y", KNOCK_DEG.y), _kn("z", KNOCK_DEG.z)), 0.22)
+	for m in hand_r.find_children("*", "MeshInstance3D", true, false):   # 2026-12-27（採点「拳に見えない」）: against the dark door the dark blood lost the fingers; lit as by the watch, each finger has its edge
+		for si in (m as MeshInstance3D).mesh.get_surface_count():
+			var sm := (m as MeshInstance3D).get_active_material(si) as ShaderMaterial
+			if sm: sm.set_shader_parameter("night", _kn("n", 0.8))
 	var gap := 0.16 if play else 0.24
 	for i in 3:
 		tw.tween_property(hand_r, "position", KNOCK_POS + Vector3(0, 0.01, -0.09), gap * 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -1168,9 +1272,7 @@ func _lunge():
 	tw0.tween_interval(0.5)
 	tw0.tween_property(player, "lean", 0.0, 0.7).set_trans(Tween.TRANS_SINE)
 	if _has("mio"):
-		var rig: Node3D = main._rig_of("mio"); var p0 := rig.global_position
-		var tw := create_tween()
-		tw.tween_property(rig, "global_position", p0 + Vector3(0.12, 0, 0.6), 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_mio_back(Vector3(0.08, 0.0, 0.40), 0.52)
 	if hand_r == null: return
 	_curl(hand_l, 0.55); _curl(hand_r, 0.55)
 	for h in [hand_l, hand_r]:
@@ -1204,6 +1306,13 @@ func _watch():
 		var sx := 0.065; var sy := 0.072; var sz := 0.114
 		var bw := Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)) * Basis.from_scale(Vector3(sx, sy, sz))
 		ww.transform = Transform3D(bw, wc - bw * Vector3(0, 0.5, 0))
+		for bm in ww.find_children("*", "MeshInstance3D", true, false):
+			for si in (bm as MeshInstance3D).mesh.get_surface_count():
+				var bo := (bm as MeshInstance3D).get_active_material(si) as BaseMaterial3D
+				if bo == null: continue
+				var bd := bo.duplicate() as BaseMaterial3D
+				bd.set_meta("own", bd.albedo_color); bd.set_meta("tex", bd.albedo_texture); watch_band.append(bd)
+				(bm as MeshInstance3D).set_surface_override_material(si, bd)
 		dial_y = wc.y + 0.35 * sz + 0.0008
 	else:
 		var strap := MeshInstance3D.new(); var sm := TorusMesh.new(); sm.inner_radius = 0.0335; sm.outer_radius = 0.0375; sm.rings = 48; sm.ring_segments = 8
@@ -1253,6 +1362,18 @@ const WATCH_Z := 0.014   # 2026-11-27（赤字 #542「手の方に寄ってる�
 # 試作232: at -0.17 the hand stood at the picture's foot, the face cut off by the frame's edge (y02). Up into the lower third
 const WATCH_POS := Vector3(-0.035, -0.075, -0.25)   # 試作281: nearer the eye, the face bigger in the frame
 const WATCH_DEG := Vector3(0, -82, -58)
+# the hand and the band as they read in the dark: the black band went into the black behind it and cut the wrist through
+func _watch_night(k: float):
+	for mi in hand_l.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if watch.is_ancestor_of(m): continue
+		for si in m.mesh.get_surface_count():
+			var sm := m.get_active_material(si) as ShaderMaterial
+			if sm: sm.set_shader_parameter("night", k)
+	for m2 in watch_band:
+		(m2 as BaseMaterial3D).albedo_color = (m2.get_meta("own") as Color).lerp(Color(0.36, 0.34, 0.32), k)
+		(m2 as BaseMaterial3D).albedo_texture = m2.get_meta("tex") if k < 0.5 else null
+
 func _watch_show(on: bool):
 	if watch == null or watch_up == on: return
 	watch_up = on
@@ -1262,6 +1383,7 @@ func _watch_show(on: bool):
 		_hand_to(hand_l, WATCH_POS, WATCH_DEG, 0.45)
 		# in the dark he presses the light: the face goes green
 		var night := part != "ch7"
+		_watch_night(1.0 if night and not "--c7watch0" in OS.get_cmdline_user_args() else 0.0)
 		seg_mat.emission_enabled = night; seg_mat.emission = Color(0.35, 0.95, 0.55); seg_mat.emission_energy_multiplier = 0.0
 		if night: create_tween().tween_property(seg_mat, "emission_energy_multiplier", 0.75, 0.15).set_delay(0.5)
 	else:
@@ -1289,6 +1411,7 @@ func _conte():
 	var sh := ColorRect.new(); sh.color = Color(0.0, 0.33, 0.6, 0.85); sh.position = Vector2(7, 9) * u; sh.size = Vector2(w, h); hold.add_child(sh)
 	for n in ["base", "ok1", "ok2", "add"]:
 		var r := TextureRect.new(); var p := "res://ui/conte7_%s.png" % n
+		if TranslationServer.get_locale().begins_with("en") and ResourceLoader.exists("res://ui/conte7_%s_en.png" % n): p = "res://ui/conte7_%s_en.png" % n
 		if ResourceLoader.exists(p): r.texture = load(p)
 		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_SCALE
 		r.size = Vector2(w, h); hold.add_child(r)
@@ -1329,7 +1452,7 @@ func _process(dt):
 	_black_tick(dt)
 	_clock_tick(dt)
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
@@ -1433,7 +1556,7 @@ func _gait_tick(dt: float):
 		var ph: float = fmod(player.step_phase, 1.0)
 		var hurt: bool = player.foot < 0.0          # the left foot is down
 		var s := sin(ph * PI) * moving
-		if hurt: py -= 0.085 * s; rz += 0.045 * s
+		if hurt: py -= 0.05 * s; rz += 0.045 * s
 		player.walk_speed = lerpf(0.62, 0.3, 1.0 if hurt else 0.0)
 		player.step_length = 0.46
 	elif stage in ["party"]:

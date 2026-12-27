@@ -133,7 +133,10 @@ func _end_line():
 	print("STORY ch11 end line: ", end_lb.text)
 func _credits():
 	var cl := CanvasLayer.new(); cl.layer = 23; add_child(cl)
-	credits = Label.new(); credits.text = CREDITS_TEXT; credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 2026-12-25: the importer keeps the table's keys as written ("\\n" in two letters), so a text with line breaks never found
+	# its English and the credits stayed Japanese. Asked for by the key as it is written there
+	var key := CREDITS_TEXT.c_escape(); var en := String(TranslationServer.translate(key))
+	credits = Label.new(); credits.text = en.c_unescape() if TranslationServer.get_locale().begins_with("en") else CREDITS_TEXT; credits.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	credits.add_theme_font_override("font", Type.card()); credits.add_theme_font_size_override("font_size", 30)
 	credits.add_theme_color_override("font_color", Color(0.86, 0.85, 0.80))
 	var vs := get_viewport().get_visible_rect().size
@@ -151,7 +154,7 @@ const SCR_LAYER := 4           # the glass itself: the mirror does not see it
 const N0 := 1200                      # 0:20:00, the head of the second cassette
 const N230 := 7798.0                  # 2:29:58 (【テープ.二時半】 0 s)
 const N330 := 11394.0                 # 3:29:54 (【テープ.流れ】 0 s = 第4章 4 s)
-const N300 := 9600.0                  # 3:00:00 (【テープ.三時】: 第3章 三時, she goes up once)
+const N300 := 11120.0                 # 3:25:20 (【テープ.三時】: 第3章, she goes up once; 3:00:00 before 2026-12-25)
 const N400 := 13200.0                 # 4:00:00 (【テープ.四時】)
 const N_END := 14400.0                # 4:20:00: the tape runs out
 const FF_RATE := 400.0   # 試作281（ユーザー「もっと早く早送りにする（めちゃくちゃ時間がかかるので）」）: 120 → 400, the night's three hours in half a minute
@@ -161,6 +164,7 @@ var night_n := 0.0
 var play_room_t := 0.0
 var post := false
 var ff_on := false
+var ff_real := 0.0
 var rew_on := false
 var used_ff := false                  # she has held it once: the note need not stay
 var deck_keys := {}                   # kind -> [the key, its mark, their z at rest]
@@ -198,7 +202,7 @@ func _pre_build():
 	pre_pos.append([0.0, "gone"]); pre_pos.append([2400.0, "sit"]); pre_pos.append([6000.0, "gone"]); pre_pos.append([6420.0, "sit"])
 	for pp in (rec.get("pos", []) as Array): pre_pos.append([N230 + float(pp[0]), String(pp[1])])
 	pre_pos.append([N230 + 70.0, "sit"])
-	pre_pos.append([N300 + 6.0, "gone"]); pre_pos.append([N300 + 124.0, "sit"])   # 3時: up to Makoto and back (第3章 三時)
+	pre_pos.append([N300 + 46.0, "gone"]); pre_pos.append([N300 + 164.0, "sit"])   # 3時: up to Makoto and back (第3章 三時)
 	pre_pos.append([N330 - 90.0, "gone"])   # 2026-12-22: at 3:30 she is by the stair's foot (第4章); she left the blanket while the tape still ran fast, not in the second after it
 	pre_pos.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for e in B("テープ.二時半"):
@@ -214,7 +218,7 @@ func _pre_build():
 		var i := int(a[1])
 		if i >= (ch[0].then as Array).size(): continue
 		var k := 0
-		for e in ((ch[0].then as Array)[i] as Array):
+		for e in _only_if((ch[0].then as Array)[i] as Array):
 			var n2 := N230 + float(a[0]) + 2.6 * k; k += 1
 			if e.has("note"): pre_q.append([n2, "note", e.note])
 			elif e.has("text"): pre_q.append([n2, "say", e.get("who", ""), e.text])
@@ -879,6 +883,8 @@ func _clock(dt: float) -> bool:
 	var was_rew := rew_on
 	rew_on = not ff_on and night_n < N330 and not post and (Input.is_key_pressed(KEY_R) or demo_rew) and night_n > N230 - 8.0
 	if ff_on: used_ff = true
+	ff_real = ff_real + dt if ff_on else 0.0
+	if ff_real > 0.3 and lines_box and lines_box.get_child_count() > 0: _clear_box(lines_box)   # 2026-12-27（採点「2時半の台詞が 3:29:59 まで残る」）: what was said there is behind her once the tape runs
 	var rate := FF_RATE if ff_on else (-FF_RATE if rew_on else 1.0)
 	if rew_on and not was_rew: Sound.one(self, "tape_clunk", -8.0); _tape_close(); _clear_page(); named.clear(); last_who = ""
 	if rew_on:   # the lines passed on the way back are ahead of her again
@@ -1071,8 +1077,22 @@ func _do4(what: String):
 			if not _swing_rec().is_empty(): return   # the record's own blows are on their way (_tape_queue)
 			tswing = 0.0; tswings += 1; tswing_what = "head"
 		"end": _end_tape()
-		"after": post = true; print("STORY ch11 after t=%.1f" % tape_t)
+		"after": post = true; print("STORY ch11 after t=%.1f" % tape_t); _tcam_nod()
 		_: super._do4(what)
+
+# 2026-12-27（採点 90点2回目「4時のテープで、倒れた夏希とわかる物が映らない」）: she lies straight under the camera, and what stood in the
+# frame below it was the newel post, seen down its length (a black wedge), with her shins beside it. The clamp on the rail gives after the
+# blows: the camera swings off the post's side and hangs, and it has her, from her feet to her head and the blood. (--nonod: as it was)
+func _tcam_nod():
+	if tcam == null or nsk == null or "--nonod" in OS.get_cmdline_user_args(): return
+	var B := func(n: String) -> Vector3: return nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone(n)).origin
+	var head: Vector3 = B.call("head"); var hip: Vector3 = B.call("pelvis"); var from := tcam.global_transform
+	var side := hip - from.origin; side.y = 0.0; side -= (head - hip).normalized() * side.dot((head - hip).normalized())   # off the post, toward her
+	var at := from.origin + side.limit_length(_arg_f("--nodside=", 0.20)) + Vector3(0.0, -0.06, 0.0)
+	var aim := head.lerp(hip, _arg_f("--nodaim=", 0.45)); var up := hip - head; up.y = 0.0
+	var to := Transform3D(Basis.looking_at(aim - at, up.normalized()) * Basis(Vector3.BACK, 0.10), at)
+	print("NOD from %s to %s head %s" % [from.origin, at, head])
+	create_tween().tween_method(func(k: float): tcam.global_transform = Transform3D(from.basis.orthonormalized().slerp(to.basis.orthonormalized(), k), from.origin.lerp(to.origin, clampf(k, 0.0, 1.0))), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # Mio is under the camera, out of its frame. The tripod is in her hands from the second she took it up in 第4章;
 # what the tape has of her is the tripod coming into the frame, twice.

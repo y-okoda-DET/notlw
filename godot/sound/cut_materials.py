@@ -87,6 +87,7 @@ save("gen_start", peak(cut(g, 23.8, 27.0, fo=0.02)))
 save_ogg("generator", rms(loop(g[26 * SR:55 * SR], 2.0), -18.0))
 save("generator_stop", peak(cut(g, 55.6, 56.5, fo=0.35)))
 f = load("発電機freesound_community-generator-54426.mp3")
+# （2026-12-25、試作360 #27：いまの generator_far.ogg は作り直した物。make_ch3_sounds.py と NOTES.md を見る）
 save_ogg("generator_far", rms(loop(lp(f[2 * SR:70 * SR], 400.0), 3.0), -20.0))
 
 # --- 雷

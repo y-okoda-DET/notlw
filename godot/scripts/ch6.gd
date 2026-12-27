@@ -31,6 +31,7 @@ const LOOKS := [
 	["back", "", [9.87, 4.88, 1.0], "勝手口", "見る.勝手口"],
 	# 2026-12-20（ユーザー試作333 4時半「テープをオブジェクトにするのやめる」）: the peeled tape is no longer a thing to look at
 	["lantern", "", [5.10, 3.50, 1.42], "ランタン", "見る.ランタン"],
+	["lantern_l", "lampshade_lantern_living", [1.85, 1.6, 0.55], "ランタン", "見る.居間のランタン"],   # (2026-12-26 暗箱: only of one who put it out at one o'clock)
 	["hoodie", "natsuki_hoodie", [1.25, 0.6, F2 + 0.66], "上着", "見る.上着"],
 	["bag_n", "bag_natsuki", [2.75, 0.55, F2 + 0.15], "鞄", "見る.夏希の鞄"],
 	["window", "", [1.5, 0.06, F2 + 1.3], "窓", "見る.窓"],
@@ -322,7 +323,7 @@ func _ret_row(body: String, typed := false) -> Dictionary:
 		var pad := Control.new(); pad.custom_minimum_size = Vector2(26 * u, 2 * u); row.add_child(pad); row.move_child(pad, 0)
 	var sz := 22.0 if body.begins_with("（") else 26.0
 	var lb := _label(sz); lb.text = _wrap_row(Tw(text), sz)
-	lb.add_theme_constant_override("line_spacing", int(6 * u))
+	lb.add_theme_constant_override("line_spacing", int(6 * u)); Type.band(lb)
 	row.add_child(lb)
 	ret_box.add_child(row)
 	var r := {"row": row, "lb": lb, "sz": sz}
@@ -419,6 +420,8 @@ func _ret_after(key: String, hold := 8.0):
 		if s.begins_with("×"): ret_q.append([t, _ret_strike.bind(s.substr(1))]); t += 1.5
 		elif s.begins_with("↩"): ret_q.append([t, _ret_row.bind(s.substr(1))]); t += 1.4
 		elif s.begins_with("＞"): ret_q.append([t, _do.bind(s.substr(1).strip_edges())]); t += 0.6
+		elif s.begins_with("◇") and key == "袖.あと":   # 2026-12-27（採点 90点2回目）: the next errand stood over 「指の形でした」 while she still looked at the sleeve
+			var words := s.substr(1).strip_edges(); _after(t - ret_t + hold + 2.0, func(): if mission != "" and act != "sit": _set_mission(words))
 		elif s.begins_with("◇"): ret_q.append([t, _set_mission.bind(s.substr(1).strip_edges())]); t += 0.3
 		elif s.begins_with("澪＊："):
 			ret_q.append([t, _ret_row.bind(s, true)]); t += s.length() / 18.0 + 1.3
@@ -475,7 +478,7 @@ func _looks6():
 	# 試作231（ユーザー「このなつきのテープなくす」）: the crew's floor mark is hidden at 4時半 (main.gd _house_state), and with
 	# it 【見る.床のテープ】
 	for it in LOOKS:
-		if it[0] == "mark": continue
+		if it[0] == "mark" or it[0] == "lantern_l" and not (has_flag("anbako_dark") or "--c6lantern" in OS.get_cmdline_user_args()): continue
 		var pos: Vector3 = gp(it[2][0], it[2][1], it[2][2])
 		if it[1] != "":
 			var found: Array = main.S.env_node.find_children(String(it[1]) + "*", "MeshInstance3D", true, false)
@@ -483,6 +486,9 @@ func _looks6():
 				var mi := found[0] as MeshInstance3D
 				var bb: AABB = mi.global_transform * mi.get_aabb()
 				pos = bb.get_center() + Vector3(0, bb.size.y * 0.3, 0)
+				if it[0] == "lantern_l" and not main.lights.has("lantern_living"):   # its glow, low: 「点いたままでした」 has to be so to the eye
+					var gl := OmniLight3D.new(); gl.name = "lantern_living_low"; gl.light_color = Color(1.0, 0.72, 0.42); gl.light_energy = 0.35; gl.omni_range = 1.7; gl.omni_attenuation = 1.4; gl.light_specular = 0.2; gl.light_volumetric_fog_energy = 0.0
+					main.add_child(gl); gl.global_position = bb.get_center() + Vector3(0, 0.05, 0)
 			else: print("CH6 look %s: no node %s, at the plan point" % [it[0], it[1]])
 		var k: String = it[0]; var nm: String = it[3]; var block: String = it[4]
 		var reach := 2.4 if k in ["screen", "window", "back"] else 1.9
@@ -541,7 +547,23 @@ func _dawn():
 	exp_want = DAWN_EXP[dawn_n]
 	print("STORY ch6 dawn %d exp %.2f t=%.1f" % [dawn_n, exp_want, t_now])
 
+# 2026-12-27（採点 90点2回目「外は、もう、明るくなりかけていました、なのに外が真っ暗」）: the sky had paled over a yard still at half past three. The
+# day comes on the yard, the wood and the road too (them alone: nothing of it in the rooms, whose light is baked), a step with each thing done
+const OUT_LAYER := 1 << 17
+var dawn_out: DirectionalLight3D
+func _dawn_yard(dt: float):
+	if dawn_n < 1 or "--nodawnyard" in OS.get_cmdline_user_args(): return
+	if dawn_out == null:
+		for mi in main.S.env_node.find_children("ext_*", "MeshInstance3D", true, false):
+			if not String(mi.name).begins_with("ext_sky"): (mi as MeshInstance3D).layers |= OUT_LAYER
+		dawn_out = DirectionalLight3D.new(); dawn_out.light_color = Color(0.80, 0.88, 1.0); dawn_out.light_energy = 0.0; dawn_out.light_specular = 0.0
+		dawn_out.shadow_enabled = false; dawn_out.light_volumetric_fog_energy = 0.0; dawn_out.light_cull_mask = OUT_LAYER; dawn_out.light_bake_mode = Light3D.BAKE_DISABLED
+		dawn_out.rotation = Vector3(deg_to_rad(-58), deg_to_rad(65), 0); main.add_child(dawn_out)
+		dawn_out.light_energy = _arg_f("--dawnyard=", 0.55) * clampf((dawn_n - 1) / 4.0, 0.0, 1.0)
+	dawn_out.light_energy = move_toward(dawn_out.light_energy, _arg_f("--dawnyard=", 0.55) * clampf(dawn_n / 5.0, 0.0, 1.0), dt * 0.01)
+
 func _dawn_tick(dt: float):
+	_dawn_yard(dt)
 	exp_now = move_toward(exp_now, exp_want, dt * 0.012)
 	if main.env: main.env.tonemap_exposure = exp_now
 	var snd = main.get_node_or_null("Sound")
@@ -732,7 +754,7 @@ func _process(dt):
 	if lean_on and act != "cam" and act != "batt":
 		lean_on = false; create_tween().tween_property(_cam(), "position", Vector3.ZERO, 0.8).set_trans(Tween.TRANS_SINE)
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
@@ -934,7 +956,9 @@ func _do(what: String):
 		"cam_stop":
 			_lamp6(false)
 			if stage == "tape0": stage = "free"
-			Sound.one(self, "tape_clunk", -6.0, fixed_cam.global_position)
+			# 2026-12-25（ユーザー、試作360 #25「カメラのテープが終わる音と発電機の音が一緒になってる？」）: the two are two things. The clunk is nearer and clearer
+			# than the engine, which runs on under it and after it (its sound file is made again too: generator_far, #27)
+			Sound.one(self, "tape_clunk", 1.0, fixed_cam.global_position)
 		"dawn": _dawn()
 		"shake_natsuki":
 			Sound.one(self, "ch3_blanket", -10.0, (_target("nat").pos as Vector3) if not _target("nat").is_empty() else player.global_position)
@@ -1000,23 +1024,30 @@ float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 pa = p - a; vec2 ba = b - a; float t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return 1.0 - length(pa - ba * t) / r; }
+// four fingers laid round the forearm, each apart from the next, a hand's width in all, and the thumb on the other side (metres:
+// x round the arm, y up it from the cuff). 2026-12-27（採点 90点2回目「指の形と言う血が、指の形でない」）: 23 mm apart and 20 mm wide
+// with a halo of 21 mm they ran into one patch; and they lay up toward the elbow, out of the light
+float fingers(vec2 q) {
+	float m = -6.0;
+	for (int i = 0; i < 4; i++) {
+		float fi = float(i);
+		float y = 0.036 + 0.0255 * fi;
+		float len = 0.088 - 0.012 * abs(fi - 1.3) + 0.006 * sin(fi * 4.1);
+		vec2 a = vec2(0.080 + 0.004 * sin(fi * 1.7), y + 0.010); vec2 b = vec2(0.080 + len, y - 0.002);   // (on the thumb's side, the side she sees as she looks down at it)
+		float t = clamp((q.x - a.x) / (b.x - a.x), 0.0, 1.0);
+		m = max(m, cap(q, a, b, mix(0.0062, 0.0086, smoothstep(0.45, 0.95, t))));   // the tips pressed wider
+	}
+	return max(m, cap(q, vec2(0.225, 0.060), vec2(0.255, 0.082), 0.010));
+}
 void fragment() {
 	// metres on the cloth: x round the arm (0.26 round), y along it from the cuff (0.34 long)
 	vec2 q = vec2(fract(UV.x + 0.875) * 0.26, clamp(UV.y * 2.0, 0.0, 1.0) * 0.34);   // the fingers lie on the back of the arm
-	float m = -6.0;   // (-1 here put the halo's brown over the whole sleeve, and the ring was lost in it)
-	for (int i = 0; i < 4; i++) {            // four fingers laid round the forearm, a hand's width
-		float y = 0.085 + 0.023 * float(i) + 0.004 * sin(float(i) * 2.3);
-		float len = 0.100 - 0.016 * abs(float(i) - 1.3) + 0.008 * sin(float(i) * 4.1);
-		m = max(m, cap(q, vec2(0.050 + 0.006 * sin(float(i) * 1.7), y + 0.007 * float(i)), vec2(0.050 + len, y - 0.003), 0.0100));
-	}
-	m = max(m, cap(q, vec2(0.022, 0.100), vec2(0.040, 0.150), 0.020) * 0.8);   // the heel of the hand, where the fingers start
-	m = max(m, cap(q, vec2(0.215, 0.105), vec2(0.245, 0.14), 0.012));   // the thumb, on the other side
-	m = max(m, cap(q, vec2(0.0, 0.105), vec2(0.02, 0.118), 0.012));
+	float m = fingers(q);
 	float n = vn(q * 220.0) * 0.6 + vn(q * 600.0) * 0.4;
-	float blood = smoothstep(0.05, 0.55, m + (n - 0.5) * 1.5) * stain * (0.35 + 0.4 * n);   // 2026-11-27 赤字 #413: thinner, patchy
+	float blood = smoothstep(0.00, 0.50, m + (n - 0.5) * 0.65) * stain * (0.60 + 0.4 * n);   // 2026-11-27 赤字 #413: thinner, patchy
 	float mm = m + (n - 0.5) * 0.4;
-	float halo = smoothstep(-1.1, -0.3, mm) * stain;
-	float ring = smoothstep(-1.2, -0.8, mm) * (1.0 - smoothstep(-0.55, -0.15, mm)) * stain;   // the edge the water carried it to
+	float halo = smoothstep(-0.75, -0.2, mm) * stain;
+	float ring = smoothstep(-0.75, -0.45, mm) * (1.0 - smoothstep(-0.25, 0.10, mm)) * stain;   // the edge the water carried it to
 	vec3 c = cloth * (0.92 + 0.08 * vn(q * vec2(900.0, 90.0)));
 	c = mix(c, c * 0.62, wet * halo);
 	c = mix(c, vec3(0.40, 0.27, 0.19), halo * wash * 0.45);
@@ -1037,11 +1068,28 @@ uniform float cuff = 0.02;     // metres up the arm from the wrist where the clo
 uniform float stain = 0.0;
 uniform float wash = 0.0;
 uniform float wet = 0.0;
+uniform float rim = 0.0;    // handwork.gd
+uniform float skin = 1.0;    // <1: the bare hand darker, its edges darker still (against pale boards the print lost the hand: handwork.gd)
 varying vec3 hp;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 pa = p - a; vec2 ba = b - a; float t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return 1.0 - length(pa - ba * t) / r; }
+// four fingers laid round the forearm, each apart from the next, a hand's width in all, and the thumb on the other side (metres:
+// x round the arm, y up it from the cuff). 2026-12-27（採点 90点2回目「指の形と言う血が、指の形でない」）: 23 mm apart and 20 mm wide
+// with a halo of 21 mm they ran into one patch; and they lay up toward the elbow, out of the light
+float fingers(vec2 q) {
+	float m = -6.0;
+	for (int i = 0; i < 4; i++) {
+		float fi = float(i);
+		float y = 0.036 + 0.0255 * fi;
+		float len = 0.088 - 0.012 * abs(fi - 1.3) + 0.006 * sin(fi * 4.1);
+		vec2 a = vec2(0.080 + 0.004 * sin(fi * 1.7), y + 0.010); vec2 b = vec2(0.080 + len, y - 0.002);   // (on the thumb's side, the side she sees as she looks down at it)
+		float t = clamp((q.x - a.x) / (b.x - a.x), 0.0, 1.0);
+		m = max(m, cap(q, a, b, mix(0.0062, 0.0086, smoothstep(0.45, 0.95, t))));   // the tips pressed wider
+	}
+	return max(m, cap(q, vec2(0.225, 0.060), vec2(0.255, 0.082), 0.010));
+}
 uniform mat4 from_hand;
 uniform float armk = 0.7;    // 2026-11-29 18時（ユーザー「前腕の太さも直す」）: the sleeve round the forearm, thinner toward the elbow
 uniform vec2 arm_c = vec2(0.0, 0.0);
@@ -1074,22 +1122,14 @@ void fragment() {
 	if (has_nrm) NORMAL_MAP = texture(nrm, UV).rgb;
 	float on = stain * step(cuff, hp.z);
 	vec2 q = vec2(fract(atan(hp.x, hp.y) / TAU + 0.30) * 0.26, hp.z - cuff);
-	float m = -6.0;
-	for (int i = 0; i < 4; i++) {
-		float y = 0.085 + 0.023 * float(i) + 0.004 * sin(float(i) * 2.3);
-		float len = 0.100 - 0.016 * abs(float(i) - 1.3) + 0.008 * sin(float(i) * 4.1);
-		m = max(m, cap(q, vec2(0.050 + 0.006 * sin(float(i) * 1.7), y + 0.007 * float(i)), vec2(0.050 + len, y - 0.003), 0.0100));
-	}
-	m = max(m, cap(q, vec2(0.022, 0.100), vec2(0.040, 0.150), 0.020) * 0.8);
-	m = max(m, cap(q, vec2(0.215, 0.105), vec2(0.245, 0.14), 0.012));
-	m = max(m, cap(q, vec2(0.0, 0.105), vec2(0.02, 0.118), 0.012));
+	float m = fingers(q);
 	float n = vn(q * 220.0) * 0.6 + vn(q * 600.0) * 0.4;
 	// 2026-11-27（ユーザー赤字 #413「もう少し自然に。たとえば薄くするとか」）: thinner, broken by the weave (a dried smear, not four
 	// solid black bars): less of it, patchy, and the cloth's own grain shows through
-	float blood = smoothstep(0.05, 0.55, m + (n - 0.5) * 1.5) * on * (0.35 + 0.4 * n);
+	float blood = smoothstep(0.00, 0.50, m + (n - 0.5) * 0.65) * on * (0.60 + 0.4 * n);
 	float mm = m + (n - 0.5) * 0.4;
-	float halo = smoothstep(-1.1, -0.3, mm) * on;
-	float ring = smoothstep(-1.2, -0.8, mm) * (1.0 - smoothstep(-0.55, -0.15, mm)) * on;
+	float halo = smoothstep(-0.75, -0.2, mm) * on;
+	float ring = smoothstep(-0.75, -0.45, mm) * (1.0 - smoothstep(-0.25, 0.10, mm)) * on;
 	c = mix(c, c * 0.62, wet * halo);
 	c = mix(c, c * vec3(0.62, 0.42, 0.30), halo * wash * 0.45);
 	c = mix(c, c * vec3(0.30, 0.15, 0.10), ring * wash * 0.95);
@@ -1097,10 +1137,12 @@ void fragment() {
 	// 2026-11-29（ユーザー、試作300 #18「スマホを夏希から取る時の腕、箱に見える」）: near the eye the sleeve was one even
 	// tone edge to edge, a flat slab. Cloth round an arm darkens where it turns away (its sides), and the light is on its top
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	c *= 1.0 - 0.55 * smoothstep(0.25, 0.95, fr);
+	float cw = rim * smoothstep(cuff + 0.050, cuff + 0.018, hp.z) * step(cuff - 0.004, hp.z);   // the cuff's turned edge: black, it cut the hand from the arm
+	c *= (1.0 - 0.55 * smoothstep(0.25, 0.95, fr) * (1.0 - cw)) * 1.0;
+	c *= mix(max(skin * (1.0 - 0.8 * (1.0 - skin) * smoothstep(0.35, 0.8, fr) * 2.0), 0.75 * skin * smoothstep(-0.055, -0.015, hp.z)), 1.0, smoothstep(cuff - 0.01, cuff + 0.01, hp.z));
 	// 2026-12-06（ユーザー「腕が全部棒に見える」）: in the candle's light the sleeve was one smooth pale tube. Wool, darker than the
 	// hand and darker still toward the elbow, out of the light; folds round it, more of them where the arm bends
-	float sl = smoothstep(cuff + 0.02, cuff + 0.08, hp.z);
+	float sl = max(smoothstep(cuff + 0.02, cuff + 0.08, hp.z), min(rim, 1.0) * smoothstep(cuff - 0.004, cuff + 0.006, hp.z)); c *= 1.0 - 0.8 * max(rim - 1.0, 0.0) * smoothstep(cuff - 0.004, cuff + 0.006, hp.z) * (1.0 - smoothstep(cuff + 0.05, cuff + 0.11, hp.z));   // (rim: the cuff as dark as the sleeve: paler, it was a bare wrist)
 	float along = smoothstep(0.06, 0.32, hp.z);
 	float aa = atan(hp.x, hp.y);
 	float fold = 0.5 + 0.5 * sin(hp.z * (70.0 + 50.0 * along) + aa * 2.0 + vn(vec2(hp.z * 16.0, aa * 1.3)) * 4.0);
@@ -1110,6 +1152,7 @@ void fragment() {
 	c *= 1.0 - smoothstep(GONE - 0.07, GONE, hp.z);
 	if (hp.z > GONE) discard;
 	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = mix(0.15, 0.04, sl);
+	EMISSION = vec3(0.013, 0.012, 0.011) * rim * smoothstep(cuff - 0.016, cuff - 0.006, hp.z) * (1.0 - smoothstep(cuff + 0.016, cuff + 0.030, hp.z));
 }
 """
 var sleeve_l: ShaderMaterial
@@ -2139,6 +2182,9 @@ func _phone6():
 	grp.add_child(pm)
 	for ln in D.lines("スマホ.画面"):
 		var t := String(ln)
+		if t.contains("heard21"):   # （［heard21］の付いた、もう一つの下書き）
+			if not has_flag("heard21"): continue
+			t = t.substr(t.find("（"))
 		if t.begins_with("（送る欄）"): ph_draft0 = t.substr(5)
 		elif t.begins_with("夏希："): ph_chat.append([true, t.substr(3)])     # her own phone: what she sent is on the right
 		elif t.begins_with("澪："): ph_chat.append([false, t.substr(2)])
@@ -2209,6 +2255,8 @@ func _lean_sleeves():
 	for h in [hand_l, hand_r]:
 		if h == null: continue
 		var cand: bool = h == c_hand and candle_held and candle.visible   # 2026-12-23: the hand with the candle, as she looks down (ch5.gd _cand_hand)
+		# 2026-12-26（採点「テープを入れ替える手の、袖の切れ口が見える」）: up at the camera on the stair the arm stands against a lit wall
+		if h == hand_r and act in ["cam", "batt"] and not "--stub6" in OS.get_cmdline_user_args(): cand = true
 		if cand != bool(h.get_meta("whole", false)):
 			h.set_meta("whole", cand)
 			if not leaning6: _fore_whole(h.get_child(0) as Node3D, cand)
@@ -2435,7 +2483,9 @@ func _case6():
 var motive_on := false
 var motive_k := 0.0
 func _motive_tick(dt: float):
-	if motive_on or stage != "free" or mode != FREE or not flow.is_empty(): return
+	# 2026-12-25（ユーザー、試作360 #26「二行表示される（2つの要素を一気に出したくない）」）: only once nothing else has stood on the page for a while
+	motive_still = motive_still + dt if _page_empty() else 0.0
+	if motive_on or stage != "free" or mode != FREE or not flow.is_empty() or (motive_still < 1.6 and t_stage < 75.0): return
 	var see := _nat_looked()
 	if not see and tripod and tripod.visible:
 		var to: Vector3 = tripod.global_position + Vector3(0, 0.1, 0) - _cam().global_position
@@ -2443,6 +2493,13 @@ func _motive_tick(dt: float):
 	motive_k = motive_k + dt if see else maxf(0.0, motive_k - dt)
 	if motive_k > 1.1 or t_stage > 48.0:
 		motive_on = true; _set_mission(_motive6()); print("STORY ch6 motive t=%.1f" % t_now)
+
+var motive_still := 0.0
+func _page_empty() -> bool:
+	if type_q.size() > 0: return false
+	for bx in [tes_box, lines_box]:
+		for r in bx.get_children(): if (r as CanvasItem).visible and not r.is_queued_for_deletion() and (r as CanvasItem).modulate.a > 0.05 and (bx as CanvasItem).modulate.a > 0.05: return false
+	return true
 
 func _motive6() -> String:
 	for l in D.lines("六.疑い"):
@@ -2624,7 +2681,7 @@ func _wash_done():
 	_after(2.9, func(): sink.one_drop()); _after(4.5, func(): sink.one_drop())
 	_after(3.3, func():
 		_hand_away(hand_r, 0.8); _hand_to(hand_l, Vector3(0.10, 0.015, -0.34), Vector3(22, -58, 4), 1.3)   # up into the light that comes in over the sink
-		_ret_after("袖.あと", 12.0))
+		_ret_after("袖.あと", 3.0))
 	_after(6.9, func():
 		_hand_away(hand_l, 0.9); _lean_back(); sink.close(); _after(0.9, func(): _arm_gone(0.13); bowed = false)
 		_candle_up()
@@ -2740,7 +2797,7 @@ func _sleeve_tick(dt: float):
 				step = 3; note_lb.text = ""
 				_water(false); water_p.volume_db = -60.0
 				create_tween().tween_property(basin_mat, "albedo_color:a", 0.0, 3.0)
-				_ret_after("袖.あと", 12.0)
+				_ret_after("袖.あと", 3.0)
 				_hand_away(hand_r, 0.7); _hand_to(hand_l, Vector3(0.16, -0.10, -0.38), Vector3(15, -55, 0), 0.8)   # she looks at what is left
 				_after(3.2, func():
 					_hand_away(hand_l, 0.9); _lean_back()
@@ -2819,8 +2876,25 @@ func _sit():
 	var look: Vector3 = (nat.pos as Vector3) if not nat.is_empty() else gp(SIT6[0] - 0.1, SIT6[1] + 1.6, 0.2)
 	_go(SIT6, SIT_EYE6, look, 2.0)
 	_candle_down(gp(SIT6[0] + 0.36, SIT6[1] - 0.12, 0.0))
+	_on_her6()
 	_car(); _front_door6()
 	_after(2.6, func(): _run_block("座る"))
+
+# 2026-12-27（採点 90点2回目「序章と第6章で、同じ夜明けの同じ場所が別の画に見える」）: the prologue has the lantern's last warmth on her (ch0.gd c0_on_her);
+# here she lay in the hall's blue. The same light, from the candle Mio sets down
+func _on_her6():
+	# 2026-12-27（採点「第6章だけ手前に細い棒」）: the radio stands by her as she sits, itself out of the picture, and its drawn-out aerial ran across the
+	# foreground into the blood. Pushed in, as one does who has turned it off (--aerial: as it was)
+	if not "--aerial" in OS.get_cmdline_user_args():
+		for an in main.find_children("antenna", "Node3D", true, false):
+			if String(an.get_path()).contains("ch6_radio"): (an as Node3D).visible = false
+	if "--c6cold" in OS.get_cmdline_user_args(): return
+	var FPS6 = load("res://scripts/fps.gd"); var ch := _nat_chest(); var hd := ch
+	for sk in (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false): hd = FPS6.head_top(sk); break
+	var gl := OmniLight3D.new(); gl.name = "c6_on_her"; gl.light_color = Color(1.0, 0.74, 0.50); gl.light_energy = 0.0; gl.omni_range = 1.9; gl.omni_attenuation = 1.2
+	gl.shadow_enabled = false; gl.light_specular = 0.15; gl.light_volumetric_fog_energy = 0.0
+	main.add_child(gl); gl.global_position = ch.lerp(hd, 0.45) + Vector3(0.0, 0.55, 0.0)
+	create_tween().tween_property(gl, "light_energy", 0.5, 3.0)
 
 func _front_door6():
 	var dn2 = main.get_node_or_null("Doors")
@@ -2832,7 +2906,7 @@ func _front_door6():
 		main.door_pivot.rotation.y = door_rest6; main.door_pivot.position = door_pos6
 	door_light6 = SpotLight3D.new(); door_light6.light_color = Color(0.92, 0.94, 1.0); door_light6.light_energy = 0.0
 	door_light6.spot_range = 9.0; door_light6.spot_angle = 26.0; door_light6.spot_angle_attenuation = 1.4; door_light6.spot_attenuation = 0.7
-	door_light6.shadow_enabled = false; door_light6.light_volumetric_fog_energy = 0.6; door_light6.light_specular = 0.15
+	door_light6.shadow_enabled = false; door_light6.light_volumetric_fog_energy = 0.12; door_light6.light_specular = 0.15
 	main.add_child(door_light6)
 	door_light6.look_at_from_position(gp(5.0, -2.6, 1.9), gp(4.8, 3.0, 0.2), Vector3.UP)
 
@@ -2841,7 +2915,7 @@ func _car():
 	for side in [-0.75, 0.75]:
 		var l := SpotLight3D.new(); l.light_color = Color(1.0, 0.95, 0.84); l.light_energy = 0.0
 		l.spot_range = 22.0; l.spot_angle = 22.0; l.spot_angle_attenuation = 1.6; l.spot_attenuation = 0.4
-		l.shadow_enabled = true; l.light_volumetric_fog_energy = 3.0; l.light_specular = 0.3
+		l.shadow_enabled = true; l.light_volumetric_fog_energy = 0.9; l.light_specular = 0.3   # 2026-12-27（採点 90点2回目「最後の廊下で夏希と血が白い霧に溶ける」）: 3.0 before; the torch, the open door and the mist with it
 		l.set_meta("side", side); l.set_meta("own_shadow", true)
 		main.add_child(l); car.append(l)
 		var lens := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.09; sp.height = 0.12; lens.mesh = sp
@@ -2852,7 +2926,7 @@ func _car():
 		var pc: Node3D = (load("res://props/police_car.glb") as PackedScene).instantiate(); car_body.add_child(pc); pc.scale = Vector3.ONE * 4.7
 	car_body.visible = false
 	var fog := FogVolume.new(); fog.size = Vector3(3.2, 2.6, 4.0)
-	var fm := FogMaterial.new(); fm.density = 0.012; fm.albedo = Color(1, 1, 1); fm.edge_fade = 0.4; fog.material = fm
+	var fm := FogMaterial.new(); fm.density = 0.007; fm.albedo = Color(1, 1, 1); fm.edge_fade = 0.4; fog.material = fm
 	main.add_child(fog); fog.global_position = gp(FRONT6[0], FRONT6[1] + 1.6, 1.3)
 	if ResourceLoader.exists("res://props/police_body.glb"):
 		police = Node3D.new(); main.add_child(police)
@@ -2878,6 +2952,7 @@ func _car():
 		# +Z (toes, nose), not -Z: turned by PI he stood with his back to the hall, and from inside one saw the back of his head with
 		# the cap's tall crown over it, a lid off the skull. Turned by -0.2 he faces in
 		police.global_transform = Transform3D(Basis(Vector3.UP, -0.2), gp(5.3, -0.95, 0.0))
+		preload("res://scripts/facelamp.gd").put_on(police, police)
 		police.visible = false
 
 func _car_tick(dt: float):
@@ -2948,12 +3023,12 @@ func _do6(what: String):
 		"police_light":
 			# his torch, past her, down the hall she put in order: it stops on the blanket
 			torch6 = SpotLight3D.new(); torch6.light_color = Color(1.0, 0.97, 0.9); torch6.light_energy = 0.0
-			torch6.spot_range = 9.0; torch6.spot_angle = 13.0; torch6.spot_attenuation = 0.6; torch6.shadow_enabled = true; torch6.light_volumetric_fog_energy = 2.0
+			torch6.spot_range = 9.0; torch6.spot_angle = 13.0; torch6.spot_attenuation = 0.6; torch6.shadow_enabled = true; torch6.light_volumetric_fog_energy = 0.6
 			main.add_child(torch6)
 			var from := gp(5.25, -0.75, 1.25)
 			var c := _nat_chest()
 			var tw := create_tween()
-			tw.tween_property(torch6, "light_energy", 5.0, 0.4)
+			tw.tween_property(torch6, "light_energy", 3.4, 0.4)
 			tw.parallel().tween_method(func(k: float): torch6.look_at_from_position(from, gp(5.2, 1.0, 0.9).lerp(gp(4.6, 5.2, 0.3), sin(k * PI)).lerp(c, smoothstep(0.55, 1.0, k)), Vector3.UP), 0.0, 1.0, 4.2).set_trans(Tween.TRANS_SINE)
 			_turn_to(c, 3.5)
 		"end":
@@ -2971,7 +3046,7 @@ func _end_tick6(dt: float):
 	_car_tick(dt)
 	if sil6.has("lb"):
 		sil6.t += dt
-		if is_instance_valid(sil6.lb): (sil6.lb as Label).text = T("（沈黙・%s秒）") % num(int(sil6.t))
+		if is_instance_valid(sil6.lb): (sil6.lb as Label).text = sil(sil6.t)
 	if stage != "end5": return
 	player.move_enabled = stood and opened_t < 0.0 and mode == FREE
 	if stood and opened_t < 0.0:
@@ -2985,7 +3060,7 @@ func _end_tick6(dt: float):
 			var k := clampf((opened_t - 0.8) / 3.2, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k)
 			main.door_pivot.position = door_pos6
 			main.door_pivot.rotation.y = door_rest6 + deg_to_rad(OPEN_DEG6) * k * float(main.S.get("door_sign", 1.0))
-			door_light6.light_energy = 2.2 * k
+			door_light6.light_energy = 1.3 * k
 			if police: police.visible = opened_t > 0.6
 		if opened_t > 2.4 and not after_said:
 			after_said = true
@@ -3001,7 +3076,13 @@ func _press_end():
 func _end6():
 	stage = "fin"
 	_clear_page(); note_lb.text = ""; _set_mission(""); _ret_clear()
-	var L: Array = D.lines("六.終わり")
+	var L: Array = []
+	for ln in D.lines("六.終わり"):   # （［記録］の付いた行は、その記録がある人にだけ）
+		var s6 := String(ln)
+		if s6.begins_with("［"):
+			if not has_flag(s6.substr(1, s6.find("］") - 1)): continue
+			s6 = s6.substr(s6.find("］") + 1)
+		L.append(s6)
 	if card: card.queue_free()
 	card = main.make_card(self, [[String(L[0]), 64, 0]], Type.card())   # 試作315 #15: centred, as 第三章
 	card.visible = true

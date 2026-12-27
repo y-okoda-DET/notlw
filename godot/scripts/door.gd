@@ -25,6 +25,11 @@ var DOOR_LOOKS := []
 var looked := 0
 var dlook := {}                # the answer being typed: {lb, text, typed}
 var li := 0
+const OFF_LEN := 11.3          # the silence after 「……澪は？」 to 「……わかった。」 (58.2 -> 69.5)
+const OFF_WARP := 26.0         # the orange plate's buckle at its end, px at 1080
+var off_t0 := -1.0             # when that silence began (-1: not in it)
+var off_clock := 0.0
+var long_next := false         # the next silence is the long one (「入れて」 was offered)
 var silence := {}              # the open （沈黙） line: {lb, t0}
 var silent_total := 0.0
 var lean_tw: Tween
@@ -59,6 +64,7 @@ func _ready():
 	if main.S.has("natsuki_node"):
 		for gi in (main.S.natsuki_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).visible = false
 	get_tree().create_timer(0.5).timeout.connect(func(): _face_light("taiga", 0.3, "kiryu"))   # 点検3: Kiryu holds his phone up to him: his face against the door
+	_taiga_fill()
 	if not "--taigapush" in OS.get_cmdline_user_args(): call_deferred("_taiga_ready")
 	# 2026-11-28（ユーザー試作298 #21「桐生はこちらを向いているように」）: he stood behind the tripod with his back to her and spoke
 	# to her over his shoulder. The camera runs on its own; he stands beside it turned to her
@@ -124,7 +130,7 @@ func _process(dt):
 	# the door she is looking at, and her answer about it being typed
 	var cam: Camera3D = player.get_node("Head/Camera")
 	var at_door := (-cam.global_basis.z).angle_to(g(DOOR_AT) - cam.global_position) < deg_to_rad(13.0)
-	note_lb.text = T("［扉］") if at_door and looked < DOOR_LOOKS.size() else ""
+	note_lb.text = T("［扉］") if at_door and absf(cam.global_position.y - g(DOOR_AT).y) < 1.6 and looked < DOOR_LOOKS.size() else ""
 	if _lock_open() and _lock_looked() and unlock_q.is_empty(): note_lb.text = T("［Ｅ　鍵］")
 	if dlook.has("lb") and dlook.typed < String(dlook.text).length():
 		dlook.typed = min(float(String(dlook.text).length()), dlook.typed + dt * 20.0)
@@ -139,14 +145,44 @@ func _process(dt):
 	var want := Vector2.ZERO
 	if silence.has("lb") and is_instance_valid(silence.lb):
 		var secs := t_now - float(silence.t0)
-		(silence.lb as Label).text = T("（沈黙・%s秒）") % num(int(secs))
+		(silence.lb as Label).text = sil(secs)
 		want = Vector2(-0.85, 0.53) * min(secs * 0.55, 9.0)
-	slip = want if want.length() > slip.length() else slip.move_toward(want, dt * 40.0)
-	if main.PRINT_V == 2 and main.riso: main.riso.set_shader_parameter("slip", slip)
+	# 2026-12-26（ユーザー「23時の沈黙で、版がずれて画がゆがむ」）: in the long silence after 「……澪は？」 the orange plate goes on
+	# leaving the blue (46 px at its end, as in the PV of 12-22) and from the fourth second it buckles. Saying 「入れて」, or
+	# a hand on the lock, does not bring it back; Natsuki's 「……わかった。」 does, at once
+	var warp := 0.0
+	if off_t0 >= 0.0:
+		var os := t_now - off_t0
+		off_clock += dt
+		want = Vector2(-0.85, 0.53) * maxf(minf(os * 0.55, 9.0), 46.0 * pow(clampf(os / OFF_LEN, 0.0, 1.0), 1.6))
+		warp = OFF_WARP * smoothstep(3.6, OFF_LEN, os)
+		slip = want
+	else: slip = want if want.length() > slip.length() else slip.move_toward(want, dt * 40.0)
+	if main.PRINT_V == 2 and main.riso:
+		main.riso.set_shader_parameter("slip", slip)
+		if off_t0 >= 0.0: main.riso.set_shader_parameter("bare", _bare_skin())
+		main.riso.set_shader_parameter("warp", warp); main.riso.set_shader_parameter("warp_t", off_clock)
 	_update_looks()
 	if t_now >= TB_TURN: _taiga_back(t_now > TB_TURN + 1.5)
 	if tb: tb.bow = move_toward(tb.bow, 1.0 if gap_left >= 0.0 and t_now > gap_left + 2.0 else 0.0, dt * 0.35)
 	_gap_tick(dt)
+
+# Taiga's head, hands and forearms in the frame, for the print (riso2.gdshader bare): uv, radius over the frame's height, 1 = in it
+func _bare_skin() -> PackedVector4Array:
+	var out := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+	if not main.S.has("taiga_node"): return out
+	var sk: Skeleton3D = (main.S.taiga_node as Node).find_children("*", "Skeleton3D", true, false)[0]
+	var cam := get_viewport().get_camera_3d(); var vp := get_viewport().get_visible_rect().size
+	var i := 0
+	for b in [["head", 0.24], ["hand_l", 0.24], ["hand_r", 0.24], ["lowerarm_l", 0.2], ["lowerarm_r", 0.2]]:   # (2026-12-26: his arms hang bare in the frame now)
+		var bi := sk.find_bone(b[0])
+		if bi >= 0:
+			var at: Vector3 = sk.global_transform * sk.get_bone_global_pose(bi).origin
+			if not cam.is_position_behind(at):
+				var c := cam.unproject_position(at)
+				out[i] = Vector4(c.x / vp.x, c.y / vp.y, cam.unproject_position(at + cam.global_basis.y * float(b[1])).distance_to(c) / vp.y, 1.0)
+		i += 1
+	return out
 
 # ---------------------------------------------------------------- 2026-11-20 12時28分（ユーザー「もう一つの形にする」）: the lock
 # Between 8 and 68 s she can go to the lock and turn it (once). Taiga throws his weight on the door as it gives and locks it
@@ -225,7 +261,7 @@ func _unlock_tick(dt: float):
 const BackDoor := preload("res://scripts/backdoor.gd")
 const ReachB := preload("res://scripts/reach.gd")
 const TB_TURN := 13.1                  # s: he starts round just before the words
-const TB_AT := [0.24, 6.30 - 0.36]     # his heels (Blender x, y): a foot's length from the wood
+const TB_AT := [0.15, 6.30 - 0.36]     # his heels (Blender x, y): a foot's length from the wood; the middle of the door (見直し2回目: at 0.24 the jamb cut his shoulder and arm in two)
 const TB_LEAN := 8.0                   # degrees back onto it
 var tb: BackDoor
 var tb_done := false
@@ -249,11 +285,15 @@ func _taiga_back(now := false):
 	tb.look = player.global_position + Vector3(0, 1.5, 0)
 	var yaw := atan2(tb.look.x - at.x, tb.look.z - at.z) * 0.45     # square to the door, a little of him toward her
 	var goal := (Basis(Vector3.RIGHT, deg_to_rad(-TB_LEAN)) * Basis(Vector3.UP, yaw)).scaled(r.global_basis.get_scale())
+	var arm0 := "--tarm0" in OS.get_cmdline_user_args()   # (check only: as it was)
+	# 2026-12-26（ユーザー「大河の腕の人体構造的な不自然さ」）: 0.98 m was the height of his elbow; with the door behind it the elbow had
+	# nowhere to go and folded the wrong way. The arms hang now, all but straight, the palms on the wood beside his thighs
 	for i in 2:   # palms flat on the wood behind him, a hand's width out from the hips
 		var h = tb_hands[i]
-		h.target = g([TB_AT[0] + (0.33 if i == 0 else -0.33), 6.30 - 0.045, 0.98])
+		h.target = g([TB_AT[0] + (0.33 if i == 0 else -0.33), 6.30 - 0.045, 0.98 if arm0 else 0.77])
 		h.palm_up = true; h.palm_sign = -1.0; h.palm_dir = Vector3(0, 0, -1); h.flat_dir = Vector3(0.35 if i == 0 else -0.35, -1.0, 0.0)   # the fingers down and a little out
 		h.pole = Vector3(0.5 if i == 0 else -0.5, -0.3, 0.8)
+		if not arm0: h.pole = Vector3(1.0 if i == 0 else -1.0, 0.0, 0.2)   # out to the side (it was forward: an elbow bent the wrong way)
 	ap.play("talk/idle", 0.0 if now else 0.8)
 	if now:
 		r.global_transform = Transform3D(goal, at); tb.back = 1.0
@@ -280,6 +320,8 @@ func _event(e: Array):
 			var r = _line_row("澪", "（沈黙）")
 			silence = {"lb": r[1], "t0": t_now}
 			cur = {}
+			if long_next and not "--slip9" in OS.get_cmdline_user_args(): off_t0 = t_now   # (--slip9: check only, as it was)
+			long_next = false
 		"note":
 			_close_silence()
 			_line_row("", e[2], 22, "note"); cur = {}
@@ -302,7 +344,7 @@ func _event(e: Array):
 			var ro = _line_row("", T("入れて"), SAY_SIZE, "choose")
 			(ro[0] as Control).modulate.a = 1.0
 			(ro[1] as Label).add_theme_color_override("font_color", paper)
-			offer = {"row": ro[0], "t0": t_now}
+			offer = {"row": ro[0], "t0": t_now}; long_next = true
 		"offer_end":
 			if offer.has("row") and is_instance_valid(offer.row):
 				var tw := create_tween(); tw.tween_property(offer.row, "modulate:a", 0.0, 0.6); tw.tween_callback((offer.row as Node).queue_free)
@@ -320,6 +362,7 @@ func _event(e: Array):
 			_show_end()
 		_:
 			_close_silence()
+			if off_t0 >= 0.0 and e[1] == "夏希": off_t0 = -1.0; slip = Vector2.ZERO
 			cur = {"who": e[1], "text": _wrap_row(Tw(e[2])), "who_key": WHO_KEY.get(e[1], ""), "testimony": e.size() > 3 and e[3] == "testimony"}
 			typed = 0.0
 			var r = _line_row(e[1], "", SAY_SIZE, "testimony" if cur.testimony else "say")
@@ -360,7 +403,7 @@ func _close_silence():
 	if silence.has("lb"):
 		var secs := t_now - float(silence.t0)
 		silent_total += secs
-		if is_instance_valid(silence.lb): (silence.lb as Label).text = T("（沈黙・%s秒）") % num(int(secs))
+		if is_instance_valid(silence.lb): (silence.lb as Label).text = sil(secs)
 	silence = {}
 
 # Kiryu turns to her when he says it to her, to the door when he says it through the door; the rest keep to their loops
@@ -551,3 +594,12 @@ func _gap_tick(dt: float):
 	gap_mat.set_shader_parameter("feet", gap_feet)
 	gap_mat.set_shader_parameter("feet_a", 1.0 - clamp((t_now - gap_left) / 1.5, 0.0, 1.0) if gone else 1.0)
 	gap_mat.set_shader_parameter("level", 0.55 if gone else 0.85)
+
+# 2026-12-26（別の担当の見直し「大河の右肩から先が切れて見える」）: only his face and the flank by the door frame were lit; his black
+# shirt was one with his shadow on the door, and the lit flank read as a cut-out. What the phone's screen throws on the rest of him
+func _taiga_fill():
+	if not main.S.has("taiga_node") or "--notfill" in OS.get_cmdline_user_args(): return
+	var l := OmniLight3D.new(); l.name = "taiga_fill23"; l.light_color = Color(0.82, 0.88, 1.0); l.light_energy = 0.9; l.omni_range = 2.6; l.omni_attenuation = 0.7
+	l.shadow_enabled = false; l.light_specular = 0.1; l.light_volumetric_fog_energy = 0.0; l.light_cull_mask = 1 << 15; l.light_bake_mode = Light3D.BAKE_DISABLED
+	for q: MeshInstance3D in main.S.taiga_node.find_children("*_body", "MeshInstance3D", true, false): q.layers |= 1 << 15   # (not his hair)
+	add_child(l); l.global_position = Vector3(4.35 - 4.8, 1.35, 1.65 - 6.3)

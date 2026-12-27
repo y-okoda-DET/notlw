@@ -83,11 +83,11 @@ acf8c1	桐生：上は、俺がやる。テープ、一本よこせ。	I'll do u
 #【目張り.貼った.1.漏れ】
 f99a32	真琴：……でも、さっきよりは。次、食堂のほうから聞こえます。	...But it's better than before. Next one—I can hear it from the dining room.
 #【目張り.貼った.2】
-b66d30	真琴：澪さん、貼るの、速いですね。	You're fast at taping, Mio-san.
+154b58	真琴：澪さん、上手ですね。	You're good at this, Mio-san.
 c2889d	？撮影で、毎日貼ってたから。	I taped stuff every day on shoots.
-c9f01e	真琴：あ、バミリ。……私、まだ、まっすぐ貼れないんです。	Ah, spike marks. ...I still can't tape a straight line.
+464dcc	真琴：あ、バミリ。……私のは、すぐ、浮いちゃうんです。	Ah, spike marks. ...Mine keep lifting off.
 2dbfa1	？なれてるだけ。	I'm just used to it.
-2b358b	真琴：バミリで、ですよね。……私、まだ、まっすぐ貼れないんです。	From the spike marks, right? ...I still can't tape a straight line.
+fa8144	真琴：バミリで、ですよね。……私のは、すぐ、浮いちゃうんです。	From the spike marks, right? ...Mine keep lifting off.
 e5488d	？……急がないと。	...We need to hurry.
 4628bd	真琴：……はい。	...Okay.
 #【目張り.真琴が貼る.g2】
@@ -386,7 +386,6 @@ b80b68	［Ｅ	[E
 b2cd96	マウス 見る　Ｗ 扉に寄る　Ｓ 下がる　右ボタン 耳を当てる　ホイール 選ぶ　Ｅ 問う	Mouse  Look   W  Move closer to the door   S  Step back   Right button  Put your ear to it   Wheel  Choose   E  Ask
 #【_t230_tick】
 5695a9	［Ｅ　言う］　	[E  Say it]  
-a8f48f	　	 
 f5c569	［Ａ・Ｄ　ほかの問い］	[A/D  Other questions]
 43c20c	［Ｅ　問う］　	[E  Ask]  
 #【_up3_start】
@@ -411,3 +410,48 @@ b849bc	［Ｅ　ふすま］	[E  Sliding door]
 9d72ed	澪＊：車の横に、人が立っていました。雨の中で、こっちを見上げて。……腕が、ゆっくり上がって、落ちました。	Someone was standing by the car. In the rain, looking up at me. ...An arm went up, slowly, and dropped.
 2a4597	澪＊：もう一度見たときには、誰もいませんでした。	When I looked again, no one was there.
 702818	（外の壁を、何かが、ゆっくりこすっていく）	(Something drags slowly along the outside wall)
+#【試作361】
+0d9944	真琴：浮いてます。手で、押さえてください。	It's lifting. Press it down with your hand.
+a5bb22	真琴：炎、まだ揺れます。もう一枚。	The flame still moves. One more strip.
+76bf1f	真琴：炎、まだ揺れます。左の端です。	The flame still moves. The left end.
+80b70c	真琴：炎、まだ揺れます。右の端です。	The flame still moves. The right end.
+706d46	真琴：炎、まだ揺れます。上のほうです。	The flame still moves. Higher up.
+fb009c	真琴：炎、まだ揺れます。下のほうです。	The flame still moves. Lower down.
+f40708	澪＊：風で、浮いていました。	The wind was lifting it.
+4f1e5c	澪＊：まだ、鳴っていました。	It was still whistling.
+a25135	澪＊：袖で、拭きました。	I wiped it with my sleeve.
+d9e2cd	桐生：空気でうつるんなら、大河の隣にいた俺は、もう吸ってる。今さら怖がっても、遅い。	If it's airborne, I was right next to Taiga. I've already breathed it in. Too late to be scared now.
+c5fe59	澪＊：目が覚めたのは、三時半の、少し前でした。	When I woke, it was a little before three-thirty.
+dfea5e	（下で、扉が、一度だけ、大きく鳴る）	(Downstairs, a door bangs, just once)
+7ed767	澪＊：座って、毛布を、かけ直しました。	I sat down and pulled the blanket back over me.
+#【2026-12-26 台詞の直し】
+402a32	それ、映画の話ですよね。本当の検査は、ここじゃできません。	That's from a movie, right? We can't do a real test here.
+9f55dc	私、こういう夜、初めてで。課題の締め切りの前の晩より、長いです。	This is my first night like this. It's longer than the night before a deadline.
+edabf4	空気でうつるなら、隙間からも入ってきます。ふさぎましょう。	If it's airborne, it can get in through the gaps, too. Let's seal them.
+112456	あ、バミリ。私のは、すぐ、浮いちゃうんです。	Ah, spike marks. Mine keep lifting off.
+675fae	バミリで、ですよね。私のは、すぐ、浮いちゃうんです。	From the spike marks, right? Mine keep lifting off.
+27070c	換気口も、私が。あと、勝手口。	I'll get the vent, too. And the back door.
+3eef17	事故、ですか。	An accident?
+a0cffc	勝手口。縁、ちゃんと付いてます。	The back door. The seal's holding.
+0637fc	わ。ありがとうございます。	Oh. Thank you.
+67543e	あ、澪さん。	Oh, Mio-san.
+21a6dc	看護の、です。家の見取り図を描くんです。この家の、描こうかな。	For nursing. We have to draw a house's floor plan. Maybe I'll draw this one.
+4aeab6	澪か。ちょうどよかった。	Mio? Good timing.
+74fc81	玄関、床から冷えるからな。扉、頼んだぞ。	The entryway gets cold from the floor up. The door's on you.
+8b9236	はい。	Yes.
+#【暗箱.返事】（2026-12-27 下訳）
+aa0a19	澪＊：居間の明かりを、一度、消しました。外の光も、一度、消えました。	I put out the living room light once. The light outside went out once, too.
+89d104	澪＊：居間の明かりを、二度、消しました。外の光も、二度、消えました。	I put out the living room light twice. The light outside went out twice, too.
+398257	澪＊：居間の明かりを、三度、消しました。外の光も、三度、消えました。	I put out the living room light three times. The light outside went out three times, too.
+1a6f0e	澪＊：居間の明かりを、四度、消しました。外の光も、四度、消えました。	I put out the living room light four times. The light outside went out four times, too.
+74283b	澪＊：居間の明かりを、五度、消しました。外の光も、五度、消えました。	I put out the living room light five times. The light outside went out five times, too.
+# 2026-12-26 暗箱の返し・90点への直し
+0c2f04	澪＊：数は、合っていました。	The count was right.
+ab4be4	澪＊：開けませんでした。	I didn't open it.
+aa087e	？夏希、さっきの光、数えてた？	Natsuki, the light before—were you counting?
+88ba72	（名前）夏希（扉の遠くから）	Natsuki (away from the door)
+d9a069	夏希：……いっかい……	...once...
+eedd38	夏希：……にかい……	...twice...
+fb3e14	夏希：……さんかい……	...three times...
+909147	夏希：……よんかい……	...four times...
+dfa63b	夏希：……ごかい……	...five times...

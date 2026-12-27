@@ -707,18 +707,8 @@ def generator(M):
         gtape('gen_pull', (X(gx), Y(gy - .435), ZB + .53), (0, -1, 0), .17)
         gtape('gen_gauge', (X(gx - .05), Y(gy + .1), ZB + .71), (-1, 0, .6), .17)
     collide(gx - .32, gy - .45, gx + .32, gy + .45, ZB, ZB + .65)
-    # the exhaust hose: a flexible metal duct from the engine's side, up the wall and out of the small window
-    ex, ey, ez = GEN_EXHAUST
-    # 2026-11-17（第5章の設計、ユーザー OK）: the fourth board was nailed down on it. It goes out under the top board, squashed
-    # flat between the board and the board below it (z -1.27), round again outside, and down to the ground. Before
-    # (試作97〜): it came out through a gap left in the second board, open
-    zf = -1.275 - ZB
-    lib.tube('gen_hose', [(X(ex), Y(ey), ez), (X(ex + .12), Y(ey + .05), ez + .15), (X(9.82), Y(6.42), ZB + .8),
-                          (X(9.9), Y(6.45), ZB + zf - .06), (X(10.12), Y(6.45), ZB + zf),
-                          (X(10.24), Y(6.45), ZB + zf), (X(10.33), Y(6.45), ZB + zf),
-                          (X(10.47), Y(6.45), ZB + zf - .02), (X(10.75), Y(6.5), ZB + .82), (X(11.0), Y(6.58), ZB + .6),
-                          (X(11.35), Y(6.68), ZB + .5)],
-              [.026, .026, .026, .026, (.034, .012), (.04, .005), (.04, .005), (.03, .016), .026, .026, .026], M['hose'], seg=12, sub=4)   # 試作98: .045 (9 cm) was too thick (ユーザー「太すぎる」)
+    # 2026-12-25（ユーザー、試作360「地下の小窓から伸びているホースなしにしましょうか」）: no exhaust hose. The generator stands under the
+    # little window, and what it breathes out goes by the window: the four boards shut it
 
 def cellar(M):
     z0 = ZB
@@ -820,10 +810,7 @@ def cellar(M):
       lib.tube('clantern_handle', [(X(x) - .04, Y(y), z + .24), (X(x), Y(y), z + .3), (X(x) + .04, Y(y), z + .24)], [.004] * 3, M['steel'], seg=6, sub=3)
     pet(M, 4.3, 3.05, z0, 'pet_cellar', lying=True, rot=.9)
     # the west part (x 4..5.06, behind the stair shaft): wood stacked for the stove
-    for i in range(9):
-        r = random.Random(i)
-        o = prim('cylinder', 'cwood', loc=(X(4.35), Y(3.6 + (i % 3) * .14), z0 + .07 + (i // 3) * .13), rot=(0, math.pi / 2, r.uniform(-.1, .1)),
-                 scale=(.06, .06, .3), mat=M['agari'], vertices=10)
+    import firewood; firewood.stack(M, X, Y, 4.35, 3.52, z0)
     collide(4.05, 3.5, 4.7, 4.0, z0, z0 + .4)
     # 試作77 (レビュー 試作73: the cellar and Taiga's corner read empty through the print): his pickles in two cedar tubs
     # against the north wall, a river stone on each lid, a clay crock beside them; the old kitchen cupboard, its paint

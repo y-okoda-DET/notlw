@@ -23,7 +23,7 @@ const LISTEN := {"makoto": "talk/think", "natsuki": "talk/idle", "kiryu": "talk/
 const SPEAK := {"makoto": "talk/talk_c", "natsuki": "talk/talk_a", "kiryu": "talk/talk_d", "taiga": "talk/talk_b"}
 # 試作176 A10（ユーザー「夏希が歩く道を開けておいてあげたいので、澪の立ち位置を変えましょう」）: at 3.45, 3.25 she stood 0.2 m off
 # Natsuki's way to the hall (NAT_CAM_ROUTE 2.7, 2.8 -> 3.6, 3.7); by the north wall, 0.45 m off it, still looking in
-const MIO21 := [3.0, 3.72]
+const MIO21 := [2.85, 3.85]
 # 試作277（ユーザー「大河が階段にのめり込んでる」、22時）: 5.05, 3.45 is inside the stair (the --ch3map). A step up the hall, past Kiryu
 const AT22 := {"kiryu": [4.40, 3.20], "makoto": [3.55, 3.55], "taiga": [4.70, 4.00], "natsuki": [4.80, 1.75]}
 const MIO22 := [4.55, 2.75]
@@ -141,6 +141,12 @@ func _faces21(on: bool):
 		faces21.light_energy = _farg("--faces21=", 0.6); faces21.omni_range = 3.2; faces21.omni_attenuation = 1.0
 		faces21.shadow_enabled = false; faces21.light_specular = 0.08; faces21.light_volumetric_fog_energy = 0.0; faces21.light_cull_mask = 1 << 10
 		add_child(faces21); faces21.global_position = gp(FACE21[0], FACE21[1], 0.72)
+		# 見直し2回目（別の担当「真琴の目鼻がほぼ見えず、髪が闇に溶けて耳だけが残る」）: she stands in the far corner, past its reach. The light off
+		# the cloth beside her: on her face, and on the boards behind her, so that her dark hair has an edge
+		for q in [[1.45, 1.70, 1.62, 0.55, 1.5, 0.05], [1.05, 1.0, 2.25, 0.07, 3.0, 0.0]]:
+			var c := faces21.duplicate() as OmniLight3D; c.light_color = Color(1.0, 0.92, 0.80); c.light_energy = q[3]; c.omni_range = q[4]; c.light_specular = q[5]
+			if q[5] == 0.0: c.light_cull_mask = 1
+			faces21.add_child(c); c.global_position = gp(q[0], q[1], q[2])
 		for k in AT21:
 			if main.S.has(k + "_node"):
 				for gi in (main.S[k + "_node"] as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 10
@@ -153,6 +159,7 @@ func _farg(n: String, d: float) -> float:
 func _set_part(p: int):
 	part = p
 	_faces21(p == 21)
+	_hair_edge.call_deferred("makoto", 0.045); _hair_edge.call_deferred("natsuki", 0.05)
 	main.clock_at(21 if p == 21 else 22, 0)
 	_clear_page(); _set_mission("")
 	if p == 21:
@@ -257,7 +264,7 @@ func _process(dt):
 		tcandle_flame.basis = Basis(Vector3.RIGHT, 0.05 * sin(t_now * 13.0))
 		tcandle_light.light_energy = 0.12 + 0.015 * sin(t_now * 17.0) + 0.01 * sin(t_now * 5.3)
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
@@ -387,6 +394,7 @@ func _do(what: String):
 	print("STORY h21 do %s t=%.1f" % [what, t_now])
 	match what:
 		"later", "listen":   # 2026-11-20 12時31分③: what she chose stands (the strike-through of 2026-11-14 is gone)
+			set_flag("heard21", what == "listen")   # (第6章: the words she never sent)
 			var keep: Array = B("二十一.あとで" if what == "later" else "二十一.聞く") + B("二十一.あと")
 			for i in range(keep.size() - 1, -1, -1): script_q.push_front(keep[i])
 		"after21":
@@ -477,7 +485,9 @@ func _nat_out_unseen():
 var cam_parts := []        # [mesh, its parent, its global transform on the tripod]
 var cam_holder: Node3D
 var cam_carry := false
-const NAT_CAM_ROUTE := [[2.7, 2.8, 0.0], [3.6, 3.7, 0.0], [4.25, 3.65, 0.0]]
+# 2026-12-25（ユーザー、試作360「夏希がテープ取りに行くとき、押しのけられないようにしたほうがいい」）: it passed 0.4 m from where Mio stands, and
+# Natsuki's body shoved her aside. Along the sofa's end instead, and Mio a step nearer the stove: 0.9 m between them
+const NAT_CAM_ROUTE := [[2.7, 2.75, 0.0], [3.5, 3.15, 0.0], [4.0, 3.5, 0.0], [4.25, 3.65, 0.0]]
 func _natsuki_cam():
 	var rest_q := script_q.duplicate(); script_q.clear()
 	cam_parts = []

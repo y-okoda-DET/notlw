@@ -114,6 +114,32 @@ def ceil():
     a *= np.clip((1 - r) / .05, 0, 1)
     save((.36, .27, .13), np.clip(a * .55, 0, .65), 'ceil')
 
+TAPE = (236, 228, 200)   # masking tape, a little yellower than the paper
+
+def crew():
+    """撮影隊の跡（2026-12-25）: the sheets godot/ui/make_crew.py drew (blender/crew/), each with two strips of masking tape across its top
+    corners, opaque; and the spike mark, a T of the same tape on the floor (no name on it: 試作331)."""
+    import glob
+    os.makedirs(OUT, exist_ok=True)
+    ui = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'crew')   # godot/ui/make_crew.py draws them
+    r = np.random.default_rng(12)
+    for f in sorted(glob.glob(f'{ui}/crew_*.png')):
+        im = Image.open(f).convert('RGBA'); w, h = im.size
+        d = ImageDraw.Draw(im, 'RGBA')
+        tw, th = int(w * .16), int(h * .07)
+        for cx in (0, w):
+            a = (1 if cx == 0 else -1) * (35 + r.normal(0, 6))
+            strip = Image.new('RGBA', (tw, th), TAPE + (235,))
+            strip = strip.rotate(a, expand=True, resample=Image.BICUBIC)
+            im.alpha_composite(strip, (int(cx - strip.width / 2), int(-strip.height * .35)))
+        im.save(f'{OUT}/{os.path.basename(f)}'); print(os.path.basename(f), w, h)
+    S = 256; a = np.zeros((S, S), np.float32)
+    a[40:76, 28:228] = 1; a[76:230, 110:146] = 1          # the bar across, the stem toward the camera
+    edge = noise(S, S, 1.2, seed=5) * .18
+    a = np.clip(a + edge * (a > 0), 0, 1)
+    im = np.zeros((S, S, 4), np.uint8); im[..., :3] = TAPE; im[..., 3] = (a * 255).astype(np.uint8)
+    Image.fromarray(im, 'RGBA').save(f'{OUT}/crew_mark.png'); print('crew_mark', S, S)
+
 if __name__ == '__main__':
     for i in range(3): skirt(i)
-    jamb(); floor(); streak(); ceil()
+    jamb(); floor(); streak(); ceil(); crew()

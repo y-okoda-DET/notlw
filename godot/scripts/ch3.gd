@@ -84,8 +84,6 @@ const SOUNDS := {
 var stage := "card"     # card | t0 | tape | seal | up | back | watch | t2 | lock | flow | end
 var card: Control
 var card_t := 0.0
-var card_mute := false
-var card_vol := 0.0   # (the player's VOLUME, title.gd _apply_vol)
 var card_next := ""
 var t_stage := 0.0
 var flow: Array = []
@@ -99,13 +97,14 @@ var door_pos := Vector3.ZERO
 var knock_ts: Array = []
 var gaps := []                 # {key, at (Godot), player, sealed, tape}
 var sealed_n := 0
+var gen_far_db := -15.0        # (sound.gd) the more she shuts, the more the engine under the floor is what is left to hear
 var mio_n := 0                  # the ones she taped herself (2026-12-10: three of the five)
 var seal_order: Array = []     # 第5章 peels them in this order
 var front_seen := false
 var cellar_said := false
 var candle: Node3D
 var flame: Node3D
-var candle_light: OmniLight3D
+var candle_light: OmniLight3D; var her_light: OmniLight3D; var her_fill: OmniLight3D
 var up_items := {}             # key -> {pos, name, block, seen}
 var has_blanket := false
 var blanket_view: MeshInstance3D
@@ -151,7 +150,7 @@ var mirror_done := false
 func _ready():
 	player = main.player
 	if not ("--keepflags" in OS.get_cmdline_user_args()):
-		for fk in ["said_nail", "said_rule", "lean", "leaned", "door_0230", "talked_kiryu_1am", "talked_makoto_1am", "stay_watch", "stay_knock", "stay_air", "asked1_0", "asked1_1", "asked1_2", "asked1_3"]: if get_flag(fk, null) != null: set_flag(fk, null)   # 2026-11-21 (review): this chapter played again keeps none of its last run
+		for fk in ["said_nail", "said_rule", "lean", "leaned", "door_0230", "talked_kiryu_1am", "talked_makoto_1am", "stay_watch", "stay_knock", "stay_air", "asked1_0", "asked1_1", "asked1_2", "asked1_3", "asked1_4", "yard_seen", "anbako_seen", "anbako_answer", "anbako_dark", "anb1", "anb2", "anb3", "anb4", "anb5"]: if get_flag(fk, null) != null: set_flag(fk, null)   # 2026-11-21 (review): this chapter played again keeps none of its last run
 	font = Type.say()
 	u = get_viewport().get_visible_rect().size.y / 1080.0
 	offscreen = ["ラジオ", "大河"]   # 大河's lines from behind the cellar door keep his name (the midnight ones are said in the hall: the rule shows it once)
@@ -182,7 +181,7 @@ func _ready():
 	if main.CH3_AT != "": start = main.CH3_AT; start_at = start; main.CH3_AT = ""   # the index's 2時半の扉 (main.gd INDEX)
 	var c: Array = D.lines("三.カード")
 	card = main.make_card(self, [[c[0], 46, 40], [c[1], 150, 90], [c[2], 36, 0]], Type.card())
-	card_t = 2.75; card_next = start; card_mute = true
+	card_t = 2.75; card_next = start
 	if start != "t0": card_t = 0.3
 	_place_for(start)
 	print("STORY ch3 start=", start)
@@ -269,6 +268,7 @@ func _stand_up():
 	tw.tween_callback(func(): player.get_node("Head").position.z = 0.0; player.move_enabled = true)
 
 func _place_for(st: String):
+	_hair_edge.call_deferred("makoto", 0.03)   # her head before the dark hall (0時・0時半)
 	match st:
 		"t0", "tape":
 			for k in AT0:
@@ -311,6 +311,30 @@ const KR_HALL := [4.35, 3.7]           # 試作176 A14: Kiryu in the hall at 0:3
 const MK_ONE := [6.98, 6.98]
 const CANDLE_ONE := [6.55, 7.37, 0.885]   # (the counter's front edge, clear of the kettle: before her and to her right, half her face in it)
 const KR_ONE := [4.9, 7.5]
+var one_fill: OmniLight3D; var one_hand: OmniLight3D   # one_hand: low, on the camera in his hands (見直し2回目「両手と、持っている黒い物が一つの塊」)
+func _one_fill():
+	if one_fill == null and not "--noonefill" in OS.get_cmdline_user_args():
+		one_fill = OmniLight3D.new(); one_fill.light_color = Color(1.0, 0.9, 0.78); one_fill.light_energy = 0.55; one_fill.omni_range = 3.2; one_fill.omni_attenuation = 0.5
+		one_fill.shadow_enabled = false; one_fill.light_specular = 0.05; one_fill.light_volumetric_fog_energy = 0.0; one_fill.light_cull_mask = 1 << 14; add_child(one_fill)
+		one_fill.global_position = gp(5.7, 6.1, F2 + 1.9)
+		for q: MeshInstance3D in main.S.kiryu_node.find_children("*", "MeshInstance3D", true, false): q.layers |= 1 << 14
+# 2時, below by the front door: the fresnel burns behind his head, and he said his last words to her with no face. The same
+# light, come back off the door and the wall by her, goes with him
+func _one_fill_tick():
+	if one_fill == null and stage in ["t2", "t2walk", "lock"]: _one_fill()
+	if one_fill == null or not main.S.has("kiryu_node"): return
+	var r := _rig("kiryu")
+	if r == null or r.global_position.y > 0.4: return
+	var to: Vector3 = player.global_position - r.global_position; to.y = 0.0
+	if r.global_position.y < -0.4 or to.length() < 0.3:
+		one_fill.light_energy = 0.0
+		if one_hand: one_hand.light_energy = 0.0
+		return
+	to = to.normalized(); one_fill.light_energy = 0.55
+	if one_hand == null: one_hand = one_fill.duplicate(); one_hand.omni_range = 0.95; one_hand.omni_attenuation = 0.6; one_hand.light_specular = 0.4; add_child(one_hand)
+	one_hand.light_energy = 0.9; one_hand.global_position = r.global_position + to * 0.75 - Vector3.UP.cross(to) * 0.25 + Vector3.UP * 1.05
+	one_fill.global_position = r.global_position + to * 1.3 + Vector3.UP.cross(to) * 0.6 + Vector3.UP * 1.8
+
 const CELLAR_DOOR := [5.5, 5.62]
 func _place_one():
 	_hide("taiga")
@@ -321,6 +345,9 @@ func _place_one():
 	# head, where Mio comes up (it was the window wall)
 	_put("kiryu", KR_ONE, _face(KR_ONE, [5.5, 5.7]), F2); main.set_stand("kiryu", "talk/idle", 0.0)
 	_fidget("kiryu", KR_ONE)
+	# 2026-12-26: the landing's lantern stands at his feet and lit him from under the chin: a black shape with a patch for a face. What
+	# comes back off the walls, on him only
+	_one_fill()
 
 # 2026-12-21（ユーザー、試作338「人が写っているところはその動きも含めて…つぶさに見て」; 1時 Kiryu waited on the landing for
 # three minutes in one pose, arms straight down, fingers spread）: while he waits there with nothing in his hands, now and then
@@ -372,9 +399,10 @@ func _front_door_mine():
 	if "--ch3map" in OS.get_cmdline_user_args(): _shut_key("door_cellar")
 
 # ---------------------------------------------------------------- the gaps: where the wind gets in
+var front_wind: AudioStreamPlayer3D
 func _gaps():
 	_close_other_windows()
-	var front := AudioStreamPlayer3D.new(); front.stream = Sound.stream("ch3_gapfront", true); front.unit_size = 1.6; front.max_db = 0.0
+	var front := AudioStreamPlayer3D.new(); front_wind = front; front.stream = Sound.stream("ch3_gapfront", true); front.unit_size = 1.6; front.max_db = 0.0
 	front.volume_db = -8.0; add_child(front); front.global_position = gp(FRONT_GAP[0], FRONT_GAP[1], FRONT_GAP[2] + 0.1)
 	if front.stream: front.play()
 	for gd in GAPS:
@@ -440,9 +468,10 @@ func _candle():
 	candle = Node3D.new(); candle.name = "ch3_candle"
 	var stick := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.011; cm.bottom_radius = 0.012; cm.height = 0.12
 	stick.mesh = cm; var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.92, 0.9, 0.84); wm.roughness = 0.6
+	wm.emission_enabled = true; wm.emission = Color(1.0, 0.86, 0.68); wm.emission_energy_multiplier = 0.75   # (as in 第5章: lit from behind the same candle was a black stick)
 	stick.material_override = wm; stick.position.y = 0.06; candle.add_child(stick)
 	var saucer := MeshInstance3D.new(); var sm := CylinderMesh.new(); sm.top_radius = 0.045; sm.bottom_radius = 0.04; sm.height = 0.01
-	saucer.mesh = sm; var sw := StandardMaterial3D.new(); sw.albedo_color = Color(0.85, 0.84, 0.8); saucer.material_override = sw; candle.add_child(saucer)
+	saucer.mesh = sm; var sw := StandardMaterial3D.new(); sw.albedo_color = Color(0.012, 0.018, 0.024); sw.roughness = 1.0; sw.metallic_specular = 0.0; saucer.material_override = sw; candle.add_child(saucer)   # (blue enamel: white, the candle, its plate and her hand were one pale lump. 見直し2回目)
 	flame = Node3D.new(); flame.position.y = 0.125; candle.add_child(flame)
 	var f := MeshInstance3D.new(); var fm := SphereMesh.new(); fm.radius = 0.007; fm.height = 0.028
 	f.mesh = fm; f.position.y = 0.013
@@ -450,9 +479,19 @@ func _candle():
 	fmat.albedo_color = Color(1.0, 0.78, 0.4); fmat.emission_enabled = true; fmat.emission = Color(1.0, 0.7, 0.3); fmat.emission_energy_multiplier = 4.0
 	f.material_override = fmat; f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flame.add_child(f)
 	candle_light = OmniLight3D.new(); candle_light.light_color = Color(1.0, 0.66, 0.34); candle_light.light_energy = 0.26
-	candle_light.omni_range = 2.6; candle_light.omni_attenuation = 1.4; candle_light.shadow_enabled = true
+	candle_light.omni_range = 2.6; candle_light.omni_attenuation = 1.4; candle_light.shadow_enabled = true; candle_light.shadow_opacity = 0.55
 	candle_light.light_volumetric_fog_energy = 0.2; candle_light.position.y = 0.16
 	candle.add_child(candle_light)
+	# 2026-12-26（別の担当の見直し「両手が白い塊、指が読めない」）: a hand's breadth from the flame her hands took nine times what her face
+	# does and burnt to paper. She has the same candle by a light of her own that falls off less, as bright on her face as it was
+	her_light = candle_light.duplicate(); her_light.omni_attenuation = 0.35; her_light.shadow_enabled = false; her_light.light_volumetric_fog_energy = 0.0; her_light.light_cull_mask = 1 << 16; candle.add_child(her_light)
+	candle_light.light_cull_mask = 0xFFFFF & ~(1 << 16)
+	# 見直し2回目（別の担当「1時半の大写しで、鼻の横に黒い塊」）: the side of her nose turned from the flame had nothing on it at all. What comes back off Mio, close to her
+	her_fill = her_light.duplicate(); her_fill.omni_attenuation = 0.8; her_fill.omni_range = 1.5; her_fill.light_specular = 0.0; main.add_child(her_fill)
+	for q: MeshInstance3D in main.S.makoto_node.find_children("*", "MeshInstance3D", true, false): q.layers = (q.layers & ~1) | (1 << 16)
+	preload("res://scripts/faceink.gd").put_hands(main.S.makoto_node)
+	var rim := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.0425; tm.outer_radius = 0.0475; tm.rings = 32; tm.ring_segments = 6   # (its enamel edge, as in 第5章)
+	rim.mesh = tm; var rw := StandardMaterial3D.new(); rw.albedo_color = Color(0.05, 0.07, 0.16); rw.roughness = 0.5; rim.material_override = rw; rim.position.y = 0.0095; rim.scale = Vector3(1.0, 0.6, 1.0); candle.add_child(rim)
 	add_child(candle)
 	candle.visible = false
 
@@ -460,14 +499,23 @@ func _candle():
 # 2026-11-17 夜（ユーザー「ロウソク、持っているように見せたい」）: both her hands go to it (reach.gd): the right under the
 # saucer, the left cupped beside the flame's side
 var candle_hands := []
+var candle_up := 0.0
+var candle_up_at := Vector3.ZERO
 var head_rc: Node
 func _candle_tick(dt: float):
 	candle_k = move_toward(candle_k, 1.0 if candle_at != Vector3.INF else 0.0, dt / 0.9)
-	for rc in candle_hands: rc.w = move_toward(rc.w, 1.0 if (candle and candle.visible and candle_k < 0.98) else 0.0, dt * 3.0)
+	for rc in candle_hands: rc.w = move_toward(rc.w, 1.0 if (candle and candle.visible and candle_k < 0.6) else 0.0, dt * 3.5)
 	if candle == null or not candle.visible: return
 	var r := _rig("makoto")
 	if candle_at != Vector3.INF: candle_set = candle_at
 	candle.global_position = (r.global_transform * Vector3(0.0, 0.88, 0.27)).lerp(candle_set, smoothstep(0.0, 1.0, candle_k))   # 試作304（#22「ロウソクの皿を掌で支える」）: lower, before her chest, not at her chin
+	# while Mio tapes by her she holds the flame up to the slit, at the near end: it leans as long as anything comes in
+	var by: bool = not trace.is_empty() and is_instance_valid(hw) and hw.on and trace.gq.key == "g1" and mk_at == "g1" and not main.walking("makoto")
+	candle_up = move_toward(candle_up, 1.0 if by and not hw.leaving else 0.0, dt / 0.9)
+	if candle_up > 0.0 and is_instance_valid(hw):
+		if by: candle_up_at = hw.P(0.16, 0.110, 0.15)
+		candle.global_position = candle.global_position.lerp(candle_up_at, smoothstep(0.0, 1.0, candle_up))
+		if "--candledbg" in OS.get_cmdline_user_args() and candle_up >= 1.0 and candle_hands.size() == 2: print("CANDLE plan(%.2f, %.2f) y=%.2f wrist=%s arm=%s fwd=%s" % [_plan_x(candle.global_position), candle.global_position.z + 6.3, candle.global_position.y, candle_hands[0].hand_at, candle_hands[0].arm_dir, r.global_basis.z])
 	if candle_hands.is_empty() and main.S.has("makoto_node"):
 		var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
 		for sd in ["r", "l"]:
@@ -480,8 +528,9 @@ func _candle_tick(dt: float):
 		# 2026-11-28（ユーザー試作298 #26「真琴の右手は下からお皿を支えて」）: the wrist below the saucer's near edge, the palm up
 		# under it (reach.gd palm_up); it held the saucer's rim from the side
 		# 試作304（#22「ロウソクの皿を掌で支える」）: the hand flat under it (flat_dir), the wrist a palm's length back
-		candle_hands[0].offset = b * Vector3(-0.01, -0.04, _arg_f("--wristback=", -0.075))   # right: under the saucer, the near side
+		candle_hands[0].offset = b * Vector3(-0.01, lerpf(-0.04, -0.028, candle_up), _arg_f("--wristback=", -0.115))   # right: under the saucer, the near side
 		candle_hands[0].flat_dir = b * Vector3(0.15, 0.0, 1.0)
+		candle_hands[0].curl = 0.0 if not mk_tape.is_empty() and mk_tape.get("stood", false) else _arg_f("--curl=", 0.30)
 		candle_hands[0].palm_up = not "--nopalmup" in OS.get_cmdline_user_args()
 		candle_hands[0].palm_sign = _arg_f("--palmsign=", -1.0)   # (flat_dir: checked on a still, 試作304)
 		# 試作339（洗い出し 第3章 1時半「ろうそくが左の手首を突き抜けて見える」）: the left wrist 6 cm off the stick's middle put
@@ -490,10 +539,18 @@ func _candle_tick(dt: float):
 		var lay: bool = not mk_tape.is_empty() and mk_tape.has("hand")
 		var lh = candle_hands[1]
 		if lay:   # her left hand is at the boards, drawing the tape out (2026-12-23)
-			var tk := smoothstep(0.0, 1.0, minf(float(mk_tape.t) / 0.6, (2.5 - float(mk_tape.t)) / 0.35 + 0.4))
+			var tk: float = mk_tape.k
 			lh.offset = (candle_hands[1].offset as Vector3).lerp((mk_tape.hand as Vector3) - candle.global_position, tk)
-			lh.close = 0.6 * tk
-		else: lh.close = 0.0
+			lh.close = 0.0 if mk_tape.flat else 0.55 * tk
+			lh.palm_up = tk > 0.05; lh.palm_dir = Vector3(-float(mk_tape.gq.n[0]), 0.0, -float(mk_tape.gq.n[1])); lh.flat_dir = Vector3.UP * 0.9 - (mk_tape.lf as Vector3) * 0.4
+		else: lh.close = 0.0; lh.palm_up = false; lh.flat_dir = Vector3.ZERO
+		if candle_up > 0.0: lh.w = minf(lh.w, 1.0 - candle_up)
+		if lay and mk_tape.get("stood", false):   # the candle stands by: the right hand holds the strip's end while the left draws it out, and both tear it
+			var rh = candle_hands[0]; var hk: float = mk_tape.get("hk", 0.0)
+			lh.offset = (mk_tape.hand as Vector3) - candle.global_position; lh.w = float(mk_tape.k)
+			rh.offset = (mk_tape.hold as Vector3) - candle.global_position; rh.w = hk
+			rh.palm_dir = lh.palm_dir; rh.flat_dir = Vector3.UP * 0.9 + (mk_tape.lf as Vector3) * 0.4; rh.palm_up = true
+		else: candle_hands[0].palm_dir = Vector3.UP
 		candle_hands[0].pole = b * Vector3(-1.0, -1.0, -0.3); candle_hands[1].pole = b * Vector3(1.0, -1.0, -0.3)
 	# 試作127（ユーザー「ろうそくの炎が傾くってのは目に見えない＆重くなる原因になるのではないかと懸念」）: no lean to the
 	# gaps any more (Makoto stands by the gap instead): the flame only shivers
@@ -511,10 +568,13 @@ func _candle_tick(dt: float):
 		to.y = 0.0
 		if to.length() > 0.01:
 			var k := clampf((best.volume_db + 32.0) / 26.0, 0.0, 1.0) * (1.0 - bd / 1.6)
-			var lean := (0.25 + 0.35 * k) * (1.0 + 0.15 * sin(t_now * 9.0))
+			var lean: float = (0.25 + 0.35 * k + candle_up * 0.45 * (hw.open_f if is_instance_valid(hw) else 0.0)) * (1.0 + 0.15 * sin(t_now * 9.0))
 			flame.basis = Basis(Vector3.UP.cross(to.normalized()).normalized(), lean) * flame.basis
-	candle_light.light_energy = (0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)) * candle_far
+	flame.basis *= Basis.from_scale(Vector3.ONE.lerp(Vector3(1.25, 1.9, 1.25), candle_up))   # (held up to be read: it is the sign of what still comes in)
+	candle_light.light_energy = (0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)) * candle_far * (1.0 - 0.5 * candle_up)
 	candle_light.omni_range = 2.6 * lerpf(1.0, 1.7, clampf((candle_far - 1.0) / 1.6, 0.0, 1.0))
+	if her_fill: her_fill.global_position = player.global_position + Vector3.UP * 1.45; her_fill.light_energy = candle_light.light_energy * 0.8 if candle.is_visible_in_tree() else 0.0
+	if her_light: her_light.light_energy = candle_light.light_energy * 1.3; her_light.omni_range = candle_light.omni_range
 
 # set down on a thing (a world place), or, with INF, taken up in her hands again
 var candle_at := Vector3.INF
@@ -595,7 +655,7 @@ func _hall_fill_tick(dt: float):
 
 func _process(dt):
 	t_now += dt; t_stage += dt
-	_hall_fill_tick(dt)
+	_hall_fill_tick(dt); _one_fill_tick()
 	_kcam_tick()
 	if follow_kiryu > 0.0:
 		follow_kiryu -= dt
@@ -605,18 +665,13 @@ func _process(dt):
 			player.yaw = lerp_angle(player.yaw, atan2(-to.x, -to.z), minf(1.0, dt * 3.0))
 			player.pitch = lerpf(player.pitch, asin(clampf(to.normalized().y, -1.0, 1.0)), minf(1.0, dt * 3.0))
 	if card_t > 0.0:
-		card_t -= dt
+		card_t -= main.card_dt(dt)
 		card.visible = true; player.move_enabled = false; player.look_enabled = false
-		# 2026-12-20（ユーザー試作333「扉を開けなかったのはなぜですか？→第三章のカード表示の間に入る雨音なくす」）: the chapter's
-		# card (its question) is silent; the house's sound comes back as the card goes
-		if card_mute and AudioServer.get_bus_volume_db(0) > -79.0: card_vol = AudioServer.get_bus_volume_db(0); AudioServer.set_bus_volume_db(0, -80.0)
 		if card_t <= 0.0:
 			card.visible = false; player.look_enabled = true
-			if card_mute:
-				card_mute = false
-				create_tween().tween_method(func(v: float): AudioServer.set_bus_volume_db(0, v), card_vol - 40.0, card_vol, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 			_begin(card_next)
 		return
+	if not hw_tested: _hw_test()
 	if mode == TALK: _talk_tick(dt)
 	_update_looks()
 	_candle_tick(dt)
@@ -731,7 +786,9 @@ func _do(what: String):
 			script_q.clear(); mode = FREE
 			get_tree().create_timer(2.0).timeout.connect(func(): _place_for("seal"); _card(D.lines("零時半.カード")[0], "seal"))
 		"mk_phone": _mk_phone3()
-		"slam3": _slam()
+		"slam3":   # 2026-12-25: Natsuki pulls the taped back door once, and it holds (not the wind: 【扉の番.三時】)
+			var bd := gp(9.96, 5.3, 1.0)
+			Sound.one(self, "ch3_rattle", 6.0, bd); Sound.one(self, "door_close", -2.0, bd)
 		"back3":
 			script_q.clear(); mode = FREE
 			stage = "back3"; t_stage = 0.0
@@ -837,7 +894,7 @@ func _silence_open(shown := true):
 func _talk_tick(dt):
 	if cur.has("silence"):
 		silence_t += dt
-		if is_instance_valid(silence_lb): silence_lb.text = T("（沈黙・%s秒）") % num(int(silence_t))
+		if is_instance_valid(silence_lb): silence_lb.text = sil(silence_t)
 		if demo3 and cur.has("nail") and "--ch3nail" in OS.get_cmdline_user_args() and silence_t > 3.0: _say_nail(); return
 		if silence_t >= silence_len:
 			silence_t = -1.0
@@ -846,7 +903,12 @@ func _talk_tick(dt):
 		return
 	if demo3 and cur.has("choose") and not cur.get("chosen", false):
 		read_t += dt
-		if read_t > 2.0: read_t = 0.0; choice_idx = 0; _show_choice(); _choose()
+		if read_t > 2.0:
+			read_t = 0.0; choice_idx = 0
+			for arg in OS.get_cmdline_user_args():   # check only: --c3pick=words: the answer with these words in it
+				if arg.begins_with("--c3pick="):
+					for i in (cur.choose as Array).size(): if String(cur.choose[i]).contains(arg.substr(9)): choice_idx = i
+			_show_choice(); _choose()
 		return
 	super._talk_tick(dt)
 
@@ -886,15 +948,25 @@ class WoundLight extends Node3D:
 	var k := 0.0
 	var beam: SpotLight3D
 	var back: OmniLight3D
+	var hall: OmniLight3D
+	var hers: OmniLight3D   # 見直し2回目（別の担当「真琴の横顔が目鼻のない平らな面」）: what her phone's beam gives back on her own face
 	var phone: Node3D
 	func _ready():
 		beam = SpotLight3D.new(); beam.light_color = Color(0.93, 0.95, 1.0); beam.light_energy = ch._arg_f("--wbeam=", 1.5); beam.spot_range = 2.2
 		beam.spot_angle = 24.0; beam.spot_attenuation = 0.9; beam.spot_angle_attenuation = 1.4; beam.shadow_enabled = true; beam.shadow_bias = 0.02
 		beam.light_volumetric_fog_energy = 0.4; beam.light_specular = 0.25; add_child(beam)
-		back = OmniLight3D.new(); back.name = "wound_back"; back.light_color = Color(1.0, 0.86, 0.74); back.light_energy = ch._arg_f("--wback=", 1.5); back.omni_range = 2.0
+		back = OmniLight3D.new(); back.name = "wound_back"; back.light_color = Color(1.0, 0.86, 0.74); back.light_energy = ch._arg_f("--wback=", 0.55); back.omni_range = 2.0
 		back.omni_attenuation = 1.1; back.shadow_enabled = false; back.light_specular = 0.05; back.light_volumetric_fog_energy = 0.0; add_child(back)
 		# what comes back off his arm, on the three of them only (so close to the wall it would burn the panelling out)
 		back.light_cull_mask = 1 << 9
+		# 2026-12-26（撮り直しで見つけた：最初の数行、桐生と真琴が黒い影で、顔が崩れて見える）: until the light is on the arm nothing
+		# reached the other two. The hall's own light, come back off the wall by Mio, on the three of them
+		hall = OmniLight3D.new(); hall.name = "wound_hall"; hall.light_color = Color(1.0, 0.92, 0.82); hall.light_energy = ch._arg_f("--whall=", 0.45); hall.omni_range = 4.5
+		hall.omni_attenuation = 0.4; hall.shadow_enabled = false; hall.light_specular = 0.05; hall.light_volumetric_fog_energy = 0.0; hall.light_cull_mask = 1 << 9; add_child(hall)
+		hers = OmniLight3D.new(); hers.name = "wound_hers"; hers.light_color = Color(0.93, 0.95, 1.0); hers.light_energy = 0.5; hers.omni_range = 0.9; hers.omni_attenuation = 0.7
+		hers.shadow_enabled = false; hers.light_specular = 0.05; hers.light_volumetric_fog_energy = 0.0; hers.light_cull_mask = 1 << 17; add_child(hers)
+		for q: MeshInstance3D in ch.main.S.makoto_node.find_children("*_head", "MeshInstance3D", true, false): q.layers |= 1 << 17
+		preload("res://scripts/faceink.gd").put_hands(ch.main.S.taiga_node)   # (the arm in the beam: its shape, not a white patch)
 		for w in ["taiga", "makoto", "kiryu"]:
 			if ch.main.S.has(w + "_node"):
 				for gi in (ch.main.S[w + "_node"] as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 9
@@ -909,12 +981,15 @@ class WoundLight extends Node3D:
 		if ch.main.S.has("taiga_node") == false: return
 		k = move_toward(k, 1.0 if to_arm else 0.0, dt / 0.7)
 		# (on his face both are a hand from it: at the arm's strength his head was a white shape with no face for the first lines)
-		beam.light_energy = ch._arg_f("--wbeam=", 1.5) * lerpf(0.3, 1.0, k); back.light_energy = ch._arg_f("--wback=", 1.5) * lerpf(0.08, 1.0, k)
+		beam.light_energy = ch._arg_f("--wbeam=", 1.5) * lerpf(0.3, 1.0, k); back.light_energy = ch._arg_f("--wback=", 0.55) * lerpf(0.08, 1.0, k)
+		var mh := _bone("makoto", "head") + Vector3.UP * 0.08; var tv := _bone("taiga", "head") - mh; tv.y = 0.0; var pv: Vector3 = ch.player.global_position - mh; pv.y = 0.0
+		hers.global_position = mh + (tv.normalized() + pv.normalized() * 0.8).normalized() * 0.5; hers.light_energy = 0.5 * (1.0 - 0.6 * k)
 		var arm := _bone("taiga", "hand_" + ch.arm_side).lerp(_bone("taiga", "lowerarm_" + ch.arm_side), 0.4)
 		var at := (_bone("taiga", "head") + Vector3.DOWN * 0.12).lerp(arm, smoothstep(0.0, 1.0, k))
 		var from: Vector3 = phone.global_position if phone and phone.is_visible_in_tree() else _bone("makoto", "hand_l") + Vector3.UP * 0.1
 		if phone: phone.visible = true; (phone as SpotLight3D).light_energy = 0.0
 		if from.distance_to(at) > 0.05: beam.look_at_from_position(from, at, Vector3.UP if absf((at - from).normalized().y) < 0.95 else Vector3.RIGHT)
+		hall.light_energy = ch._arg_f("--whall=", 0.45) * (1.0 - 0.6 * k); hall.global_position = ch.player.global_position + Vector3.UP * 1.9 - ch.player.global_basis.x * 0.7
 		back.global_position = at + (ch.player.global_position + Vector3.UP * 1.4 - at).normalized() * 0.3 + Vector3.UP * 0.1
 var arm_side := "r"
 
@@ -1093,7 +1168,7 @@ func _swap_tick(dt: float):
 func _near_gap() -> Dictionary:
 	var cam: Camera3D = player.get_node("Head/Camera")
 	for gq in gaps:
-		if gq.sealed or gq.key != _next_gap() or gq.key in MK_SEALS: continue
+		if gq.sealed or gq.key in MK_SEALS or gq.key != _next_gap() and not (gq.key == "g3" and _mk_busy()): continue
 		var to: Vector3 = (gq.at as Vector3) - cam.global_position
 		if _aim_ok(to, 1.9, 32.0): return gq   # 試作281 (story.gd _aim_ok)
 	return {}
@@ -1104,12 +1179,14 @@ func _looking_at(p: Vector3, reach: float, deg: float) -> bool:
 	return _aim_ok(to, reach, deg)   # 試作281 (story.gd)
 
 func _seal_tick(dt: float):
+	if anb == null and not "--noanbako" in OS.get_cmdline_user_args() and not _gap("g1").sealed: anb = preload("res://scripts/anbako.gd").new(); add_child(anb); anb.setup(self); anb._make()
+	if anb and anb.vp: anb.flash_tick(dt, _gap("g1").sealed)
 	_mk_tape_tick(dt)
-	if not trace.is_empty(): _trace_tick(dt); return
-	if not ftry.is_empty(): _front_try_tick(dt); return
+	_lights_tick(dt)
+	if not trace.is_empty() or not ftry.is_empty(): hw.tick(dt); note_lb.text = hw.note(); _front_shut(); return
 	_makoto_follow(dt)
 	# 試作127（ユーザー「虚空に向かって話している。変。直す。」）: when she speaks (or Mio does) she turns to Mio
-	if mode == TALK and not main.walking("makoto"):
+	if mode == TALK and not main.walking("makoto") and (mk_tape.is_empty() or float(mk_tape.t) < 0.0):
 		var rig: Node3D = main._rig_of("makoto")
 		if rig and rig.visible:
 			var y1 := _face([rig.global_position.x + 4.8, rig.global_position.z + 6.3], [player.global_position.x + 4.8, player.global_position.z + 6.3])
@@ -1129,12 +1206,15 @@ func _seal_tick(dt: float):
 func _mk_seal_looked() -> bool:
 	var r: Node3D = main._rig_of("makoto")
 	if r == null or not r.visible or main.walking("makoto"): return false
+	if not mk_tape.is_empty(): return false   # (her hands are full, and what there is to ask her is about the candle)
 	return _looking_at(r.global_position + Vector3(0, 1.3, 0), 2.4, 20.0)
 
 func _makoto_near(p: Vector3) -> bool:
 	# 試作334: she stays at the dining room's gap (「こっちは、私が。澪さん、台所の奥、お願いします。」): the kitchen's Mio tapes
 	# without her candle, by the kitchen's lantern and the seam's own light (it waited for her there for ever)
 	if mk_at == "g2" and _next_gap() == "g3": return true
+	if not mk_tape.is_empty() and (mk_tape.gq.at as Vector3).distance_to(p) < 0.4: return false   # (her own hands are at that one)
+	if _mk_busy() and p.distance_to(_gap("g3").at) < 0.4: return true    # and Mio need not wait for her to be through
 	return candle and mk_at != "" and mk_at == _next_gap() and candle.global_position.distance_to(p) < 2.2
 
 # 試作127（ユーザー「真琴、主人公にぶつかったり、壁を通り抜けたりする」「「風の音とろうそくの炎が隙間の方へ傾く」が機能していない。
@@ -1144,12 +1224,12 @@ func _makoto_near(p: Vector3) -> bool:
 # she goes to the front door. Her spots stand off the place Mio stands to tape.
 const SEAL_ORDER_FIXED := ["g1", "g2", "g3", "g4", "g5"]
 const MK_WAY := {
-	"g1": [[4.95, 5.4], [4.8, 3.95], [4.3, 3.6], [3.6, 3.7], [2.7, 2.8], [2.7, 1.2], [1.95, 0.75]],
+	"g1": [[4.95, 5.4], [4.8, 3.95], [4.3, 3.6], [3.6, 3.7], [2.7, 2.8], [2.7, 1.2], [2.0, 0.62]],
 	# 試作277（ユーザー「1つ目のテープを貼ったら、真琴がこちらに向かってくる。向かって左側の方の通路から」）: by the west passage
 	# (x 1.0〜1.3 on the --ch3map), not up the east one where Mio stands after the first tape
-	"g2": [[1.17, 1.05], [1.2, 2.6], [1.45, 2.85], [1.6, 3.4], [1.6, 4.6], [1.25, 5.1]],
-	"g3": [[1.6, 5.2], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 5.9], [5.8, 6.2], [6.5, 6.2], [6.6, 6.8]],
-	"g4": [[7.4, 6.6], [7.9, 6.3], [8.95, 6.0]],
+	"g2": [[1.17, 1.05], [1.2, 2.6], [1.45, 2.85], [1.6, 3.4], [1.6, 4.6], [1.25, 5.1], [0.75, 5.5], [0.62, 5.8], [0.47, 5.95]],   # (2026-12-25: right up to the wall)
+	"g3": [[0.62, 6.0], [0.6, 5.5], [0.95, 4.6], [1.6, 4.0], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 5.9], [5.8, 6.2], [6.5, 6.2], [6.6, 6.8]],
+	"g4": [[7.4, 6.6], [7.9, 6.3], [8.95, 6.3], [9.53, 6.45]],
 	"g5": [[8.85, 4.9]],
 	# 試作176 A13（ユーザー「ここ歩くとき、真琴が三脚をすり抜けてくる」）: the genkan's tripod stands at plan (4.35, 1.6) with its legs
 	# .45 out; she ended at 4.55, 1.8, in them. Now down the hall's right side to the door's side of it, .6 m off the column
@@ -1169,10 +1249,30 @@ func _gap_at(k: String) -> Array:
 		if gd.key == k: return [gd.at[0], gd.at[1]]
 	return [FRONT_DOOR[0], FRONT_DOOR[1]]
 
+func _gap_n(k: String) -> Array:
+	for gd in GAPS:
+		if gd.key == k: return gd.n
+	return [0, 1]
+
+# 2026-12-25: she has begun on the dining room's: the kitchen's wind is up at once, and the two of them tape at the same time
+func _mk_busy() -> bool: return mk_at == "g2" and not mk_tape.is_empty() and float(mk_tape.t) >= 0.0 and not _gap("g3").sealed
+func _gap(k: String) -> Dictionary:
+	for gq in gaps: if gq.key == k: return gq
+	return {}
+
 var mk_wind := ""
+var mk_ask := false
 func _makoto_follow(_dt: float):
-	if mode != FREE or main.walking("makoto"): return
+	# 2026-12-25（八回目の採点）: she praised Mio's hands through two walls, and went straight on to last year. She says it when she has
+	# come through the kitchen past Mio's strip, has done the vent, and they stand together again
+	if mk_ask and mode == FREE and mk_tape.is_empty() and mk_say == "" and _gap("g4").sealed and not main.walking("makoto") and _rig("makoto").global_position.distance_to(player.global_position) < 3.4:
+		mk_ask = false; talk_with = "makoto"; var qa: Array = B("目張り.貼った.2"); qa.append_array(B("目張り.問い")); _start(qa); return
+	if mk_say != "" and mode == FREE: var ks := mk_say; mk_say = ""; _makoto_seal(ks); return
+	if mode != FREE or main.walking("makoto") or mk_tape.has("take"): return
 	var k := _next_gap()
+	if _mk_busy() and mk_wind != "g3":
+		mk_wind = "g3"; var p3: AudioStreamPlayer3D = _gap("g3").player; p3.volume_db = -6.0
+		if p3.stream and not p3.playing: p3.play(randf() * 4.0)
 	if mk_at == k or mk_going == k: return
 	# 2026-12-20（ユーザー試作333「「こっちは私が」って言った真琴が台所まで着いてくる。変。」）: after her own (the dining room's)
 	# she stays at it while Mio does the kitchen's; then she comes through for the vent, hers too
@@ -1187,8 +1287,11 @@ func _makoto_follow(_dt: float):
 	for w in way: pts.append([w[0], w[1], 0.0])
 	var last: Array = way[way.size() - 1]
 	main.walk_to("makoto", pts, func():
-		mk_at = k; mk_going = ""; _face([last[0], last[1]], _gap_at(k))
-		if k in MK_SEALS: _makoto_seal(k))
+		mk_at = k; mk_going = ""
+		if k in MK_SEALS: _turn_plan("makoto", [float(last[0]) - float(_gap_n(k)[0]), float(last[1]) - float(_gap_n(k)[1])], 0.6)
+		else: _turn_plan("makoto", _gap_at(k), 0.6)
+		if k in MK_SEALS: mk_say = k)
+var mk_say := ""               # hers to say when Mio's hands are free (she got there while Mio was at the front door)
 
 # 2026-12-10（ユーザーが採った「作業の長さを詰める」）: of the five, Mio tapes the living room, the kitchen and the back door; the
 # dining room and the vent Makoto tapes herself (真琴「こっちは、私が。」). 第5章 still peels all five: Mio takes off the ones she
@@ -1197,51 +1300,144 @@ const MK_SEALS := ["g2", "g4"]
 # 2026-12-23（ユーザー「作業前からテープが貼られている。アクションもできない」）: the strip came up on the boards by itself 1.8 s after her
 # line, before Mio was round the corner. Now she waits with the roll in her hand until Mio can see her (or has gone on past),
 # and lays it: the left hand draws the strip along the slit
-var mk_tape := {}   # {gq, t, mi, a, b, wait}
+# 2026-12-25（ユーザー、試作360 #14「真琴が貼る時の動き、点検して。変。」）: she stood where the walk ended, 1.6 m off and side-on (the turn to
+# the wall was worked out and thrown away), and her arm was drawn out to the boards from there. Now she goes up to the wall and
+# faces it; the candle stays in her right palm; the left hand sets the end down, draws the roll along the slit with her chest
+# turning after it, tears it off with a jerk, and goes back along the strip with the flat of the palm
+const STAND := {"g2": [1.13, 6.1, 0.745]}   # where she stands the candle while she tapes (plan): the dining table's near corner. Elsewhere it stays in her hand
+var mk_tape := {}   # {gq, t, wait, ...}
+var mk_hw: Node     # her own strips (handwork.gd: only its drawing of a strip; Mio's hands may be at another gap meanwhile)
+var mk_turn: Node      # bend.gd
+const MK_T := {"to": 0.8, "draw": 2.0, "tear": 0.45, "press": 1.5, "back": 0.7}
 func _makoto_seal(k: String):
 	talk_with = "makoto"
 	_start(B("目張り.真琴が貼る.%s" % k))
 	for gq in gaps:
-		if gq.key == k and not gq.sealed: mk_tape = {"gq": gq, "t": -1.0, "wait": 0.0, "l": 0.34}
+		if gq.key == k and not gq.sealed: mk_tape = {"gq": gq, "t": -1.0, "wait": 0.0}
 
 func _mk_tape_tick(dt: float):
 	if mk_tape.is_empty(): return
 	var gq: Dictionary = mk_tape.gq
 	var r := _rig("makoto")
-	if gq.sealed or r == null: mk_tape = {}; return
-	var along := Vector3(1, 0, 0) if gq.n[0] == 0 else Vector3(0, 0, 1)
+	if (gq.sealed and not mk_tape.has("take")) or r == null:
+		if is_instance_valid(mk_hw): mk_hw.other_end()
+		mk_tape = {}; return
 	var nn := Vector3(gq.n[0], 0.0, gq.n[1])
+	if mk_tape.has("take"):   # done: round to the table, and the candle back in her hand
+		if main.walking("makoto"): return
+		if not mk_tape.take:
+			mk_tape.take = true; _candle_put(Vector3.INF)
+		if candle_k <= 0.0: mk_tape = {}
+		return
+	if float(mk_tape.t) < 0.0 and STAND.has(gq.key) and not mk_tape.get("stood", false):   # the candle on the table first: it is behind her
+		if mode != FREE or main.walking("makoto"): return
+		var sp := gp(STAND[gq.key][0], STAND[gq.key][1], STAND[gq.key][2])
+		if not mk_tape.has("faced"): mk_tape.faced = true; main.turn_person("makoto", atan2(sp.x - r.global_position.x, sp.z - r.global_position.z)); return
+		main.phones(false, ["makoto"]); _candle_put(sp); mk_tape.stood = true; return
+	if float(mk_tape.t) < 0.0 and mk_tape.get("stood", false) and candle_k < 1.0: return
 	if float(mk_tape.t) < 0.0:
+		# her line was said to Mio: back to the wall first
+		if mode != FREE or main.walking("makoto"): return
+		var yw := atan2(-nn.x, -nn.z); var od := wrapf(yw - r.global_rotation.y, -PI, PI)
+		if absf(od) > 0.12:
+			if absf(od) > main.TURN_MIN: main.turn_person("makoto", yw)
+			else: r.global_transform = Transform3D(Basis(Vector3.UP, r.global_rotation.y + od * minf(1.0, dt * 4.0)), r.global_position)
+			return
 		mk_tape.wait += dt
 		var cam: Camera3D = player.get_node("Head/Camera")
 		var d := cam.global_position.distance_to(gq.at)
 		var sees: bool = d < 4.2 and cam.is_position_in_frustum(gq.at) and not _wall_between(cam.global_position, (gq.at as Vector3) + nn * 0.25)
-		if not ((sees and float(mk_tape.wait) > 0.8) or float(mk_tape.wait) > 14.0 or (d > 4.8 and float(mk_tape.wait) > 3.0)): return
+		if not ((sees and float(mk_tape.wait) > 1.0) or float(mk_tape.wait) > 14.0 or (d > 4.8 and float(mk_tape.wait) > 3.0)): return
 		mk_tape.t = 0.0
-		# from the side by her to the far side, along the slit
-		var sgn: float = 1.0 if ((gq.at as Vector3) - r.global_position).dot(along) >= 0.0 else -1.0
-		mk_tape.a = (gq.at as Vector3) - along * sgn * 0.17; mk_tape.b = (gq.at as Vector3) + along * sgn * 0.17
-		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3.ONE; mi.mesh = bm
-		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.55; m.metallic = 0.1
-		mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; mi.visible = false; add_child(mi); mk_tape.mi = mi
-		var roll := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.042; cy.bottom_radius = 0.042; cy.height = 0.048
-		roll.mesh = cy; roll.material_override = m; roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); mk_tape.roll = roll
-		Sound.one(self, "ch3_tape", -4.0, gq.at)
-	mk_tape.t += dt
-	var u := smoothstep(0.0, 1.0, (float(mk_tape.t) - 0.6) / 1.5)
-	var p: Vector3 = (mk_tape.a as Vector3).lerp(mk_tape.b, u)
-	var hand: Vector3 = p + nn * 0.05
-	mk_tape.hand = hand
-	(mk_tape.roll as Node3D).global_position = p + nn * 0.045 + Vector3(0, 0.0, 0)
-	(mk_tape.roll as Node3D).visible = float(mk_tape.t) > 0.45 and float(mk_tape.t) < 2.6
-	var mi2: MeshInstance3D = mk_tape.mi
-	mi2.visible = u > 0.01
-	mi2.global_position = ((mk_tape.a as Vector3) + p) * 0.5 + nn * 0.006
-	var L := maxf(0.34 * u, 0.002)
-	mi2.scale = Vector3(L if gq.n[0] == 0 else 0.004, 0.05, 0.004 if gq.n[0] == 0 else L)
-	if float(mk_tape.t) > 2.5:
-		mi2.queue_free(); (mk_tape.roll as Node).queue_free(); mk_tape = {}
-		_seal(gq, true); wind_dim[gq.key] = 0.0; sealed_n += 1
+		if mk_hw == null: mk_hw = preload("res://scripts/handwork.gd").new(); add_child(mk_hw); mk_hw.setup(self)
+		var s: Dictionary = mk_hw.find_slit(main.S.env_node, gq.at, nn)
+		mk_hw._frame(s, nn)
+		# the whole slit, from its right end: as many strips as her arm's reach asks for, a step to the left between them (one strip
+		# before her left a metre of the light still showing)
+		var lf := Vector3.UP.cross(-nn)                                       # her left, as she faces the wall
+		var c: float = (r.global_position - mk_hw.o).dot(mk_hw.ud); var sg: float = signf(lf.dot(mk_hw.ud))
+		var n_p := maxi(1, int(ceil((mk_hw.L - 0.06) / 0.80))); var span: float = mk_hw.L / n_p
+		var parts := []
+		for i in n_p:
+			var p_a: float = i * span - (0.03 if i > 0 else 0.0); var p_b: float = (i + 1) * span
+			parts.append([p_a, p_b] if sg > 0.0 else [mk_hw.L - p_a, mk_hw.L - p_b])
+		mk_tape.parts = parts; mk_tape.pi = 0; mk_tape.sg = sg; mk_tape.lf = lf; mk_tape.c0 = c; mk_tape.y0 = r.global_position; mk_tape.done = []
+		mk_tape.a = parts[0][0]; mk_tape.b = parts[0][1]
+		var roll := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.046; cy.bottom_radius = 0.046; cy.height = 0.048
+		roll.mesh = cy; roll.material_override = mk_hw.tape_mat(); roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); mk_tape.roll = roll
+		# a little of the candle on her hand, on her alone: it was the wall's own blue, and what it held could not be told
+		var hl2 := OmniLight3D.new(); hl2.light_color = Color(1.0, 0.82, 0.62); hl2.omni_range = 0.50; hl2.light_energy = 0.07; hl2.shadow_enabled = false; hl2.light_specular = 0.0; hl2.light_cull_mask = 1 << 11; hl2.light_volumetric_fog_energy = 0.0; add_child(hl2); mk_tape.hl2 = hl2; roll.tree_exiting.connect(hl2.queue_free)
+		for gi in (main.S.makoto_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 11
+		mk_tape.strip = null; mk_tape.snd = 0.0
+		if mk_turn == null:
+			mk_turn = load("res://scripts/bend.gd").new(); var sk: Skeleton3D = main.S.makoto_node.find_children("*", "Skeleton3D", true, false)[0]
+			sk.add_child(mk_turn)
+			if not candle_hands.is_empty(): sk.move_child(mk_turn, (candle_hands[0] as Node).get_index())
+		print("STORY makoto tape %s L=%.2f a=%.2f b=%.2f off=%.2f" % [gq.key, mk_hw.L, mk_tape.a, mk_tape.b, absf((r.global_position - mk_hw.o).dot(nn))])
+		mk_tape.go = true; mk_hw.other_begin(); mk_hw.lit = true
+	if mk_tape.get("go", false):   # to where this strip is laid from
+		mk_hw.t += dt; mk_hw.other_tick(dt, "roll")   # (what she has not come to yet goes on shining)
+		if not mk_tape.get("sent", false):
+			mk_tape.sent = true
+			var want: float = (float(mk_tape.a) + float(mk_tape.b)) * 0.5 - float(mk_tape.sg) * 0.12
+			var dv: Vector3 = mk_hw.ud * (want - (r.global_position - mk_hw.o).dot(mk_hw.ud)); dv.y = 0.0
+			if dv.length() > 0.14:
+				var q3: Vector3 = r.global_position + dv
+				main.walk_to("makoto", [[q3.x + 4.8, q3.z + 6.3, 0.0]], Callable(), atan2(-nn.x, -nn.z))
+				return
+		if main.walking("makoto"): return
+		mk_tape.go = false; mk_tape.sent = false
+	mk_tape.t += dt; mk_hw.t += dt; mk_hw.other_tick(dt, "pull" if float(mk_tape.t) < 3.25 else "press")
+	var t: float = mk_tape.t
+	var t1: float = MK_T.to; var t2: float = t1 + MK_T.draw; var t3: float = t2 + MK_T.tear; var t4: float = t3 + MK_T.press; var t5: float = t4 + MK_T.back
+	var a: float = mk_tape.a; var b: float = mk_tape.b
+	var u: float; var off := 0.055; var w := 1.0
+	if t < t1: u = a; w = smoothstep(0.0, 1.0, t / t1); off = lerpf(0.16, 0.055, smoothstep(0.5, 1.0, t / t1))
+	elif t < t2: u = lerpf(a, b, smoothstep(0.0, 1.0, (t - t1) / (t2 - t1)))
+	elif t < t3: u = b; off = 0.055 + 0.09 * smoothstep(0.35, 0.6, (t - t2) / (t3 - t2))          # the jerk that tears it
+	elif t < t4: u = lerpf(b, a, smoothstep(0.12, 0.95, (t - t3) / (t4 - t3))); off = lerpf(0.145, 0.028, smoothstep(0.0, 0.14, (t - t3) / (t4 - t3)))
+	else: u = a; w = 1.0 - smoothstep(0.0, 1.0, (t - t4) / (t5 - t4)); off = 0.06
+	var p: Vector3 = mk_hw.P(u, 0.0)
+	mk_tape.k = w
+	mk_tape.hold = mk_hw.P(a - float(mk_tape.sg) * 0.012, 0.0) + nn * 0.03 - Vector3.UP * 0.035   # her right hand, on the end
+	mk_tape.hk = smoothstep(t1 * 0.4, t1, t) * (1.0 - smoothstep(t3 + 0.1, t3 + 0.6, t))
+	if t >= t2 and t < t3: mk_tape.hold = (mk_tape.hold as Vector3).lerp(mk_hw.P(b - float(mk_tape.sg) * 0.09, 0.0) + nn * 0.03 - Vector3.UP * 0.035, smoothstep(0.0, 0.5, (t - t2) / (t3 - t2)))   # over to where it is torn
+	mk_tape.flat = t > t3                                                     # the palm on the strip; before it the hand is round the roll
+	mk_tape.hand = p + nn * off - Vector3.UP * (0.035 if t > t3 else 0.012) + (mk_tape.lf as Vector3) * 0.01
+	# her chest goes after her hand
+	var q := clampf((u - (r.global_position - mk_hw.o).dot(mk_hw.ud)) * float(mk_tape.sg), -0.3, 0.6)
+	mk_turn.yaw = move_toward(mk_turn.yaw, 0.55 * q * w, dt * 0.8); mk_turn.side = move_toward(mk_turn.side, 0.12 * q * w, dt * 0.25)
+	var roll2: Node3D = mk_tape.roll
+	roll2.global_transform = Transform3D(Basis(mk_hw.ud, nn, mk_hw.ud.cross(nn)) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, u / 0.046), p + nn * (off - 0.005))
+	(mk_tape.hl2 as Node3D).global_position = (mk_tape.hand as Vector3) + nn * 0.16 - Vector3.UP * 0.02
+	roll2.visible = t > t1 * 0.35 and t < t3 + 0.12
+	if t >= t1 and mk_tape.strip == null:
+		mk_tape.strip = mk_hw._new_strip(a, 0.0); mk_hw.strips.append(mk_tape.strip); Sound.one(self, "ch3_tape", -4.0, p)
+	if mk_tape.strip != null and t < t3:
+		var st0: Dictionary = mk_tape.strip; st0.u1 = u; mk_hw.cur = st0; mk_hw._ribbon(st0)
+		if t < t2:
+			mk_tape.snd += dt
+			if float(mk_tape.snd) > 0.30: mk_tape.snd = 0.0; mk_hw._pitch(Sound.one(self, "ch3_tape", -10.0, p), 0.93, 1.1)
+	elif mk_tape.strip != null and not (mk_tape.strip as Dictionary).has("live"):
+		var s2: Dictionary = mk_tape.strip; var pr: PackedFloat32Array = s2.press
+		if pr.is_empty(): pr.resize(maxi(2, int(ceil(mk_hw._len(s2) / 0.025))) + 1); pr.fill(0.0); Sound.one(self, "tape_rip", -10.0, p)
+		for i in pr.size():
+			if (float(i) / (pr.size() - 1)) * absf(b - a) >= absf(u - a) - 0.03 and t > t3 + 0.2: pr[i] = 1.0
+		if t >= t4: pr.fill(1.0); mk_hw.cur = null
+		s2.press = pr; mk_hw._ribbon(s2)
+		(gq.player as AudioStreamPlayer3D).volume_db = lerpf(-6.0, -40.0, (float(mk_tape.pi) + clampf((t - t3) / (t4 - t3), 0.0, 1.0)) / (mk_tape.parts as Array).size())
+	if t > t5 and int(mk_tape.pi) + 1 < (mk_tape.parts as Array).size():
+		mk_tape.pi += 1; mk_tape.a = mk_tape.parts[mk_tape.pi][0]; mk_tape.b = mk_tape.parts[mk_tape.pi][1]; mk_tape.t = 0.0; mk_tape.strip = null; mk_tape.k = 0.0
+		mk_turn.yaw = 0.0; mk_turn.side = 0.0; (mk_tape.roll as Node3D).visible = false; mk_tape.go = true
+		return
+	if t > t5:
+		(mk_tape.roll as Node).queue_free(); SEAL_STRIPS[String(gq.key)] = mk_hw.record(); mk_hw.other_end()   # (hers too are peeled as she laid them)
+		if mk_tape.get("stood", false):
+			mk_tape = {"gq": gq, "take": false, "t": 0.0}
+			var cp := gp(STAND[gq.key][0], STAND[gq.key][1], 0.0); main.turn_person("makoto", atan2(cp.x - r.global_position.x, cp.z - r.global_position.z))
+		else: mk_tape = {}
+		mk_turn.yaw = 0.0; mk_turn.side = 0.0
+		_seal(gq, true); (gq.tape as Node3D).visible = false; sealed_n += 1
 		if sealed_n >= 5: _start(B("目張り.五つ"))
 
 func _wall_between(a: Vector3, b: Vector3) -> bool:
@@ -1254,631 +1450,139 @@ func _wall_between(a: Vector3, b: Vector3) -> bool:
 func _wind_for(k: String):
 	for gq in gaps:
 		var p: AudioStreamPlayer3D = gq.player
-		if gq.sealed or wind_dim.has(gq.key) or gq.get("weak", false): continue
+		if gq.sealed or wind_dim.has(gq.key): continue
 		if gq.key == k:
 			p.volume_db = -6.0
 			if p.stream and not p.playing: p.play(randf() * 4.0)
 		else:
-			p.volume_db = -60.0; p.stop()
+			# 2026-12-25 夜（採点6回目）: the others are not silent. The whole house whistles at half past twelve, and each one she
+			# shuts is one voice less; until then only the next one was heard, and shutting it brought the next one on
+			p.volume_db = -23.0
+			if p.stream and not p.playing: p.play(randf() * 4.0)
 
-# ---------------------------------------------------------------- 手の遊び②：0時半のテープ貼り（試作283 で遊び方から作り直し）
-# 試作282（ユーザー「窓にテープを貼るあそび、まだ微妙に直ってない。視点が動いて貼れない。遊び方から考え直したほうが早いかも」）:
-# 281 は澪の目のまま視点を止め、マウスを動かした量でテープを伸ばした。視点は澪の頭なので、ほかの動き（向きを合わせる動き、
-# 震え、話の始まり）がそのまま画を揺らし、マウスは「見る」と「貼る」の二役で、どちらに効いているか分からなかった。
-# いま：Ｅ で、隙間の寄りの画に切り替わる（澪の目ではない、据えたカメラ。マウスは何もしない）。Ｅ（か左ボタン）を押しているあいだ、
-# テープが一定の速さで隙間に沿って伸び、ロールのはがれる音が続く。伸びたぶんだけ、その隙間の風の音が細くなり、真琴の炎が起き上がる。
-# 離すと止まり、また押すと続きから。失敗はない（手は失敗させない、第6章と同じ）。貼り終えると「ビッ」と切る音で、澪の目に戻る。
-var trace := {}
-const TRACE_SECS := 1.7        # holding, one strip (the back door's long edge: twice that)
+# ---------------------------------------------------------------- 手の仕事：0時半の目張り（2026-12-25 作り直し、handwork.gd）
+# 試作282・297・311・321・333・360 と直してきた遊び（一定の速さで伸びる帯、短い帯の重ね貼り、速く引くとしわ）はやめた。
+# ユーザー（360 #15）「シワのことだけいうのも変。塞げているかどうかの話になるはず」：いまは、ふさげたかどうかだけ。
+# 三か所は同じ手つきで、少しずつ違う：居間（真琴のろうそくのそばで覚える）、台所（一人で、耳とランタンだけで）、勝手口（縦に長く、
+# 腕の長さが足りないので継ぐ）。最後の玄関の下は、同じ手つきなのに付かない。
+var trace := {}                # the gap she is at ({} when her hands are free)
+var hw: Node
+func _hand_work() -> Node:
+	if not is_instance_valid(hw):
+		hw = preload("res://scripts/handwork.gd").new(); hw.name = "handwork"; add_child(hw); hw.setup(self); hw.hint_cb = _hw_hint
+	hw.auto = demo_on; hw.lit = true
+	return hw
+
+func _slit_of(gq: Dictionary) -> Array:
+	var n := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
+	# the back door's edge is the corner between the leaf (x 9.98) and the frame that stands 5 cm out before it: the tape goes across it
+	if gq.key == "g5": n = Vector3(-1.0, 0.0, -1.0).normalized()
+	return [{"s0": gp(9.962, 5.320, 0.06), "s1": gp(9.962, 5.320, 1.975), "h": 0.014, "corner": 0.024} if gq.key == "g5" else preload("res://scripts/handwork.gd").find_slit(main.S.env_node, gq.at, n), n]
+
+# 2026-12-25: a slit no one has shut shows its light all the while, so that she sees where to go next, and what she left
+func _lights_tick(dt: float):
+	gen_far_db = (-15.0 if player.global_position.y < 1.5 else -25.0) + 1.1 * mini(sealed_n, 5) + (2.5 if sealed_n >= 5 else 0.0)
+	for gq in gaps:
+		if gq.sealed:
+			if gq.has("hl"): gq.hl.other_end(); (gq.hl as Node).queue_free(); gq.erase("hl")
+			continue
+		if player.global_position.distance_to(gq.at) > 10.0: continue
+		if not gq.has("hl"):
+			var hl: Node = preload("res://scripts/handwork.gd").new(); add_child(hl); hl.setup(self)
+			var sn := _slit_of(gq); hl._frame(sn[0], sn[1]); hl.other_begin(); gq["hl"] = hl; return   # (one a frame)
+		var busy: bool = not trace.is_empty() and trace.gq == gq or not mk_tape.is_empty() and mk_tape.gq == gq and float(mk_tape.t) >= 0.0
+		if busy: gq.hl.other_show(false); continue
+		gq.hl.strips = gq.get("half", []); gq.hl.t += dt; gq.hl.other_tick(dt, "roll")
+
 func _trace_start(gq: Dictionary):
 	if not trace.is_empty(): return
-	if gq.has("crumpled") and is_instance_valid(gq.crumpled): (gq.crumpled as Node).queue_free(); gq.erase("crumpled")
-	var mi := MeshInstance3D.new(); var bm := BoxMesh.new()
-	var along_x: bool = gq.n[0] == 0
-	bm.size = Vector3(0.34 if along_x else 0.004, 0.05, 0.004 if along_x else 0.34); mi.mesh = bm
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.45; m.metallic = 0.1   # 試作278: lighter, it was lost on the wall
-	mi.material_override = m; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(mi); mi.global_position = gq.at + Vector3(gq.n[0] * 0.006, 0.0, gq.n[1] * 0.006)
-	if gq.key == "g5": bm.size = Vector3(0.003, 1.86, 0.065); mi.global_position = gp(9.977, 5.318, 0.97)
-	mi.scale = Vector3(0.02, 1, 1) if along_x and gq.key != "g5" else (Vector3(1, 0.02, 1) if gq.key == "g5" else Vector3(1, 1, 0.02))
-	trace = {"gq": gq, "mi": mi, "p": 0.0, "snd": 0.0, "hold": false, "along_x": along_x}
-	if gq.key != "g5":
-		if "--tapeold" in OS.get_cmdline_user_args(): _multi_start(gq, mi, along_x)
-		else: _seam_start(gq, mi, along_x)
-	elif not "--tapeold" in OS.get_cmdline_user_args(): _seam_start_door(gq, mi)
-	player.look_enabled = false; player.move_enabled = false
-	Sound.one(self, "ch3_tape", -10.0, gq.at)
-	# the close shot: a set camera a little off the gap's face, slightly from above and from the side the strip starts on
-	var n3 := Vector3(float(gq.n[0]), 0.0, float(gq.n[1]))
-	if n3.length() < 0.1: n3 = (player.global_position - (gq.at as Vector3)) * Vector3(1, 0, 1)
-	n3 = n3.normalized()
-	var mid: Vector3 = mi.global_position if not trace.has("seam") else (trace.s0 as Vector3).lerp(trace.s1 as Vector3, 0.5)
-	var side := n3.cross(Vector3.UP).normalized()
-	var dist := (2.0 if trace.has("seam") else 1.25) if gq.key == "g5" else (0.62 if not trace.has("seam") else maxf(0.62, float(trace.seam_len) * 0.95))
-	var cc := Camera3D.new(); cc.fov = 50.0; cc.near = 0.02
-	add_child(cc)
-	var eye: Vector3 = mid + n3 * dist + Vector3.UP * (0.0 if gq.key == "g5" else 0.16) - side * dist * 0.25
-	# never below the floor (the gaps by the floor) nor inside a wall: the eye stays in the room
-	eye.y = maxf(eye.y, player.global_position.y + 0.18)
-	cc.look_at_from_position(eye, mid, Vector3.UP)
-	cc.make_current()
-	trace["cc"] = cc
-	note_lb.text = T("［Ｅ（押したまま）　貼る］") if gq.key == "g5" and not trace.has("seam") else T("［マウス　ロールを引く　　Ｅ（押したまま）　貼る、離して　切る］") if trace.has("seam") else T("［マウス　ずらす　　Ｅ（押したまま）　引き出す、離して　切る］")
+	var sn := _slit_of(gq); var s: Dictionary = sn[0]; var n: Vector3 = sn[1]
+	trace = {"gq": gq}; note_lb.text = ""
+	_hand_work().quit_cb = func(): trace = {}; note_lb.text = ""; gq["half"] = hw.strips   # (she stood back: what holds stays on)
+	_hand_work().expo = {"g1": 0.45, "g3": 0.42, "g5": 0.55}.get(gq.key, 1.0)
+	hw.flame_u = 0.16 if gq.key == "g1" and mk_at == "g1" else 9.0
+	hw.flap = gq.key == "g3" and not hw.flap_done; hw.flapped = false   # (the one she does alone: the wind has it off once under her hand)
+	hw.begin_lay(gq, s, n, {"g1": 0.04, "g3": 0.0, "g5": 0.07}.get(gq.key, 0.30), _trace_end, false, gq.get("half", []))
+	if gq.key == "g1" and mk_at == "g1":   # a step in to the wall by the slit's near end: from where she waits her arm is 14 cm short of it
+		var bp: Vector3 = hw.P(-0.12, 0.0, 0.40)
+		main.walk_to("makoto", [[bp.x + 4.8, bp.z + 6.3, 0.0]], Callable(), PI - 0.15)
+	print("STORY slit %s len=%.2f h=%.3f y=%.2f" % [gq.key, hw.L, hw.h, (s.s0 as Vector3).y])
 
-# holding E (or the left button) lays the strip at an even pace; the gap's wind thins as it goes
-func _trace_tick(dt: float):
-	if trace.is_empty(): return
-	var held: bool = bool(trace.hold) or Input.is_key_pressed(KEY_E) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
-	if trace.has("seam"): _seam_tick(dt, held); return
-	if trace.has("cover"): _multi_tick(dt, held); return
-	if not held: return
-	var gq: Dictionary = trace.gq
-	var step := dt / (TRACE_SECS * (2.0 if gq.key == "g5" else 1.0))
-	trace.p = minf(1.0, float(trace.p) + step)
-	trace.snd = float(trace.snd) + step
-	if float(trace.snd) > 0.14:
-		trace.snd = 0.0
-		var pl := Sound.one(self, "ch3_tape", -15.0, gq.at)
-		if pl is AudioStreamPlayer3D: (pl as AudioStreamPlayer3D).pitch_scale = randf_range(0.92, 1.12)
-	var mi := trace.mi as MeshInstance3D
-	var k: float = maxf(0.02, float(trace.p))
-	if gq.key == "g5": mi.scale = Vector3(1, k, 1)
-	elif trace.along_x: mi.scale = Vector3(k, 1, 1)
-	else: mi.scale = Vector3(1, 1, k)
-	var wp: AudioStreamPlayer3D = gq.player
-	if wp: wp.volume_db = lerpf(-6.0, -30.0, float(trace.p))
-	if float(trace.p) >= 1.0: _trace_end()
+# check only: --hwtest=g1|g3|g5|front: her hands at that gap at once
+var hw_tested := false
+func _hw_test():
+	hw_tested = true
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("--hwtest="): continue
+		var k := a.substr(9)
+		if k.begins_with("mk"):   # Makoto's own (mk2, mk4), Mio two metres behind her
+			var gk := "g" + k.substr(2); var w: Array = MK_WAY[gk]; var at: Array = w[w.size() - 1]; var gn := _gap_n(gk)
+			_clear_page(); cur = {}; script_q = []; mode = FREE; stage = "seal"; candle.visible = true; _candle_put(Vector3.INF, true)
+			for gq0 in gaps: if int(String(gq0.key).substr(1)) < int(k.substr(2)): gq0.sealed = true
+			_put("makoto", at, _face(at, [float(at[0]) - float(gn[0]), float(at[1]) - float(gn[1])]))
+			player.global_position = gp(float(at[0]) + float(gn[0]) * 1.5, float(at[1]) - 0.5, 0.0); mk_at = gk; _makoto_seal(gk); return
+		var q: Array = {"g1": [2.6, 0.75], "g3": [7.4, 7.15], "g5": [9.35, 5.2], "front": [5.0, 1.0]}[k]
+		player.global_position = gp(q[0], q[1], 0.0); _clear_page(); cur = {}; script_q = []; mode = FREE; stage = "seal"
+		if k == "front": _front_try_start(); return
+		if k in ["g1", "g5"]:   # she stands by with the candle, as in play
+			var w1: Array = MK_WAY[k]; var a1: Array = w1[w1.size() - 1]
+			candle.visible = true; _candle_put(Vector3.INF, true); _put("makoto", a1, _face(a1, _gap_at(k))); main.phones(false, ["makoto"]); mk_at = k
+		for gq in gaps:
+			if gq.key == k:
+				var to: Vector3 = (gq.at as Vector3) - player.get_node("Head/Camera").global_position
+				player.yaw = atan2(-to.x, -to.z); player.pitch = -0.1; _trace_start(gq)
+
+# what the one with the candle says while Mio's hands are at it (she is at the dining room's while Mio does the kitchen's)
+var hw_lb := 0.0
+func _hw_hint(what: String, where: String):
+	if what == "wet": _say_tes(B("目張り.玄関.拭く")[0].text); return
+	var alone: bool = trace.get("gq", {}).get("key", "") == "g3" or not ftry.is_empty()   # (or no one there: the front door)
+	const PRESS := ["目張り.押さえて", "目張り.押さえて.ひとり"]
+	const OPEN := {"": "目張り.まだ", "lo": "目張り.まだ.左", "hi": "目張り.まだ.右"}
+	const OPEN_TALL := {"": "目張り.まだ", "lo": "目張り.まだ.下", "hi": "目張り.まだ.上"}   # the back door's gap stands
+	var tall: bool = trace.get("gq", {}).get("key", "") == "g5"
+	var key: String = PRESS[int(alone)] if what == "press" else ("目張り.まだ.ひとり" if alone else (OPEN_TALL if tall else OPEN)[where])
+	var e: Dictionary = B(key)[0]
+	if e.get("testimony", false): _say_tes(e.text)
+	else:
+		if demo3: print("SAY %s：%s" % [e.who, e.text])
+		var r = _line_row(e.who, "", SAY_SIZE, "say"); r[1].text = _wrap_row(Tw(e.text))
+		get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(r[0]): (r[0] as Node).queue_free())
 
 func _trace_end():
 	var gq: Dictionary = trace.gq
-	Sound.one(self, "ch3_tape", -6.0, gq.at)   # cut from the roll
-	if trace.has("cc") and is_instance_valid(trace.cc):
-		(trace.cc as Camera3D).queue_free()
-	(player.get_node("Head/Camera") as Camera3D).make_current()
-	player.look_enabled = true; player.move_enabled = true; note_lb.text = ""
-	(trace.mi as Node).queue_free()
-	if trace.has("roll") and is_instance_valid(trace.roll): (trace.roll as Node).queue_free()
-	var strips: Array = trace.get("strips", [])
-	# 試作311 (#22): what the seam was left with: wrinkled pieces, pieces off the slit, and where the leak is
-	var wr := 0; var miss := 0; var leak_at := Vector3.ZERO
-	if trace.has("bins"):
-		var bins: Array = trace.bins; var nb := bins.size()
-		var s0: Vector3 = trace.s0; var s1: Vector3 = trace.s1
-		for bi in nb:
-			if int(bins[bi]) == 2: wr += 1
-			if int(bins[bi]) == 3: miss += 1
-			if int(bins[bi]) != 1: leak_at += s0.lerp(s1, (float(bi) + 0.5) / nb)
-		if wr + miss > 0: leak_at /= float(wr + miss)
-	if trace.has("glow"):   # (#14) the line goes out under good tape; a leak goes on, faint
-		var gl: Array = trace.glow
-		for bi in gl.size():
-			if int((trace.bins as Array)[bi]) == 1: (gl[bi] as Node).queue_free()
-			else: (gl[bi] as MeshInstance3D).set_instance_shader_parameter("glow", 0.3)
-	trace = {}
-	if not strips.is_empty():   # her own strips stay (the neat one _seal lays is hidden under them)
-		# 2026-12-20（ユーザー試作333 3時半「テープ、貼ったときと同じ形にしよう」）: 第5章 lays the very strips she laid here
-		var rec := []
-		for st in strips:
-			if st is MeshInstance3D and is_instance_valid(st) and (st as MeshInstance3D).mesh:
-				rec.append([(st as MeshInstance3D).global_transform, (st as MeshInstance3D).mesh, (st as MeshInstance3D).material_override])
-		SEAL_STRIPS[String(gq.key)] = rec
-		gq["leak"] = "しわ" if wr >= miss and wr > 0 else ("ずれ" if miss > 0 else "")
-		_seal_done(gq)
-		if gq.tape is Node3D: (gq.tape as Node3D).visible = false
-		wind_dim[gq.key] = 0.6
-		if String(gq.leak) != "":
-			# the leak goes on, thin and high, from where it is (and the flame leans to it: _candle_tick)
-			wind_dim.erase(gq.key)
-			var wp: AudioStreamPlayer3D = gq.player
-			wp.global_position = leak_at; wp.volume_db = lerpf(-24.0, -14.0, clampf(float(wr + miss) / 6.0, 0.0, 1.0)); wp.pitch_scale = 1.6
-			if wp.stream and not wp.playing: wp.play()
-			gq["weak"] = true
-		return
-	wind_dim[gq.key] = 0.6   # what is left of its wind fades from where the strip left it
+	trace = {}; note_lb.text = ""
+	gq["strips"] = hw.strips.duplicate()   # (暗箱: anbako.gd takes up the end of these)
+	SEAL_STRIPS[String(gq.key)] = hw.record()   # 第5章 peels the very strips she laid here (2026-12-20)
+	gq["by_hand"] = true
 	_seal_done(gq)
 
-# 試作297（赤字 #11「テープのミニゲーム、なんか別の形のほうがいいかな……一列だけ貼って終わりっていうのも冷める」）:
-# a gap is not one strip. The roll is held to the boards (the mouse moves it along the gap, left and right); holding Ｅ pulls
-# tape off it, letting go tears it (a short strip, laid a little crooked, each the other way: the crossed, hurried tape of a
-# boarded window). Where the gap is still open the wind still comes through and Makoto's flame still leans; three or four
-# strips close it. No failing (a strip over one already there only thickens it).
-const MULTI_BINS := 12
-const STRIP_MAX := 0.15        # metres one pull gives at most
-const STRIP_SECS := 0.55       # holding, a full strip
-func _multi_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
-	mi.visible = false
-	var cover := []; cover.resize(MULTI_BINS); cover.fill(0.0)
-	trace["cover"] = cover; trace["u"] = 0.15; trace["strips"] = []; trace["cur"] = null; trace["was"] = false; trace["len"] = 0.0
-	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.5; roll.material_override = m
-	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll)
-	roll.basis = Basis(Vector3.RIGHT, PI * 0.5) if along_x else Basis(Vector3.FORWARD, PI * 0.5)
-	trace["roll"] = roll
-
-# 2026-11-28（試作298の感想24「板にテープ貼るミニゲーム、案がほしい」、案を決めた）: a gap is the whole seam between the window's
-# frame and its boards, end to end (60-90 cm), as the back door's edge is: what made that one feel done was that the tape
-# closed the door's whole gap. Holding Ｅ runs the roll along the seam in one strip; letting go cuts it there, and the next
-# press goes on from that end. The wind and Makoto's flame stay with what is still open. Done, one line runs end to end.
-# (--tapeold: 試作297's short crossed strips, to compare)
-const SEAM_SPEED := 0.32       # metres a second, holding
-func _seam_start(gq: Dictionary, mi: MeshInstance3D, along_x: bool):
-	mi.visible = false
-	var axis := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
-	var c: Vector3 = gq.at
-	var lo := -0.17; var hi := 0.17
-	# the window's boards round the gap give the seam's two ends (env.glb board_*, the wall's axis)
-	var found := false
-	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1]))
-	var abs_ := []
-	var face := -99.0
-	for b in main.S.env_node.find_children("board_*", "MeshInstance3D", true, false):
-		var m := b as MeshInstance3D
-		if String(m.name).begins_with("board_cellar") or not m.is_visible_in_tree(): continue
-		var ab: AABB = m.global_transform * m.get_aabb()
-		var bc := ab.get_center()
-		if Vector2(bc.x - c.x, bc.z - c.z).length() > 0.9 or absf(bc.y - c.y) > 0.9: continue
-		abs_.append(ab)
-		face = maxf(face, maxf((ab.position - c).dot(nn), (ab.end - c).dot(nn)))   # the boards' inside face
-		var a0: float = (ab.position - c).dot(axis); var a1: float = (ab.end - c).dot(axis)
-		if not found: lo = minf(a0, a1); hi = maxf(a0, a1); found = true
-		else: lo = minf(lo, minf(a0, a1)); hi = maxf(hi, maxf(a0, a1))
-	if not found or hi - lo < 0.3: lo = -0.3; hi = 0.3
-	lo += 0.02; hi -= 0.02
-	# 試作313 #22（ユーザー「テープがぶつ切りになっているのには違和感がある。実際に隙間がある場所に張りたい」）: the slit came
-	# from the boards' boxes in the world, and a board nailed a little crooked has a box taller than itself: the boxes
-	# overlapped, no slit was found, and the tape ran across the middle of a board at the wind's height. Now each board's
-	# own top and bottom edge (its mesh frame), the slit the pair of edges nearest the wind's place, and the seam runs
-	# from where the two boards begin to overlap to where they stop, at the slit's own slant
-	var edges := []   # [top_y_at(a), bottom_y_at(a), a0, a1] per board, as lines in the seam's axis
-	for b in main.S.env_node.find_children("board_*", "MeshInstance3D", true, false):
-		var m := b as MeshInstance3D
-		if String(m.name).begins_with("board_cellar") or not m.is_visible_in_tree(): continue
-		var wab: AABB = m.global_transform * m.get_aabb()
-		var bc := wab.get_center()
-		if Vector2(bc.x - c.x, bc.z - c.z).length() > 0.9 or absf(bc.y - c.y) > 0.9: continue
-		var la: AABB = m.get_aabb(); var sz := la.size
-		# (sorted, so that two equal sides never give the same axis twice: a board's box can tie, and 3 - 0 - 0 was no axis)
-		# (2026-12-11 #14: by the sides as they stand in the world: a board that is a unit box scaled by its node had three
-		# equal sides, and its "length" came out as its thickness: no slit was found next to it)
-		var bs := m.global_transform.basis
-		var wsz := Vector3(sz.x * bs.x.length(), sz.y * bs.y.length(), sz.z * bs.z.length())
-		var ord := [0, 1, 2]; ord.sort_custom(func(i, j): return wsz[i] > wsz[j])
-		var ax_l: int = ord[0]; var ax_h: int = ord[1]
-		var lc := la.get_center()
-		var hv := Vector3.ZERO; hv[ax_h] = sz[ax_h] * 0.5
-		var lv := Vector3.ZERO; lv[ax_l] = sz[ax_l] * 0.5
-		var T := m.global_transform
-		var ends := []
-		for sg in [1.0, -1.0]:   # the top edge's two ends, then the bottom's
-			var e0: Vector3 = T * (lc + hv * sg - lv); var e1: Vector3 = T * (lc + hv * sg + lv)
-			ends.append([e0, e1] if (e1 - e0).dot(axis) >= 0.0 else [e1, e0])
-		var hi_e: Array = ends[0] if (ends[0][0] as Vector3).y + (ends[0][1] as Vector3).y > (ends[1][0] as Vector3).y + (ends[1][1] as Vector3).y else ends[1]
-		var lo_e: Array = ends[1] if hi_e == ends[0] else ends[0]
-		var fc := -99.0   # (#14: this board's own inside face, the tape lies on the slit's two boards, not on the deepest of all)
-		for k in 8: fc = maxf(fc, (T * (lc + Vector3(sz.x * (0.5 if k & 1 else -0.5), sz.y * (0.5 if k & 2 else -0.5), sz.z * (0.5 if k & 4 else -0.5))) - c).dot(nn))
-		edges.append({"top": hi_e, "bot": lo_e, "a0": ((hi_e[0] as Vector3) - c).dot(axis), "a1": ((hi_e[1] as Vector3) - c).dot(axis), "cy": bc.y, "f": fc})
-	edges.sort_custom(func(p, q): return float(p.cy) < float(q.cy))
-	var y_at := func(e: Array, a: float) -> float:
-		var p0: Vector3 = e[0]; var p1: Vector3 = e[1]
-		var a0: float = (p0 - c).dot(axis); var a1: float = (p1 - c).dot(axis)
-		return lerpf(p0.y, p1.y, clampf((a - a0) / maxf(a1 - a0, 0.001), 0.0, 1.0))
-	var best := 99.0; var cy0 := c.y
-	var face_s := -99.0
-	var slit := []   # [a_lo, a_hi, y at a_lo, y at a_hi]
-	# (2026-12-11 #14: the board above is the nearest one over it, not the next by height: a window boarded in two columns
-	# put a board of the other column between them, and 321's g1 found no slit at all)
-	for i in edges.size():
-		var lw: Dictionary = edges[i]; var up := {}; var a_lo := 0.0; var a_hi := 0.0; var gap := 99.0
-		for j in edges.size():
-			if j == i: continue
-			var cj: Dictionary = edges[j]
-			if float(cj.cy) <= float(lw.cy): continue
-			var l0 := maxf(minf(float(lw.a0), float(lw.a1)), minf(float(cj.a0), float(cj.a1))) + 0.02
-			var h0 := minf(maxf(float(lw.a0), float(lw.a1)), maxf(float(cj.a0), float(cj.a1))) - 0.02
-			if h0 - l0 < 0.25: continue
-			var g: float = y_at.call(cj.bot, (l0 + h0) * 0.5) - y_at.call(lw.top, (l0 + h0) * 0.5)
-			if g > -0.005 and g < gap: gap = g; up = cj; a_lo = l0; a_hi = h0
-		if up.is_empty(): continue
-		var am := (a_lo + a_hi) * 0.5
-		if gap < 0.002 or gap > 0.12: continue
-		var ym: float = (y_at.call(up.bot, am) + y_at.call(lw.top, am)) * 0.5
-		if absf(ym - cy0) < best and absf(ym - cy0) < 0.5:
-			best = absf(ym - cy0)
-			trace["slit_h"] = gap
-			face_s = maxf(float(lw.f), float(up.f))
-			slit = [a_lo, a_hi, (y_at.call(up.bot, a_lo) + y_at.call(lw.top, a_lo)) * 0.5, (y_at.call(up.bot, a_hi) + y_at.call(lw.top, a_hi)) * 0.5]
-	if not slit.is_empty():
-		lo = slit[0]; hi = slit[1]; c.y = (float(slit[2]) + float(slit[3])) * 0.5
-	if face_s > -50.0 and not "--tapenolight" in OS.get_cmdline_user_args(): face = face_s
-	var off := nn * ((face + 0.004) if face > -50.0 else 0.012)
-	if "--seamdbg" in OS.get_cmdline_user_args():
-		print("SEAMDBG face=%.3f slit face=%.3f" % [face, face_s])
-		for q in main.find_children("*", "MeshInstance3D", true, false):
-			var mq := q as MeshInstance3D
-			if not mq.is_visible_in_tree(): continue
-			var qb: AABB = mq.global_transform * mq.get_aabb()
-			if qb.size.length() > 6.0: continue
-			if qb.end.y < 0.8 or qb.position.y > 1.4: continue
-			var qc := qb.get_center()
-			if Vector2(qc.x - c.x, qc.z - c.z).length() > 0.8: continue
-			print("SEAMDBG mesh %s %s" % [mq.name, str(qb)])
-	trace["seam"] = true; trace["s0"] = c + off + axis * lo; trace["s1"] = c + off + axis * hi
-	if not slit.is_empty():   # (the slit's slant)
-		trace.s0 = Vector3((trace.s0 as Vector3).x, float(slit[2]), (trace.s0 as Vector3).z)
-		trace.s1 = Vector3((trace.s1 as Vector3).x, float(slit[3]), (trace.s1 as Vector3).z)
-	gq.player.global_position = (trace.s0 as Vector3).lerp(trace.s1 as Vector3, 0.5)
-	trace["seam_len"] = hi - lo; trace["at"] = 0.0; trace["strips"] = []; trace["cur"] = null
-	var nb := maxi(8, int(round((hi - lo) / SEAM_BIN)))
-	var bins := []; bins.resize(nb); bins.fill(0)
-	trace["bins"] = bins; trace["off"] = 0.0; trace["mv"] = Vector2.ZERO; trace["drift"] = 0.0; trace["last_bin"] = -1
-	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
-	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.16, 0.16, 0.17); rmat.roughness = 0.5; roll.material_override = rmat
-	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll)
-	roll.basis = Basis(Vector3.RIGHT, PI * 0.5) if along_x else Basis(Vector3.FORWARD, PI * 0.5)
-	trace["roll"] = roll
-	_seam_glow(gq)
-	# the wind's sound sits at the open part's middle (where the flame leans)
-	print("STORY seam %s len=%.2f y=%.2f slit=%.2f boards=%d" % [gq.key, hi - lo, c.y, best, edges.size()])
-	if "--seamdbg" in OS.get_cmdline_user_args():
-		for e in edges: print("SEAMDBG cy=%.3f a=%.2f..%.2f top=%s bot=%s" % [float(e.cy), float(e.a0), float(e.a1), str(e.top), str(e.bot)])
-
-# 試作313 #24（ユーザー「扉だけテープ張りの操作感が変わってない」）: the back door's edge was still 283's hold-Ｅ bar. The same
-# hand as the windows now: the seam on the latch side, from the sill up to the head (plan y 5.335, the leaf's inside face 9.975),
-# the mouse up and down runs the roll, held Ｅ presses, too fast creases, off the line misses
-func _seam_start_door(gq: Dictionary, mi: MeshInstance3D):
-	mi.visible = false
-	var s0 := gp(9.972, 5.335, 0.06); var s1 := gp(9.972, 5.335, 1.88)
-	trace["seam"] = true; trace["s0"] = s0; trace["s1"] = s1
-	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
-	trace["sd"] = nn.cross((s1 - s0).normalized()).normalized()
-	trace["seam_len"] = s0.distance_to(s1); trace["at"] = 0.0; trace["strips"] = []; trace["cur"] = null
-	var nb := maxi(8, int(round(float(trace.seam_len) / SEAM_BIN)))
-	var bins := []; bins.resize(nb); bins.fill(0)
-	trace["bins"] = bins; trace["off"] = 0.0; trace["mv"] = Vector2.ZERO; trace["drift"] = 0.0; trace["last_bin"] = -1
-	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
-	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.16, 0.16, 0.17); rmat.roughness = 0.5; roll.material_override = rmat
-	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); roll.basis = Basis(Vector3.RIGHT, PI * 0.5)
-	trace["roll"] = roll
-	_seam_glow(gq)
-
-# 試作311（#22、ユーザー 2026-12-02 11時41分「浮きの演出は入れなくていいかな。他全てオッケー」）: the tape is a hand's work now.
-# The mouse pulls the roll along the gap; Ｅ (or the left button) held presses the tape off it onto the seam, letting go cuts it.
-# Pulled too fast, the tape wrinkles and does not take there; strayed off the line (up or down, the hand drifts a little on its
-# own), it misses the slit. Either way the wind still gets through at that spot. Tape laid over it again closes it. When the
-# whole seam is covered and the hand lets go, it is done, whatever is left: a leak goes on whistling thin from where it is,
-# and Makoto's flame leans to it. No score; Makoto says one line. Nothing is lifted again later.
-# 2026-12-11（ユーザー、試作321 #14「テープ貼る場面、どこに貼ったらいいか、どうすれば上手く貼れるのかがつかめない」、
-# 案「隙間から漏れる光の筋をなぞる」）: the slit shows itself as a thin line of the storm's light coming through, brighter when the
-# lightning goes. Where good tape is laid the line goes out; under a wrinkled or strayed piece it still leaks, dimmer. So where to
-# tape is the light, and whether it took is the light going out. (--tapenolight: without, to compare)
-const GLOW_SH := """shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-instance uniform float glow = 1.0;
-instance uniform float core_w = 0.16;
-void fragment() {
-	float d = abs(UV.y - 0.5) * 2.0;
-	float core = smoothstep(core_w, core_w * 0.4, d);
-	float halo = exp(-d * d * 7.0) * 0.22;
-	ALBEDO = vec3(0.72, 0.80, 1.0) * (core * 1.5 + halo) * glow;
-}
-"""
-func _seam_glow(gq: Dictionary):
-	if "--tapenolight" in OS.get_cmdline_user_args(): return
-	var s0: Vector3 = trace.s0; var s1: Vector3 = trace.s1
-	var dir := (s1 - s0).normalized()
-	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
-	var upv := nn.cross(dir).normalized()
-	if upv.y < 0.0 or (absf(upv.y) < 0.01 and upv.dot(trace.get("sd", upv)) < 0.0): upv = -upv
-	var nb: int = (trace.bins as Array).size()
-	var seg := s0.distance_to(s1) / nb
-	var sh := Shader.new(); sh.code = GLOW_SH
-	var mat := ShaderMaterial.new(); mat.shader = sh
-	var q := QuadMesh.new(); q.size = Vector2(seg * 1.04, clampf(float(trace.get("slit_h", 0.0)) * 2.4, 0.06, 0.16))
-	var glow := []
-	for bi in nb:
-		var g := MeshInstance3D.new(); g.mesh = q; g.material_override = mat
-		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		add_child(g)
-		g.global_transform = Transform3D(Basis(dir, upv, dir.cross(upv)), s0.lerp(s1, (float(bi) + 0.5) / nb) + nn * 0.002)
-		g.set_instance_shader_parameter("glow", 1.0)
-		g.set_instance_shader_parameter("core_w", clampf(float(trace.get("slit_h", 0.0)) / q.size.y, 0.16, 0.5))
-		glow.append(g)
-	trace["glow"] = glow; trace["glow_v"] = []
-	(trace.glow_v as Array).resize(nb); (trace.glow_v as Array).fill(1.0)
-
-func _seam_glow_tick(dt: float):
-	if not trace.has("glow"): return
-	var bins: Array = trace.bins; var glow: Array = trace.glow; var gv: Array = trace.glow_v
-	var bolt := 0.0
-	if main.lights.has("bolt") and is_instance_valid(main.lights.bolt): bolt = clampf(float(main.lights.bolt.light_energy) / 22.0, 0.0, 1.0)
-	var t := Time.get_ticks_msec() * 0.001
-	for bi in glow.size():
-		var want := 1.0 if int(bins[bi]) == 0 else (0.0 if int(bins[bi]) == 1 else 0.4)
-		gv[bi] = move_toward(float(gv[bi]), want, dt * 4.0)
-		var fl := 0.85 + 0.15 * sin(t * 3.1 + bi * 0.7) * sin(t * 1.7)
-		(glow[bi] as MeshInstance3D).set_instance_shader_parameter("glow", float(gv[bi]) * (fl + 2.5 * bolt))
-		(glow[bi] as MeshInstance3D).visible = float(gv[bi]) > 0.001
-
-const SEAM_BIN := 0.03         # metres of seam one piece of tape lays
-const SEAM_FAST := 0.55        # metres a second: faster than this, it wrinkles
-const SEAM_MISS := 0.018       # metres off the slit's middle: the tape misses it
-const SEAM_MOUSE := 0.0008     # metres the roll moves for a pixel of the mouse
-func _seam_tick(dt: float, held: bool):
-	var gq: Dictionary = trace.gq
-	var L: float = trace.seam_len
-	var s0: Vector3 = trace.s0; var s1: Vector3 = trace.s1
-	var dir := (s1 - s0).normalized()
-	var bins: Array = trace.bins
-	var nb := bins.size()
-	var cc: Camera3D = trace.cc if trace.has("cc") else null
-	var sd: Vector3 = trace.get("sd", Vector3.UP)   # off the line: up for a window's slit, sideways for the door's seam
-	# the mouse moves the roll the way the seam runs on the screen (left-right for a window, up-down for the door: 試作313 #24)
-	var ax := Vector2(1.0, 0.0); var sx := Vector2(0.0, 1.0)
-	if cc:
-		ax = Vector2(cc.global_basis.x.dot(dir), cc.global_basis.y.dot(dir)).normalized()
-		sx = Vector2(cc.global_basis.x.dot(sd), cc.global_basis.y.dot(sd)).normalized()
-	var mv: Vector2 = trace.mv; trace.mv = Vector2.ZERO
-	var at0: float = trace.at
-	if bool(trace.hold):   # the run: an even hand along the line
-		held = float(trace.at) < L   # (and lets go at the end)
-		trace.at = minf(L, float(trace.at) + dt * 0.3); trace.off = move_toward(float(trace.off), 0.0, dt * 0.1)
-		if "--tapebad" in OS.get_cmdline_user_args():   # (the check only: a stretch pulled too fast, a stretch off the line)
-			var u := float(trace.at) / L
-			if u > 0.25 and u < 0.4: trace.at = minf(L, float(trace.at) + dt * 0.6)
-			trace.off = 0.03 if (u > 0.55 and u < 0.7) else 0.0
-	else:
-		trace.at = clampf(float(trace.at) + (mv.x * ax.x - mv.y * ax.y) * SEAM_MOUSE, 0.0, L)
-		# the hand drifts off the line a little on its own (a slow wander), and the mouse brings it back
-		trace.drift = float(trace.drift) + dt
-		var wander := 0.004 * sin(float(trace.drift) * 1.3) + 0.003 * sin(float(trace.drift) * 2.9 + 1.0)
-		trace.off = clampf(float(trace.off) + (mv.x * sx.x - mv.y * sx.y) * SEAM_MOUSE + (wander * dt * 3.0 if held else 0.0), -0.06, 0.06)
-	var off: float = trace.off
-	var speed := absf(float(trace.at) - at0) / maxf(dt, 0.001)
-	var p := s0 + dir * float(trace.at) + sd * off
-	(trace.roll as Node3D).global_position = p + Vector3(gq.n[0] * 0.03, -0.035, gq.n[1] * 0.03)
-	if held and not bool(trace.get("was", false)):
-		Sound.one(self, "ch3_tape", -12.0, p)
-		# 試作313 #22: one press, one strip off the roll (it was a box for every 3 cm of seam, each set a little apart)
-		var rmi := MeshInstance3D.new(); rmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		var rm := StandardMaterial3D.new(); rm.vertex_color_use_as_albedo = true; rm.roughness = 0.6; rm.cull_mode = BaseMaterial3D.CULL_DISABLED
-		rmi.material_override = rm; add_child(rmi)
-		trace["run"] = {"mi": rmi, "pts": [[at0, off, 1]], "layer": (trace.strips as Array).size() % 3}
-		(trace.strips as Array).append(rmi)
-	if held and trace.get("run") != null:
-		var pts: Array = trace.run.pts
-		var kind_now := 2 if speed > SEAM_FAST else (3 if absf(off) > SEAM_MISS else 1)
-		if absf(float(trace.at) - float(pts[-1][0])) > 0.004: pts.append([float(trace.at), off, kind_now]); _seam_ribbon(gq)
-	if held:
-		# every piece of seam the roll passes over while pressed gets tape: good, wrinkled, or off the line
-		var b0 := clampi(int(at0 / L * nb), 0, nb - 1); var b1 := clampi(int(float(trace.at) / L * nb), 0, nb - 1)
-		var kind := 1
-		if speed > SEAM_FAST: kind = 2
-		elif absf(off) > SEAM_MISS: kind = 3
-		for bi in range(mini(b0, b1), maxi(b0, b1) + 1):
-			if int(bins[bi]) == 1: continue                  # tape over good tape changes nothing
-			if kind != 1 and int(bins[bi]) != 0: continue    # a bad piece over a bad one: still a leak
-			bins[bi] = kind
-		trace.last_bin = b1
-		if absf(float(trace.at) - at0) > 0.0005:
-			trace.snd = float(trace.snd) + dt
-			if float(trace.snd) > (0.07 if kind == 2 else 0.12):
-				trace.snd = 0.0
-				var pl := Sound.one(self, "ch3_tape", -17.0 if kind != 2 else -13.0, p)
-				if pl is AudioStreamPlayer3D: (pl as AudioStreamPlayer3D).pitch_scale = randf_range(0.95, 1.15) * (1.25 if kind == 2 else 1.0)
-	if not held and bool(trace.get("was", false)):   # cut
-		Sound.one(self, "ch3_tape", -7.0, p)
-		trace.last_bin = -1; trace["run"] = null
-	trace["was"] = held
-	# the wind: from what is still open or leaking, quieter as the seam closes
-	var open_n := 0; var leak_mid := 0.0
-	for bi in nb:
-		if int(bins[bi]) != 1: open_n += 1; leak_mid += (float(bi) + 0.5) / nb * L
-	var wp: AudioStreamPlayer3D = gq.player
-	if wp:
-		wp.volume_db = lerpf(-30.0, -6.0, float(open_n) / nb) if open_n > 0 else -40.0
-		if open_n > 0: wp.global_position = s0 + dir * (leak_mid / open_n)
-	_seam_glow_tick(dt)
-	var covered := true
-	for v in bins:
-		if int(v) == 0: covered = false; break
-	if covered and not held: _trace_end()
-	if not trace.has("shot") and not trace.is_empty():   # --tapeshot=png: a still mid-game (the check only)
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--tapeshot=") and float(trace.at) / L > 0.6 and held:
-				trace["shot"] = true
-				get_viewport().get_texture().get_image().save_png(a.substr(11)); print("TAPESHOT ", a.substr(11)); get_tree().create_timer(0.3).timeout.connect(get_tree().quit)
-
-# the strip of this press, as the roll went: flat on the slit, off it where the hand strayed, and where it was pulled too fast
-# narrower and creased off the wood (a lighter crease catches the light). One ribbon, end to end
-func _seam_ribbon(gq: Dictionary):
-	var run: Dictionary = trace.run
-	var pts: Array = run.pts
-	if pts.size() < 2: return
-	var s0: Vector3 = trace.s0; var s1: Vector3 = trace.s1
-	var dir := (s1 - s0).normalized()
-	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
-	var upv := nn.cross(dir).normalized()
-	if upv.y < 0.0: upv = -upv
-	var lift := nn * (0.0006 + 0.0004 * float(run.layer))
-	var stl := SurfaceTool.new(); stl.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var prev := []
-	for i in pts.size():
-		var q: Array = pts[i]
-		var k := int(q[2])
-		var w := 0.048 if k != 2 else 0.036
-		var crease := nn * (0.005 * absf(sin(float(q[0]) * 160.0)) if k == 2 else 0.0)
-		var c := s0 + dir * float(q[0]) + (trace.get("sd", Vector3.UP) as Vector3) * float(q[1]) + lift + crease
-		var col := Color(0.16, 0.16, 0.17) if k != 2 else Color(0.27, 0.27, 0.28)
-		var cur := [c - upv * w * 0.5, c + upv * w * 0.5, col]
-		if not prev.is_empty():
-			for v in [[prev[0], prev[2]], [cur[0], cur[2]], [cur[1], cur[2]], [prev[0], prev[2]], [cur[1], cur[2]], [prev[1], prev[2]]]:
-				stl.set_color(v[1]); stl.set_normal(nn); stl.add_vertex(v[0])
-		prev = cur
-	(run.mi as MeshInstance3D).mesh = stl.commit()
-
-# one piece of tape over one bin of the seam: flat on the line (good), crumpled (pulled too fast), or off the slit
-func _seam_piece(gq: Dictionary, bi: int, nb: int, kind: int, off: float):
-	var L: float = trace.seam_len
-	var s0: Vector3 = trace.s0; var s1: Vector3 = trace.s1
-	var dir := (s1 - s0).normalized()
-	var seg := L / nb
-	var st := MeshInstance3D.new(); var bm := BoxMesh.new()
-	var w := 0.05 if kind != 2 else 0.036   # a wrinkled piece gathers up narrower
-	bm.size = Vector3(seg * 1.12, w, 0.002) if trace.along_x else Vector3(0.002, w, seg * 1.12); st.mesh = bm
-	# 試作311: the light cloth tape of 283 was lost on the lamp-lit boards in the print (grey came out the boards' own tone).
-	# 「撮影のテープなら、ある」: the crew's black gaffer tape, as everywhere this night (ch5 peels the same). Creases catch the light
-	var m := StandardMaterial3D.new(); m.roughness = 0.62 if kind != 2 else 0.32; m.metallic = 0.0
-	m.albedo_color = Color(0.16, 0.16, 0.17).lightened(randf() * 0.04 + (0.12 if kind == 2 else 0.0))
-	st.material_override = m; st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(st)
-	var nn := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
-	var c := s0 + dir * ((float(bi) + 0.5) * seg) + Vector3.UP * off + nn * (0.0005 * float((trace.strips as Array).size() % 3))
-	var bs := Basis(nn, deg_to_rad(randf_range(-1.0, 1.0)))
-	if kind == 2:   # the creases: the piece buckles off the wood, each a little differently
-		bs = Basis(nn, deg_to_rad(randf_range(-14.0, 14.0))) * Basis(dir.cross(nn).normalized(), deg_to_rad(randf_range(-35.0, 35.0)))
-		c += nn * 0.006
-	st.global_transform = Transform3D(bs, c)
-	(trace.strips as Array).append(st)
-
-func _gap_point(gq: Dictionary, u: float) -> Vector3:
-	var along := Vector3(1, 0, 0) if trace.along_x else Vector3(0, 0, 1)
-	return (gq.at as Vector3) + Vector3(gq.n[0] * 0.012, 0.0, gq.n[1] * 0.012) + along * (u - 0.5) * 0.34
-
-func _multi_tick(dt: float, held: bool):
-	var gq: Dictionary = trace.gq
-	var cover: Array = trace.cover
-	if bool(trace.hold):   # the run: the roll to the first open place
-		var first := 0
-		while first < MULTI_BINS and float(cover[first]) >= 1.0: first += 1
-		var want: float = clampf((float(first) + 0.05) / MULTI_BINS, 0.0, 1.0)   # (a strip covers from the bin it starts in: +0.08 started past the open bin, and the run never closed it)
-		if trace.cur == null: trace.u = move_toward(float(trace.u), want, dt * 1.2)
-		held = trace.cur != null or absf(float(trace.u) - want) < 0.02
-		if trace.cur != null and float(trace.len) >= STRIP_MAX: held = false
-	elif trace.cur == null:
-		trace.u = clampf(float(trace.u) + Input.get_last_mouse_velocity().x * dt * 0.0012, 0.0, 1.0)
-	var at := _gap_point(gq, float(trace.u))
-	(trace.roll as Node3D).global_position = at + Vector3(gq.n[0] * 0.03, -0.035, gq.n[1] * 0.03)
-	if held and trace.cur == null:   # a new strip from the roll
-		var st := MeshInstance3D.new(); var bm := BoxMesh.new()
-		bm.size = Vector3(1.0, 0.048, 0.003) if trace.along_x else Vector3(0.003, 0.048, 1.0); st.mesh = bm
-		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17).darkened(randf() * 0.06); m.roughness = 0.5; m.metallic = 0.1
-		st.material_override = m; st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(st)
-		var n_strip: int = (trace.strips as Array).size()
-		var tilt: float = deg_to_rad([14.0, -11.0, 7.0, -16.0, 4.0][n_strip % 5] + randf_range(-3.0, 3.0))
-		st.set_meta("u0", float(trace.u)); st.set_meta("tilt", tilt)
-		trace.cur = st; trace.len = 0.0
-		Sound.one(self, "ch3_tape", -12.0, gq.at)
-	if trace.cur != null:
-		var st: MeshInstance3D = trace.cur
-		if held:
-			trace.len = minf(STRIP_MAX, float(trace.len) + dt * STRIP_MAX / STRIP_SECS)
-			trace.snd = float(trace.snd) + dt
-			if float(trace.snd) > 0.12:
-				trace.snd = 0.0
-				var pl := Sound.one(self, "ch3_tape", -17.0, gq.at)
-				if pl is AudioStreamPlayer3D: (pl as AudioStreamPlayer3D).pitch_scale = randf_range(0.95, 1.15)
-		var u0: float = st.get_meta("u0"); var L: float = maxf(0.004, float(trace.len))
-		var c := _gap_point(gq, u0) + (Vector3(1, 0, 0) if trace.along_x else Vector3(0, 0, 1)) * L * 0.5
-		var axis := Vector3(float(gq.n[0]), 0.0, float(gq.n[1])).normalized()
-		st.global_transform = Transform3D(Basis(axis, float(st.get_meta("tilt"))) * Basis.from_scale(Vector3(L, 1, 1) if trace.along_x else Vector3(1, 1, L)), c)
-		trace.u = clampf(u0 + L / 0.34, 0.0, 1.0)
-		if not held or float(trace.len) >= STRIP_MAX:   # torn off
-			Sound.one(self, "ch3_tape", -7.0, gq.at)
-			var a := int(floor(u0 * MULTI_BINS)); var b := int(ceil((u0 + L / 0.34) * MULTI_BINS))
-			for i in range(maxi(0, a), mini(MULTI_BINS, b)): cover[i] = 1.0
-			(trace.strips as Array).append(st); trace.cur = null
-	var k := 0.0
-	for v in cover: k += float(v)
-	k /= MULTI_BINS
-	var wp: AudioStreamPlayer3D = gq.player
-	if wp: wp.volume_db = lerpf(-6.0, -30.0, k)
-	if k >= 0.99 and trace.cur == null: _trace_end()
-	if not trace.has("shot"):   # --tapeshot=png: a still mid-game (the check only)
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--tapeshot=") and k > 0.3 and trace.cur != null and float(trace.len) > 0.09:
-				trace["shot"] = true
-				get_viewport().get_texture().get_image().save_png(a.substr(11)); print("TAPESHOT ", a.substr(11)); get_tree().create_timer(0.3).timeout.connect(get_tree().quit)
-
-# 試作304（#19）: the front door's foot. The same close shot and the same hold-Ｅ run of the roll as the window seams; but the
-# wood is wet from the rain under it: each strip, cut, lifts at its end, curls off the door and drops to the wet tiles. Three
-# tries; after the third Mio lets the roll down and Makoto says what both see (目張り.玄関). Nothing to fail: it cannot be done
+# the front door's foot (試作304 #19「何度かやって、でも貼れないみたいな」): the same hands on wet wood. It falls; she dries the wood with
+# her sleeve and lays it again; it holds, and for two seconds the wind stops; then the wet comes through and it lets go
 var ftry := {}
-const FTRY_N := 3
 func _front_try_start():
-	# 試作310 の感想 #23（ユーザー「玄関の下のテープを貼ろうとしたら画面が外になっていた」）: the plan's y was turned the wrong way
-	# (6.3 - y): the strip and the camera stood 12 m out in the wood. Godot z = plan y - 6.3; the room is toward +z
-	var y_door: float = FRONT_DOOR[1] + 0.06 - 6.3    # (godot z of the door's inside face)
-	var s0 := Vector3(FRONT_DOOR[0] - 4.8 - 0.36, 0.035, y_door)
-	var s1 := Vector3(FRONT_DOOR[0] - 4.8 + 0.36, 0.035, y_door)
-	var roll := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 0.022; rm.outer_radius = 0.034; roll.mesh = rm
-	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.16, 0.16, 0.17); rmat.roughness = 0.5; roll.material_override = rmat
-	roll.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(roll); roll.basis = Basis(Vector3.RIGHT, PI * 0.5)
-	var cc := Camera3D.new(); cc.fov = 50.0; cc.near = 0.02; add_child(cc)
-	var mid := s0.lerp(s1, 0.5)
-	cc.look_at_from_position(mid + Vector3(-0.15, 0.42, 0.72), mid + Vector3(0, 0.06, 0), Vector3.UP)
-	cc.make_current()
-	player.look_enabled = false; player.move_enabled = false
-	ftry = {"s0": s0, "s1": s1, "at": 0.0, "n": 0, "cur": null, "cc": cc, "roll": roll, "snd": 0.0, "wait": 0.0, "fallen": [], "mv": 0.0}
-	Sound.one(self, "ch3_tape", -10.0, mid)
-	# 2026-12-20（ユーザー試作333「ここも他のテープ張りと同じ動作に。あと、扉の下が開いていることがわかるようにしたい。そこにテープを
-	# 貼ろうとする」）: the same hands as at the windows (the mouse moves the roll along, E held pulls it out, let go cuts), and
-	# under the door a slit of the night: the strips go across it
-	note_lb.text = T("［マウス　ずらす　　Ｅ（押したまま）　引き出す、離して　切る］")
-	_front_slit(s0, s1)
+	var y_door: float = FRONT_DOOR[1] + 0.06 - 6.3
+	var y0 := -0.18 + 0.026   # the door's foot, on the sill: the entrance is 18 cm below the hall (at 0.024 the light came through the middle of a plank)
+	var s := {"s0": Vector3(FRONT_DOOR[0] - 4.8 - 0.43, y0, y_door), "s1": Vector3(FRONT_DOOR[0] - 4.8 + 0.43, y0, y_door), "h": 0.018}
+	ftry = {"on": true}; note_lb.text = ""
+	_front_slit(s.s0, s.s1)
+	_hand_work().expo = 1.0; hw.flap = false; hw.flapped = false; hw.flame_u = 9.0; hw.keep_wet = front_tries
+	hw.quit_cb = func(): front_tries = hw.keep_wet; ftry = {}; note_lb.text = ""; front_slit.visible = true
+	hw.begin_lay({"player": front_wind}, s, Vector3(0, 0, 1), 0.25, _front_try_end, true)
 
-func _front_try_tick(dt: float):
-	var s0: Vector3 = ftry.s0; var s1: Vector3 = ftry.s1
-	var L := s0.distance_to(s1); var dir := (s1 - s0).normalized()
-	if float(ftry.wait) > 0.0:
-		ftry.wait = float(ftry.wait) - dt
-		if float(ftry.wait) <= 0.0 and int(ftry.n) >= FTRY_N: _front_try_end()
-		return
-	var held: bool = Input.is_key_pressed(KEY_E) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
-	if demo_on: held = float(ftry.at) < 0.32 + 0.08 * int(ftry.n)   # (the playthrough: three pulls, each a little longer)
-	if ftry.cur == null:   # (the mouse moves the roll along the door's foot, as at the window seams)
-		ftry.at = clampf(float(ftry.at) + float(ftry.mv) * 0.0012, 0.0, L - 0.06); ftry.mv = 0.0
-		if demo_on and int(ftry.n) == 0 and float(ftry.at) == 0.0: ftry.at = 0.08
-	var p := s0 + dir * float(ftry.at)
-	(ftry.roll as Node3D).global_position = p + Vector3(0, 0.03, 0.035)
-	if held and ftry.cur == null:
-		var st := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.0, 0.05, 0.002); st.mesh = bm
-		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.16, 0.16, 0.17); m.roughness = 0.45; m.metallic = 0.05
-		st.material_override = m; st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(st)
-		st.set_meta("a0", float(ftry.at))
-		ftry.cur = st
-		Sound.one(self, "ch3_tape", -12.0, p)
-	if ftry.cur != null:
-		var st: MeshInstance3D = ftry.cur
-		if held:
-			ftry.at = minf(L, float(ftry.at) + dt * SEAM_SPEED)
-			ftry.snd = float(ftry.snd) + dt
-			if float(ftry.snd) > 0.12:
-				ftry.snd = 0.0
-				var pl := Sound.one(self, "ch3_tape", -17.0, p)
-				if pl is AudioStreamPlayer3D: (pl as AudioStreamPlayer3D).pitch_scale = randf_range(0.95, 1.15)
-		var a0: float = st.get_meta("a0"); var ln := maxf(0.004, float(ftry.at) - a0)
-		st.global_transform = Transform3D(Basis.from_scale(Vector3(ln, 1, 1)), s0 + dir * (a0 + ln * 0.5))
-		if not held or float(ftry.at) >= L:   # cut: and it lets go of the wet wood
-			Sound.one(self, "ch3_tape", -7.0, p)
-			ftry.cur = null; ftry.n = int(ftry.n) + 1
-			var t0 := st.global_transform
-			var tw := create_tween()
-			tw.tween_interval(0.35)
-			# its far end lifts first, then the whole strip curls off and lies on the tiles, darker where it is wet
-			tw.tween_property(st, "global_transform", Transform3D(t0.basis.rotated(Vector3.RIGHT, 0.5).rotated(Vector3.UP, 0.12), t0.origin + Vector3(0, -0.006, 0.02)), 0.45).set_trans(Tween.TRANS_SINE)
-			tw.tween_property(st, "global_transform", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).rotated(Vector3.UP, randf_range(-0.3, 0.3)) * Basis.from_scale(Vector3(maxf(0.004, ln * 0.8), 1, 1)), t0.origin + Vector3(0, -0.03, 0.07)), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			tw.tween_callback(func(): (st.material_override as StandardMaterial3D).albedo_color = Color(0.16, 0.16, 0.17); Sound.one(self, "ch3_gapfront", -14.0, t0.origin))
-			(ftry.fallen as Array).append(st)
-			ftry.at = a0   # (the next try from where this one began: nothing of it held)
-			ftry.wait = 1.4 if int(ftry.n) < FTRY_N else 2.0
+func _front_shut():   # the light under the door goes with what is open
+	if ftry.is_empty() or not is_instance_valid(front_slit): return
+	front_slit.visible = hw.open_f > 0.02 or not hw.on
 
+var front_tries := 0
+func _front_said() -> Array:   # (Makoto's word on it only from beside her: come here first, she is still at a window)
+	var near: bool = player.global_position.distance_to(_rig("makoto").global_position) < 4.0
+	return B("目張り.玄関").filter(func(l): return near or l.get("testimony", false) or l.get("who", "") != "真琴")
 func _front_try_end():
-	if is_instance_valid(ftry.cc): (ftry.cc as Camera3D).queue_free()
-	if is_instance_valid(ftry.roll): (ftry.roll as Node).queue_free()
-	(player.get_node("Head/Camera") as Camera3D).make_current()
-	player.look_enabled = true; player.move_enabled = true; note_lb.text = ""
-	ftry = {}   # (the fallen strips stay on the tiles)
+	if is_instance_valid(front_slit): front_slit.visible = true
+	ftry = {}; note_lb.text = ""   # (the fallen strips stay on the tiles)
 	front_seen = true
-	var q: Array = B("目張り.玄関")
+	var q: Array = _front_said()
 	if sealed_n >= 5: q.append_array(B("目張り.終わり"))
 	_start(q)
 
@@ -1889,21 +1593,18 @@ func _press_seal():
 	return true
 
 func _seal_done(gq: Dictionary):
-	var was_weak: bool = gq.get("weak", false)
-	gq.erase("weak")
 	_seal(gq)
-	if was_weak: wind_dim[gq.key] = 0.8   # the thin wind fades from where it was, not from full
+	if gq.get("by_hand", false):
+		if gq.tape is Node3D: (gq.tape as Node3D).visible = false   # her own strips are there; the neat one _seal lays is hidden
+		wind_dim.erase(gq.key); (gq.player as AudioStreamPlayer3D).stop()   # it stopped under her hand
 	sealed_n += 1; mio_n += 1
 	talk_with = "makoto"
 	var q: Array = []
-	var leak := String(gq.get("leak", ""))
-	if leak != "": q.append_array(B("目張り.%s" % leak))   # 試作311 (#22): one line on how it went, no score
 	if gq.key == "g5": q.append_array(B("目張り.勝手口"))
-	elif leak != "" and mio_n == 1: q.append_array(B("目張り.貼った.1.漏れ"))
-	else: q.append_array(B("目張り.貼った.%d" % mini(mio_n, 2)))
-	if mio_n == 2: q.append_array(B("目張り.問い"))
+	elif mio_n == 1: q.append_array(B("目張り.貼った.1"))
+	if mio_n == 2: mk_ask = true   # (she is at the dining room's: the kitchen is left to its quiet)
 	if sealed_n >= 5: q.append_array(B("目張り.五つ"))
-	_start(q)
+	if not q.is_empty(): _start(q)
 
 func _wind_tick(dt: float):
 	for k in wind_dim.keys():
@@ -1990,7 +1691,13 @@ func _yard_tick(dt: float):
 		for l in yard_flash: (l as Node).queue_free()
 		if up_items.has("window"): up_items.window.block = "二階.窓.いない" if yard_seen else "二階.窓"
 
+# 2026-12-26（ユーザーの指示文「暗箱」、1回目は居間だけ）: no one asks for it and nothing tells of it (anbako.gd). --noanbako: without it
+var anb: Node3D; var anb_fresh := false
 func _up_tick(_dt: float):
+	if anb == null and not "--noanbako" in OS.get_cmdline_user_args(): anb = preload("res://scripts/anbako.gd").new(); add_child(anb); anb.setup(self)
+	if anb and not anb_fresh: anb_fresh = true; anb.fresh()
+	if anb: anb.tick(_dt)
+	if not trace.is_empty(): hw.tick(_dt); note_lb.text = hw.note() if hw.on else ""; return
 	if yard_t < 0.0 and "--yardnow" in OS.get_cmdline_user_args() and t_now > 8.0: _yard_on()   # check only
 	_yard_tick(_dt)
 	if car_glow: car_glow.light_energy = 0.9 + 0.1 * sin(t_now * 0.7)
@@ -2006,6 +1713,7 @@ func _up_tick(_dt: float):
 	var who := _one_looked()
 	if who != "" and k != "blanket": look_at_k = ""; one_k = who; note_lb.text = T("［%s］" % ONE_NAME[who]); return
 	one_k = ""
+	if anb and k == "" and anb.note() != "": note_lb.text = T(anb.note()); return
 	if k == "blanket": note_lb.text = T(String(D.lines("二階.毛布")[0]))
 	elif k != "": note_lb.text = T("［%s］" % up_items[k].name)
 	elif has_blanket and _looking_at(gp(FRONT_DOOR[0], FRONT_DOOR[1], 0.6), 2.4, 30.0) and player.global_position.y < 0.5: note_lb.text = T(String(D.lines("二階.戻る")[0]))
@@ -2123,6 +1831,7 @@ func _talk_one(w: String, called := false):
 	_start((B("一時.桐生.呼ぶ") if called else []) + B({"makoto": "一時.真琴", "kiryu": "一時.桐生", "taiga": "一時.大河"}[w]))
 
 func _press_up():
+	if anb and look_at_k == "" and one_k == "" and anb.press(): note_lb.text = ""; return
 	if one_k != "": _talk_one(one_k); return
 	var k := look_at_k
 	if k == "blanket" and not has_blanket:
@@ -2165,6 +1874,7 @@ func _tes_tick(dt: float):
 	tes_t += dt
 	_type(tes_lb, tes_text, int(tes_t * 20.0))
 	var hold := 2.5 + tes_text.length() * 0.08
+	if is_instance_valid(hw) and hw.on and hw.phase == "sealed" and not trace.is_empty(): tes_t = maxf(tes_t, tes_text.length() / 20.0 + hold)   # (it is quiet now: "still whistling" goes)
 	if tes_t * 20.0 > tes_text.length() + hold * 20.0:
 		tes_box.modulate.a = clampf(1.0 - (tes_t - tes_text.length() / 20.0 - hold) / 1.2, 0.0, 1.0)
 		if tes_box.modulate.a <= 0.0: tes_t = -1.0; _clear_box(tes_box); tes_box.modulate.a = 1.0
@@ -2264,7 +1974,9 @@ func _flow_event(e: Dictionary):
 					# light, level with Mio's, for the forty seconds of the talk
 					main.set_stand("makoto", "talk/kneel", 0.3)
 					create_tween().tween_property(self, "candle_far", 1.0, 1.5)
-					get_tree().create_timer(0.7).timeout.connect(func(): _candle_put(gp(5.04, 2.34, 0.005)); Sound.one(self, "tripod_bump", -26.0, gp(5.04, 2.34, 0.0)); _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 1.3, 3.0)), _face([4.7, 2.27], SIT_AT))
+					# (2026-12-26: 0.7 s later was too late: she bent down with the flame still at her chest, and her face went into it)
+					_candle_put(gp(5.04, 2.34, 0.005))
+					get_tree().create_timer(0.85).timeout.connect(func(): Sound.one(self, "tripod_bump", -26.0, gp(5.04, 2.34, 0.0)); _line_face("makoto", candle, Color(1.0, 0.68, 0.36), 1.3, 3.0)), _face([4.7, 2.27], SIT_AT))
 				# the light first: her candle's glow swings up the wall at the hall's end before she is round the corner
 				_candle_put(Vector3.INF, true); candle_far = 2.6
 				talk_with = "makoto"
@@ -2301,6 +2013,8 @@ func _flow_event(e: Dictionary):
 			"rule_open": rule_on = true
 			"rule_close": rule_on = false
 			"doze": _doze()
+			"nap": _nap()
+			"dim": _shade(); create_tween().tween_property(doze_rect, "color:a", 1.0, 2.0).set_trans(Tween.TRANS_SINE)
 			"fres_off":   # (fres_gone: the hall fill goes with it)  試作310 #36: the fresnel's lamp blows; its stand is put away (gone from 3:30 on: main.gd _stand_gone)
 				var fl = main.lights.get("fresnel_key")
 				if fl != null and is_instance_valid(fl): fl.visible = false
@@ -2323,7 +2037,10 @@ func _flow_event(e: Dictionary):
 		var n := String(e.note)
 		# 2026-12-20（ユーザー試作333「ここで鳴る音、必ず差し替える」＝うめき声）: two moans of their own (音の素材のスレッド、
 		# 音/うめき声_2026-12-20), 6 dB under the old one in the file: played 6 dB up
-		if n.contains("うめき"): Sound.one(self, "ch3_moan1" if n.contains("地下から") else "ch3_moan2", -6.0 if n.contains("地下から") else 0.0, gp(5.5, 2.6, ZBASE + 1.0)); _hear("cellar")
+		# 2026-12-25（ユーザー、試作360 #18）: the old machine-made one still came 1.5 s after it, from the caption that is not shown (story.gd
+		# NOTE_SFX): said here to be played already. Both are longer and louder now (sound/cut_moan.py), at the cellar door
+		if n.contains("うめき"):
+			Sound.one(self, "ch3_moan1" if n.contains("地下から") else "ch3_moan2", 2.0, gp(5.5, 4.6, -0.6)); Sound.last_at["ch3_moan1"] = Time.get_ticks_msec(); _hear("cellar")
 		if n.contains("大河くんの声"): _hear("cellar")
 		return
 	cur = {"who": e.who, "text": _wrap_row(Tw(String(e.text))), "who_key": WHO_KEY.get(e.who, ""), "testimony": e.get("testimony", false)}
@@ -2627,7 +2344,7 @@ const T230_AT := {"sit": [5.0, 1.62], "near": [5.0, 0.86], "ear": [5.0, 0.6]}
 func _t230_start():
 	ask_left = []
 	var ch: Array = D.entries("二時半.問い")
-	if not ch.is_empty(): for i in (ch[0].choose as Array).size(): ask_left.append(i)
+	if not ch.is_empty(): for i in (ch[0].choose as Array).size(): if i < 4 or has_flag("anbako_answer"): ask_left.append(i)   # (the fifth: 暗箱, only of one she had an answer from)
 	ask_sel = 0; ask_q = []; ask_hold = 0.0; ask_on = false; rule_on = false
 	door_pos3 = "sit"; last_ask_t = 8.0
 	rec230 = {"pos": [[0.0, "sit"]], "asks": [], "silences": [], "said_rule": false, "ear_voice": 0.0}
@@ -2706,7 +2423,7 @@ func _ask() -> bool:
 	if not ask_on or ask_left.is_empty(): return false
 	var ch: Dictionary = D.entries("二時半.問い")[0]
 	var idx: int = ask_left[ask_sel]
-	ask_q = ((ch.then as Array)[idx] as Array).duplicate(true)
+	ask_q = _only_if(((ch.then as Array)[idx] as Array).duplicate(true))
 	ask_left.remove_at(ask_sel); ask_sel = 0
 	var gap := t_stage - last_ask_t
 	if gap >= 6.0: (rec230.silences as Array).append([snappedf(last_ask_t, 0.1), snappedf(gap, 0.1)])
@@ -2734,7 +2451,7 @@ func _t230_record(final: bool):
 	rec230["said_rule"] = has_flag("said_rule")
 	set_flag("door_0230", rec230.duplicate(true))
 	# 試作281（別のスレッド「選んだ返事が、まだ後で拾われない」）: the first thing she asked through the door, for 証言一 to quote
-	for k in 4: set_flag("asked1_%d" % k, null)
+	for k in 5: set_flag("asked1_%d" % k, null)
 	for a in rec230.asks:
 		if typeof(a[1]) == TYPE_INT: set_flag("asked1_%d" % int(a[1])); break
 	print("STORY ch3 door_0230 ", JSON.stringify(rec230))
@@ -2746,7 +2463,9 @@ func _t230_demo():
 	if d230 >= plan.size() or t_stage < float(plan[d230][0]): return
 	var a: String = plan[d230][1]; d230 += 1
 	match a:
-		"ask": _ask()
+		"ask":
+			if 4 in ask_left: ask_sel = ask_left.find(4)   # (a run with --anb asks of the light first)
+			_ask()
 		"rule": if "--ch3rule" in OS.get_cmdline_user_args(): _ask()
 		_: _door_to(a)
 
@@ -2757,7 +2476,7 @@ const MK_PHONE3 := [9.58, 1.58, 0.63] # on bed3's nightstand (rooms2.py bed3_tab
 var mk_glow: OmniLight3D
 var up3_said := false
 func _up3_start():
-	stage = "up3"; t_stage = 0.0
+	stage = "up3"; t_stage = 0.0; note_lb.text = ""   # (［扉］, the last thing she looked at on her watch, went upstairs with her)
 	_stand_up(); _blanket_view(true, false)
 	_set_mission("真琴ちゃんの部屋を、見に行きました。")
 	_mk_phone3()
@@ -2813,7 +2532,7 @@ func _mk_sleeper3():
 		# upper one before her; and the bed's own blanket (put away) is laid over her from the shoulders, its height everywhere
 		# her body's under it, hanging down at the bed's sides
 		var fps_s = load("res://scripts/fps.gd")
-		fps_s.lie_as(sk, rig, gp(9.17, 0.84, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
+		fps_s.lie_as(sk, rig, gp(9.04, 0.80, F2 + 0.64), PI / 2.0, MK_ROLL, MK_SPINE, MK_LIMBS, fps_s.LIE_TRUNK, fps_s.LIE_REST)
 		var dm := sk.get_node_or_null("damp")
 		if dm: dm.set("avg", {})   # damp.gd would ease her into this from her standing pose over seconds: start its average here
 		for b in main.S.env_node.find_children("bed3_blanket*", "", true, false): if b is Node3D: (b as Node3D).visible = false
@@ -2835,9 +2554,10 @@ const MK_SPINE := {"spine_01": [0.10, 0.0, 0.0], "spine_02": [0.12, 0.0, 0.0], "
 const MK_LIMBS := [
 	["upperarm_r", "lowerarm_r", Vector3(0.0, 0.35, 0.94)], ["lowerarm_r", "hand_r", Vector3(0.05, 0.92, 0.30)],   # the lower arm up by her face
 	["upperarm_l", "lowerarm_l", Vector3(0.15, -0.45, 0.88)], ["lowerarm_l", "hand_l", Vector3(-0.05, 0.25, 0.96)],   # the upper one before her
-	["thigh_r", "calf_r", Vector3(0.0, -0.55, 0.83)], ["calf_r", "foot_r", Vector3(0.0, -0.92, -0.38)],
-	["thigh_l", "calf_l", Vector3(0.05, -0.50, 0.86)], ["calf_l", "foot_l", Vector3(0.0, -0.88, -0.45)],
+	["thigh_r", "calf_r", Vector3(0.0, -0.84, 0.54)], ["calf_r", "foot_r", Vector3(0.0, -0.96, -0.28)],
+	["thigh_l", "calf_l", Vector3(0.05, -0.78, 0.62)], ["calf_l", "foot_l", Vector3(0.0, -0.93, -0.36)],
 	["foot_r", "ball_r", Vector3(0.0, -0.75, 0.66)], ["foot_l", "ball_l", Vector3(0.0, -0.75, 0.66)]]
+const MK_LAYER := 1 << 18   # the light on her alone (on the wall by the bed it was a round glow from nothing)
 const MK_MAT := [7.96, 0.30, 9.84, 1.14, 0.64]   # rooms2.py bed(): bed3's mattress, plan x0 y0 x1 y1 and its top over F2
 
 # the blanket over her: a sheet on a grid over the mattress, at each point as high as her body under it (her bones as
@@ -2852,12 +2572,12 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	for sg in segs:
 		var i0 := sk.find_bone(sg[0]); var i1 := sk.find_bone(sg[1])
 		if i0 < 0 or i1 < 0: continue
-		var r := maxf(float(FL.get(sg[0], 0.06)), 0.05) * 1.15
+		var r := maxf(float(FL.get(sg[0], 0.06)), 0.05) * (1.45 if sg[0] in ["pelvis", "spine_03", "thigh_l"] else 1.2)
 		caps.append([sk.global_transform * sk.get_bone_global_pose(i0).origin, sk.global_transform * sk.get_bone_global_pose(i1).origin, r])
 	var sh: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
 	var top := F2 + MK_MAT[4]
 	var y_top: float = gp(0, 0, top).y
-	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) + 0.01)
+	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.09)
 	var hang := 0.32
 	var NU := 34; var NV := 60
 	var H := []   # rows along her (u, plan x), across (v, plan y including the hanging sides)
@@ -2876,14 +2596,15 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 				var q := a.lerp(b, t)
 				var d := Vector2(w.x - q.x, w.z - q.z).length()
 				if d < c[2]: h = maxf(h, q.y - y_top + sqrt(c[2] * c[2] - d * d))
-			row.append(maxf(h + 0.02, 0.10))   # (and over the bed's own blanket, bunched at the foot)
+			row.append(maxf(h + 0.02, 0.12))   # (and over the bed's own blanket, bunched at the foot)
 			rrow.append(h + 0.02 if h > 0.0 else 0.015)
 		H.append(row); R.append(rrow)
 	# cloth: it does not follow every hollow. From each high point it falls away at a slope, as cloth over a body does (a
 	# tent, not a skin: 試作338 the max-only easing kept every bone's ridge, the upper arm a peak); then eased, and never
 	# lower than the body under it
 	var du_m: float = (x1 - x0) / NU; var dv_m: float = (MK_MAT[3] - MK_MAT[1] + 2.0 * hang) / NV
-	var SL := 0.55; var RU := 7; var RV := int(ceil(RU * du_m / dv_m))
+	var SL := _arg_f("--mkslope=", 1.15); var RU := 7   # 2026-12-27: 0.55 made one flat-topped box of her and the bed; steeper, the wool lies in at her waist and behind her knees
+	var RV := int(ceil(RU * du_m / dv_m))
 	var C := []
 	for iu in NU + 1:
 		var row := []
@@ -2895,7 +2616,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 					if hb > best: best = hb
 			row.append(best)
 		C.append(row)
-	for it in 4:
+	for it in 2:
 		var C2 := []
 		for iu in NU + 1:
 			var row := []
@@ -2916,6 +2637,44 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 			var c := maxf(float(C[iu][iv]), float(H[iu][iv]) - 0.01)
 			C[iu][iv] = lerpf(c, maxf(float(R[iu][iv]), 0.015), k)
 	H = C
+	# the shape the wool shows, a sleeper's: foot, knee drawn up, hip, waist, shoulder, one ridge from one to the next, each as high and as wide as it
+	# is on a woman lying on her side (the capsules alone gave a bed made over something flat)
+	var B := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
+	var hip: Vector3 = B.call("pelvis"); var knee: Vector3 = B.call("calf_l"); var foot: Vector3 = B.call("foot_l")
+	var rid := [[foot, 0.17, 0.12], [knee, 0.23, 0.15], [hip, 0.36, 0.20], [hip.lerp(sh, 0.5), 0.27, 0.18], [hip.lerp(sh, 0.88), 0.40, 0.24], [sh, 0.34, 0.20]]
+	for iu in NU + 1:
+		for iv in NV + 1:
+			var w := gp(lerpf(x0, x1, float(iu) / NU), lerpf(MK_MAT[1] - hang, MK_MAT[3] + hang, float(iv) / NV), top); var best := 0.0
+			for k in rid.size() - 1:
+				var a: Vector3 = rid[k][0]; var b: Vector3 = rid[k + 1][0]; var ab := Vector3(b.x - a.x, 0, b.z - a.z)
+				var t := clampf(Vector3(w.x - a.x, 0, w.z - a.z).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0); var e := t * t * (3.0 - 2.0 * t)
+				var q := a.lerp(b, t); var d := Vector2(w.x - q.x, w.z - q.z).length() / lerpf(float(rid[k][2]), float(rid[k + 1][2]), e)
+				best = maxf(best, lerpf(float(rid[k][1]), float(rid[k + 1][1]), e) * exp(-0.8 * d * d))
+			var near_top := smoothstep(0.0, 0.20, x1 - lerpf(x0, x1, float(iu) / NU))
+			H[iu][iv] = maxf(float(H[iu][iv]), best * near_top)
+	for it in 4:   # eased, never lower than she is under it (her arm stood up as one sharp peak, a tent pole)
+		var E := []
+		for iu in NU + 1:
+			var row := []
+			for iv in NV + 1:
+				var sm := 0.0
+				for du in [-1, 0, 1]:
+					for dv in [-1, 0, 1]: sm += float(H[clampi(iu + du, 0, NU)][clampi(iv + dv, 0, NV)])
+				row.append(maxf(sm / 9.0, float(R[iu][iv]) + 0.012 if it < 3 else 0.0))
+			E.append(row)
+		H = E
+	print("MKRIDGE foot(%.2f %.2f) knee(%.2f %.2f) hip(%.2f %.2f) neck(%.2f %.2f)" % [_plan_x(foot), foot.z + 6.3, _plan_x(knee), knee.z + 6.3, _plan_x(hip), hip.z + 6.3, _plan_x(sh), sh.z + 6.3])
+	# 2026-12-27（採点 90点2回目「二階で眠る真琴が、黒い箱に見える」）: folds. The wool is drawn from her hip and her shoulder down to the
+	# mattress on both sides: shallow ridges running out from her, deepest half way down, gone on her and at the edges
+	for iu in NU + 1:
+		for iv in NV + 1:
+			var pu: float = lerpf(x0, x1, float(iu) / NU); var pv: float = lerpf(MK_MAT[1] - hang, MK_MAT[3] + hang, float(iv) / NV)
+			var top_h := 0.0
+			for b in NV + 1: top_h = maxf(top_h, float(H[iu][b]))
+			var fall := clampf(1.0 - float(H[iu][iv]) / maxf(top_h, 0.01), 0.0, 1.0)
+			var a := (pu - x0) * 34.0 + 2.2 * sin(pv * 5.0 + pu * 3.0) + 1.3 * sin(pu * 9.0)
+			var edge := clampf((x1 - pu) / 0.12, 0.0, 1.0)
+			H[iu][iv] = float(H[iu][iv]) + 0.016 * sin(a) * smoothstep(0.08, 0.45, fall) * edge
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for iu in NU + 1:
 		for iv in NV + 1:
@@ -2937,6 +2696,14 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	if mat is BaseMaterial3D:
 		var m2 := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D; m2.cull_mode = BaseMaterial3D.CULL_DISABLED; mi.material_override = m2
+		if not "--mkdark" in OS.get_cmdline_user_args():
+			m2.albedo_color = Color(m2.albedo_color.r * 1.9, m2.albedo_color.g * 2.1, m2.albedo_color.b * 2.2)   # the brown wool printed as one black block at 3:00
+			# high on the wall's side: the whole length of her has a lit top and a dark near side (from the window's side it lit the near side flat, and
+			# her hip and her legs were one tone with the wall)
+			var wl := OmniLight3D.new(); wl.light_color = Color(0.72, 0.82, 1.0); wl.light_energy = _arg_f("--mklit=", 0.45); wl.omni_range = 2.6; wl.omni_attenuation = 0.9
+			wl.light_cull_mask = MK_LAYER; wl.light_specular = 0.0; wl.light_volumetric_fog_energy = 0.0; wl.shadow_enabled = false; wl.light_bake_mode = Light3D.BAKE_DISABLED
+			mk_sleep.add_child(wl); wl.global_position = gp(_arg_f("--mklx=", 9.0), MK_MAT[1] + 0.05, F2 + _arg_f("--mklh=", 1.45))
+	for gi: GeometryInstance3D in [mi] + sk.find_children("*", "GeometryInstance3D", true, false): gi.layers |= MK_LAYER
 	mk_sleep.add_child(mi); mi.global_transform = Transform3D.IDENTITY   # (its points are where they lie in the world)
 
 func _plan_x(w: Vector3) -> float:
@@ -2975,6 +2742,18 @@ func _up3_tick(_dt: float):
 			_sit()
 			_flow_start("扉の番.三時.眠気", "end")
 
+# from three o'clock to a little before half past: her eyes close on the dark hall, and open on it
+func _nap():
+	_shade()
+	var p0: float = player.pitch
+	var tw := create_tween()
+	tw.tween_property(doze_rect, "color:a", 1.0, 2.6).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(player, "pitch", p0 - 0.10, 2.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func(): main.clock_at(3, 25))
+	tw.tween_interval(1.6)
+	tw.tween_property(doze_rect, "color:a", 0.0, 1.8).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(player, "pitch", p0, 1.8).set_trans(Tween.TRANS_SINE)
+
 func _doze():
 	_shade()
 	var tw := create_tween()   # the lids: heavy, up again, heavier
@@ -3012,18 +2791,13 @@ func _end():
 		SEAL_ORDER = seal_order.duplicate()
 		main.to_chapter("ch4"))
 static var SEAL_ORDER: Array = []   # 第5章 peels the tape in the order she put it on
-static var SEAL_STRIPS := {}   # gap key -> [[global transform, mesh, material]] of her own strips (第5章 lays them again)
+static var SEAL_STRIPS := {}   # gap key -> handwork.record() of her own strips (第5章 lays them again, and peels them)
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(e):
 	if card_t > 0.0 or stage == "end": return
-	if not trace.is_empty():
-		# 試作311（#22 テープ貼りの作り直し）: on a seam the mouse pulls the roll along the gap (and off it, if the hand strays)
-		if trace.has("seam") and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			trace.mv = (trace.mv as Vector2) + (e as InputEventMouseMotion).relative
-		return   # 試作283: held keys are read in _trace_tick
-	if not ftry.is_empty():
-		if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: ftry.mv = float(ftry.mv) + (e as InputEventMouseMotion).relative.x
+	if not trace.is_empty() or not ftry.is_empty():   # her hands are at the tape (handwork.gd reads the held key itself)
+		if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: hw.mouse((e as InputEventMouseMotion).relative)
 		return
 	if stage == "flow" and flow_key == "扉の番.二時半" and _t230_input(e): return
 	var press: bool = (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E) or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
@@ -3052,12 +2826,12 @@ func _press():
 					_front_try_start(); return
 				if not ftry.is_empty(): return
 				if sealed_n >= 5:
-					var q: Array = [] if front_seen else B("目張り.玄関")
+					var q: Array = [] if front_seen else _front_said()
 					q.append_array(B("目張り.終わり"))
 					front_seen = true
 					_start(q)
 				elif not front_seen:
-					front_seen = true; _start(B("目張り.玄関"))
+					front_seen = true; _start(_front_said())
 				return
 			if _looking_at(gp(5.5, 5.62, 1.0), 1.8, 25.0) and not cellar_said:
 				cellar_said = true; talk_with = "makoto"; _start(B("目張り.地下の扉")); return
@@ -3104,16 +2878,18 @@ func _demo_script():
 	# 零時半: five gaps, the cellar door once, the front last (routes laid on the --ch3map of the house: the narrow
 	# way past the lamp stand at x 4.3, the dining table, the open kitchen door)
 	steps.append(["walk", [[4.6, 4.2], [4.1, 3.7], [3.6, 3.7], [2.7, 2.8], [2.7, 0.7], [2.6, 0.6]]]); steps.append(["gap", "g1"])
-	steps.append(["walk", [[2.6, 3.5], [0.7, 5.4], [0.7, 6.0], [0.5, 6.2]]])   # g2: Makoto tapes it
+	steps.append(["walk", [[2.6, 3.5], [1.0, 4.3], [0.8, 4.7]]])   # g2: Makoto tapes it (seen from the room's near end: between the wall and the table she has the way)
 	# 試作334: Makoto now stays at the dining room's gap (her own) while Mio goes on to the kitchen: round her, not through
 	# where she stands (plan 1.25, 5.1): down the west side and through the opening into the living room
-	steps.append(["walk", [[0.45, 5.6], [0.5, 5.0], [0.95, 4.3], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 5.9], [5.8, 6.2], [6.5, 6.2], [7.4, 7.1]]]); steps.append(["gap", "g3"])
+	steps.append(["walk", [[0.95, 4.3], [3.1, 3.7], [4.1, 3.7], [4.3, 3.9], [4.3, 5.2], [5.0, 5.9], [5.5, 5.9], [5.8, 6.2], [6.5, 6.2], [7.4, 7.1]]]); steps.append(["gap", "g3"])
 	steps.append(["walk", [[7.4, 6.8], [7.9, 6.3], [9.4, 6.3], [9.5, 6.2]]])   # g4: Makoto tapes it
 	steps.append(["walk", [[9.5, 4.9]]]); steps.append(["gap", "g5"])
 	steps.append(["walk", [[8.2, 4.9], [6.9, 6.2], [5.7, 6.2], [5.5, 6.3]]]); steps.append(["aim", gp(5.5, 5.62, 1.0)]); steps.append(["press"]); steps.append(["wait_free"])
 	steps.append(["walk", [[5.5, 6.0], [5.1, 6.0], [4.8, 5.7], [4.8, 4.2], [4.3, 3.7], [4.2, 3.4], [4.3, 3.2], [4.3, 2.9], [4.6, 2.6], [4.6, 1.9], [4.8, 1.5], [5.0, 1.2]]])
 	steps.append(["aim", gp(FRONT_GAP[0], FRONT_GAP[1], 0.4)]); steps.append(["press"])
 	steps.append(["wait_stage", "up"]); steps.append(["wait_free"])
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--anb="): steps.append_array(_demo_anb(int(a.substr(6)))); break
 	# 一時の区切り: Taiga through the cellar door, Makoto in the kitchen, then up the stair (Kiryu on the landing),
 	# every one of the things in the rooms, the blanket, down to the door, and sit
 	steps.append(["walk", [[4.8, 1.6], [4.6, 1.9], [4.6, 2.6], [4.3, 2.9], [4.3, 3.2], [4.2, 3.4], [4.3, 3.7], [4.8, 4.2], [4.8, 5.7], [5.1, 6.0], [5.5, 6.3]]])
@@ -3156,6 +2932,18 @@ func _demo_script():
 	steps.append(["walk", [[6.1, 1.62], [5.4, 1.62], [4.8, 2.6], [4.8, 5.6], [5.2, 6.0], [5.5, 6.0]]]); steps.append(["walk", [[5.5, 5.6], [5.5, 2.4], [5.0, 1.9], [5.0, 1.62]]])
 	steps.append(["wait_stage", "flow"])
 	return steps
+
+# check only: --anb=N: she finds the living room's picture, and puts the lantern out N times (0: she only sees it)
+func _demo_anb(n: int) -> Array:
+	var q: Array = [["walk", [[4.6, 2.6], [4.3, 2.9], [4.2, 3.4], [3.6, 3.7], [2.7, 2.8], [2.6, 0.9]]], ["aimf", func(): return anb.hole], ["sleep", 1.0], ["press"], ["until", func(): return anb.flap and trace.is_empty()], ["sleep", 1.0]]
+	q.append_array([["walk", [[2.75, 2.2], [2.75, 3.6], [2.6, 4.6]]], ["aimf", func(): return anb._lamp_at("candle_dining")], ["sleep", 0.6], ["press"], ["sleep", 1.0]])
+	q.append_array([["walk", [[2.75, 3.6], [2.75, 2.3]]], ["aimf", func(): return anb._lamp_at("lantern_living")], ["sleep", 0.6], ["press"]])
+	q.append_array([["aimf", func(): return gp(1.6, 6.0, 1.2)], ["sleep", 21.0]])
+	q.append_array([["walk", [[2.6, 0.9], [1.25, 0.85], [1.2, 1.6]]], ["aimf", func(): return anb._cloth_mid()], ["sleep", 0.6], ["press"], ["walk", [[1.25, 2.2], [1.35, 2.65], [1.65, 3.3], [1.85, 4.05], [2.2, 3.5], [2.3, 2.85], [2.38, 2.62]]], ["aimf", func(): return anb._cloth_mid()], ["sleep", 1.0], ["press"], ["walk", [[2.6, 1.6]]], ["aimf", func(): return anb._cloth_mid()]])
+	q.append(["until", func(): return anb.nat == "wave" or anb.nat == "gone"]); q.append(["sleep", 5.0])
+	for i in n: q.append_array([["aimf", func(): return anb._lamp_at("lantern_living")], ["sleep", 0.5], ["press"], ["sleep", 0.9], ["press"], ["sleep", 0.4]])
+	q.append_array([["aimf", func(): return anb._cloth_mid()], ["until", func(): return n == 0 and anb.nat == "gone" or anb.said], ["sleep", 9.0], ["walk", [[2.7, 2.8], [3.6, 3.7], [4.2, 3.4], [4.3, 2.9], [4.6, 2.6]]], ["sleep", 3.0]])
+	return q
 
 func _demo_tick(dt):
 	if demo_steps.is_empty():
@@ -3205,6 +2993,13 @@ func _demo_tick(dt):
 			player.yaw = lerp_angle(player.yaw, atan2(-to.x, -to.z), k)
 			player.pitch = lerpf(player.pitch, asin(clampf(to.normalized().y, -1.0, 1.0)), k)
 			done = (-cam.global_basis.z).angle_to(to) < deg_to_rad(4.0) or dwait > 4.0
+		"until":
+			done = (s[1] as Callable).call()
+			if dwait > 90.0: _dfail("until: step %d never came" % ds); done = true
+		"aimf":
+			var caf: Camera3D = player.get_node("Head/Camera"); var taf: Vector3 = (s[1] as Callable).call() - caf.global_position; var kaf := 1.0 - exp(-dt * 4.0)
+			player.yaw = lerp_angle(player.yaw, atan2(-taf.x, -taf.z), kaf); player.pitch = lerpf(player.pitch, asin(clampf(taf.normalized().y, -1.0, 1.0)), kaf)
+			done = (-caf.global_basis.z).angle_to(taf) < deg_to_rad(2.0) or dwait > 4.0
 		"press":
 			if mode == FREE:
 				var st0 := stage
@@ -3225,9 +3020,8 @@ func _demo_tick(dt):
 			player.yaw = lerp_angle(player.yaw, atan2(-to2.x, -to2.z), k2)
 			player.pitch = lerpf(player.pitch, asin(clampf(to2.normalized().y, -1.0, 1.0)), k2)
 			if dwait > 1.2 and mode == FREE and not gq.sealed and trace.is_empty(): _press()
-			if not trace.is_empty(): trace.hold = true   # (the run holds E)
 			if gq.sealed and mode == FREE: done = true
-			if dwait > 40.0: _dfail("gap %s: cannot seal (Mio %s, candle %s)" % [s[1], _plan_of(player), _plan_of(candle) if candle else []]); _seal(gq); sealed_n += 1; done = true   # (40: 25 was cut fine — the talk after g3 runs long, and her boards by hand make its seam a little longer)
+			if dwait > 110.0: _dfail("gap %s: cannot seal (Mio %s, candle %s)" % [s[1], _plan_of(player), _plan_of(candle) if candle else []]); _seal(gq); sealed_n += 1; done = true   # (40: 25 was cut fine — the talk after g3 runs long, and her boards by hand make its seam a little longer)
 		"open":
 			if dn: dn.open_key(s[1])
 			print("DEMO open %s at plan(%.2f, %.2f) y=%.2f" % [s[1], player.global_position.x + 4.8, player.global_position.z + 6.3, player.global_position.y])
@@ -3332,16 +3126,19 @@ var front_slit: MeshInstance3D
 func _front_slit(s0: Vector3, s1: Vector3):
 	if is_instance_valid(front_slit): return
 	front_slit = MeshInstance3D.new(); var bm := BoxMesh.new()
-	bm.size = Vector3(s0.distance_to(s1) + 0.3, 0.014, 0.004); front_slit.mesh = bm
+	bm.size = Vector3(s0.distance_to(s1), 0.014, 0.004); front_slit.mesh = bm
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(0.55, 0.66, 0.9); front_slit.material_override = m
 	front_slit.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; front_slit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(front_slit)
-	front_slit.global_position = s0.lerp(s1, 0.5) + Vector3(0, -0.026, -0.008)
+	front_slit.global_position = s0.lerp(s1, 0.5) + Vector3(0, -0.014, -0.008)
 	# a little of it on the tiles inside: the band the gap lets in
-	var band := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(s0.distance_to(s1) + 0.2, 0.12); band.mesh = pm
-	var bmat := StandardMaterial3D.new(); bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; bmat.albedo_color = Color(0.22, 0.28, 0.42, 0.6); band.material_override = bmat
+	var band := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(s0.distance_to(s1), 0.12); band.mesh = pm
+	# (it goes out away from the door and toward its ends: a plain band read as a sheet of blue glass on the tiles)
+	var bsh := Shader.new(); bsh.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+void fragment() { float k = exp(-UV.y * 4.5) * (1.0 - UV.y) * smoothstep(0.0, 0.14, UV.x) * smoothstep(1.0, 0.86, UV.x); ALBEDO = vec3(0.22, 0.28, 0.42) * k; }"""
+	var bmat := ShaderMaterial.new(); bmat.shader = bsh; band.material_override = bmat
 	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; front_slit.add_child(band)
 	band.position = Vector3(0, -0.006, 0.065)
 
