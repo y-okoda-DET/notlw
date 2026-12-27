@@ -56,6 +56,9 @@ void fragment() {
 		float hs = pow(1.0 - abs(dot(nn, normalize(VIEW))), 1.6) * mix(0.25, 1.0, up) * mix(0.55, 1.35, smoothstep(0.3, 1.7, y(textureLod(tex, UV, max(lod - 1.0, 0.0)).rgb) / max(y(textureLod(tex, UV, lod + 3.0).rgb), 0.002)));
 		// only before the dark: before a wall that is itself a little lit (4時 on the stairs) the black head stands by itself, and the sheen went the wall's own tone, a bite out of the crown
 		float wall = max(max(y(textureLod(scr, SCREEN_UV + vec2(o.x, 0.0), 5.0).rgb), y(textureLod(scr, SCREEN_UV - vec2(o.x, 0.0), 5.0).rgb)), y(textureLod(scr, SCREEN_UV - vec2(0.0, o.y), 5.0).rgb));
+		// 2026-12-27（採点「髪の輪が帽子のように見える」、22時の夏希）: from ear to ear it was a band. It falls from the side that has more light, and goes out over the crown
+		float yl = y(textureLod(scr, SCREEN_UV - vec2(o.x * 2.5, 0.0), 6.0).rgb), yr = y(textureLod(scr, SCREEN_UV + vec2(o.x * 2.5, 0.0), 6.0).rgb);
+		float sd = clamp((yr - yl) / (yr + yl + 0.0005) * 3.0, -1.0, 1.0); hs *= mix(0.08, 1.15, smoothstep(-0.15, 0.55, nn.x * (abs(sd) < 0.15 ? -1.0 : sign(sd))));
 		ALBEDO += vec3(0.62, 0.80, 1.0) * hair_edge * off * (1.0 - smoothstep(0.05, 0.14, t)) * hs * (1.0 - smoothstep(0.003, 0.010, wall));
 	}
 	if (rim > 0.0 && neck_at.x < 1e5) {   // the body's part of the neck is pressed and lifted as the face over it is: left as it was lit it stood under the face as a white post
