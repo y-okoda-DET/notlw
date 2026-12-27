@@ -324,6 +324,7 @@ func _natsuki():
 		at = Vector3(float(rec[0]), 0.0, float(rec[1])); yaw = float(rec[2])
 		fall_mio = Vector3(float(rec[3]), 0.0, float(rec[4]))
 	FPS.lie(nsk, nrig, at, yaw)
+	if not "--c5dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(nat, 0.22)   # 2026-12-27（採点「冷たい」の場面で、頭・腕・血が斑になり人とわからない）: as she was at half past three; her pale jersey was one tone with her arms
 	if fall_mio != Vector3.INF:
 		var hd := _nat_head()
 		var away := Vector3(fall_mio.x - hd.x, 0.0, fall_mio.z - hd.z)
@@ -676,12 +677,26 @@ func _cand_hand(dt: float):
 
 var candle_held := false
 var candle_down := false   # (stood on the ground while both her hands work: _peel_tick)
+# 2026-12-27（採点「手が壁や扉に埋まる」）: close to a wall or a door's frame she draws the light in to herself, as one does; the dish and
+# her fingers stay a hand's breadth off it (off: from her eye, in the world)
+var cand_in := 0.0
+func _candle_clear(off: Vector3, dt: float) -> Vector3:
+	var cam: Camera3D = player.get_node("Head/Camera"); var h := Vector3(off.x, 0.0, off.z); var len := h.length()
+	if len < 0.05: return off
+	var d := h / len; var o := Vector3(cam.global_position.x, cam.global_position.y + off.y, cam.global_position.z); var want := 0.0
+	for a in [-0.35, 0.0, 0.35]:
+		var q := PhysicsRayQueryParameters3D.create(o, o + d.rotated(Vector3.UP, a) * (len + 0.16)); q.exclude = [player.get_rid()]
+		var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty(): want = maxf(want, len + 0.16 - o.distance_to(hit.position))
+	cand_in = lerpf(cand_in, minf(want, len - 0.17), 1.0 - exp(-dt * 9.0))
+	return off - d * cand_in - Vector3.UP * cand_in * 0.12
+
 func _candle_tick(dt: float):
 	if not candle.visible: return
 	if candle_held:
 		var cam: Camera3D = player.get_node("Head/Camera")
 		# low in her right hand, before her: it keeps upright whatever she looks at
-		var p: Vector3 = cam.global_position + Basis(Vector3.UP, player.yaw) * Vector3(0.2, -0.36, -0.42)
+		var p: Vector3 = cam.global_position + _candle_clear(Basis(Vector3.UP, player.yaw) * Vector3(0.2, -0.36, -0.42), dt)
 		candle.global_transform = Transform3D(Basis(), p)
 		_cand_hand(dt)
 	elif cand_hand: cand_hand.visible = false

@@ -1083,16 +1083,26 @@ func _do4(what: String):
 # 2026-12-27（採点 90点2回目「4時のテープで、倒れた夏希とわかる物が映らない」）: she lies straight under the camera, and what stood in the
 # frame below it was the newel post, seen down its length (a black wedge), with her shins beside it. The clamp on the rail gives after the
 # blows: the camera swings off the post's side and hangs, and it has her, from her feet to her head and the blood. (--nonod: as it was)
+# 2026-12-27（採点 90点3回目「カメラが急に真上から見る理由がわからない」、2人）: the clamp gives a little with each blow, on the tape, before their eyes; at the
+# last it lets go
+var give_n := 0
+func _tcam_give():
+	if tcam == null or give_n >= 3 or "--nonod" in OS.get_cmdline_user_args(): return
+	give_n += 1
+	var a := tcam.global_transform; var b := Transform3D(a.basis * Basis(Vector3.BACK, 0.075) * Basis(Vector3.RIGHT, -0.045), a.origin + Vector3(0.0, -0.008, 0.0))
+	create_tween().tween_method(func(k: float): tcam.global_transform = Transform3D(a.basis.orthonormalized().slerp(b.basis.orthonormalized(), k), a.origin.lerp(b.origin, k)), 0.0, 1.0, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
 func _tcam_nod():
 	if tcam == null or nsk == null or "--nonod" in OS.get_cmdline_user_args(): return
 	var B := func(n: String) -> Vector3: return nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone(n)).origin
 	var head: Vector3 = B.call("head"); var hip: Vector3 = B.call("pelvis"); var from := tcam.global_transform
+	if Vector2(head.x - from.origin.x, head.z - from.origin.z).length() > 2.4: _tcam_give(); return   # (she did not fall under it: nothing there for it to hang over)
 	var side := hip - from.origin; side.y = 0.0; side -= (head - hip).normalized() * side.dot((head - hip).normalized())   # off the post, toward her
 	var at := from.origin + side.limit_length(_arg_f("--nodside=", 0.20)) + Vector3(0.0, -0.06, 0.0)
 	var aim := head.lerp(hip, _arg_f("--nodaim=", 0.45)); var up := hip - head; up.y = 0.0
 	var to := Transform3D(Basis.looking_at(aim - at, up.normalized()) * Basis(Vector3.BACK, 0.10), at)
 	print("NOD from %s to %s head %s" % [from.origin, at, head])
-	create_tween().tween_method(func(k: float): tcam.global_transform = Transform3D(from.basis.orthonormalized().slerp(to.basis.orthonormalized(), k), from.origin.lerp(to.origin, clampf(k, 0.0, 1.0))), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	create_tween().tween_method(func(k: float): tcam.global_transform = Transform3D(from.basis.orthonormalized().slerp(to.basis.orthonormalized(), k), from.origin.lerp(to.origin, clampf(k, 0.0, 1.0))), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # Mio is under the camera, out of its frame. The tripod is in her hands from the second she took it up in 第4章;
 # what the tape has of her is the tripod coming into the frame, twice.
@@ -1167,7 +1177,7 @@ func _tape_swing(dt: float):
 		else: ang = lerp(1.55, -0.22, smoothstep(0.5, 1.0, k))
 		if k >= 0.44 and not swing_hit:
 			swing_hit = true
-			if tswing_what != "miss": _blow(tswing_what == "head")
+			if tswing_what != "miss": _blow(tswing_what == "head"); _tcam_give()
 		if k >= 1.0: tswing = -1.0; swing_hit = false
 	# 2026-11-29（ユーザー、試作300 #40「三脚が映り続けているのはおかしいか」）: after the second blow to the head she stood on
 	# with it upright at her shoulder, in the picture to the tape's end. A little after she is down, it comes down out of the

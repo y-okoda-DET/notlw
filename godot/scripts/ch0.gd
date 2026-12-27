@@ -223,7 +223,7 @@ func _settle():
 			var bi := nsk.find_bone(nm)
 			if bi >= 0: print("C0BONE %s %s" % [nm, nsk.global_transform * nsk.get_bone_global_pose(bi).origin])
 
-var pool_mat: StandardMaterial3D
+var pool_mat: Material
 # where her head lies, from the bones themselves. (2026-12-26, 採点「血だまりがほとんど見えない」: fps.gd _nhead reads the joints as last
 # drawn since 12-25, and here nothing has been drawn yet: the pool lay where she had stood, under her)
 func _nhead() -> Vector3:

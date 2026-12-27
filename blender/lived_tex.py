@@ -5,7 +5,7 @@ crossing off the days, stopping a few days after it. No year is printed (企画�
 weekdays are those of a November around 2020 (Sunday-first, as Japanese wall calendars are)."""
 import os, sys, math, random, calendar
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import paths as P
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
 OUT = f'{P.ASSETS}/tex'
 FD = '/usr/share/fonts/opentype/noto'
@@ -73,9 +73,10 @@ def calendar_page():
     d.rectangle((0, 405, W, 440), fill=(70, 58, 38))
     im.paste(im.crop((0, 0, W, 440)).filter(ImageFilter.GaussianBlur(1.2)), (0, 0))
     d = ImageDraw.Draw(im)
-    d.text((48, 452), '11', font=font('Bold', 120), fill=(40, 38, 36))
-    d.text((210, 502), 'NOVEMBER', font=font('Medium', 40), fill=(80, 76, 70))
-    d.text((210, 550), '霜月', font=font('Medium', 34), fill=(80, 76, 70))
+    # 2026-12-27（採点「8月の話なのに暦が11月」）: the year is what is read from across the kitchen, the month is small
+    d.text((44, 452), '2019', font=font('Bold', 128), fill=(40, 38, 36))
+    d.text((372, 492), '令和元年', font=font('Medium', 38), fill=(80, 76, 70))
+    d.text((372, 542), '十一月', font=font('Medium', 34), fill=(80, 76, 70))
     # the grid, Sunday first
     x0, y0, cw, ch = 34, 630, 100, 96
     hf = font('Medium', 26); nf = font('Medium', 40)
@@ -105,7 +106,14 @@ def calendar_page():
     hand_text(im, (cx + 12, cy + 58), '解禁', hand(38), (200, 30, 26, 250), rot=-6, jit=2, sw=3)
     # a nail hole and the faint curl of a page that hung for a season
     d = ImageDraw.Draw(im); d.ellipse((W / 2 - 7, 10, W / 2 + 7, 24), fill=(70, 66, 60))
-    im.convert('RGB').save(f'{OUT}/lived_calendar.png')
+    # years on the wall by the stove: the paper browned from its edges, the print faded, one long run of damp
+    im = im.convert('RGB'); fade = Image.new('RGB', im.size, (206, 178, 128)); im = Image.blend(im, ImageChops.multiply(im, fade), .8)
+    m = Image.new('L', (W // 4, H // 4), 0); dm = ImageDraw.Draw(m)
+    dm.rectangle((0, 0, W // 4, H // 4), outline=150, width=9)
+    dm.polygon([(0, 150), (58, 176), (46, 236), (70, 288), (0, 288)], fill=120); dm.polygon([(150, 0), (192, 0), (192, 70), (172, 96), (160, 40)], fill=110)
+    m = m.filter(ImageFilter.GaussianBlur(7)).resize((W, H), Image.BICUBIC)
+    im = Image.composite(ImageChops.multiply(im, Image.new('RGB', im.size, (166, 128, 82))), im, m)
+    im.save(f'{OUT}/lived_calendar.png')
 
 def ledger_page():
     """Two facing pages of his ledger: ruled lines, his dates and catches in ballpoint. The last line is in November."""

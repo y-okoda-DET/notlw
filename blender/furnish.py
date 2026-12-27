@@ -345,7 +345,8 @@ def kitchen(M):
     # the curry things on the north counter: a paper bag, onions, potatoes, carrots, the roux; the rice cooker
     # 試作297（赤字 #17「箱にしか見えない。もう少し実在感のあるなにかに」）: the paper bag was a closed block. An open kraft bag,
     # its walls 1 cm, the mouth rolled down once, the shopping standing up out of it: leeks, a loaf, a milk carton
-    bx0, by0, bx1, by1, bz0, bz1 = 6.3, 7.5, 6.62, 7.72, .862, 1.17
+    # 2026-12-27（採点「腕が袖を突き抜ける」、第5章のテープ）: it was the bag's rim going into her sleeve as she reached for the tape's end: 20 cm toward the corner
+    bdx = -.20; bx0, by0, bx1, by1, bz0, bz1 = 6.3 + bdx, 7.5, 6.62 + bdx, 7.72, .862, 1.17
     # 試作313 #23: the bag was four flat walls, square at every corner: a box. Paper that has been carried: the walls bow,
     # creases run down them, the corners are soft, the mouth rolled down unevenly and leaning a little
     import bmesh, random
@@ -371,10 +372,10 @@ def kitchen(M):
     o2.scale = (hx * 1.03, hy * 1.03, 1.0); o2.data.transform(__import__('mathutils').Matrix.Diagonal((1, 1, .14, 1)))   # the rolled mouth, flattened
     o2.rotation_euler = (.05, -.04, 0)
     for i, (x, y, h) in enumerate(((6.38, 7.66, .40), (6.42, 7.62, .44), (6.36, 7.59, .37))):   # leeks: white stalk, green tops
-        cyl('furn_leek', x, y, bz0 + .01, bz0 + h, .014, M['leek'], 10)
+        x += bdx; cyl('furn_leek', x, y, bz0 + .01, bz0 + h, .014, M['leek'], 10)
         o = cyl('furn_leektop', x, y, bz0 + h, bz0 + h + .16, .016, M['leekg'], 10); o.rotation_euler = (.12 * (i - 1), .1, 0)
-    box('furn_milk', 6.5, 7.62, 6.57, 7.69, bz0 + .01, bz0 + .25, M['milk'])
-    prim('uv_sphere', 'furn_loaf', loc=(X(6.5), Y(7.55), bz1 - .01), scale=(.08, .045, .045), rot=(0, .35, 0), mat=M['loaf'], segments=14, ring_count=8)
+    box('furn_milk', 6.5 + bdx, 7.62, 6.57 + bdx, 7.69, bz0 + .01, bz0 + .25, M['milk'])
+    prim('uv_sphere', 'furn_loaf', loc=(X(6.5 + bdx), Y(7.55), bz1 - .01), scale=(.08, .045, .045), rot=(0, .35, 0), mat=M['loaf'], segments=14, ring_count=8)
     for i, (x, y) in enumerate(((6.8, 7.5), (6.88, 7.62), (6.74, 7.66))):
         prim('uv_sphere', 'furn_onion', loc=(X(x), Y(y), .9), scale=(.04, .04, .036), mat=M['onion'], segments=12, ring_count=8)
     for i, (x, y) in enumerate(((7.95, 7.5), (8.05, 7.56), (7.98, 7.64), (8.1, 7.45))):
