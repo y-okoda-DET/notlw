@@ -26,7 +26,7 @@ E.NO_LM = tuple(E.NO_LM) + DYN
 # vest came out in dark patches (試作46). Out of the lightmap it went black (the baked mode has no live bounce), so
 # these get LM_BOOST times the atlas area instead: scaled up for the unwrap, then put back.
 # breaker: Poly Haven's power_box_01 (21k faces) in the cellar, its open door came out black at 試作64/65 (a sub-texel island)
-TRIPO_LIVED = ('breaker', 'lived_vest', 'lived_boots', 'lived_kettle', 'lived_hide', 'lived_blanket', 'study_zabuton', 'natsuki_hoodie', 'futon_stack', 'csleepbag', 'sleepsack', 'csheet', 'bath_tub', 'wash_machine', 'makeup_box', 'furn_stove', 'furn_gas', 'furn_chair')   # 試作168: the tub and the machine came out in light blotches
+TRIPO_LIVED = ('breaker', 'lived_vest', 'lived_boots', 'lived_kettle', 'lived_hide', 'lived_blanket', 'study_zabuton', 'natsuki_hoodie', 'futon_stack', 'csleepbag', 'sleepsack', 'csheet', 'bath_tub', 'wash_machine', 'makeup_box', 'furn_stove', 'furn_gas', 'furn_chair', 'furn_sinkunit', 'furn_counterunit')   # 試作168: the tub and the machine came out in light blotches
 LM_BOOST = 3.0
 LM_BOOST_OF = {'lived_hide': 8.0, 'breaker': 6.0, 'wash_machine': 8.0}   # 試作236: the user's Tripo machine stayed faceted at 3 (one small island per face, each its own light)   # the hide still came out in light and dark blocks at 3 (試作47)
 

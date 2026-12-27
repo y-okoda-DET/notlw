@@ -422,10 +422,10 @@ def upstairs(M):
     bed(M, 1.1, 3.62, 'w', M['blanket2'], rumpled=0.0, name='bed1b', z=z, seed=12)
     lived.phm('painted_wooden_nightstand', .38, 2.1, z, rz=math.pi / 2, name='bed1_table')   # under the west window's sill
     collide(.12, 1.84, .64, 2.36, z, z + .62)
-    if not F.tripo_prop('hoodie', (X(1.25), Y(.6), z + .64), .5, .5, name='natsuki_hoodie'):
+    if not F.tripo_prop('hoodie', (X(1.25), Y(.6), z + .64), .5, (.62, .62, .26), name='natsuki_hoodie'):
         cloth.drop('natsuki_hoodie', (X(1.3), Y(.62)), (.55, .5), z + .9, M['hoodie'], [bpy.data.objects['bed1a_mattress']],
                    res=.025, frames=40, rumple=.12, seed=5, bend=.2, thick=.006)
-    recloth('natsuki_hoodie', mat_basic('natsuki_hoodie', (.15, .15, .16), 1.0))   # 2026-12-27（採点「丸めた銀紙に見える」）: smoothing the scan as it was opened cracks between its shreds
+    recloth('natsuki_hoodie', mat_basic('natsuki_hoodie', (.24, .24, .25), 1.0))   # thrown down, it lies flat (as tall as it came, it sat there like a ball). 2026-12-27（採点「丸めた銀紙に見える」）: smoothing the scan as it was opened cracks between its shreds
     duffel(M, 2.75, .55, z, .25, M['bagred'], 'bag_natsuki', 'natsuki')
     bag(M, 2.6, 3.7, .55, .3, .35, M['bagnavy'], 'bag_mio', -.35, z)
     for i, (x, y) in enumerate(((2.35, 1.6), (2.35, 1.9))):

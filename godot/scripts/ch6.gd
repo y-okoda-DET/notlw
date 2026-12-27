@@ -2638,7 +2638,7 @@ func _sink6():
 	add_child(water_p); water_p.global_position = tp
 	if not "--oldsink" in OS.get_cmdline_user_args():   # 2026-12-23 (#24): scripts/sink.gd
 		sink = load("res://scripts/sink.gd").new(); main.add_child(sink)
-		sink.setup(tp + Vector3(0, 0.046, -0.095), gp(7.425, 7.625, 0.675))
+		sink.setup(tp + Vector3(0, 0.046, -0.095), gp(7.565, 7.655, 0.652), Vector2(-0.045, 0.02))   # 2026-12-27: the user's sink (furnish.py kitchen_sink)
 
 # 2026-12-23（ユーザー「ここの一連、ビジュアルと動き、リッチにして」）: scripts/sink.gd shows the water, the blood and the light. Here, what
 # her body does: she starts carefully, then scrubs, harder than it needs; half way her hands stop under the water with the tap

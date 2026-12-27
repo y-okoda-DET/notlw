@@ -290,26 +290,32 @@ def chair(M, x, y, side):
 def kitchen(M):
     # north run under the window: cabinets, stainless top, the sink in the middle of the window
     nx0, nx1, ny0, ny1 = 6.07, 8.53, 7.33, 7.93
-    # 試作313 #23（ユーザー「ここもまだ箱っぽいね」、310 #5 に続いて2度目）: the sink was a slab with a darker slab on it, flush
-    # with the top: from her eye it read as a dark card on a box. A real bowl now: the top is cut round it, a stainless rim
-    # 5 mm proud, four walls 18 cm down, the floor falling to the drain, the cabinet under it stopping short
-    counter(M, nx0, ny0, nx1, ny1, 'n', hole=(7.12, 7.45, 7.73, 7.80))
-    rz = .867
-    for (a0, b0, a1, b1) in ((7.1, 7.43, 7.75, 7.45), (7.1, 7.80, 7.75, 7.82), (7.1, 7.45, 7.12, 7.80), (7.73, 7.45, 7.75, 7.80)):
-        o = box('furn_sink', a0, b0, a1, b1, .84, rz, M['steel'])
-    for (a0, b0, a1, b1) in ((7.12, 7.45, 7.73, 7.457), (7.12, 7.793, 7.73, 7.80), (7.12, 7.45, 7.127, 7.80), (7.723, 7.45, 7.73, 7.80)):
-        box('furn_sinkwall', a0, b0, a1, b1, .685, .862, M['steel'])
-    import bmesh
-    o = prim('cube', 'furn_sinkbowl', loc=(X(7.425), Y(7.625), .68), mat=M['steel'])
-    bm = bmesh.new(); bm.from_mesh(o.data)
-    for v in bm.verts:   # the floor: 61 x 35 cm, 1 cm thick, 1.5 cm lower at the drain
-        v.co.x *= .3; v.co.y *= .17; v.co.z *= .005
-        if v.co.z > 0 and abs(v.co.x) < .2 and abs(v.co.y) < .1: v.co.z -= .015
-    bm.to_mesh(o.data); bm.free()
-    cyl('furn_sinkdrain', 7.425, 7.625, .67, .672, .04, M['plastic'], 16)
-    cyl('furn_sinkdrainrim', 7.425, 7.625, .672, .675, .045, M['steel'], 16)
-    cyl('furn_tap', 7.42, 7.86, .862, 1.12, .012, M['steel'], 8)
-    o = prim('cylinder', 'furn_tap', loc=(X(7.42), Y(7.79), 1.12), rot=(math.pi / 2, 0, 0), scale=(.012, .012, .07), mat=M['steel'], vertices=8)
+    # 2026-12-27: the user's Tripo sink (試作360「台所の洗い場、モノっぽすぎる」): 1.2 m, its tap's mouth where the water already falls
+    # (ch6.gd TAP: plan 7.42, 7.70, z 1.066), 62 cm of counter left either side of it
+    if kitchen_sink(M, SINK_X0, ny1):
+        for ca, cb in ((nx0, SINK_X0), (SINK_X0 + SINK_W, nx1)): counter_unit(M, ca, ny0, cb, ny1, 'n')
+        collide(SINK_X0, ny0, SINK_X0 + SINK_W, ny1, 0, .9)
+    else:
+        # 試作313 #23（ユーザー「ここもまだ箱っぽいね」、310 #5 に続いて2度目）: the sink was a slab with a darker slab on it, flush
+        # with the top: from her eye it read as a dark card on a box. A real bowl now: the top is cut round it, a stainless rim
+        # 5 mm proud, four walls 18 cm down, the floor falling to the drain, the cabinet under it stopping short
+        counter(M, nx0, ny0, nx1, ny1, 'n', hole=(7.12, 7.45, 7.73, 7.80))
+        rz = .867
+        for (a0, b0, a1, b1) in ((7.1, 7.43, 7.75, 7.45), (7.1, 7.80, 7.75, 7.82), (7.1, 7.45, 7.12, 7.80), (7.73, 7.45, 7.75, 7.80)):
+            o = box('furn_sink', a0, b0, a1, b1, .84, rz, M['steel'])
+        for (a0, b0, a1, b1) in ((7.12, 7.45, 7.73, 7.457), (7.12, 7.793, 7.73, 7.80), (7.12, 7.45, 7.127, 7.80), (7.723, 7.45, 7.73, 7.80)):
+            box('furn_sinkwall', a0, b0, a1, b1, .685, .862, M['steel'])
+        import bmesh
+        o = prim('cube', 'furn_sinkbowl', loc=(X(7.425), Y(7.625), .68), mat=M['steel'])
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        for v in bm.verts:   # the floor: 61 x 35 cm, 1 cm thick, 1.5 cm lower at the drain
+            v.co.x *= .3; v.co.y *= .17; v.co.z *= .005
+            if v.co.z > 0 and abs(v.co.x) < .2 and abs(v.co.y) < .1: v.co.z -= .015
+        bm.to_mesh(o.data); bm.free()
+        cyl('furn_sinkdrain', 7.425, 7.625, .67, .672, .04, M['plastic'], 16)
+        cyl('furn_sinkdrainrim', 7.425, 7.625, .672, .675, .045, M['steel'], 16)
+        cyl('furn_tap', 7.42, 7.86, .862, 1.12, .012, M['steel'], 8)
+        o = prim('cylinder', 'furn_tap', loc=(X(7.42), Y(7.79), 1.12), rot=(math.pi / 2, 0, 0), scale=(.012, .012, .07), mat=M['steel'], vertices=8)
     # south run along the study wall, a tabletop gas stove on it, cupboards over
     sx0, sx1, sy0, sy1 = 6.6, 9.3, 3.67, 4.27
     counter(M, sx0, sy0, sx1, sy1, 's')
@@ -497,6 +503,27 @@ def pantry(M):
     collide(8.72, 7.15, 9.58, 7.6, 0, .45)
     for n, v in tp_master.items():
         if v: bpy.data.objects.remove(v[0])
+
+SINK_X0, SINK_W = 6.692, 1.2
+def kitchen_sink(M, x0, yb):
+    """tripo/kitchen_sink_prop.glb: its back on plan y = yb, its left end (the drainboard) at plan x0. The model's front is +X,
+    its bowl toward -Y; it came with its top falling 5 cm in a metre to the front: levelled."""
+    o = tripo_prop('kitchen_sink', (0, 0, 0), 0.0, 1.0, name='furn_sinkunit')
+    if not o: return None
+    for v in o.data.vertices:
+        x, y, z = v.co
+        u = max(0.0, min(1.0, (z + .369) / .57)); z += .050 * (x + .19) * u
+        v.co = (( .490 - y) * SINK_W / .980, (x + .231) * .60 / .462, (z + .369) * 1.507)
+    cn = o.data.attributes.get('custom_normal')   # (the file's own normals still point the old way)
+    if cn: o.data.attributes.remove(cn)
+    o.data.set_sharp_from_angle(angle=math.radians(38)); o.data.update(); o.location = (X(x0), Y(yb), 0)
+    return o
+
+def counter_unit(M, x0, y0, x1, y1, wall):
+    """One counter of the same set (tripo/kitchen_counter_prop.glb, when it is there), else the built one."""
+    o = tripo_prop('kitchen_counter', (0, 0, 0), 0.0, 1.0, name='furn_counterunit')
+    if not o: counter(M, x0, y0, x1, y1, wall); return
+    raise SystemExit('kitchen_counter_prop.glb: measure it and set it here as kitchen_sink is')
 
 def counter(M, x0, y0, x1, y1, wall, hole=None):
     cy0, cy1 = y0 + (.05 if wall == 'n' else 0), y1 - (.05 if wall == 's' else 0)

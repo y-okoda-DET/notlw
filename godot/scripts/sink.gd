@@ -2,7 +2,7 @@
 ## that goes with it to the drain, and the first light that comes in at the window while she washes. ch6.gd holds the hands
 ## and the time (wash 0..1); this only shows it: set(on, wash) every frame.
 extends Node3D
-const BOWL := Vector2(0.60, 0.335)          # the bowl's floor (m)
+const BOWL := Vector2(0.46, 0.35)          # the bowl's floor (m)
 var tp := Vector3.ZERO                      # the tap's mouth
 var floor_y := 0.0
 var drain := Vector3.ZERO
@@ -138,15 +138,15 @@ func _drops(n: int, life: float, r: float) -> CPUParticles3D:
 	c.material_override = m; c.gravity = Vector3(0, -9.8, 0); c.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(c); return c
 
-func setup(tap: Vector3, drain_at: Vector3):
+# drain_at: the middle of the bowl's floor; off: from it to the drain (x, z)
+func setup(tap: Vector3, drain_at: Vector3, off := Vector2.ZERO):
 	tp = tap; drain = drain_at; floor_y = drain_at.y
-	_tap_pipe()
 	var cy := CylinderMesh.new(); cy.top_radius = 0.0100; cy.bottom_radius = 0.0100; cy.height = 1.0; cy.radial_segments = 20; cy.rings = 40; cy.cap_top = false; cy.cap_bottom = false
 	sm = _mat(STREAM_SH); stream = _mi(cy, sm)
 	below = _mi(cy, _mat(STREAM_SH)); (below.material_override as ShaderMaterial).set_shader_parameter("broken", 1.0)
 	var pm := PlaneMesh.new(); pm.size = BOWL; fm = _mat(FILM_SH); film = _mi(pm, fm)
 	film.global_position = Vector3(drain.x, floor_y + 0.012, drain.z)
-	fm.set_shader_parameter("drn", Vector2.ZERO)
+	fm.set_shader_parameter("drn", off)
 	var tb := CylinderMesh.new(); tb.top_radius = 0.034; tb.bottom_radius = 0.040; tb.height = 0.17; tb.radial_segments = 28; tb.rings = 8; tb.cap_top = false; tb.cap_bottom = false
 	rm = _mat(RUN_SH); run = _mi(tb, rm)
 	crown = _drops(90, 0.42, 0.0017); crown.direction = Vector3.UP; crown.spread = 68.0
@@ -196,34 +196,6 @@ func _slit() -> ImageTexture:
 			var d := absf(y - 64.0 + 2.5 * sin(x * 0.07)) ; var v := 1.0 - smoothstep(5.0, 10.0, d)
 			v *= smoothstep(2.0, 26.0, x) * (1.0 - smoothstep(98.0, 126.0, x)); img.set_pixel(x, y, Color(v, v, v))
 	return ImageTexture.create_from_image(img)
-
-# the house's tap is two straight rods (furnish.py furn_tap); this near, a bent pipe over them, with its mouth and its handle
-func _tap_pipe():
-	var x := tp.x; var zb := tp.z + 0.175; var top := tp.y + 0.052
-	var path := [Vector3(x, top - 0.258, zb), Vector3(x, top - 0.045, zb)]
-	for i in 7: var a := PI * 0.5 * i / 6.0; path.append(Vector3(x, top - 0.045 + 0.045 * sin(a), zb - 0.045 + 0.045 * cos(a)))
-	for i in 9: var a := PI * 0.5 * i / 8.0; path.append(Vector3(x, top - 0.032 + 0.032 * cos(a), tp.z + 0.032 - 0.032 * sin(a)))
-	path.append(tp + Vector3(0, -0.001, 0))
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 24
-	for i in path.size():
-		var d: Vector3 = ((path[mini(i + 1, path.size() - 1)] as Vector3) - (path[maxi(i - 1, 0)] as Vector3)).normalized()
-		var u := Vector3.RIGHT; var v := d.cross(u).normalized()
-		var r := 0.0145 if i < path.size() - 4 else 0.0165
-		for j in n + 1:
-			var a := TAU * j / n; var o := u * cos(a) + v * sin(a)
-			st.set_normal(o); st.set_uv(Vector2(float(j) / n, float(i) / path.size())); st.add_vertex((path[i] as Vector3) + o * r)
-	for i in path.size() - 1:
-		for j in n:
-			var a := i * (n + 1) + j; var b := a + n + 1
-			for q in [a, a + 1, b, a + 1, b + 1, b]: st.add_index(q)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.46, 0.48, 0.50); m.metallic = 0.25; m.roughness = 0.28; m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var pipe := MeshInstance3D.new(); pipe.mesh = st.commit(); pipe.material_override = m; pipe.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; get_parent().add_child(pipe)
-	var hb := CylinderMesh.new(); hb.top_radius = 0.019; hb.bottom_radius = 0.021; hb.height = 0.034; hb.radial_segments = 20
-	var h := MeshInstance3D.new(); h.mesh = hb; h.material_override = m; h.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; get_parent().add_child(h)
-	h.global_position = Vector3(x + 0.075, top - 0.241, zb)
-	for k in 2:
-		var bm := BoxMesh.new(); bm.size = Vector3(0.052, 0.008, 0.010); var c := MeshInstance3D.new(); c.mesh = bm; c.material_override = m; h.add_child(c)
-		c.position = Vector3(0, 0.021, 0); c.rotation.y = PI * 0.5 * k + 0.4
 
 func _span(m: MeshInstance3D, a: Vector3, b: Vector3):
 	m.global_transform = Transform3D(Basis.from_scale(Vector3(1.0, maxf(a.y - b.y, 0.001), 1.0)), Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5))
