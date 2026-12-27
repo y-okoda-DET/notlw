@@ -301,6 +301,7 @@ func _cut_wall(mi: MeshInstance3D, keeps: Array):   # the wall as it was, only w
 		if uv.size(): st.generate_tangents()
 		st.commit(nm); nm.surface_set_material(nm.get_surface_count() - 1, mi.get_active_material(si))
 	mi.mesh = nm
+var wa: RefCounted   # the room over the frieze rail (washitsu.gd). --oldtop: as it was (check only)
 func _high_window():
 	var toko: MeshInstance3D; var wall: MeshInstance3D; var wood: Material
 	for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
@@ -311,6 +312,7 @@ func _high_window():
 		elif n.begins_with("wallW_kokabe") or n.begins_with("toko_otoshi") or n.begins_with("toko_ceiling"):
 			mi.visible = n.begins_with("toko_otoshi_bar")
 	if toko == null or wall == null or wood == null: print("SCRIPT ERROR interview: the west wall's parts are not there"); fails += 1; return
+	if not "--oldtop" in OS.get_cmdline_user_args(): wa = load("res://scripts/washitsu.gd").new(); wa.build(self)
 	var n1 := clampi(which, 1, 3); var S: Array = WEST_SUN[n1]; var up := 0.5 * (0.195 if n1 == 1 else 0.10); var f: Array = BAND[n1][0]
 	var tm: Material = toko.get_active_material(0); var wm: Material = wall.get_active_material(0); var top := 2.72
 	for w in [[toko, -2.44, -0.05, 1.82, tm], [wall, -2.14, -1.82, -0.12, wm]]:
@@ -319,13 +321,16 @@ func _high_window():
 		var lo := maxf(0.33 + absf(float(S[2]) * x) - 0.10, 1.875); var hi := 0.33 + absf(float(S[2]) * x) + 0.10 + THRU     # and her hands'; no lower than k2's edge
 		if n1 > 1 and x < -2.3:
 			keep = [[y0 - 0.1, y1 + 0.1, -0.1, lo], [y0 - 0.1, LOW_FROM, lo, hi], [y0 - 0.1, y1 + 0.1, hi, z - up]]
-			for e in [lo - 0.03, hi]: _wbox(x - 0.07, x + 0.012, LOW_FROM, y1, e, e + 0.03, wood)
+			if wa: wa.window(x, LOW_FROM, y1, lo, hi)
+			else: for e in [lo - 0.03, hi]: _wbox(x - 0.07, x + 0.012, LOW_FROM, y1, e, e + 0.03, wood)
 		var zt := z + up + THRU
 		if zt < 2.4: keep.append([y0 - 0.1, y1 + 0.1, zt, 2.5])
 		_cut_wall(w[0], keep)
 		_wbox(x - 0.08, x, y0, y1, maxf(zt, 2.4), top, w[4])
-		for e in [z - up - 0.03, zt]: _wbox(x - 0.07, x + 0.012, y0, y1, e, e + 0.03, wood)
+		if wa: wa.window(x, y0, y1, z - up, zt)
+		else: for e in [z - up - 0.03, zt]: _wbox(x - 0.07, x + 0.012, y0, y1, e, e + 0.03, wood)
 	_wbox(-2.52, -1.86, -0.12, 1.90, top, top + 0.04, tm); _wbox(-2.22, -1.82, -1.90, -0.12, top, top + 0.04, wm)   # the two have their own ceilings, higher than the room's
+	if wa: return
 	_wbox(-1.92, -1.81, -1.82, 1.82, 2.40, top, wm); _wbox(-1.90, -1.80, -1.82, 1.82, 2.34, 2.40, wood)            # and the wall over the room's edge comes down to them
 func _ivarg(k: String, d: float) -> float:
 	for a in OS.get_cmdline_user_args(): if a.begins_with(k): return float(a.substr(k.length()))
