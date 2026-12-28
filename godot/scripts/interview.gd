@@ -687,6 +687,136 @@ func _collar_soft(root: Node):
 		mi.mesh = nm
 		print("COLLAR_SOFT %d plain %d top %.3f" % [soft, plain, top])
 
+# 2026-12-28（採点 版380「聞き手の襟が、破れた紙に見える」。3人とも）: the generated blouse was a heap of small plates with holes and dark knots
+# between them, and no light or colour made them one cloth. What stands inside the cardigan's neck is taken away (its plates, the
+# body's own neck stump, the knots of hair) and one blouse is sewn in: from under the cardigan's rim up to the neck, and
+# a round collar turned down on it, its two fronts rounded off where they meet. Skinned as the cloth it takes the place of (--oldcollar)
+const COLLAR_C := Vector3(0.0, 0.0, -0.912)
+const COLLAR_NECK := Vector3(0.0, 0.0, -0.940)
+# the cardigan's rim round that centre, every 10 degrees from the front to her left (bind space): radius, height
+const RIM_R := [0.073, 0.074, 0.075, 0.078, 0.078, 0.076, 0.075, 0.076, 0.077, 0.079, 0.082, 0.081, 0.079, 0.074, 0.073, 0.072, 0.075, 0.080, 0.084, 0.080, 0.075, 0.072, 0.072, 0.073, 0.078, 0.077, 0.077, 0.081, 0.079, 0.077, 0.077, 0.079, 0.077, 0.079, 0.078, 0.076]
+const RIM_Y := [0.757, 0.757, 0.758, 0.762, 0.767, 0.772, 0.778, 0.785, 0.792, 0.798, 0.801, 0.802, 0.803, 0.804, 0.805, 0.806, 0.806, 0.805, 0.804, 0.805, 0.806, 0.806, 0.805, 0.804, 0.802, 0.802, 0.801, 0.798, 0.791, 0.783, 0.775, 0.768, 0.763, 0.760, 0.757, 0.756]
+static func _ring(a: Array, th: float) -> float:   # smoothed over its neighbours
+	var f := fposmod(th / TAU, 1.0) * a.size(); var i := int(f); var k := f - i; var r := 0.0; var w := 0.0
+	for j in range(-2, 4):
+		var g := exp(-pow(j - k, 2) / 2.0); r += float(a[posmod(i + j, a.size())]) * g; w += g
+	return r / w
+
+func _new_collar(root: Node):
+	var t0 := Time.get_ticks_msec()
+	for mi: MeshInstance3D in root.find_children("kikite_body*", "MeshInstance3D", true, false):
+		var am := mi.mesh as ArrayMesh
+		if am == null: continue
+		var nm := ArrayMesh.new(); var gone := 0
+		var bv := PackedVector3Array(); var bb := PackedInt32Array(); var bw := PackedFloat32Array(); var per := 4
+		for si in am.get_surface_count():
+			var arr := am.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]; var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var bm := mi.get_active_material(si) as BaseMaterial3D; var im: Image = null
+			if bm and bm.albedo_texture:
+				im = bm.albedo_texture.get_image()
+				if im.is_compressed(): im.decompress()
+			var cut := PackedByteArray(); cut.resize(v.size()); var knot := PackedByteArray(); knot.resize(v.size()); var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			per = arr[Mesh.ARRAY_BONES].size() / v.size()
+			for i in v.size():
+				var q := v[i] - COLLAR_C
+				if v[i].y < 0.70 or Vector2(q.x, q.z).length() > 0.13: continue
+				bv.append(v[i]); bb.append_array(arr[Mesh.ARRAY_BONES].slice(i * per, i * per + per)); bw.append_array(arr[Mesh.ARRAY_WEIGHTS].slice(i * per, i * per + per))
+				var c := Color(0.1, 0.1, 0.3)
+				if im: c = im.get_pixel(clampi(int(fposmod(uv[i].x, 1.0) * im.get_width()), 0, im.get_width() - 1), clampi(int(fposmod(uv[i].y, 1.0) * im.get_height()), 0, im.get_height() - 1))
+				var navy := c.b > c.r * 1.12 and c.v < 0.55 and c.s > 0.15
+				var th := atan2(q.x, q.z)
+				if not navy and v[i].y > _ring(RIM_Y, th) - 0.03 and Vector2(q.x, q.z).length() < _ring(RIM_R, th) + (0.004 if c.v > 0.3 else 0.03): cut[i] = 1
+				elif v[i].y > _ring(RIM_Y, th) - 0.05:
+					if not navy: knot[i] = 1   # what is left of them on the shoulders: made the cardigan's own cloth, below
+					var dr := Vector3(q.x, 0.0, q.z).normalized()
+					n[i] = n[i].lerp((dr * 0.7 + Vector3.UP * 0.7).normalized(), 0.75 * smoothstep(0.05, 0.03, _ring(RIM_Y, th) - v[i].y) * smoothstep(0.13, 0.11, Vector2(q.x, q.z).length())).normalized()
+			var keep := PackedInt32Array(); var plain := PackedInt32Array()
+			for t in range(0, idx.size(), 3):
+				if cut[idx[t]] + cut[idx[t + 1]] + cut[idx[t + 2]] >= 2: gone += 1; continue
+				var into := plain if knot[idx[t]] + knot[idx[t + 1]] + knot[idx[t + 2]] > 0 else keep
+				into.append(idx[t]); into.append(idx[t + 1]); into.append(idx[t + 2])
+				if knot[idx[t]] + knot[idx[t + 1]] + knot[idx[t + 2]] > 0: plain = into
+				else: keep = into
+			if keep.is_empty(): continue
+			arr[Mesh.ARRAY_INDEX] = keep; arr[Mesh.ARRAY_NORMAL] = n
+			nm.add_surface_from_arrays(am.surface_get_primitive_type(si), arr, am.surface_get_blend_shape_arrays(si), {}, am.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			nm.surface_set_material(nm.get_surface_count() - 1, am.surface_get_material(si))
+			if not plain.is_empty():
+				arr[Mesh.ARRAY_INDEX] = plain
+				nm.add_surface_from_arrays(am.surface_get_primitive_type(si), arr, am.surface_get_blend_shape_arrays(si), {}, am.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+				var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.25, 0.29, 0.42); pm.roughness = 0.9; pm.cull_mode = BaseMaterial3D.CULL_DISABLED
+				nm.surface_set_material(nm.get_surface_count() - 1, pm)
+		if bv.size() < 100: continue
+		mi.mesh = nm
+		_sew(mi, bv, bb, bw, per)
+		print("NEW_COLLAR cut ", gone, " near ", bv.size(), " in ", Time.get_ticks_msec() - t0, " ms")
+
+func _sew(mi: MeshInstance3D, bv: PackedVector3Array, bb: PackedInt32Array, bw: PackedFloat32Array, per: int):
+	const N := 96
+	const FALL := 0.0026   # the turned-down collar's thickness
+	var rows := []; var tones := []; var at_u := []
+	for k in 25: at_u.append(k / 24.0)   # 0 at the cardigan's rim, 1 at the fold by the neck
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if per == 8: st.set_skin_weight_count(SurfaceTool.SKIN_8_WEIGHTS)
+	for j in N:
+		var th := TAU * j / N; var dir := Vector3(sin(th), 0.0, cos(th))
+		var rr := _ring(RIM_R, th); var ry := _ring(RIM_Y, th)
+		var rim := COLLAR_C + dir * (rr - 0.001) + Vector3.UP * (ry - 0.003)
+		var front := 0.5 + 0.5 * cos(th)   # 1 at the front, 0 at the back
+		var neck := COLLAR_NECK + Vector3(dir.x * 0.050, lerpf(0.829, 0.786, front), dir.z * 0.054)
+		var out := (rim - neck); out.y = 0.0; out = out.normalized() if out.length() > 0.002 else dir
+		var row := [COLLAR_C + dir * (rr + 0.004) + Vector3.UP * (ry - 0.028), COLLAR_C + dir * (rr + 0.001) + Vector3.UP * (ry - 0.014)]; var tone := [0.4, 0.4]
+		var ad := absf(wrapf(th, -PI, PI))
+		var edge := 0.16   # how near the rim the collar's edge comes; at the front the two halves round off up to the neck
+		var o := clampf((ad - 0.05) / 0.42, 0.0, 1.0); edge = lerpf(1.02, 0.16, sqrt(1.0 - (1.0 - o) * (1.0 - o)))
+		for u: float in at_u:
+			var p := rim.lerp(neck, u); p.y = lerpf(rim.y, neck.y, u * u * 0.45 + u * 0.55)   # it rises more steeply near the neck
+			var up := (Vector3.UP * 0.8 + out * 0.6).normalized()
+			p += up * FALL * smoothstep(edge - 0.02, edge + 0.02, u) * (1.0 + 0.8 * sin(clampf((u - edge) / maxf(1.0 - edge, 0.05), 0.0, 1.0) * PI))   # a little full between its edge and the fold
+			row.append(p); tone.append((1.0 - 0.8 * exp(-pow((u - edge + 0.035) / 0.035, 2))) * lerpf(0.35, 1.0, smoothstep(0.0, 0.16, u)))   # the shadow its edge lays on the blouse, and the cardigan's
+		row.append(neck + Vector3.UP * 0.0032 - out * 0.0012); row.append(neck + Vector3.UP * 0.0015 - out * 0.0034); row.append(neck - Vector3.UP * 0.012 - out * 0.004)
+		for q in 3: tone.append([1.0, 0.7, 0.35][q])
+		rows.append(row); tones.append(tone)
+	var M: int = rows[0].size()
+	# the bones: of the six nearest points of what was there, taken at 24 x 6 places of the cloth and shared out between them
+	var CJ := 24; var CK := 6; var node := []
+	for j in CJ:
+		for k in CK:
+			var p: Vector3 = rows[j * N / CJ][k * (M - 1) / (CK - 1)]; var best := []
+			for i in bv.size():
+				var d := bv[i].distance_squared_to(p)
+				if best.size() < 6 or d < best[-1][0]:
+					best.append([d, i]); best.sort_custom(func(x, y): return x[0] < y[0])
+					if best.size() > 6: best.pop_back()
+			var acc := {}; var s := 0.0
+			for e in best:
+				var g := 1.0 / (sqrt(e[0]) + 0.004); s += g
+				for q in per: acc[bb[e[1] * per + q]] = float(acc.get(bb[e[1] * per + q], 0.0)) + bw[e[1] * per + q] * g
+			for q in acc: acc[q] /= s
+			node.append(acc)
+	for j in N:
+		for k in M:
+			var fj := float(j) * CJ / N; var fk := float(k) * (CK - 1) / (M - 1); var j0 := int(fj); var k0 := mini(int(fk), CK - 2); var acc := {}; var s := 0.0
+			for c in [[0, 0], [0, 1], [1, 0], [1, 1]]:
+				var g: float = (fj - j0 if c[0] else 1.0 - fj + j0) * (fk - k0 if c[1] else 1.0 - fk + k0)
+				var nd: Dictionary = node[((j0 + c[0]) % CJ) * CK + k0 + c[1]]
+				for q in nd: acc[q] = float(acc.get(q, 0.0)) + float(nd[q]) * g
+			var ks := acc.keys(); ks.sort_custom(func(x, y): return acc[x] > acc[y]); ks = ks.slice(0, per)
+			for q in ks: s += acc[q]
+			var ob := PackedInt32Array(); var ow := PackedFloat32Array()
+			for q in per: ob.append(ks[q] if q < ks.size() else 0); ow.append(acc[ks[q]] / s if q < ks.size() else 0.0)
+			var tn: float = tones[j][k]
+			st.set_bones(ob); st.set_weights(ow); st.set_color(Color(tn, tn, tn)); st.set_smooth_group(0); st.add_vertex(rows[j][k])
+	for j in N:
+		for k in M - 1:
+			var a := j * M + k; var b := ((j + 1) % N) * M + k
+			for q in [a, b, a + 1, b, b + 1, a + 1]: st.add_index(q)
+	st.generate_normals()
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.72, 0.72, 0.71); m.vertex_color_use_as_albedo = true; m.roughness = 0.95; m.metallic_specular = 0.2; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var c := MeshInstance3D.new(); c.name = "kikite_blouse"; c.mesh = st.commit(); c.material_override = m; c.skin = mi.skin; c.layers = mi.layers
+	mi.get_parent().add_child(c); c.transform = mi.transform; c.skeleton = c.get_path_to(mi.get_node(mi.skeleton)) if mi.has_node(mi.skeleton) else mi.skeleton
+
 func _neck_dbg(root: Node):   # check only: head green, body red, the back patch blue
 	for mi in root.find_children("kikite_*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -703,7 +833,9 @@ func _person(key: String, file: String, rest_form: String, facing: float) -> Dic
 	_two_sided(root)
 	if key == "kikite" and COLLAR_FIX > 0.0: _collar_fix(root)
 	if key == "kikite" and NECK_EXT > 0.0: _neck_ext(root)
-	if key == "kikite" and not "--collarhard" in OS.get_cmdline_user_args(): _collar_soft(root)
+	if key == "kikite":
+		if "--oldcollar" in OS.get_cmdline_user_args(): _collar_soft(root)
+		else: _new_collar(root)
 	if key == "kikite" and "--neckdbg" in OS.get_cmdline_user_args(): _neck_dbg(root)
 	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
 	var ap: AnimationPlayer = root.find_children("*", "AnimationPlayer", true, false)[0]

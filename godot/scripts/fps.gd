@@ -1545,7 +1545,7 @@ func _grip4() -> Dictionary:   # Mio's left forearm, half raised before her, acr
 	var e := _mio_eye(); var f: Vector3 = nrig.global_position - e; f.y = 0.0; f = f.normalized(); var l := Vector3.UP.cross(f).normalized()
 	# 2026-12-27（採点 90点4回目「誰の腕か読めない」。3人とも）: held out along the way she looks, taken hold of from in front, the hand hid its own arm:
 	# a hand on a black lump. Now Mio's forearm goes up and away to the right, and Natsuki's comes to it across the picture from the left
-	var w := e + Vector3.DOWN * _arg_f("--h4wd=", 0.34) - l * _arg_f("--h4wr=", 0.13) + f * _arg_f("--h4wf=", 0.44); var el := e + Vector3.DOWN * 0.50 + l * 0.04 + f * 0.21
+	var w := e + Vector3.DOWN * _arg_f("--h4wd=", 0.34) - l * _arg_f("--h4wr=", 0.13) + f * _arg_f("--h4wf=", 0.44); var el := e + Vector3.DOWN * _arg_f("--h4ed=", 0.50) + l * 0.04 + f * 0.21
 	return {"f": f, "l": l, "w": w, "e": el, "g": w.lerp(el, 0.40)}
 func _grab_hand(g: float):
 	var up := smoothstep(0.30, 0.6, g) * (1.0 - smoothstep(1.9, 2.3, g))
