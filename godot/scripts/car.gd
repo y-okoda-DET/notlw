@@ -619,7 +619,10 @@ func _people():
 			for mi in (main.S.natsuki_node as Node).find_children("*_body*", "MeshInstance3D", true, false):
 				for i in range((mi as MeshInstance3D).mesh.get_surface_count()):
 					var m0 := (mi as MeshInstance3D).get_active_material(i) as BaseMaterial3D
-					if m0 != null and m0.albedo_texture != null: (mi as MeshInstance3D).set_surface_override_material(i, _deeper_cloth(m0, Color(0.50, 0.47, 0.43)))
+					if m0 == null or m0.albedo_texture == null: continue
+					# 2026-12-28: with the dark band at her neck and cuffs and its ribs (knit.gd); one even tone still read as bare skin. --knit0: as it was
+					if "--knit0" in OS.get_cmdline_user_args(): (mi as MeshInstance3D).set_surface_override_material(i, _deeper_cloth(m0, Color(0.50, 0.47, 0.43)))
+					else: preload("res://scripts/knit.gd").put_on(m0, "car")
 		nat_ik = ReachIK.new(); nat_ik.name = "reach"; sk.add_child(nat_ik)
 		nat_ik.setup()
 
