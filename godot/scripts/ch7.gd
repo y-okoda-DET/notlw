@@ -485,8 +485,18 @@ func _once7(k: String, names: Array, back: String, hold := 0.0):
 # the party goes on round him: now and then somebody laughs, Kiryu drinks
 var amb_t := 5.0
 var sit7 := {}
+var drink_at := -1.0   # (check only) --drinkat=<s>: no chuckles or sips but one sip of Kiryu's at that time of the party
+var party_t := 0.0
 func _party_tick(dt: float):
 	if stage != "party": return
+	party_t += dt
+	if drink_at < 0.0:
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--drinkat="): drink_at = float(a.substr(10))
+		if drink_at < 0.0: drink_at = 0.0
+	if drink_at > 0.0:
+		if party_t >= drink_at and party_t - dt < drink_at and sitposes.has("kiryu"): sitposes.kiryu.drink()
+		return
 	amb_t -= dt
 	if amb_t > 0.0: return
 	amb_t = randf_range(5.0, 9.0)
