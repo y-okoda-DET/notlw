@@ -141,6 +141,8 @@ if [ -n "$SPLIT" ]; then
   $G --headless --path . --export-pack "Interview" $D/RULES_iv.pck >> $W/export${N}w.log 2>&1
   [ -f $D/RULES_iv.pck ] || { echo EXPORT_IV_FAIL >> $L; exit 1; }
 fi
+# 2026-12-28: 中身が同じファイルを1つにまとめる（本体の pck で 80MB。画質は変わらない）
+python3 $KF/dedupe_pck.py $D/*.pck >> $L 2>&1 || { echo DEDUPE_FAIL >> $L; exit 1; }
 if [ -n "$FAST" ]; then
   echo "FAST（確認用。配布しない。zip なし）" >> $L
 else
