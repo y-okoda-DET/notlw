@@ -9,6 +9,8 @@ var offset := Vector3.ZERO      # added to the target (world), e.g. the palm a l
 var w := 0.0
 var hand_at := Vector3.INF      # where the wrist came to be, and which way the forearm points (the bones as read from outside are the clip's own)
 var arm_dir := Vector3.UP
+var palm_at := Vector3.INF      # the middle of the palm and the way out of it, as the hand was left (for a thing held in it: sitpose.gd's can)
+var palm_out := Vector3.ZERO
 var pole := Vector3(0.0, -1.0, -0.4)   # where the elbow hangs (world): down and a little back
 var palm_up := false
 var palm_sign := 1.0            # which way the palm's normal comes out of the knuckles' cross (checked on a still)
@@ -85,6 +87,7 @@ func _fingers(sk: Skeleton3D, ha: int, amt: float):
 	var al := (sk.get_bone_global_pose(m2).origin - sk.get_bone_global_pose(ha).origin).normalized()
 	var pn := al.cross(ac).normalized() * (1.0 if side == "r" else -1.0) * palm_sign   # out of the palm
 	var sg := signf((Basis(ac, 0.3) * al).dot(pn))
+	palm_at = sk.global_transform * ((sk.get_bone_global_pose(m2).origin + sk.get_bone_global_pose(ha).origin) * 0.5); palm_out = (sk.global_basis * pn).normalized()
 	for f in ["index", "middle", "ring", "pinky"]:
 		for j in 3:
 			var b := sk.find_bone("%s_0%d_%s" % [f, j + 1, side])

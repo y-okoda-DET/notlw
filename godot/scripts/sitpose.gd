@@ -14,6 +14,7 @@ var can: Node3D; var can_side := "r"; var outer := "l"
 var drinking := 0.0    # 0..1 (the can at the mouth)
 var laughing := 0.0    # 0..1: up out of the pose a little, the shoulders going (the clip's own sit_laugh bends over on top of the pose)
 var _on := true
+const CAN_IN := 0.034   # m: the can's centre out of the palm (radius 0.032)
 var _rest := {}        # what the targets are, in the rig's own space, once measured
 
 static func put_on(sk: Skeleton3D, how: String, other: Node3D, can_mat: Material, holder: Node) -> Node:
@@ -31,6 +32,13 @@ static func put_on(sk: Skeleton3D, how: String, other: Node3D, can_mat: Material
 	if how == "fore": me.can_side = "r"
 	var cm := CylinderMesh.new(); cm.top_radius = 0.031; cm.bottom_radius = 0.033; cm.height = 0.122; cm.radial_segments = 20
 	var mi := MeshInstance3D.new(); mi.mesh = cm; mi.material_override = can_mat; mi.name = "sit_can"; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	# not a plain cylinder: the shoulder narrowing to the lid, the lid's silver rim, a pale band round the middle
+	var metal := StandardMaterial3D.new(); metal.albedo_color = Color(0.72, 0.73, 0.75); metal.metallic = 0.8; metal.roughness = 0.35
+	var band := StandardMaterial3D.new(); band.albedo_color = Color(0.86, 0.84, 0.78); band.roughness = 0.6
+	for part in [[0.031, 0.027, 0.012, 0.067, can_mat], [0.026, 0.026, 0.004, 0.075, metal], [0.0315, 0.0335, 0.006, -0.064, metal], [0.0322, 0.0332, 0.03, 0.005, band]]:
+		var pm := CylinderMesh.new(); pm.top_radius = part[1]; pm.bottom_radius = part[0]; pm.height = part[2]; pm.radial_segments = 20
+		var pi := MeshInstance3D.new(); pi.mesh = pm; pi.material_override = part[4]; pi.position.y = part[3]; pi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mi.add_child(pi)
 	holder.add_child(mi)
 	me.can = mi
 	me._start.call_deferred()
@@ -55,7 +63,8 @@ func _start():
 		o.target = sk.global_transform * (ko + lf * so * 0.03 + up * 0.07 - fw * 0.06); o.pole = sk.global_basis * (lf * so * 0.8 + up * -0.2 - fw * 0.4)
 		o.palm_up = true; o.palm_dir = Vector3.DOWN; o.close = 0.3; o.palm_sign = -1.0
 		# the can on his lap, a little to the inside, held upright
-		c.target = sk.global_transform * (pel - lf * so * 0.04 + up * 0.27 + fw * 0.22)   # photo 1: at his belly, not down on his lap; c.pole = sk.global_basis * (-lf * so * 0.5 + up * -0.6 - fw * 0.3)
+		c.target = sk.global_transform * (pel - lf * so * 0.04 + up * 0.27 + fw * 0.22)   # photo 1: at his belly, not down on his lap
+		c.pole = sk.global_basis * (-lf * so * 0.5 + up * -0.6 - fw * 0.3)   # the elbow down, out and back
 		c.palm_up = true; c.palm_dir = sk.global_basis * (lf * so); c.close = 0.7; c.thumb = 0.8; c.palm_sign = -1.0   # round a 6.6 cm can (0.95 made a fist beside it)
 		_rest["can_at"] = c.target
 	else:
@@ -117,11 +126,12 @@ func _process(_dt):
 			can.global_position = (arm_l.hand_at as Vector3).lerp(arm_r.hand_at, 0.5) + ad * 0.07 + Vector3.UP * 0.01
 			can.global_basis = Basis()
 		else:
-			if c.hand_at == Vector3.INF: return
+			if c.palm_at == Vector3.INF: return
 			var lfw: Vector3 = sk.global_basis * (_rest.lf as Vector3)
-			can.global_position = (c.hand_at as Vector3) + (c.arm_dir as Vector3) * 0.085 + lfw.normalized() * (0.018 if can_side == "r" else -0.018)
+			# in the palm: its middle, a can's radius out of it, so the closed fingers go round the far side (beside the fist, it was not held)
+			can.global_position = (c.palm_at as Vector3) + (c.palm_out as Vector3) * CAN_IN
 			# upright, tipping as it goes up to the mouth
-			can.global_basis = Basis(lfw.normalized(), (-1.0 if can_side == "l" else 1.0) * 1.9 * drinking)
+			can.global_basis = Basis(lfw.normalized(), (-1.0 if can_side == "l" else 1.0) * 1.35 * drinking)
 	if "--sitdbg" in OS.get_cmdline_user_args() and Engine.get_process_frames() % 48 == 0:
 		print("SITDBG %s outer=%s can=%s target_l=%s hand_l=%s target_r=%s hand_r=%s can=%s" % [mode, outer, can_side, arm_l.target, arm_l.hand_at, arm_r.target, arm_r.hand_at, can.global_position if can else Vector3.ZERO])
 
