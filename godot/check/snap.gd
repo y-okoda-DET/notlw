@@ -177,6 +177,16 @@ func _process(dt: float):
 						cam = Camera3D.new(); get_tree().root.add_child(cam)
 						if prev: cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes
 						cam.near = 0.03; cam.look_at_from_position(eye, at, Vector3.UP); cam.make_current()
+			for k in w:   # face=<人>[@<度>]：その人の顔の前 0.7 m、顔の高さから（座っていても顔に合う）
+				if String(k).begins_with("face=") and _main():
+					var fw2 := String(k).substr(5).split("@"); var a2 := deg_to_rad(float(fw2[1])) if fw2.size() > 1 else 0.0
+					var hn2 := _head_of(_main(), fw2[0]); var r2: Node3D = _main()._rig_of(fw2[0])
+					if hn2 != Vector3.INF and r2:
+						var f2 := r2.global_basis.z; f2.y = 0.0; f2 = f2.normalized().rotated(Vector3.UP, a2)
+						var at2 := hn2 + Vector3.UP * 0.06
+						cam = Camera3D.new(); get_tree().root.add_child(cam)
+						if prev: cam.fov = prev.fov; cam.environment = prev.environment; cam.attributes = prev.attributes
+						cam.near = 0.03; cam.fov = 40.0; cam.look_at_from_position(at2 + f2 * 0.7 + Vector3.UP * 0.03, at2, Vector3.UP); cam.make_current()
 			if "lights" in w: _lights_on(w[0])
 			for k in w:   # aim=<人>：主人公の目の位置のまま、その人の顔へ向けて撮る（自動の通しは話す人を見ていないことがある）
 				if String(k).begins_with("aim=") and prev and _main():

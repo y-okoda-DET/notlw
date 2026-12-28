@@ -557,9 +557,12 @@ func _faces():
 		var m := src.duplicate() as StandardMaterial3D
 		head.set_surface_override_material(si, m)
 		var tex := {}
-		for st in ["open", "closed", "talk"]:
+		for st in ["open", "closed", "talk", "stiff", "stiff_talk", "smile", "smile_talk", "care", "care_talk"]:   # (the moods: mood.gd, only where baked)
 			var fk: String = "natsuki_s" if ((SCENE == "dusk" or ch2_house or play == "ch1" or play == "h21" or play == "ch1car") and k == "natsuki") else k   # her indoor head has its own UV layout
 			var pj := "res://assets/faces/%s_%s.jpg" % [fk, st]
+			if st.length() > 6 or st in ["stiff", "smile", "care"]:
+				if ResourceLoader.exists(pj): tex[st] = load(pj) as Texture2D
+				continue
 			tex[st] = load(pj if ResourceLoader.exists(pj) else "res://assets/faces/%s_%s.png" % [k, st]) as Texture2D
 		m.albedo_texture = tex.open
 		faces[k] = {"mat": m, "tex": tex, "next": randf_range(1.0, 4.0), "until": 0.0, "state": "open"}
@@ -567,10 +570,29 @@ func _faces():
 # who talks when (seconds into the 20 s loop)
 var TALK := {"natsuki": [[5.7, 7.4], [11.0, 12.6]], "taiga": [[7.8, 8.6]]}
 
+const Mood := preload("res://scripts/mood.gd")
+var _mood_forced := false
+var MOOD_FORCE := {}   # (check only) --moodforce=makoto:care,kiryu:stiff
+func _mood_force_args():
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--moodforce="):
+			for kv in a.substr(12).split(","):
+				var p := kv.split(":")
+				if p.size() == 2: MOOD_FORCE[p[0]] = p[1]
 func _update_faces(t: float, lt: float):
+	if not _mood_forced: _mood_forced = true; _mood_force_args()
+	var line := ""; var line_who := ""   # the line on the screen, for the moods (mood.gd)
+	if story != null and "cur" in story and story.cur is Dictionary:
+		line = String(story.cur.get("text", "")); line_who = talk_now if talk_now != "" else String(story.cur.get("who_key", ""))
 	for k in faces:
 		var f = faces[k]
-		var st := "open"
+		if line != "" and line_who == k:
+			if f.get("mood_line", "") != line: f.mood_line = line; f.mood = Mood.of(k, line)
+			f.mood_until = t + Mood.LINGER if f.mood != "" else 0.0
+		var mood: String = f.get("mood", "") if t < float(f.get("mood_until", 0.0)) or (line_who == k and line != "") else ""
+		if MOOD_FORCE.has(k): mood = MOOD_FORCE[k]   # (check only: --moodforce=makoto:care,kiryu:stiff)
+		if not f.tex.has(mood): mood = ""
+		var st := mood if mood != "" else "open"
 		var talking := false
 		if story_talking:
 			talking = (k == talk_now)
@@ -580,7 +602,7 @@ func _update_faces(t: float, lt: float):
 		if talking:
 			# syllables: open/close at ~7 Hz with a little irregularity
 			var ph := sin(t * 44.0) + 0.6 * sin(t * 27.0 + 1.3)
-			if ph > 0.1: st = "talk"
+			if ph > 0.1: st = mood + "_talk" if mood != "" and f.tex.has(mood + "_talk") else "talk"
 		if t > f.next:
 			f.until = t + 0.11
 			f.next = t + randf_range(2.2, 5.5)
@@ -589,6 +611,11 @@ func _update_faces(t: float, lt: float):
 		if st != f.state:
 			f.state = st
 			f.mat.albedo_texture = f.tex[st]
+		var ink: String = mood if mood != "" else "open"   # faceink.gd darkens by the picture under it: the mood's brows and mouth, not the open face's
+		if f.get("ink", "open") != ink:
+			print("MOOD %.1f %s %s" % [t, k, ink])   # (the playthrough log: which lines changed the face)
+			f.ink = ink
+			if f.mat.next_pass is ShaderMaterial: (f.mat.next_pass as ShaderMaterial).set_shader_parameter("tex", f.tex[ink])
 
 func _mk_spot(L: Dictionary, energy: float, angle: float, size: float, shadows := true) -> SpotLight3D:
 	var l := SpotLight3D.new()

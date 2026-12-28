@@ -487,6 +487,12 @@ def lift_jaw(q):
 for st, src in (('open', 'mio_open'), ('closed', 'mio_closed'), ('talk', 'mio_talk')):
     q = lift_jaw(inpaint_hair(np.asarray(_I.open(f'{P.ASSETS}/faces_style/{src}.png').convert('RGB'), np.float32) / 255))
     _I.fromarray((np.clip(q * tint, 0, 1) * 255).astype(np.uint8)).save(f'{T}/mio_{st}.png')
+# 2026-12-28 (人物の芝居の付け直し): expressions drawn over the same portrait (faces_style/<k>_<expr>.png, the same frame as
+# <k>_open.png: only the eyes, brows and mouth differ). Each is cleaned and tinted as the three above, and baked below
+EXPRS = [ex for ex in ('stiff', 'stiff_talk', 'smile', 'smile_talk', 'care', 'care_talk') if os.path.exists(f'{P.ASSETS}/faces_style/mio_{ex}.png')]
+for ex in EXPRS:
+    q = lift_jaw(inpaint_hair(np.asarray(_I.open(f'{P.ASSETS}/faces_style/mio_{ex}.png').convert('RGB'), np.float32) / 255))
+    _I.fromarray((np.clip(q * tint, 0, 1) * 255).astype(np.uint8)).save(f'{T}/mio_{ex}.png')
 # ---- the generated head's UV atlas is thousands of tiny charts: after decimation each triangle spans a few texels
 # and anything painted into it smears. The whole front of the head (the face oval, painted or not) gets one flat
 # island in a texture of its own (a front projection, ~25 texels per mm), baked from the generated texture so the
@@ -595,6 +601,10 @@ for st, src in (('open', 'mio_open'), ('closed', 'mio_closed'), ('talk', 'mio_ta
     baked = bake_portrait(pq)
     _I.fromarray((np.clip(baked, 0, 1) * 255).astype(np.uint8)).save(f'{T}/mio_headtex_{st}.png')
     print('baked', st)
+for ex in EXPRS:
+    baked = bake_portrait(np.asarray(_I.open(f'{T}/mio_{ex}.png').convert('RGB'), np.float32) / 255)
+    _I.fromarray((np.clip(baked, 0, 1) * 255).astype(np.uint8)).save(f'{T}/mio_headtex_{ex}.png')
+    print('baked', ex)
 fm = bpy.data.materials.new('mio_face'); fm.use_nodes = True
 pb = fm.node_tree.nodes['Principled BSDF']
 pb.inputs['Roughness'].default_value = max(.6, hp.inputs['Roughness'].default_value if not hp.inputs['Roughness'].links else .6)   # no shinier than skin
