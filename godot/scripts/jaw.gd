@@ -105,4 +105,8 @@ static func _ink(mat: Material, uv: PackedVector2Array, q: Array, at: int, mid: 
 		for n in ix.size(): co[ix[n]].g = minf(lum[n] / b, 1.0)
 		for key in ed:
 			if ed[key] == 1: co[key.x].a = 0.0; co[key.y].a = 0.0
+	# 2026-12-28（真琴の首に黒いしみ）: under the chin there is nothing to draw, only strands and shade painted on the throat: they came out
+	# as a hole. There the skin's own brightness is given as next to nothing, so no point of it counts as darker than the skin
+	for n in ix.size():
+		if q[at + ix[n]].z < mid.y + 0.09 - 0.004: var c := co[ix[n]]; co[ix[n]] = Color(c.r, 1.0, 0.02, 0.0)
 	return co
