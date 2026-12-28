@@ -18,7 +18,7 @@ import bpy
 import paths as P
 
 DIR = f'{P.WORK}/cache'
-KEEP = 8
+KEEP = 20   # one build makes 10 lightmaps (night, dusk, house x 8): 8 threw each one out before the next build came to it
 _file_h = {}
 
 def _file_hash(path):
