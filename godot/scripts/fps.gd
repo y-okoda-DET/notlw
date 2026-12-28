@@ -73,7 +73,9 @@ const NSPEED := 0.36                              # m/s: she drags herself in
 # the foot of the picture, from the camera's own side (the kitchen's), her back to it; one step past Mio, still in the hall, the
 # shut front door well beyond her, she stops and turns round to Mio, looks up at the red dot on the rail (RAIL_LOOK,
 # 「もう、……いおう。いっしょに」), and falls against her. Where she lies (LIE_AT) is under the camera, as in every chapter after
-const NPATH := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 12.0], [4.95, 5.7, 0.0, 14.0], [4.88, 3.3, 0.0, 14.0], [4.84, 2.28, 0.0, 42.0], [4.80, 2.40, 0.0, 1e9]]
+# 2026-12-28（採点 版380「テープの夏希が三脚と重なる」）: what stands across her there is no tripod, it is the stair's own newel, under the rail the
+# camera sits on. Where she turns is 12 cm farther from it (4.84 -> 4.72)
+const NPATH := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 12.0], [4.95, 5.7, 0.0, 14.0], [4.88, 3.3, 0.0, 14.0], [4.72, 2.24, 0.0, 42.0], [4.80, 2.40, 0.0, 1e9]]
 const TURN_AT := 26.5                             # the tape: from here she comes round to Mio
 const RAIL_LOOK := [37.4, 41.8]                   # the night's clock: she lifts her face to the small camera's red dot (第4章 and the tape, the same seconds)
 # played, she comes at Mio from behind, wherever Mio stands (the last point is "a metre short of her", _npoint): she does
@@ -84,6 +86,19 @@ const RAIL_LOOK := [37.4, 41.8]                   # the night's clock: she lifts
 const NPATH_OLD := [[6.6, 6.45, 0.0, 10.0], [5.75, 6.4, 0.0, 15.0], [4.9, 5.9, 0.0, 19.0], [4.8, 4.5, 0.0, 25.0], [4.75, 3.9, 0.0, 1e9]]
 var path_old := "--pathold" in OS.get_cmdline_user_args()
 func _np() -> Array: return NPATH_OLD if path_old and not tape else NPATH
+# 2026-12-28（採点 版380「テープの三時半の夏希が暗い塊になる」）: on the tape a little light from the stair's side, on her alone, so that her
+# shoulder, her arm and her face part from the hall behind (--tapeside=0: as it was)
+var side_l: OmniLight3D
+func _tape_side():
+	if side_l == null:
+		side_l = OmniLight3D.new(); side_l.name = "tape_side"; side_l.light_color = Color(1.0, 0.86, 0.68); side_l.omni_range = 4.0; side_l.omni_attenuation = 0.4
+		side_l.shadow_enabled = false; side_l.light_specular = 0.05; side_l.light_volumetric_fog_energy = 0.0; side_l.light_cull_mask = 1 << 14; main.add_child(side_l)
+		for gi in nrig.find_children("*", "GeometryInstance3D", true, false):
+			if not String(gi.name).contains("hand"): (gi as GeometryInstance3D).layers |= 1 << 14   # (not her hands: the one on the wound was a white plate on her head)
+	var c := _rail_cam().origin; var b := nrig.global_position + Vector3.UP * 1.0; var to := b - c; to.y = 0.0; to = to.normalized()
+	side_l.global_position = b - to * 1.4 + to.cross(Vector3.UP) * _arg_f("--tapesidex=", 0.9) + Vector3.UP * 0.45
+	side_l.light_energy = _arg_f("--tapeside=", 0.45) if nstate in ["walk", "stand", "grab", "reel"] else 0.0
+
 # Mio shrinks back out of her way as she goes by (the hall is a body and a half wide there)
 func _give_way(dt: float):
 	if tape or path_old or ni < 2 or ni > 4 or nstate != "walk": return
@@ -704,6 +719,7 @@ func _night(dt: float):
 				for gi in nrig.find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 13
 			look_l.look_at_from_position(_rail_cam().origin + Vector3(0.0, -0.05, 0.0), _nhead() + Vector3(0, -0.02, 0), Vector3.UP)
 			look_l.light_energy = 1.3 * uk
+		if tape: _tape_side()
 		lm.max_yaw = 0.9 if up_now else 0.56; lm.max_pitch = 0.75 * uk; lm.lift = 0.12 * uk
 		# 2026-12-25（ユーザー、試作360 #19「体が歪んで、化物みたいになってる」）: the face went up to the rail from a back still bowed 30 degrees,
 		# all of it in the neck: the head lay back in the collar. Her back comes up with it, and the neck does only the rest
@@ -1543,9 +1559,11 @@ void fragment() { float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0); 
 """
 func _grip4() -> Dictionary:   # Mio's left forearm, half raised before her, across; and the place on it that is taken hold of
 	var e := _mio_eye(); var f: Vector3 = nrig.global_position - e; f.y = 0.0; f = f.normalized(); var l := Vector3.UP.cross(f).normalized()
+	# 2026-12-28（採点 版380「上げた腕が太い筒に見える」）: Mio's arm was up at the height of Natsuki's face, and Natsuki's went straight up to it.
+	# It is held low before her, and the hand comes to it across, from below her chin
 	# 2026-12-27（採点 90点4回目「誰の腕か読めない」。3人とも）: held out along the way she looks, taken hold of from in front, the hand hid its own arm:
 	# a hand on a black lump. Now Mio's forearm goes up and away to the right, and Natsuki's comes to it across the picture from the left
-	var w := e + Vector3.DOWN * _arg_f("--h4wd=", 0.34) - l * _arg_f("--h4wr=", 0.13) + f * _arg_f("--h4wf=", 0.44); var el := e + Vector3.DOWN * _arg_f("--h4ed=", 0.50) + l * 0.04 + f * 0.21
+	var w := e + Vector3.DOWN * _arg_f("--h4wd=", 0.56) - l * _arg_f("--h4wr=", 0.02) + f * _arg_f("--h4wf=", 0.44); var el := e + Vector3.DOWN * _arg_f("--h4ed=", 0.66) + l * 0.04 + f * 0.21
 	return {"f": f, "l": l, "w": w, "e": el, "g": w.lerp(el, 0.40)}
 func _grab_hand(g: float):
 	var up := smoothstep(0.30, 0.6, g) * (1.0 - smoothstep(1.9, 2.3, g))
@@ -1601,6 +1619,9 @@ func _grab_nat(dt: float):
 	nrig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean), p)
 	reach.target = _sleeve()
 	reach.w = smoothstep(0.1, 0.4, g) * (1.0 - smoothstep(1.4, 2.0, g))
+	# 2026-12-28（採点 版380「上げた腕が太い筒に見える」）: the tube beside her head was her other arm, the hand still on the wound, its elbow
+	# out in front as she bowed. Falling, she lets go of the wound; once she stands again the hand goes back to it (--grabhold: as it was)
+	if hold and not "--grabhold" in OS.get_cmdline_user_args(): hold.w = 1.0 - smoothstep(0.0, 0.3, g) * (1.0 - smoothstep(1.7, 2.3, g))
 	_grab_face(g)
 	if g >= 2.3:
 		reach.w = 0.0; nstate = "stand"; ni = _np().size(); grab_t = -1.0

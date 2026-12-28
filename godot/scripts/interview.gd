@@ -394,9 +394,24 @@ func _lit(name: String):
 		if l.name == "sky": l.light_energy = q[1]
 		elif l.name == "fill": l.light_energy = q[2]
 	band.light_energy = 0.0 if name in RECEIVE.values() or name.begins_with("受_") else (2.6 if hands else q[3])   # (from behind the interviewer it caught one shoulder alone)
+	_sleeve_lift(name)
 	if "--westsun" in OS.get_cmdline_user_args():
 		if west == null: _west_sun()
 		west.light_energy = band.light_energy; band.light_energy = 0.0
+
+# 2026-12-28（採点 版380「証言一の澪の左袖の輪郭が、光の境で切れて布の切れ端に見える」、ユーザー「この修正全てを反映させて」）: over the band her
+# left arm went into the same black as her side and the wall, and the lit piece of the sleeve hung there alone. The band is not
+# touched: what it gives back off the table (white paper, pale wood) reaches her sleeve and her lap, very weakly, on her alone
+var lift1: OmniLight3D
+func _sleeve_lift(name: String):
+	var on := which == 1 and name in ["澪_口元", "n_澪_正面"] and ppl.has("mio")
+	if lift1 == null:
+		if not on: return
+		lift1 = OmniLight3D.new(); lift1.name = "sleeve_lift"; lift1.light_color = Color(0.94, 0.96, 1.0); lift1.light_specular = 0.0; lift1.shadow_enabled = false
+		lift1.omni_range = _ivarg("--sr=", 1.1); lift1.omni_attenuation = 0.8; lift1.light_cull_mask = 1 << 11; lift1.light_volumetric_fog_energy = 0.0; add_child(lift1)
+		lift1.position = b2g([_ivarg("--sx=", -0.42), _ivarg("--sy=", -0.20), _ivarg("--sz=", 0.50)])
+		for gi in (ppl.mio.root as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 11
+	lift1.light_energy = _ivarg("--sleevelift=", 0.09) if on else 0.0
 
 # ================================================================ the two people (骨つき)
 # Each is the Tripo body on the game_engine rig, its forms as one-key animations (rig2glb.py). The pose every 1/12 s is
