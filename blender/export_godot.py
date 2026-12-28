@@ -392,7 +392,8 @@ if __name__ == '__main__':
     import shutil
     os.makedirs(f'{OUT}/faces', exist_ok=True)
     for k in ('natsuki', 'natsuki_s', 'kiryu', 'taiga', 'makoto'):   # natsuki_s: her indoor (socks) head, the dusk scene
-        for st in ('open', 'closed', 'talk'):
+        # + the expressions baked by prep (2026-12-28): only as whole head textures
+        for st in ('open', 'closed', 'talk') + tuple(e for e in ('stiff', 'stiff_talk', 'smile', 'smile_talk', 'care', 'care_talk') if os.path.exists(f'{P.TRIPO}/{k}_headtex_{e}.png')):
             src = f'{lib.FACES_S}/{k}_{st}.png'
             if k == 'natsuki' and st == 'talk': src = f'{lib.FACES_S}/natsuki_talk_open.png'
             if k in C.TRIPO: src = f'{P.TRIPO}/{k}_{st}.png'   # tinted to the Tripo skin

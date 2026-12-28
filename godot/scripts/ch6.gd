@@ -2938,7 +2938,9 @@ func _car():
 	if ResourceLoader.exists("res://props/police_body.glb"):
 		police = Node3D.new(); main.add_child(police)
 		var with_head := ResourceLoader.exists("res://props/police_head.glb") and ResourceLoader.exists("res://props/police_body_nohead.glb")
-		var pb: Node3D = (load("res://props/police_body_nohead.glb" if with_head else "res://props/police_body.glb") as PackedScene).instantiate(); police.add_child(pb)
+		# 2026-12-28（380 のレビュー「警察官の棒立ち」）: posed as the user's photos (tripo/police_pose.py): the feet apart, a hand on his hip, a torch in the other
+		var posed := "" if "--police0" in OS.get_cmdline_user_args() else ("res://props/police_pose_nohead.glb" if with_head else "res://props/police_pose.glb")
+		var pb: Node3D = (load(posed if posed != "" and ResourceLoader.exists(posed) else "res://props/police_body_nohead.glb" if with_head else "res://props/police_body.glb") as PackedScene).instantiate(); police.add_child(pb)
 		pb.scale = Vector3.ONE * 1.72
 		var top := 0.0
 		for mi in pb.find_children("*", "MeshInstance3D", true, false): top = maxf(top, ((mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()).end.y - police.global_position.y)

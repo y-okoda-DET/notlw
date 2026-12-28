@@ -14,6 +14,7 @@ var palm_up := false
 var palm_sign := 1.0            # which way the palm's normal comes out of the knuckles' cross (checked on a still)
 var palm_dir := Vector3.UP      # which way the palm faces with palm_up (world): UP, or a wall's side (backdoor.gd)
 var close := 0.0                # 0..1: the fingers closed round the thing (a knob)
+var thumb := 0.0                # 0..1: the thumb round it too (a can: left alone it stood up, a thumbs-up beside the can)
 var curl := 0.0                 # with flat_dir: the fingers of the flat hand bent up round the thing's rim
 var flat_dir := Vector3.ZERO    # with palm_up: the fingers point this way (world, level), the hand laid flat under a thing
 
@@ -90,6 +91,21 @@ func _fingers(sk: Skeleton3D, ha: int, amt: float):
 			if b < 0: continue
 			var g3 := sk.get_bone_global_pose(b)
 			sk.set_bone_global_pose(b, Transform3D(Basis(ac, sg * [0.55, 0.8, 0.45][j] * amt * w) * g3.basis, g3.origin))
+	if thumb > 0.0:
+		var t1 := sk.find_bone("thumb_01_" + side); var t3 := sk.find_bone("thumb_03_" + side)
+		if t1 >= 0 and t3 >= 0:
+			var g1 := sk.get_bone_global_pose(t1)
+			var td := (sk.get_bone_global_pose(t3).origin - g1.origin).normalized()
+			var want := (-pn + al * 0.6 - ac * 0.35).normalized()   # out over the palm and on, round the far side of what it holds
+			var ax := td.cross(want)
+			if ax.length() > 0.001:
+				var q := Basis(ax.normalized(), td.angle_to(want) * thumb * w)
+				# the whole thumb turns at its root; the children follow by setting each one's pose about the root
+				for tb in ["thumb_01_", "thumb_02_", "thumb_03_"]:
+					var b2 := sk.find_bone(tb + side)
+					if b2 < 0: continue
+					var gb := sk.get_bone_global_pose(b2)
+					sk.set_bone_global_pose(b2, Transform3D(q * gb.basis, g1.origin + q * (gb.origin - g1.origin)))
 
 # 2026-12-26（ユーザー「大河の腕の人体構造的な不自然さ」）: the turn of the palm is made by the whole forearm, not at the wrist.
 # The hand alone was turned here, so the skin wrung into a thin tube in the last centimetres. lowerarm_twist (its weight grows

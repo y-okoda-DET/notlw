@@ -43,7 +43,7 @@ func _keep_level():
 # once (eight ways, one a frame), so they are made before she can see anything
 const WARM_PROPS := ["res://props/radio.glb", "res://props/tripod_case.glb", "res://props/police_car.glb", "res://props/police_head.glb",
 	"res://props/minicam.glb", "res://props/cord_reel.glb", "res://props/mio_arm_l.glb", "res://props/mio_arm_r.glb",
-	"res://props/police_body_nohead.glb", "res://props/kiryu_arm_l.glb", "res://props/kiryu_arm_r.glb"]
+	"res://props/police_body_nohead.glb", "res://props/police_pose_nohead.glb", "res://props/kiryu_arm_l.glb", "res://props/kiryu_arm_r.glb"]
 func _warm(m: Node):
 	if not (m is Node3D or m is Node) or not m.get("player"): return
 	var pl = m.get("player")

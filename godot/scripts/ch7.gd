@@ -495,10 +495,24 @@ func _party_tick(dt: float):
 		if k != talk_with and not busy7.has(k): who.append(k)
 	if who.is_empty(): return
 	var k: String = who[randi() % who.size()]
-	if k in ["kiryu", "taiga"] and randf() < 0.5 and _anim7(k, ["c7/sit_drink"]) != "": _once7(k, ["c7/sit_drink"], sit7[k])
+	if k == "kiryu" and sitposes.has(k) and randf() < 0.5: sitposes[k].drink()   # 2026-12-28 (sitpose.gd): the can he holds, to his mouth
+	elif k in ["kiryu", "taiga"] and not sitposes.has(k) and randf() < 0.5 and _anim7(k, ["c7/sit_drink"]) != "": _once7(k, ["c7/sit_drink"], sit7[k])
 	else:
-		_once7(k, ["c7/sit_laugh", "talk/sit_laugh"], sit7[k], 3.6)
+		if sitposes.has(k): sitposes[k].laugh()
+		else: _once7(k, ["c7/sit_laugh", "talk/sit_laugh"], sit7[k], 3.6)
 		_one("c7_chuckle", -16.0, main._rig_of(k).global_position + Vector3(0, 1.0, 0))
+
+# 2026-12-28（「人物の作りを背景の画に追いつかせる」、380 のレビュー「膝に手を置いて座っていて、飲んでいるように見えない」）: the two
+# on the sofa sit as the user's photos do (sitpose.gd): Kiryu back in it with a can on his lap, Taiga forward over his knees
+var sitposes := {}
+func _party_pose():
+	if not _has("kiryu") or not _has("taiga"): return
+	var mats := {"kiryu": Color(0.12, 0.3, 0.5), "taiga": Color(0.8, 0.36, 0.2)}
+	for k in ["kiryu", "taiga"]:
+		var sk: Skeleton3D = (main.S[k + "_node"] as Node).find_children("*", "Skeleton3D", true, false)[0]
+		var m := StandardMaterial3D.new(); m.albedo_color = mats[k]; m.roughness = 0.35; m.metallic = 0.3
+		var sp: Node = load("res://scripts/sitpose.gd").put_on(sk, "lean" if k == "kiryu" else "fore", main._rig_of("taiga" if k == "kiryu" else "kiryu"), m, main)
+		if sp != null: sitposes[k] = sp
 
 # Natsuki shoots hand-held (七.夏希「手持ちで撮れてた」): the small camcorder (props/minicam.glb, story.gd _fixed_cam's model) where
 # her phone is in 2026, in the hand that the 20:00 stand holds up. At the party it lies on the low table
@@ -685,6 +699,7 @@ func _ready_night():
 	_fade(1.0, 0.0); _fade(0.0, 1.8)
 	_loop7("c7_crickets", -18.0)
 	call_deferred("_party_props")
+	call_deferred("_party_pose")
 	drunk = 0.35
 	if start7 == "out": call_deferred("_go_out_now")
 	else: _begin("party")
@@ -865,6 +880,9 @@ func _do(what: String):
 			# rig's own place, which for a sitting man is the seat: he comes forward of it as he rises)
 			if _anim7("taiga", ["c7/point"]) != "" and not busy7.has("taiga"):
 				var rig: Node3D = main._rig_of("taiga"); var p0 := rig.global_position
+				if sitposes.has("taiga"):   # (sitpose.gd) up off the sofa: as the clip stands him; sat again, as the photo
+					sitposes.taiga.off(0.25)
+					_after(4.2, func(): sitposes.taiga.back_on())
 				_once7("taiga", ["c7/point"], sit7.get("taiga", SIT.taiga), 3.4)
 				# 試作281（ユーザー「これ、大河は陽太に向かって怒る」）: he turns on Yota (the player) as he rises, and points at him
 				var to: Vector3 = player.global_position - p0; to.y = 0.0
