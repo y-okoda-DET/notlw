@@ -97,7 +97,7 @@ func _tape_side():
 			if not String(gi.name).contains("hand"): (gi as GeometryInstance3D).layers |= 1 << 14   # (not her hands: the one on the wound was a white plate on her head)
 	var c := _rail_cam().origin; var b := nrig.global_position + Vector3.UP * 1.0; var to := b - c; to.y = 0.0; to = to.normalized()
 	side_l.global_position = b - to * 1.4 + to.cross(Vector3.UP) * _arg_f("--tapesidex=", 0.9) + Vector3.UP * 0.45
-	side_l.light_energy = _arg_f("--tapeside=", 0.45) if nstate in ["walk", "stand", "grab", "reel"] else 0.0
+	side_l.light_energy = _arg_f("--tapeside=", 0.36) if nstate in ["walk", "stand", "grab", "reel"] else 0.0
 
 # Mio shrinks back out of her way as she goes by (the hall is a body and a half wide there)
 func _give_way(dt: float):
