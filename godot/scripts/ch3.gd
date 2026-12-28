@@ -824,6 +824,7 @@ func _do(what: String):
 			pass
 		"to_hall":   # 2026-11-20: up from the cellar stair; the talk in the hall (第8章 films it there), he by the tripod with the camera
 			_shade().color.a = 1.0
+			_clear_box(lines_box); last_who = ""   # 2026-12-28（採点 版380 の提案4）: the cut takes the words from the cellar door with it; they stood on under the hall, as her testimony at the top left pushes nothing out of the foot
 			create_tween().tween_property(_shade(), "color:a", 0.0, 0.9).set_delay(0.25)
 			for a in grab_arms: (a as Node3D).visible = false
 			player.global_position = gp(MIO_WAIT[0], MIO_WAIT[1], 0.0); player.velocity = Vector3.ZERO

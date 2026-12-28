@@ -8,6 +8,7 @@ extends Node
 #   --snapdir=<dir>  png を書く所
 #   near を足すと、目の前 0.5m のまわり 0.6m にある物の名前と箱を出す（画に入った物の正体を調べる）。
 #   ray=x,y（画の割合）を足すと、その点の先にある物の名前を近い順に出す。
+#   tape を足すと、ray= はテープの中のカメラから。
 #   clean を足すと網点なし・明かりつき、dist=<m> で look= の距離。
 # 5秒ごとに SNAPCLK を出す。
 var shots := []; var t := 0.0; var i := 0; var hold := -1; var dir := "/tmp"
@@ -118,7 +119,8 @@ func _process(dt: float):
 			for wo in w:   # ray=x,y（画の割合 0〜1）：その点の先にある物を、近い順に（三角まで当てる）
 				if not String(wo).begins_with("ray="): continue
 				var rv := String(wo).substr(4).split(","); var cr: Camera3D = cam if cam else get_viewport().get_camera_3d()
-				var sp := Vector2(float(rv[0]), float(rv[1])) * get_viewport().get_visible_rect().size
+				if "tape" in w and m.story and "tcam" in m.story: cr = m.story.tcam   # tape：テープの中のカメラから（割合はテープの画の中で）
+				var sp := Vector2(float(rv[0]), float(rv[1])) * cr.get_viewport().get_visible_rect().size
 				var ro := cr.project_ray_origin(sp); var rd := cr.project_ray_normal(sp); var hits := []
 				for mi in get_tree().root.find_children("*", "MeshInstance3D", true, false):
 					if not mi.is_visible_in_tree() or mi.mesh == null or not (mi.global_transform * mi.get_aabb()).grow(0.02).intersects_ray(ro, rd): continue
