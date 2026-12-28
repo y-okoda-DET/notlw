@@ -1566,7 +1566,7 @@ func _grab_hand(g: float):
 			l.set_meta("own_shadow", true); main.add_child(l); rim4.append(l)
 		rh4 = load("res://scripts/reach.gd").new(); rh4.side = "r"; rh4.palm_up = true; rh4.palm_dir = Vector3.DOWN; nsk.add_child(rh4)
 	var q := _grip4(); var vf: Vector3 = q.f; var left: Vector3 = q.l; var wrist: Vector3 = q.w; var elbow: Vector3 = q.e
-	hw4._arm("l", get_process_delta_time(), wrist, (wrist - elbow).normalized() + Vector3.UP * 0.1, (Vector3.UP + vf * 0.15).normalized(), 0.95)
+	hw4._arm("l", get_process_delta_time(), wrist, (wrist - elbow).normalized() + Vector3.UP * 0.1, (Vector3.UP + vf * 0.15).normalized(), _arg_f("--h4fist=", 0.12))   # 2026-12-28: a fist from behind has no fingers: its row of knuckles read as something cut off (「もう1本の手」)
 	var ar: Dictionary = hw4.arms.l; var gp4: Vector3 = (ar.p as Vector3) + (ar.root as Node3D).global_basis.z.normalized() * 0.10   # (on the sleeve as it lies, over the wrist)
 	var h4: Vector3 = rh4.hand_at if rh4.hand_at != Vector3.INF else gp4
 	dark4.set_shader_parameter("hand", h4); dark4.set_shader_parameter("elbow", h4 - (rh4.arm_dir as Vector3) * 0.26); dark4.set_shader_parameter("k", _arg_f("--h4dark=", 0.50) * smoothstep(0.0, 0.25, g) * (1.0 - smoothstep(1.9, 2.3, g)))
