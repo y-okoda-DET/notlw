@@ -522,7 +522,7 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 	var t := _label(sz); t.text = _wrap_row(Tw(text), sz)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if tes else HORIZONTAL_ALIGNMENT_CENTER
 	if tes: t.add_theme_constant_override("line_spacing", int(6 * u))
-	Type.band(t, 0.38 if tes else 0.30)   # (what is said: half as dark, or it reads as a plate under the words) 2026-12-26: under what is said too（採点「スマホの白に字が重なる」、ch5「ゾンビなんて、いない。」）
+	Type.band(t, 0.38 if tes else CHOICE_BAND if kind == "choose" else 0.30)   # (what is said: half as dark, or it reads as a plate under the words) 2026-12-26: under what is said too（採点「スマホの白に字が重なる」、ch5「ゾンビなんて、いない。」）
 	row.add_child(t)
 	box.add_child(row)
 	if kind == "say" and who != "": last_who = who
@@ -1360,10 +1360,14 @@ func _choice_unplace():
 	if choice_dx == 0.0 or lines_box == null: return
 	choice_dx = 0.0; lines_box.offset_left = 0.0; lines_box.offset_right = 0.0
 
+# 2026-12-28（採点 版380 の提案4「選んでいない返事が、明るい床に沈む」、第6章の警察官）: the letters of the ones not picked are a
+# little stronger, and the soft ink that Type.band lays where the print is light is deeper under a choice. No outline, no plate
+const CHOICE_OFF := 0.64
+const CHOICE_BAND := 0.52
 func _show_choice():
 	for i in range(choice_lbs.size()):
 		var lb: Label = choice_lbs[i]
-		lb.add_theme_color_override("font_color", paper if i == choice_idx else Color(paper.r, paper.g, paper.b, 0.42))   # 試作278: .38 → .42 with the darker pool under it (Type.Soft kk): read over the bright glass, and still apart from the one picked
+		lb.add_theme_color_override("font_color", paper if i == choice_idx else Color(paper.r, paper.g, paper.b, CHOICE_OFF))   # 試作278: .38 → .42 with the darker pool under it (Type.Soft kk): read over the bright glass, and still apart from the one picked
 		# 試作279（独立レビュー「車の選択肢、どれを選んでいるか見分けられない」）: over the bright windscreen the letters' own
 		# brightness does not tell; the pool under them does: the one picked sits in a dark pool, the others in a light one
 
