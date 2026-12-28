@@ -620,7 +620,7 @@ func _do4(what: String):
 # the tape she put down its seam at half past twelve, torn from the jamb, lifting in the wind through the gap. Then her eye again
 # 2026-12-28（ユーザー「ちょっと安っぽく見える…ごくリッチにしたい」）: the sheet itself, scripts/tapecut.gd. Not in the tape: the rail's camera cannot cut
 const TAPE_CUT := 3.7
-const RIPS := [[0.45, -8.0], [1.02, -13.0], [1.54, -12.0], [2.02, -6.0]]   # where the peeling jerks (tapecut.gd FRONT)
+const RIPS := [[0.14, "ch3_rattle", -9.0], [0.60, "ch3_rattle", -4.0], [0.68, "ch4_rip", -3.0]]   # the two pulls and the tape (the sounds have a slow start: they are loudest at 0.45, 0.95 and 1.0; tapecut.gd GAP)
 var tcut: Node3D
 var rip_i := 0
 func _tape_cut():
@@ -662,17 +662,18 @@ func _night(dt: float):
 			if not tape:
 				var at := door_light.global_position
 				if not cutting: Sound.one(self, "ch4_rip", -8.0, at)
-				get_tree().create_timer(0.1 if cutting else 0.3).timeout.connect(func(): Sound.one(self, "ch4_backdoor_open", -6.0, at))
+				get_tree().create_timer(1.15 if cutting else 0.3).timeout.connect(func(): Sound.one(self, "ch4_backdoor_open", -6.0, at))
 			# 試作339（ユーザー 2026-12-16「02後 03後」, 使い方.md 2回目に入れる物 2-30・3-21）: in the tape the same two sounds
 			# as the camcorder's small mic heard them, from the set (no place). --tapesndold: the tape silent here as before
 			elif not "--tapesndold" in OS.get_cmdline_user_args():
-				Sound.one(self, "tapein_rip", -8.0)
-				get_tree().create_timer(0.3).timeout.connect(func(): Sound.one(self, "tape_backdoor_open", -6.0))
+				# 2026-12-28: at the seconds of the cut in 第4章 (the tape goes at 0.9, the door comes from 1.15)
+				get_tree().create_timer(0.68).timeout.connect(func(): Sound.one(self, "tapein_rip", -8.0))
+				get_tree().create_timer(1.15).timeout.connect(func(): Sound.one(self, "tape_backdoor_open", -6.0))
 		door_t += dt
 		if tcut:
 			tcut.tick(dt)
 			if rip_i < RIPS.size() and door_t >= float(RIPS[rip_i][0]):
-				Sound.one(self, "ch4_rip", float(RIPS[rip_i][1]), tcut.cam.global_position + tcut.cam.global_basis * Vector3(0, 0, -0.5)); rip_i += 1
+				Sound.one(self, String(RIPS[rip_i][1]), float(RIPS[rip_i][2]), tcut.cam.global_position + tcut.cam.global_basis * Vector3(0, 0, -0.5)); rip_i += 1
 			if door_t > TAPE_CUT: _tape_cut_end()
 		var k := clampf(door_t / 4.5, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k)
 		door_light.light_energy = 2.2 * k
@@ -1565,7 +1566,7 @@ func _grab_hand(g: float):
 			l.set_meta("own_shadow", true); main.add_child(l); rim4.append(l)
 		rh4 = load("res://scripts/reach.gd").new(); rh4.side = "r"; rh4.palm_up = true; rh4.palm_dir = Vector3.DOWN; nsk.add_child(rh4)
 	var q := _grip4(); var vf: Vector3 = q.f; var left: Vector3 = q.l; var wrist: Vector3 = q.w; var elbow: Vector3 = q.e
-	hw4._arm("l", get_process_delta_time(), wrist, (wrist - elbow).normalized() + Vector3.UP * 0.1, (Vector3.UP + vf * 0.15).normalized(), 0.95)
+	hw4._arm("l", get_process_delta_time(), wrist, (wrist - elbow).normalized() + Vector3.UP * 0.1, (Vector3.UP + vf * 0.15).normalized(), _arg_f("--h4fist=", 0.12))   # 2026-12-28: a fist from behind has no fingers: its row of knuckles read as something cut off (「もう1本の手」)
 	var ar: Dictionary = hw4.arms.l; var gp4: Vector3 = (ar.p as Vector3) + (ar.root as Node3D).global_basis.z.normalized() * 0.10   # (on the sleeve as it lies, over the wrist)
 	var h4: Vector3 = rh4.hand_at if rh4.hand_at != Vector3.INF else gp4
 	dark4.set_shader_parameter("hand", h4); dark4.set_shader_parameter("elbow", h4 - (rh4.arm_dir as Vector3) * 0.26); dark4.set_shader_parameter("k", _arg_f("--h4dark=", 0.50) * smoothstep(0.0, 0.25, g) * (1.0 - smoothstep(1.9, 2.3, g)))
