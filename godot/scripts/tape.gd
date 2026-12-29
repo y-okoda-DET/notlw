@@ -1162,6 +1162,7 @@ func _tape_swing(dt: float):
 	if clock < TAPE_TAKE:
 		_tape_mio_edge(gp(4.90, 5.70, 1.5) if nstate == "out" else _nhead())   # to the kitchen's door, then to her as she comes
 		return   # 2026-11-14: she takes it up only after Natsuki has caught her sleeve and her hand has hit it
+	_legs_shut()
 	if weapon.get_parent() != main:
 		weapon.get_parent().remove_child(weapon); main.add_child(weapon)
 	var hands := gp(TAPE_MIO[0] + 0.12, TAPE_MIO[1] - 0.25, 1.18)
@@ -1191,6 +1192,17 @@ func _tape_swing(dt: float):
 	if head_hits >= 2 and tswing < 0.0:
 		drop_t += dt
 		var dk := smoothstep(2.5, 4.0, drop_t)
+		# 2026-12-29（ユーザー「倒れている位置、それで合ってる？　最後のテープの記録との整合性確認して」）: she lay in the same place in every chapter, but the
+		# tripod that 第5章 and 第6章 have beside her was not on the tape. It goes down to that very place and stays (--tapenotri: as before)
+		if dk > 0.0 and not "--tapenotri" in OS.get_cmdline_user_args():
+			if lay_from == null: lay_from = weapon.global_transform
+			var T5 = load("res://scripts/ch5.gd"); var e2 := smoothstep(2.7, 3.35, drop_t); var to5: Transform3D = T5.tripod_down()
+			var lf: Transform3D = lay_from
+			weapon.global_transform = Transform3D(lf.basis.get_rotation_quaternion().slerp(to5.basis.get_rotation_quaternion(), e2), Vector3(lerpf(lf.origin.x, to5.origin.x, e2), lerpf(lf.origin.y, to5.origin.y, e2 * e2), lerpf(lf.origin.z, to5.origin.z, e2)))
+			weapon.visible = true
+			if e2 > 0.05:   # out of her hands
+				for h in [hand_r, hand_l]: if h != null and is_instance_valid(h): h.w = 0.0
+			return
 		hands.y -= 1.2 * dk; ang = lerpf(ang, 1.2, dk)
 		weapon.visible = dk < 0.999
 	var axis := Vector3.UP.cross(dir).normalized()
@@ -1200,6 +1212,7 @@ func _tape_swing(dt: float):
 	weapon.global_transform = wt
 	_tape_hands(hands, Basis(axis, ang) * Basis(Vector3.UP, atan2(dir.x, dir.z)))
 
+var lay_from = null
 var hand_r: Node
 var hand_l: Node
 func _tape_hands(grip: Vector3, b: Basis):
@@ -1239,6 +1252,9 @@ func _tape_mio_edge(tgt: Vector3):
 	# caught by the sleeve she staggers back, away from Natsuki and out of the frame: the tripod is swung from there, and what the
 	# tape has of the blows is the tripod (2026-12-05: not all of her, not her face)
 	p = p.lerp(gp(BACK_AT[0], BACK_AT[1], 0.0), smoothstep(GRAB_AT + 0.6, GRAB_AT + 1.5, clock))
+	# 2026-12-29: the tripod stands on the genkan's side of the box: she comes to the box and reaches over it for it, and back
+	var fetch := smoothstep(TAPE_TAKE - 0.7, TAPE_TAKE - 0.1, clock) * (1.0 - smoothstep(TAPE_TAKE + 0.35, TAPE_TAKE + 1.1, clock))
+	p = p.lerp(gp(4.42, 2.86, 0.0), fetch)
 	var to := tgt - p; to.y = 0.0
 	var yaw := atan2(to.x, to.z)
 	if edge_yaw > 90.0: edge_yaw = yaw
@@ -1246,6 +1262,7 @@ func _tape_mio_edge(tgt: Vector3):
 	# the swing goes through her: she leans into it a little as the tripod comes down
 	var lean := 0.0
 	if clock < TAPE_TAKE: lean = -0.10 * sin(PI * clampf((door_t - HEARD_AT + 0.45) / 0.9, 0.0, 1.0))   # rocked back off it
+	lean += 0.30 * fetch
 	if tswing >= 0.0: lean = 0.18 * sin(clampf(tswing / 0.9, 0.0, 1.0) * PI)
 	rig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean), p)
 
@@ -1601,31 +1618,48 @@ func _glass_arm(k: float):
 		if k <= 0.0: return
 		var bm := mio_n.find_child("mio_body", true, false) as MeshInstance3D
 		if bm == null: return
-		var A := deg_to_rad(float(_arg("d11armout", "62.0"))); var T: Transform3D = mio_n.global_transform.affine_inverse() * bm.global_transform; var Ti := T.affine_inverse()
+		var T: Transform3D = mio_n.global_transform.affine_inverse() * bm.global_transform; var Ti := T.affine_inverse()
 		var am := ArrayMesh.new(); am.add_blend_shape("out"); am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
-		var turn := func(q: Vector2, a: float) -> Vector2: return Vector2(q.x * cos(a) - q.y * sin(a), q.y * cos(a) + q.x * sin(a))
-		var el: Vector2 = ARM_SH + (turn.call(ARM_EL - ARM_SH, A) as Vector2)
+		# from her shoulder, which comes forward with the reach, to the elbow of the arm she sees on the deck
+		var sh := Vector3(0.18, ARM_SH.x, ARM_SH.y); var el := Vector3(0.19, ARM_EL.x, ARM_EL.y)
+		var inv := mio_n.global_transform.affine_inverse()
+		var e3 := _arg("d11gel", "0.235,0.35,0.52").split_floats(",")   # her elbow in the room, hanging under the line from her shoulder to the keys
+		var el2: Vector3 = inv * (ROOM + Vector3(e3[0], e3[1], e3[2]))
+		var tip2: Vector3 = inv * (finger.global_transform * fin_tip)
+		var hb := _mio_box("mio_hands"); var wr: Vector3 = inv * hb.get_center(); wr.x = 0.06
+		var R2 := Quaternion((wr - el).normalized(), (tip2 - el2).normalized())
+		var push := el2 - sh; push = push.normalized() * clampf(push.length() - 0.33, 0.0, 0.19); var sh2 := sh + push
+		var R := Quaternion((el - sh).normalized(), (el2 - sh2).normalized()); var str := (el2 - sh2).length() / (el - sh).length()
+		var ax := (el - sh).normalized()
+		print("B11 mirror arm: shoulder +", push, " elbow ", el2, " stretch ", str)
 		for si in bm.mesh.get_surface_count():
 			var ar: Array = bm.mesh.surface_get_arrays(si); var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = ar[Mesh.ARRAY_NORMAL]
 			var v2 := vs.duplicate(); var n2 := ns.duplicate()
 			for n in vs.size():
 				var p := T * vs[n]
-				if p.x < 0.10: continue
-				var w := smoothstep(0.10, 0.145, p.x + maxf(p.y - 0.70, 0.0) * 0.3) * (1.0 - smoothstep(0.70, 0.80, p.y))
-				if w <= 0.0: continue
-				var q := Vector2(p.y, p.z); var fo := 1.0 - smoothstep(0.36, 0.48, p.y)   # the forearm
-				var r: Vector2 = (ARM_SH + (turn.call(q - ARM_SH, A * w) as Vector2)).lerp(el + q - ARM_EL, fo * w)
-				v2[n] = Ti * Vector3(p.x, r.x, r.y)
-				var nn := T.basis * ns[n]; var rn: Vector2 = turn.call(Vector2(nn.y, nn.z), A * w * (1.0 - fo)); n2[n] = (Ti.basis * Vector3(nn.x, rn.x, rn.y)).normalized()
+				if p.x < 0.0: continue
+				var w := smoothstep(0.10, 0.145, p.x + maxf(p.y - 0.70, 0.0) * 0.3) * (1.0 - smoothstep(0.76, 0.84, p.y))
+				var ws := smoothstep(0.02, 0.13, p.x) * smoothstep(0.30, 0.62, p.y) * (1.0 - smoothstep(0.80, 0.86, p.y))   # the shoulder and that side of her chest go with it
+				var q := p - sh; q += ax * q.dot(ax) * (str - 1.0)
+				var fo := 1.0 - smoothstep(0.36, 0.48, p.y)   # the forearm: on from the elbow to the keys (under the glass, out of the picture)
+				var rw := Quaternion().slerp(R, w)
+				var up := sh2 + rw * q
+				var o := (p + push * ws).lerp(up.lerp(el2 + R2 * (p - el), fo), w)
+				v2[n] = Ti * o
+				n2[n] = (Ti.basis * (Quaternion().slerp(R, w) .slerp(Quaternion().slerp(R2, w), fo) * (T.basis * ns[n]))).normalized()
 			var bl: Array = []; bl.resize(3); bl[0] = v2; bl[1] = n2
 			if ar[Mesh.ARRAY_TANGENT] != null: bl[2] = ar[Mesh.ARRAY_TANGENT]
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [bl]); am.surface_set_material(si, bm.mesh.surface_get_material(si))
 		bm.mesh = am; glass_arm = bm
 	glass_arm.set_blend_shape_value(0, k)
 
+# 2026-12-29（ユーザー「正面に鏡があると仮定してそういう風な絵になるか」）: worked out as a mirror. The glass is 0.455..0.785 m up; the keys are at 0.175,
+# 28 cm under its lower edge. From her eye (0.66 up, 64 cm off) a thing at height y and distance d from the glass is seen in it at
+# 0.66 - (0.66 - y) * 0.64 / (0.64 + d): the hand on the keys falls at 0.18, far under the glass, and her elbow at its lower edge. What the
+# glass gives back of the reach is the shoulder come forward and the upper arm going down out of the picture; no hand (the ones laid in for the
+# picture's sake, 381 and 382's first tries, could not be there)
 func _b_finger_at(k: float):
 	# k 0 = out of the picture (low, at her right), 1 = stopped over the keys
-	_glass_arm(k)
 	if finger == null: return
 	finger.visible = k > 0.001
 	var r2 := face11 != ""   # 試作262: the hand over the gap from above, so neither word under it is hidden
@@ -1636,6 +1670,10 @@ func _b_finger_at(k: float):
 	var away := over + Vector3(0.32, -0.06, 0.16)
 	var tip := away.lerp(over, k)
 	finger.global_transform = Transform3D(bas, tip - bas * fin_tip)
+	if k >= 1.0 or glass_arm != null: _glass_arm(k)
+	if k >= 1.0 and not has_meta("gh") and mio_n != null:
+		set_meta("gh", 1); var inv := mio_n.global_transform.affine_inverse()
+		print("B11 mirror: fingertip ", tip - ROOM, " elbow ", finger.global_transform * Vector3(0.033, -0.045, 0.297) - ROOM, " in her ", inv * (finger.global_transform * Vector3(0.033, -0.045, 0.297)), " shoulder ", mio_n.global_transform * Vector3(0.18, ARM_SH.x, ARM_SH.y) - ROOM, " her elbow ", ARM_EL)
 
 func _b_tick():
 	main.foot.visible = false

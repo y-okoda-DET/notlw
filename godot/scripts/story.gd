@@ -2949,7 +2949,7 @@ var ham_slammed_said := false
 var ham_mid := Vector3.ZERO
 var ham_out := Vector3.ZERO
 var ham_side := Vector3.ZERO
-const HAM_UP := 68.0            # the hammer drawn back (deg)
+const HAM_UP := 52.0            # the hammer drawn back (deg)
 const HAM_GOOD := [0.28, 1.05]  # held this long: a full blow
 func _hammer_start():
 	ham_on = true; ham_board = 0; ham_hits = 0; ham_miss = 0; ham_t = 0.0; ham_bent = 0; ham_st = "ready"; ham_any = false
@@ -3086,8 +3086,6 @@ func _arg_f(pre: String, dflt: float) -> float:   # (stills: a number from the c
 func _ham_hand():
 	if is_instance_valid(ham): ham.queue_free()
 	ham = Node3D.new(); ham.name = "hammer"; main.add_child(ham)
-	var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.74, 0.58, 0.4); wood.roughness = 0.7
-	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.6, 0.6, 0.63); steel.metallic = 0.6; steel.roughness = 0.3
 	# at the blow: the head's face on the nail, the handle down from it to her fist, her forearm down and back toward her
 	var hand_at := Vector3(0, -0.24, 0.035)        # in the pivot's frame below (x along the wall, y up, z out of it)
 	var fore := Vector3(0.0, -0.55, 0.83).normalized()
@@ -3099,33 +3097,33 @@ func _ham_hand():
 	# right (the camera's right along the wall), the forearm across and down to it, and the arm and hammer out of the
 	# partner's torch (its cull mask): the lightning and the room still light them
 	var camn := get_viewport().get_camera_3d()
+	# 2026-12-29（ユーザー「手首が曲がってるのが変なのかな。…腕の形でトンカチをその方向に向かって打たない」）: the forearm went off to her right, out of the
+	# plane the hammer swings in, and the wrist was broken to bring the fist back to the handle. A blow is one plane: the nail, the
+	# handle, the forearm and the elbow all in it, the elbow the hinge, the wrist straight. That whole plane leans to her own side
+	# (HAM_LEAN), so that the arm still comes in from the lower corner on the right
 	if camn:
 		var sgn := 1.0 if camn.global_basis.x.dot(ham_side) >= 0.0 else -1.0
-		fore = Vector3(0.62 * sgn, -0.42, 0.66).normalized()
+		var fa := deg_to_rad(_arg_f("--hamfore=", 58.0))   # between the handle and the forearm at the blow
+		fore = Vector3(0.0, -cos(fa), sin(fa))
+		ham.set_meta("lean", deg_to_rad(_arg_f("--hamlean=", 34.0 if ham_on else 18.0)) * sgn)
 	var elbow := hand_at + fore * 0.27
 	ham.set_meta("elbow", elbow)
 	var grip := Node3D.new(); ham.add_child(grip)
+	var tool := Node3D.new(); grip.add_child(tool); ham.set_meta("tool", tool)   # the hammer alone: cocked back at the wrist (_ham_pose)
 	# 2026-12-29（ユーザー、版381「トンカチの形がおかしい。直して。ここモデリングしてもいいかもね」）: the claw hammer built here had a neck as thin as
 	# its claw and read as no tool at all. A 玄能 as in a toolbox at home: one short barrel of iron, flat at both ends, its middle a
 	# little boxy where the eye is, and the handle through it, its end showing on top with the wedge
+	# 2026-12-29（ユーザー「トンカチ、物が良くなってない」）: the one built here from turned shapes was no better. The user's own Tripo 玄能 (props/genno.glb,
+	# blender-side prep in tripo/prep_genno.py: brought to 32 cm, the head to 10.5 by 4 cm)
 	var hy := 0.035   # the head's line (its near face is at z -0.0368, where the blow is measured from)
-	wood.albedo_color = Color(0.46, 0.33, 0.20)
-	var hz := 0.0165   # the handle's line through the head's middle
-	var hdl := _loft([[0.0, 0.0, 0.0125, 0.0165, 2.6, 0.0, 0.0], [0.010, 0.0, 0.0135, 0.0175, 2.6, 0.0, 0.0], [0.045, 0.0, 0.0125, 0.0160, 2.6, 0.0, 0.0],
-		[0.110, 0.0, 0.0118, 0.0150, 2.6, 0.0, 0.0], [0.190, 0.0, 0.0098, 0.0128, 2.6, 0.0, 0.0], [0.262, 0.0, 0.0088, 0.0118, 2.8, 0.0, 0.0],
-		[0.319, 0.0, 0.0084, 0.0112, 3.0, 0.0, 0.0], [0.321, 0.0, 0.0074, 0.0102, 3.0, 0.0, 0.0]], wood, 24)
-	hdl.rotation.x = -PI / 2.0; hdl.position = Vector3(0, -0.262, hz + 0.0); grip.add_child(hdl)
-	var iron := StandardMaterial3D.new(); iron.albedo_color = Color(0.105, 0.11, 0.12); iron.metallic = 0.35; iron.roughness = 0.46
-	var bright := StandardMaterial3D.new(); bright.albedo_color = Color(0.46, 0.46, 0.48); bright.metallic = 0.4; bright.roughness = 0.35
-	var hl := hz + 0.0368   # half its length
-	var secs := []
-	for q in [[-1.0, 0.0148, 2.0], [-0.955, 0.0165, 2.0], [-0.70, 0.0166, 2.1], [-0.42, 0.0160, 2.6], [-0.26, 0.0168, 3.4], [0.0, 0.0172, 3.8], [0.26, 0.0168, 3.4], [0.42, 0.0160, 2.6], [0.70, 0.0166, 2.1], [0.955, 0.0165, 2.0], [1.0, 0.0148, 2.0]]:
-		secs.append([hz + hl * float(q[0]), hy, float(q[1]), float(q[1]), float(q[2]), 0.0, 0.0])
-	grip.add_child(_loft(secs, iron, 32))
-	for e1 in [[-0.0374, -0.0360], [hz + hl - 0.0008, hz + hl + 0.0006]]:   # the two faces, worn bright
-		grip.add_child(_loft([[e1[0], hy, 0.0128, 0.0128, 2.0, 0.0, 0.0], [e1[1], hy, 0.0136, 0.0136, 2.0, 0.0, 0.0]], bright, 28))
-	var wedge := MeshInstance3D.new(); var wbx := BoxMesh.new(); wbx.size = Vector3(0.0022, 0.003, 0.017); wedge.mesh = wbx; wedge.material_override = iron
-	grip.add_child(wedge); wedge.position = Vector3(0.0, 0.0588, hz)
+	var hz := 0.0157   # the handle's line through the head's middle
+	var gen: Node3D = (load("res://props/genno.glb") as PackedScene).instantiate(); tool.add_child(gen)
+	for mi: MeshInstance3D in gen.find_children("*", "MeshInstance3D", true, false):
+		var gm := (mi.mesh.surface_get_material(0) as BaseMaterial3D).duplicate() as BaseMaterial3D
+		gm.metallic = 0.0; gm.metallic_texture = null; gm.metallic_specular = 0.45; mi.material_override = gm
+	var bright := StandardMaterial3D.new(); bright.albedo_color = Color(0.36, 0.36, 0.37); bright.metallic = 0.3; bright.roughness = 0.4
+	for e1 in [[-0.0374, -0.0340], [0.0660, 0.0688]]:   # the two faces, worn bright (the model had a square hole in each)
+		tool.add_child(_loft([[e1[0], hy, 0.0160, 0.0160, 2.0, 0.0, 0.0], [e1[1], hy, 0.0160, 0.0160, 2.0, 0.0, 0.0]], bright, 28))
 	var arm := _fp_arm("mio", "r", fore, fore.cross(Vector3.UP), 0.95)
 	if arm:
 		arm.get_parent().remove_child(arm); grip.add_child(arm)
@@ -3135,7 +3133,7 @@ func _ham_hand():
 		_ham_fit_fist(arm, grip, Vector3(0, -0.205, hz), fore)
 		# 2026-12-23: the model ends at the elbow, and from where she stands now that end was in the picture, a sleeve cut off in the
 		# air. The rest of the sleeve goes on from it to her shoulder, out of the frame at her own side (_ham_pose lays it)
-		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham, Color(0.15, 0.155, 0.165))])
+		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham, Color(0.17, 0.17, 0.174))])
 		# 2026-12-25: a step nearer the nail, the light by her eye burnt the fist white and the grey sleeve went into the boards' own grey
 		for mi in arm.find_children("*", "MeshInstance3D", true, false):
 			var sm := (mi as MeshInstance3D).get_active_material(0)
@@ -3211,6 +3209,7 @@ func _ham_fit_fist(arm: Node3D, grip: Node3D, at: Vector3, fore: Vector3):
 	var in_s := (sk.global_transform.affine_inverse() * grip.global_transform).basis.orthonormalized()
 	var hp := sk.get_bone_global_pose(hand)
 	sk.set_bone_global_pose(hand, Transform3D(in_s * bend * in_s.inverse() * hp.basis, hp.origin))
+	ham.set_meta("wrist", [sk, hand, sk.get_bone_global_pose(hand), in_s])
 	var tip: Vector3 = (bp.call("middle_03_r") + bp.call("pinky_03_r")) * 0.5
 	var fist: Vector3 = ((bp.call("index_01_r") + bp.call("pinky_01_r") + bp.call("middle_01_r")) / 3.0).lerp(tip, 0.55)
 	arm.position += at - fist
@@ -3267,7 +3266,7 @@ func _ham_pose():
 	if not is_instance_valid(ham) or ham_board >= cellar_boards.size(): return
 	var nail_at: Vector3 = ham_nails[mini(ham_hits, ham_nails.size() - 1)].at if not ham_nails.is_empty() else ham_mid
 	var nail_head: Vector3 = nail_at + ham_out * (0.04 * (1.0 - float(ham_nails[mini(ham_hits, ham_nails.size() - 1)].sunk))) if not ham_nails.is_empty() else ham_mid
-	var b := Basis(ham_side, Vector3.UP, ham_out)
+	var b := Basis(ham_side, Vector3.UP, ham_out) * Basis(Vector3.BACK, float(ham.get_meta("lean", 0.0)))
 	var elbow: Vector3 = ham.get_meta("elbow")
 	var shake := 0.0
 	if ham_st == "raise" and ham_hold > HAM_GOOD[1]: shake = minf(1.0, (ham_hold - HAM_GOOD[1]) * 1.4)
@@ -3278,7 +3277,15 @@ func _ham_pose():
 	# board: HAMDBG). The pivot (her elbow) at nail_head + elbow puts the face's middle on the head
 	var piv := nail_head + b * (elbow + (fc if "--hamold" in OS.get_cmdline_user_args() else Vector3.ZERO)) + wob
 	ham.global_transform = Transform3D(b * Basis(Vector3.RIGHT, deg_to_rad(ham_ang)), piv)
-	(ham.get_meta("grip") as Node3D).position = -elbow - fc
+	var grip := ham.get_meta("grip") as Node3D
+	grip.position = -elbow - fc
+	# the wrist cocks back as the hammer goes up, and is straight again at the blow
+	if ham.has_meta("wrist"):
+		var w: Array = ham.get_meta("wrist"); var sk := w[0] as Skeleton3D; var hp: Transform3D = w[2]; var in_s: Basis = w[3]
+		var ck := Basis(Vector3.RIGHT, deg_to_rad(_arg_f("--hamcock=", 5.0)) * clampf(ham_ang / HAM_UP, 0.0, 1.0))
+		sk.set_bone_global_pose(int(w[1]), Transform3D(in_s * ck * in_s.inverse() * hp.basis, hp.origin))
+		var at: Vector3 = grip.global_transform.affine_inverse() * (sk.global_transform * hp.origin)
+		(ham.get_meta("tool") as Node3D).transform = Transform3D(ck, at - ck * at)
 	var cam := get_viewport().get_camera_3d()
 	if ham.has_meta("upper") and cam:
 		var u: Array = ham.get_meta("upper")

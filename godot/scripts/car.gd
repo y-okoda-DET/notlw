@@ -629,6 +629,8 @@ func _people():
 		if not nb.is_empty() and not "--handold" in OS.get_cmdline_user_args():
 			var oh: Node3D = preload("res://scripts/laphands.gd").new(); add_child(oh)
 			if oh.make(nb[0], 0.62): (oh.h.r.root as Node3D).visible = false; oh.close(0.0); oh.visible = false; nat_ik.open_h = oh
+			if nat_ik.open_h:
+				for ar: Array in nat_ik.arms: if ar[3] < 0.0: nat_ik._sleeve_off_hand(sk, ar)   # (here, under the card, not in the frame she lifts it)
 			else: oh.queue_free()
 
 # the same material with only its cloth deeper: her hands and neck are on the same picture and keep their skin (a small mask read
@@ -1584,7 +1586,7 @@ class ReachIK extends SkeletonModifier3D:
 			var pm: Vector3 = fd.cross(ac).normalized() * float(arm[3])
 			var a0 := (pm - ax * pm.dot(ax)); var a1 := (up - ax * up.dot(ax))
 			if a0.length() < 0.05 or a1.length() < 0.05: continue
-			var tw := a0.normalized().signed_angle_to(a1.normalized(), ax) * k * (0.62 if pass_i == 0 else 1.0)
+			var tw := a0.normalized().signed_angle_to(a1.normalized(), ax) * k * ((0.62 if open_h == null else 0.10) if pass_i == 0 else 1.0)   # (turned so far, the forearm's sleeve wrung itself thin at the elbow; the open hand has a wrist of its own)
 			var bi: int = eb if pass_i == 0 else hb; var g := sk.get_bone_global_pose(bi)
 			sk.set_bone_global_pose(bi, Transform3D(Basis(ax, tw) * g.basis, g.origin))
 		gh = sk.get_bone_global_pose(hb)
@@ -1599,7 +1601,48 @@ class ReachIK extends SkeletonModifier3D:
 	# her own hand has its fingers grown together and, held out, was a lump whichever way it was turned: while she shows the tape the hand
 	# with every finger its own (laphands.gd, props/mio_arm_l.glb) is on her wrist, and hers drawn in to nothing under it. --handold: hers
 	var open_h: Node3D
+	# 2026-12-29（ユーザー「車の夏希、腕が細くなっている」）: her hand drawn in to nothing took the sleeve's end with it (the cuff hangs partly on the hand's
+	# bone) and the forearm ran out to a point. The cloth's share of the hand is given to the forearm first; the hand alone is drawn in
+	var sleeved := false
+	func _sleeve_off_hand(sk: Skeleton3D, arm: Array):
+		sleeved = true
+		if "--sleeveold" in OS.get_cmdline_user_args(): return
+		var hb: int = arm[2]; var eb: int = arm[1]; var fl: Array = fingers.get(arm[3], [])
+		var hands := {hb: true}
+		for i in sk.get_bone_count(): if hands.has(sk.get_bone_parent(i)): hands[i] = true
+		var hr := sk.get_bone_global_rest(hb); var d := (sk.get_bone_global_rest(fl[1][0]).origin - hr.origin); var L := d.length(); d /= L
+		var cuff := L * 0.06   # (the open hand brings its own wrist and cuff from there on)
+		for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+			if mi.skin == null or not mi.mesh is ArrayMesh or mi.mesh.get_blend_shape_count() > 0: continue
+			var bones := []; var ei := -1
+			for i in mi.skin.get_bind_count():
+				var b := mi.skin.get_bind_bone(i)
+				if b < 0: b = sk.find_bone(mi.skin.get_bind_name(i))
+				bones.append(b); if b == eb: ei = i
+			if ei < 0: continue
+			var am := ArrayMesh.new(); var n_done := 0
+			for si in mi.mesh.get_surface_count():
+				var ar: Array = mi.mesh.surface_get_arrays(si); var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+				var fmt: int = (mi.mesh as ArrayMesh).surface_get_format(si)
+				if ar[Mesh.ARRAY_BONES] != null:
+					var bo: PackedInt32Array = ar[Mesh.ARRAY_BONES]; var wt: PackedFloat32Array = ar[Mesh.ARRAY_WEIGHTS]; var n := bo.size() / vs.size()
+					for v in vs.size():
+						for j in n:
+							var q := v * n + j
+							if wt[q] <= 0.0 or not hands.has(bones[bo[q]]): continue
+							var at: Vector3 = sk.get_bone_global_rest(bones[bo[q]]) * (mi.skin.get_bind_pose(bo[q]) * vs[v])
+							if (at - hr.origin).dot(d) < cuff: bo[q] = ei; n_done += 1
+					ar[Mesh.ARRAY_BONES] = bo
+				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, fmt & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+				am.surface_set_material(si, mi.mesh.surface_get_material(si))
+			var ov := []
+			for si in mi.mesh.get_surface_count(): ov.append(mi.get_surface_override_material(si))
+			if n_done > 0:
+				mi.mesh = am
+				for si in ov.size(): mi.set_surface_override_material(si, ov[si])
+			print("CARSLEEVE ", mi.name, " moved ", n_done, " L ", L)
 	func _open_hand(sk: Skeleton3D, arm: Array):
+		if not sleeved: _sleeve_off_hand(sk, arm)
 		var fl: Array = fingers.get(arm[3], [])
 		var hb: int = arm[2]; var gh := sk.get_bone_global_pose(hb)
 		var fd := (sk.get_bone_global_pose(fl[1][0]).origin - gh.origin).normalized()

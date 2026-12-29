@@ -574,6 +574,12 @@ func _good_hands(p: Dictionary):
 	var a: Vector3 = lap_at.r[0][0]; var b: Vector3 = lap_at.l[0][0]
 	var right := a - b; right.y = 0.0; right = right.normalized()
 	(p.sk as Skeleton3D).force_update_all_bone_transforms()
+	var lsk := p.sk as Skeleton3D
+	for sd in ["l", "r"]:
+		var sh: Vector3 = lsk.global_transform * lsk.get_bone_global_pose(lsk.find_bone("upperarm_" + sd)).origin
+		var elb: Vector3 = lsk.global_transform * lsk.get_bone_global_pose(lsk.find_bone("lowerarm_" + sd)).origin
+		var ha: Vector3 = lsk.global_transform * lsk.get_bone_global_pose(lsk.find_bone("hand_" + sd)).origin
+		lap_h.arm[sd] = [sh, sh.distance_to(elb), elb.distance_to(ha)]
 	lap_h.lay((a + b) * 0.5, Vector3.UP.cross(right), right, skirt, {"r": lap_at.r[0][2], "l": lap_at.l[0][2]})
 	print("LAPELBOW ", lap_at.r[0][2], lap_at.l[0][2])
 
@@ -584,6 +590,7 @@ func _lap_tick(fist: float):
 		ik.target = (a[0] as Vector3).lerp(b[0], fist); ik.turn = (a[1] as Basis).slerp(b[1], fist)
 		if lap_h: ik.target = lap_h.wrist[ik.side]
 		ik.pole = (a[2] as Vector3) - (ik.target as Vector3) + Vector3(0, -0.2, 0)
+		if lap_h: ik.pole = lap_h.pole[ik.side]
 
 func _table_hands(p: Dictionary):
 	var sk: Skeleton3D = p.sk

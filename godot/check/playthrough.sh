@@ -9,7 +9,7 @@ set -u
 . "$(dirname "$0")/../../blender/paths.sh"
 P=$1; MODE=${2:-}; O=$WORK/check; mkdir -p $O; L=$O/通し.log
 HP=$(dirname $P)/RULES_house.pck; [ -f "$HP" ] && HP="--housepack=$HP" || HP=
-if [ -n "${OV:-}" ]; then bash "$(dirname "$0")/overlay.sh" > /dev/null; BASE="--path $WORK/overlay"; UA="--basepack=$P"; else BASE="--main-pack $P"; UA=; fi
+if [ -n "${OV:-}" ]; then bash "$(dirname "$0")/overlay.sh" > /dev/null; [ -n "${OVX:-}" ] && cp -r "$OVX"/props "$OVX"/.godot $WORK/overlay/; BASE="--path $WORK/overlay"; UA="--basepack=$P"; else BASE="--main-pack $P"; UA=; fi
 cd /tmp
 if [ "$MODE" = movie ]; then
   RES=${RES:-640x360}; rm -f $O/通し.avi

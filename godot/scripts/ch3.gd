@@ -605,7 +605,25 @@ func _candle_put(at: Vector3, now := false):
 	if now: candle_k = 1.0 if at != Vector3.INF else 0.0
 
 # ---------------------------------------------------------------- upstairs
+# Mio's paperback on the night table is a plain box in the house's file: from a step away a white block. Its own mesh stays
+# (the lightmap has it); over it a cover, its spine and a strip round the foot of the cover, the paper left showing at three sides
+func _paperback():
+	if get_node_or_null("paperback"): return
+	var root := Node3D.new(); root.name = "paperback"; add_child(root)
+	root.global_transform = Transform3D(Basis(Vector3.UP, 0.35), gp(0.41, 2.00, F2 + 0.6385))   # (rooms2.py book_mio: its top; joined into the house's mesh)
+	var mk := func(col: Color, size: Vector3, at: Vector3):
+		var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size; b.mesh = bm
+		var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.6; b.material_override = m
+		b.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; root.add_child(b); b.position = at
+	var dark := Color(0.10, 0.13, 0.17)
+	mk.call(dark, Vector3(0.114, 0.0018, 0.174), Vector3(0, 0.0009, 0))            # the cover
+	mk.call(dark, Vector3(0.0022, 0.0235, 0.174), Vector3(-0.0562, -0.0100, 0))    # the spine
+	mk.call(Color(0.62, 0.57, 0.46), Vector3(0.1145, 0.0008, 0.044), Vector3(0, 0.0021, 0.064))   # the strip
+	mk.call(Color(0.62, 0.57, 0.46), Vector3(0.012, 0.0006, 0.070), Vector3(0.030, 0.0021, -0.030))   # its title, down the cover
+	mk.call(Color(0.40, 0.10, 0.07), Vector3(0.004, 0.0007, 0.060), Vector3(0.012, 0.0004, 0.112))   # the ribbon, out at the foot
+
 func _up_items():
+	_paperback()
 	for it in UP_ITEMS + MORE_ITEMS.filter(func(e): return D.has(String(e[4]))):
 		var pos: Vector3 = gp(it[2][0], it[2][1], it[2][2])
 		if it[1] != "":

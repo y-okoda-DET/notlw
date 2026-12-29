@@ -29,7 +29,10 @@ const LOW_EYE := 1.36
 # camera's frame) a step away from the kitchen brings her shoulder, arm and hip in at the frame's lower left, against the tripod.
 # She stays there, unable to move, until Natsuki is on her. (Before: [4.35, 3.15], all of her outside)
 const TAPE_MIO := [4.47, 2.93]
-const WEAPON_AT := [4.49, 2.64]   # (4.31 stood it through the apple box, x 4.09..4.39)                  # the tripod, moved from the genkan to the stair's foot for this night
+# 2026-12-29（ユーザー「冒頭桐生が三脚置いてる場所からずれてないかな。箱の玄関側だったと思うんだけど、それで木箱に刺さらない位置に置かれてたはず」）: it was. Kiryu
+# stood it on the genkan's side of the box (blender/stage.py TRIPOD_D, plan 4.35, 1.83, all that evening); for this night alone it had been put
+# at the box's other side ([4.16, 2.62], [4.12, 2.81]). It stands where he left it, one foot up against the box
+const WEAPON_AT := [4.35, 1.83]
 const DOOR_OPEN := 88.0                           # as Kiryu left it open at two (scene.json state.t02.front)
 const HEAD_R := 0.14
 const REACH := 1.75                               # eye to her head: the tripod's length and an arm
@@ -272,11 +275,11 @@ func _stage():
 		(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		(mi as MeshInstance3D).extra_cull_margin = 2.0
 	if main.lights.has("rec_light"): (main.lights.rec_light as Light3D).visible = false   # the camcorder is not here (2026-11-13 夜)
-	_legs_in(0.65)
+	legs_in(weapon, _arg_f("--tpdin=", 0.25))
 	_weapon_rest()
 	# 2026-11-13 (ユーザー「三脚の通り抜け、直したい」): standing, it is a thing she bumps into, until she takes it
 	tripod_col = StaticBody3D.new(); tripod_col.name = "tripod_col"
-	var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 0.17; cy.height = maxf(weapon_h, 1.2)
+	var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 0.11; cy.height = maxf(weapon_h, 1.2)   # (its legs are drawn in, legs_in)
 	cs.shape = cy; cs.position = Vector3(0.0, cy.height * 0.5, 0.0); tripod_col.add_child(cs)
 	main.add_child(tripod_col); tripod_col.global_position = weapon.global_position
 	# the storm's light in the doorway when the door is open: she is a shape against it before she is anyone
@@ -349,7 +352,7 @@ func _mio_shadow():
 # 2026-12-29（ユーザー、版381 #23「三脚がめり込んでいる」）: with its legs spread as in the genkan it is 80 cm across, in a hall a metre wide: a leg
 # went into the wall's post and one through the box. In the hall it stands with its legs drawn half in. Each leg's parts turn
 # about the hinge under the head (ch6.gd _tri_rig finds them the same way), and the whole is let down onto its feet again
-func _legs_in(k: float):
+static func legs_in(weapon: Node3D, k: float):
 	if "--tpdwide" in OS.get_cmdline_user_args(): return
 	# (the export joins the three legs into one mesh a part, and in the genkan two of them stand up on the hall's floor, 18 cm
 	# above the third: set down on one floor, two feet hung in the air. So it is done vertex by vertex: each leg turned in about its
@@ -401,7 +404,7 @@ func _legs_in(k: float):
 	print("FPS tripod legs in: feet %s -> %s" % [F, T])
 
 func _weapon_rest():
-	weapon.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(180.0)), gp(WEAPON_AT[0], WEAPON_AT[1], 0.0))
+	weapon.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(_arg_f("--tpdyaw=", -90.0))), gp(WEAPON_AT[0], WEAPON_AT[1], 0.0))
 	# 試作339（docs/仕上げに回す物.md 2026-11-14 120「三脚の脚が壁にめり込む（第四章）」）: 11 cm off the hall's west wall
 	# (plan x 4.05), its spread feet went into the wall. It is moved east just as far as its feet need. --tpdwall: as it was
 	# (試作339 で撮って確かめた：東へずらすと前の脚が箱を突き抜けた。いまの置き場所では脚は床にあり、壁に入って見えない。
@@ -519,6 +522,11 @@ func _drops_upto(j: int):
 		for k in n:
 			var p := a.lerp(b, float(k) / float(n)); if k > n / 2: p.y = b.y
 			_drops_walk(p, atan2(b.x - a.x, b.z - a.z))
+
+# the same trail for a later chapter (ch5.gd, ch6.gd): one seed, so the same drops
+static func trail(m: Node):
+	var f = load("res://scripts/fps.gd").new(); f.main = m
+	f._drops_upto(NPATH.size() - 1); f.free()
 
 func _blood_tick():
 	for bm in blood_mats:
@@ -1287,12 +1295,25 @@ func _look_at_things():
 		var e: Dictionary = B("四.まだ")[0]; _say(e.who, e.text, true)
 
 var tripod_col: StaticBody3D
+const TAKE_DUR := 0.38
+var legs_shut := false
+# taken up, its legs fall in: as 第5章 and 第6章 have it on the floor (ch5.gd, 0.65; spread as it stands, 0.25, a leg would lie on Natsuki's hand)
+func _legs_shut():
+	if legs_shut: return
+	legs_shut = true; var t0 := Time.get_ticks_usec()
+	legs_in(weapon, 1.0 - 0.35 / (1.0 - _arg_f("--tpdin=", 0.25))); print("FPS legs shut in %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+var take_from := Transform3D()
+var take_t := -1.0
 func _take():
 	holding = true
 	if is_instance_valid(tripod_col): tripod_col.queue_free()
 	note_lb.text = ""
 	if weapon.get_parent() != player.get_node("Head/Camera"):
 		weapon.get_parent().remove_child(weapon); player.get_node("Head/Camera").add_child(weapon)
+	# 2026-12-29: it stands over the box from her now, an arm and a half away: it comes to her hands from there, not in one frame
+	take_from = weapon.global_transform; take_t = 0.0
+	_legs_shut()
+	if "--d4hold" in OS.get_cmdline_user_args(): take_t = -1.0
 	_held(0.0)
 	for c in weapon.get_children():
 		if c is MeshInstance3D: (c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1315,6 +1336,7 @@ func _held(k: float):
 		var q3 := (k - 0.5) / 0.5; q3 = q3 * q3 * (3.0 - 2.0 * q3)
 		b = down.slerp(rest, q3); hand = Vector3(0.12, -0.50, -0.50).lerp(hand, q3)
 	weapon.transform = Transform3D(b, hand) * Transform3D(Basis(), Vector3(0, -grip, 0))
+	if take_t >= 0.0: weapon.global_transform = take_from.interpolate_with(weapon.global_transform, smoothstep(0.0, 1.0, take_t / TAKE_DUR))
 
 func _aim() -> Dictionary:
 	# what the middle of the view is on: {head: bool, body: bool, dist: float}
@@ -1367,6 +1389,10 @@ func _swing_k(t: float) -> float:
 	return 0.14 + (t - HEAVE) / 0.78 * 0.86
 
 func _swing(dt: float):
+	if take_t >= 0.0:
+		take_t += dt
+		if take_t >= TAKE_DUR or swing_t >= 0.0: take_t = -1.0
+		_held(0.0)
 	if has_meta("swingk") and holding: _held(float(get_meta("swingk"))); return
 	if swing_t < 0.0: return
 	var t0 := swing_t
@@ -1585,7 +1611,7 @@ func _grab_start():
 	mio_g = {"t": 0.0, "pull": d * -1.0, "hit": false, "yaw0": player.yaw, "pitch0": player.pitch}
 	if not holding and weapon.get_parent() == main and (tp - mp).length() < 1.7:
 		var v: Vector3 = tp - mp; var vl: float = v.length()
-		mio_g["to"] = v / maxf(vl, 0.01) * maxf(vl - 0.55, 0.0)   # her shoulder half a metre short: her hand on it
+		mio_g["to"] = v / maxf(vl, 0.01) * clampf(vl - 0.55, 0.0, 0.24)   # up against the box; her hand goes over it, to the tripod
 		mio_g["tripod"] = true
 	else:
 		mio_g["to"] = d * 0.22; mio_g["tripod"] = false
@@ -1796,9 +1822,9 @@ func _wobble(dt: float):
 	wob_t += dt
 	var a := 0.09 * exp(-wob_t * 3.2) * sin(wob_t * 17.0)
 	_weapon_rest()
-	if wob_side:   # tipped off the wall's side feet, and down on them again, twice or three times less
-		a = 0.17 * exp(-wob_t * 1.9) * absf(sin(wob_t * 6.0))
-		weapon.global_basis = Basis(Vector3(0, 0, 1), -a) * weapon.global_basis
+	if wob_side:   # her heel hits the box, the box the foot that stands against it: tipped toward the genkan, and down again, twice or three times less
+		a = 0.10 * exp(-wob_t * 1.9) * absf(sin(wob_t * 6.0))
+		weapon.global_basis = Basis(Vector3(1, 0, 0), -a) * weapon.global_basis
 	else:
 		weapon.global_transform = weapon.global_transform * Transform3D(Basis(Vector3(1, 0, 0.4).normalized(), a), Vector3.ZERO)
 	if wob_t > 2.0: wob_t = -1.0; _weapon_rest()
