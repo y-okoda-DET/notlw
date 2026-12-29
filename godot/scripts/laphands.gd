@@ -5,10 +5,10 @@
 extends Node3D
 const SH := """shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
-uniform sampler2D tex : source_color, filter_linear_mipmap; uniform float k = 0.75; uniform float cuff = 0.02; uniform mat4 to_hand = mat4(1.0); uniform vec3 cutn = vec3(0.0, 0.0, 1.0);
+uniform sampler2D tex : source_color, filter_linear_mipmap; uniform float k = 0.75; uniform float cuff = 0.02; uniform float hem = 0.0; uniform float hemup = 0.6; uniform vec3 wool = vec3(0.1); uniform mat4 to_hand = mat4(1.0); uniform vec3 cutn = vec3(0.0, 0.0, 1.0);
 varying float lz;
 void vertex() { lz = dot((to_hand * vec4(VERTEX, 1.0)).xyz, cutn); }
-void fragment() { if (lz > cuff) discard; ALBEDO = FRONT_FACING ? texture(tex, UV).rgb * k : vec3(0.02); ROUGHNESS = 0.75; SPECULAR = 0.2; }   // (inside the cut wrist: the sleeve's own dark)
+void fragment() { if (lz > cuff) discard; ALBEDO = lz > hem || !FRONT_FACING ? wool * (FRONT_FACING ? 0.85 + 0.15 * sin(UV.x * 900.0) : 0.6) : texture(tex, UV).rgb * k; if (lz > hem || !FRONT_FACING) NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, hemup)); ROUGHNESS = 0.75; SPECULAR = 0.2; }   // (the last of the wrist is the sleeve's hem: her forearm comes down steeper than the hand lies, and the sleeve's round end does not cover the slant)
 """
 var h := {}                    # side -> {root, sk, ax: [[bone, rest, axis, share, thumb]]}
 var wrist := {}                # side -> the wrist's place (world), for the arm's reach
@@ -60,7 +60,7 @@ func make(old: MeshInstance3D, k: float) -> bool:
 			sm.set_shader_parameter("to_hand", Projection(rel))
 			mi.material_override = sm; mi.layers = old.layers; mi.cast_shadow = old.cast_shadow; mi.extra_cull_margin = 0.5
 			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		sm.set_shader_parameter("k", _arg("lapk", k)); sm.set_shader_parameter("cuff", _arg("lapcuff", 0.0))
+		sm.set_shader_parameter("k", _arg("lapk", k)); sm.set_shader_parameter("cuff", _arg("lapcuff", 0.009)); sm.set_shader_parameter("hemup", _arg("laphemup", 0.8)); sm.set_shader_parameter("hem", _arg("laphem", -0.003)); sm.set_shader_parameter("wool", Vector3.ONE * _arg("lapwool", 0.06))
 		h[sd] = {"root": root, "sk": sk, "ax": ax, "mat": sm}
 	return true
 
@@ -93,18 +93,33 @@ func _skirt_now(mi: MeshInstance3D):
 				if w > 0.0: o += ((ms[bo[i * n + j]] as Transform3D) * v[i]) * w; ws += w
 			if ws > 0.0: skirt.append(o / ws)
 
+# 2026-12-29（ユーザー「証言シーン、澪の手首が内旋してる」）: each hand had a way of its own, laid inward across the end of a forearm that came straight
+# down: the wrist was broken inward by 60 degrees. The elbows stand a little out from her sides now, the forearms come in from there, and each hand
+# goes on the way its own forearm goes
+var arm := {}                  # side -> [shoulder, upper arm's length, forearm's length] (world)
+var pole := {}                 # side -> the elbow's way out (interview.gd gives it to her arms)
+func _elbow(sd: String, w: Vector3) -> Vector3:
+	var a: Array = arm[sd]; var sp: Vector3 = a[0]; var l1: float = a[1]; var l2: float = a[2]
+	var n := w - sp; var d := minf(n.length(), l1 + l2 - 0.005); n = n.normalized()
+	var k := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d); var pl: Vector3 = pole[sd]
+	return sp + n * k + (pl - n * pl.dot(n)).normalized() * sqrt(maxf(l1 * l1 - k * k, 0.0))
+
 # c: the middle of the lap (between the two wrists as the forms had them); fwd, right: hers
 func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, elbow := {}):
 	if skirt_mesh: _skirt_now(skirt_mesh)
 	# 2026-12-29（ユーザーの写真 docs/参考写真/手_7）: each palm flat on its own thigh, the wrist low; the under (right) hand runs mostly forward, over
 	# the lap's edge, the upper (left) one lies across its knuckles, so that the under one's fingers come out past it
-	var back := _arg("lapback", -0.02); var out := _arg("lapout", 0.075)
-	var spec := {"r": [right * out - fwd * back, (-right * _arg("laprx", 0.62) + fwd * 0.80).normalized(), 0.0], "l": [-right * _arg("laplo", 0.07) - fwd * (back - _arg("laplb", -0.005)), (right * _arg("laplx", 0.90) + fwd * 0.45).normalized(), _arg("laplh", 0.026)]}
+	var back := _arg("lapback", -0.02); var out := _arg("lapout", 0.058)
+	var spec := {"r": [right * out - fwd * back, (-right * _arg("laprx", 0.62) + fwd * 0.80).normalized(), 0.0], "l": [-right * _arg("laplo", 0.054) - fwd * (back - _arg("laplb", -0.005)), (right * _arg("laplx", 0.90) + fwd * 0.45).normalized(), _arg("laplh", 0.026)]}
 	for sd in spec:
 		var p: Vector3 = c + spec[sd][0]; var f: Vector3 = spec[sd][1]
-		if elbow.has(sd):   # the hand goes on from its forearm, a little inward (across it, the wrist was broken and the sleeve's end stood open)
-			var g: Vector3 = p - (elbow[sd] as Vector3); g.y = 0.0
-			f = (g.normalized() + f * _arg("lapin", 1.6)).normalized()
+		var sg := 1.0 if sd == "r" else -1.0
+		pole[sd] = (right * sg * _arg("lapelb", 0.9) + Vector3.DOWN * 0.6 - fwd * 0.2).normalized()
+		if arm.has(sd):
+			var w0 := p + Vector3.UP * 0.02
+			var el := _elbow(sd, w0); var g := w0 - el; g.y = 0.0
+			elbow[sd] = el
+			f = Basis(Vector3.UP, deg_to_rad(_arg("lapyaw" + sd, -18.0 if sd == "r" else -26.0)) * sg) * g.normalized()   # (+: a little further in than the forearm)
 		var tip := p + f * 0.13
 		var y0 := _under(p); var y1 := _under(tip)
 		if y0 == -INF: y0 = c.y - 0.03
@@ -116,9 +131,12 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 			fa = (p + Vector3.UP * 0.02 - (elbow[sd] as Vector3)).normalized()
 			f = (f * (1.0 - _arg("lapbend", 0.0)) + fa * _arg("lapbend", 0.0)).normalized()
 			p.y = maxf(p.y, _under(p + f * 0.14) + _arg("lapup", 0.0) + float(spec[sd][2]) - f.y * 0.14)
-		wrist[sd] = p + fa * _arg("lapover", 0.042)   # (her own sleeve comes on over the hand's cuff)
+		wrist[sd] = p + fa * _arg("lapover", 0.056)   # (her own sleeve comes on over the hand's cuff)
 		var bb := (Vector3.UP - f * f.y).normalized()
 		(h[sd].root as Node3D).global_transform = Transform3D(Basis(bb.cross(-f), bb, -f), p)
+		if arm.has(sd):
+			var fw: Vector3 = p - _elbow(sd, wrist[sd])
+			print("LAPHANDS %s inward: forearm %.0f, hand %.0f deg; down: forearm %.0f, hand %.0f; elbow out %.3f" % [sd, rad_to_deg(atan2(-fw.dot(right) * sg, fw.dot(fwd))), rad_to_deg(atan2(-f.dot(right) * sg, f.dot(fwd))), rad_to_deg(asin(-fw.normalized().y)), rad_to_deg(asin(-f.y)), (_elbow(sd, wrist[sd]) - c).dot(right) * sg])
 		# the hand ends across the sleeve's own line, not across its own: cut square to the hand, its open end stood out behind the cuff
 		var cn := (Vector3(0, 0, 1) * (1.0 - _arg("lapcut", 0.8)) + Basis(bb.cross(-f), bb, -f).inverse() * (-fa) * _arg("lapcut", 0.8)).normalized()
 		(h[sd].mat as ShaderMaterial).set_shader_parameter("cutn", cn)
