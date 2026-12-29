@@ -98,11 +98,13 @@ def _mesh(h, o, dg, uvs=True):
                 a = np.empty(nl * 2, np.float32); uv.data.foreach_get('uv', a); cols.append(a.reshape(-1, 2))
                 h.update(f'uv:{uv.name}:{uv.active_render}'.encode())
         cols += [mi[pid].astype(np.float32)[:, None], sm[pid].astype(np.float32)[:, None]]
+        # (2026-12-29: three small bevelled boxes came out different by the last bits on every run, so no key was ever met again)
+        cols = [np.round(c.astype(np.float64), 4).astype(np.float32) + 0.0 for c in cols]
         rows = np.concatenate(cols, 1) if nl else np.zeros((0, 1), np.float32)
         h.update(f'{n} {nl} {npo}'.encode()); h.update(rows[np.lexsort(rows.T[::-1])].tobytes())
         if npo:
             cen = np.add.reduceat(co[lv][np.argsort(pid, kind='stable')], np.concatenate([[0], np.cumsum(pt)[:-1]]), axis=0) / pt[:, None]
-            prow = np.concatenate([cen.astype(np.float32), pt[:, None].astype(np.float32), mi[:, None].astype(np.float32), sm[:, None].astype(np.float32)], 1)
+            prow = np.concatenate([(np.round(cen.astype(np.float64), 4) + 0.0).astype(np.float32), pt[:, None].astype(np.float32), mi[:, None].astype(np.float32), sm[:, None].astype(np.float32)], 1)
             h.update(prow[np.lexsort(prow.T[::-1])].tobytes())
     finally:
         ev.to_mesh_clear()
