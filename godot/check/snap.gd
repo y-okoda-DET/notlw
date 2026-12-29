@@ -39,6 +39,32 @@ func _subs():   # the small screens too (a camera's finder, a monitor): the scen
 		(v as SubViewport).disable_3d = small
 		if not small and v.has_meta("snapoff"): v.remove_meta("snapoff"); RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), true)
 
+# item=<鍵>：主人公を、その物の前（1.0m、空いている向き）に立たせて向ける。名前の札が出るか、その物が見えるかを撮る（+0.8 を付ける）
+var placed := {}
+func _at_item(k: String):
+	var st0 = _main().story; var pos = null
+	if "up_items" in st0 and st0.up_items.has(k): pos = st0.up_items[k].pos
+	elif "items" in st0 and st0.items is Dictionary and st0.items.has(k): pos = st0.items[k].pos
+	if pos == null and "targets" in st0:
+		for q in st0.targets: if q.k == k: pos = q.pos
+	if pos == null: print("SNAPITEM %s: none" % k); return
+	var pl: CharacterBody3D = st0.player; var sp := pl.get_world_3d().direct_space_state; var fl := 0.0
+	for f in [-2.6, 0.0, 2.75]: if pos.y > f - 0.05: fl = f
+	for d in [1.0, 1.25, 0.8, 1.5]:
+		for j in 16:
+			var a := TAU * j / 16.0; var at := Vector3(pos.x + cos(a) * d, fl + 0.02, pos.z + sin(a) * d)
+			var sh := CapsuleShape3D.new(); sh.radius = 0.19; sh.height = 1.4
+			var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.transform = Transform3D(Basis(), at + Vector3(0, 0.9, 0)); q.exclude = [pl.get_rid()]
+			if not sp.intersect_shape(q, 1).is_empty(): continue
+			var eye := at + Vector3(0, 1.5, 0); var to: Vector3 = pos - eye
+			var rq := PhysicsRayQueryParameters3D.create(eye, pos - to.normalized() * 0.4); rq.exclude = [pl.get_rid()]
+			if not sp.intersect_ray(rq).is_empty(): continue
+			var fq := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.6, 0), at - Vector3(0, 0.3, 0)); fq.exclude = [pl.get_rid()]
+			if sp.intersect_ray(fq).is_empty(): continue
+			pl.global_position = at; pl.yaw = atan2(-to.x, -to.z); pl.pitch = asin(to.normalized().y); pl.velocity = Vector3.ZERO
+			print("SNAPITEM %s at plan(%.2f, %.2f)" % [k, at.x + 4.8, at.z + 6.3]); return
+	print("SNAPITEM %s: nowhere to stand" % k)
+
 func _small(on: bool):
 	get_viewport().disable_3d = on; small = on; _subs()
 	# the window keeps its size: story.gd sizes its type by the window when a scene starts (u), so a small window made the lines unreadable
@@ -85,6 +111,7 @@ func _process(dt: float):
 		return
 	if i < shots.size() and _due(shots[i]):
 		for wr in shots[i]:
+			if String(wr).begins_with("item=") and not placed.has(shots[i][0]): placed[shots[i][0]] = 1; _at_item(String(wr).substr(5))
 			if String(wr).begins_with("roll="): rolling = shots[i][0]; roll_t = float(String(wr).substr(5)); roll_n = -10; _small(false); RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), true); shown = true; print("SNAP roll st=%.2f" % st); return
 	if i < shots.size() and "bones" in shots[i]: _watch()
 	if jk_on: _jerk()
