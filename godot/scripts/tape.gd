@@ -1590,36 +1590,38 @@ func _b_finger():
 		var dl := OmniLight3D.new(); dl.light_energy = 2.0; dl.omni_range = 3.0; dl.light_cull_mask = 0xFFFFF; main.add_child(dl); dl.global_position = o + Vector3(0.2, 0.4, 0.4)
 
 # 2026-12-29（ユーザー、版381 #36「手を伸ばしてるのに、画面に映る澪の手は伸びてない」）: her body for the glass is one still shape, both arms down.
-# In the glass the right one now goes out with her hand: a sleeve from her shoulder over the elbow to the wrist of the hand
-# at the keys (what the dead glass shows of it is the upper arm coming toward it, and going out at its lower edge)
-var glass_arm: Array = []
+# Its right sleeve now goes out toward the set with her hand: the body's own mesh, turned about the shoulder (all of it at the
+# elbow, none at the collar), the forearm kept as it points; one blend shape, so k runs it. (A sleeve of cylinders first: a joint on a doll)
+const ARM_SH := Vector2(0.735, 0.675)   # y, z in the model (facing -z)
+const ARM_EL := Vector2(0.42, 0.63)
+var glass_arm: MeshInstance3D
 func _glass_arm(k: float):
 	if mio_n == null or "--d11noglassarm" in OS.get_cmdline_user_args(): return
-	if glass_arm.is_empty():
+	if glass_arm == null:
+		if k <= 0.0: return
 		var bm := mio_n.find_child("mio_body", true, false) as MeshInstance3D
-		var mt: Material = bm.get_active_material(0) if bm else null
-		for q in [[0.050, 0.044], [0.043, 0.033]]:
-			var mi := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.bottom_radius = q[0]; cy.top_radius = q[1]; cy.height = 1.0; cy.radial_segments = 20; mi.mesh = cy
-			glass_arm.append(mi)
-		for rd in [0.056, 0.045]:
-			var mi := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = rd; sp.height = rd * 2.0; mi.mesh = sp
-			glass_arm.append(mi)
-		for mi in glass_arm:
-			mi.material_override = mt; mi.layers = MIO_LAYER; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; main.add_child(mi)
-	for mi in glass_arm: mi.visible = k > 0.01
-	if k <= 0.01: return
-	var bb := _mio_box("mio_body")
-	var sh := Vector3(bb.position.x + bb.size.x * 0.86, _mio_box("mio_head").position.y - 0.145, bb.get_center().z + 0.01)
-	var wr: Vector3 = (sh + Vector3(-0.05, -0.36, -0.10)).lerp(ROOM + Vector3(REC_X + 0.03, 0.225, 0.29), k)
-	var d := wr - sh; var L := minf(d.length(), 0.555); var up := 0.29; var fo := 0.27
-	var a := clampf((up * up - fo * fo + L * L) / (2.0 * L), -up, up)
-	var pole := Vector3(0.45, -1.0, 0.0); var n := d.normalized(); pole = (pole - n * pole.dot(n)).normalized()
-	var el := sh + n * a + pole * sqrt(maxf(up * up - a * a, 0.0))
-	for q in [[glass_arm[0], sh, el], [glass_arm[1], el, wr]]:
-		var v: Vector3 = (q[2] as Vector3) - (q[1] as Vector3); var y := v.normalized()
-		var x := y.cross(Vector3.BACK).normalized()
-		(q[0] as Node3D).global_transform = Transform3D(Basis(x, v, x.cross(y)), ((q[1] as Vector3) + (q[2] as Vector3)) * 0.5)
-	glass_arm[2].global_position = sh; glass_arm[3].global_position = el
+		if bm == null: return
+		var A := deg_to_rad(float(_arg("d11armout", "76.0"))); var T: Transform3D = mio_n.global_transform.affine_inverse() * bm.global_transform; var Ti := T.affine_inverse()
+		var am := ArrayMesh.new(); am.add_blend_shape("out"); am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+		var turn := func(q: Vector2, a: float) -> Vector2: return Vector2(q.x * cos(a) - q.y * sin(a), q.y * cos(a) + q.x * sin(a))
+		var el: Vector2 = ARM_SH + (turn.call(ARM_EL - ARM_SH, A) as Vector2)
+		for si in bm.mesh.get_surface_count():
+			var ar: Array = bm.mesh.surface_get_arrays(si); var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = ar[Mesh.ARRAY_NORMAL]
+			var v2 := vs.duplicate(); var n2 := ns.duplicate()
+			for n in vs.size():
+				var p := T * vs[n]
+				if p.x < 0.10: continue
+				var w := smoothstep(0.10, 0.145, p.x + maxf(p.y - 0.70, 0.0) * 0.3) * (1.0 - smoothstep(0.70, 0.80, p.y))
+				if w <= 0.0: continue
+				var q := Vector2(p.y, p.z); var fo := 1.0 - smoothstep(0.36, 0.48, p.y)   # the forearm
+				var r: Vector2 = (ARM_SH + (turn.call(q - ARM_SH, A * w) as Vector2)).lerp(el + q - ARM_EL, fo * w)
+				v2[n] = Ti * Vector3(p.x, r.x, r.y)
+				var nn := T.basis * ns[n]; var rn: Vector2 = turn.call(Vector2(nn.y, nn.z), A * w * (1.0 - fo)); n2[n] = (Ti.basis * Vector3(nn.x, rn.x, rn.y)).normalized()
+			var bl: Array = []; bl.resize(3); bl[0] = v2; bl[1] = n2
+			if ar[Mesh.ARRAY_TANGENT] != null: bl[2] = ar[Mesh.ARRAY_TANGENT]
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [bl]); am.surface_set_material(si, bm.mesh.surface_get_material(si))
+		bm.mesh = am; glass_arm = bm
+	glass_arm.set_blend_shape_value(0, k)
 
 func _b_finger_at(k: float):
 	# k 0 = out of the picture (low, at her right), 1 = stopped over the keys

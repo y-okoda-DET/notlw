@@ -2347,7 +2347,7 @@ func _stair_feet(k: String, w: Dictionary, rig: Node3D, mode: String, seg: Vecto
 	var px := p.x + 4.8
 	# 2026-12-29（ユーザー、版381 #32「夏希が一瞬消える」）: the porch steps have the same plan x: her feet were held to the house's stair, five metres
 	# off, and her body went after them, 30 cm a frame, out of the picture and back. The house's stairs lie past y 1.8
-	var on: bool = mode != "walk" and px > 5.05 and px < 6.0 and absf(seg.x) < 0.3 and p.z + 6.3 > 1.8
+	var on: bool = mode != "walk" and px > 5.05 and px < 6.0 and absf(seg.x) < 0.3 and (p.z + 6.3 > 1.8 or "--porchold" in OS.get_cmdline_user_args())
 	if not on:
 		if sf and is_instance_valid(sf): sf.want = 0.0
 		return v
