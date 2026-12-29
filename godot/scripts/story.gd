@@ -3105,7 +3105,7 @@ func _ham_hand():
 		var sgn := 1.0 if camn.global_basis.x.dot(ham_side) >= 0.0 else -1.0
 		var fa := deg_to_rad(_arg_f("--hamfore=", 58.0))   # between the handle and the forearm at the blow
 		fore = Vector3(0.0, -cos(fa), sin(fa))
-		ham.set_meta("lean", deg_to_rad(_arg_f("--hamlean=", 34.0)) * sgn)
+		ham.set_meta("lean", deg_to_rad(_arg_f("--hamlean=", 34.0 if ham_on else 18.0)) * sgn)
 	var elbow := hand_at + fore * 0.27
 	ham.set_meta("elbow", elbow)
 	var grip := Node3D.new(); ham.add_child(grip)

@@ -1617,7 +1617,12 @@ func _glass_arm(k: float):
 		var am := ArrayMesh.new(); am.add_blend_shape("out"); am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
 		# from her shoulder, which comes forward with the reach, to the elbow of the arm she sees on the deck
 		var sh := Vector3(0.18, ARM_SH.x, ARM_SH.y); var el := Vector3(0.19, ARM_EL.x, ARM_EL.y)
-		var el2: Vector3 = mio_n.global_transform.affine_inverse() * (finger.global_transform * Vector3(0.033, -0.045, 0.297))
+		var inv := mio_n.global_transform.affine_inverse()
+		var e3 := _arg("d11gel", "0.235,0.35,0.52").split_floats(",")   # her elbow in the room, hanging under the line from her shoulder to the keys
+		var el2: Vector3 = inv * (ROOM + Vector3(e3[0], e3[1], e3[2]))
+		var tip2: Vector3 = inv * (finger.global_transform * fin_tip)
+		var hb := _mio_box("mio_hands"); var wr: Vector3 = inv * hb.get_center(); wr.x = 0.06
+		var R2 := Quaternion((wr - el).normalized(), (tip2 - el2).normalized())
 		var push := el2 - sh; push = push.normalized() * clampf(push.length() - 0.33, 0.0, 0.19); var sh2 := sh + push
 		var R := Quaternion((el - sh).normalized(), (el2 - sh2).normalized()); var str := (el2 - sh2).length() / (el - sh).length()
 		var ax := (el - sh).normalized()
@@ -1631,42 +1636,29 @@ func _glass_arm(k: float):
 				var w := smoothstep(0.10, 0.145, p.x + maxf(p.y - 0.70, 0.0) * 0.3) * (1.0 - smoothstep(0.76, 0.84, p.y))
 				var ws := smoothstep(0.02, 0.13, p.x) * smoothstep(0.30, 0.62, p.y) * (1.0 - smoothstep(0.80, 0.86, p.y))   # the shoulder and that side of her chest go with it
 				var q := p - sh; q += ax * q.dot(ax) * (str - 1.0)
-				var fo := 1.0 - smoothstep(0.36, 0.48, p.y)   # the forearm: drawn in to the elbow (from there on it is _glass_hand)
+				var fo := 1.0 - smoothstep(0.36, 0.48, p.y)   # the forearm: on from the elbow to the keys (under the glass, out of the picture)
 				var rw := Quaternion().slerp(R, w)
 				var up := sh2 + rw * q
-				var o := (p + push * ws).lerp(up.lerp(el2 + (p - el) * 0.12, fo), w)
+				var o := (p + push * ws).lerp(up.lerp(el2 + R2 * (p - el), fo), w)
 				v2[n] = Ti * o
-				n2[n] = (Ti.basis * (Quaternion().slerp(R, w * (1.0 - fo)) * (T.basis * ns[n]))).normalized()
+				n2[n] = (Ti.basis * (Quaternion().slerp(R, w) .slerp(Quaternion().slerp(R2, w), fo) * (T.basis * ns[n]))).normalized()
 			var bl: Array = []; bl.resize(3); bl[0] = v2; bl[1] = n2
 			if ar[Mesh.ARRAY_TANGENT] != null: bl[2] = ar[Mesh.ARRAY_TANGENT]
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [bl]); am.surface_set_material(si, bm.mesh.surface_get_material(si))
 		bm.mesh = am; glass_arm = bm
 	glass_arm.set_blend_shape_value(0, k)
 
-# 2026-12-29（ユーザー「映り込みの手、おかしい。ビデオデッキを触ろうと伸ばした手が写るじゃん？」）: what the glass gives back is the hand itself, coming
-# toward it: the same hand as the one she sees, open-eyed in the mirror only, its forearm back to her elbow. The deck is under
-# the glass, so the last of the way to the key is out of the mirror; it is kept a hand's breadth higher and nearer her, where it is in it
-var glass_hand: Node3D
-func _glass_hand(k: float):
-	if mio_n == null or "--d11noglassarm" in OS.get_cmdline_user_args(): return
-	if glass_hand == null:
-		if k <= 0.0: return
-		glass_hand = finger.duplicate(); main.add_child(glass_hand)
-		for mi in glass_hand.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers = MIO_LAYER
-	# 2026-12-29（ユーザー「正面に鏡があると仮定してそういう風な絵になるか」）: worked out as a mirror. The glass is 0.455..0.785 m up; the keys are at 0.175,
-	# 28 cm under its lower edge. From her eye (0.66 up, 64 cm off) a thing at height y and distance d from the glass is seen in it at
-	# 0.66 - (0.66 - y) * 0.64 / (0.64 + d): the hand on the keys falls at 0.18, far under the glass; her elbow at its lower edge; the upper arm,
-	# going forward and down from the shoulder, is in it. So nothing is placed for the picture's sake: this is the very hand and
-	# forearm she sees below, where they are, and the upper arm goes from her shoulder to that elbow (_glass_arm)
-	glass_hand.visible = k > 0.001
-	glass_hand.global_transform = finger.global_transform
-
+# 2026-12-29（ユーザー「正面に鏡があると仮定してそういう風な絵になるか」）: worked out as a mirror. The glass is 0.455..0.785 m up; the keys are at 0.175,
+# 28 cm under its lower edge. From her eye (0.66 up, 64 cm off) a thing at height y and distance d from the glass is seen in it at
+# 0.66 - (0.66 - y) * 0.64 / (0.64 + d): the hand on the keys falls at 0.18, far under the glass, and her elbow at its lower edge. What the
+# glass gives back of the reach is the shoulder come forward and the upper arm going down out of the picture; no hand (the ones laid in for the
+# picture's sake, 381 and 382's first tries, could not be there)
 func _b_finger_at(k: float):
 	# k 0 = out of the picture (low, at her right), 1 = stopped over the keys
 	if finger == null: return
 	finger.visible = k > 0.001
 	var r2 := face11 != ""   # 試作262: the hand over the gap from above, so neither word under it is hidden
-	var bas := Basis(Vector3.UP, float(_arg("d11fyaw", "0.12"))) * Basis(Vector3.RIGHT, float(_arg("d11fpitch", "-0.6" if r2 else "-0.10"))) * Basis(Vector3.BACK, float(_arg("d11froll", "0.3" if r2 else "0.5")))   # 2026-12-06 16時: from her right and a little below, the forefinger going to 録画 (from straight above it was a fist hung over the keys)
+	var bas := Basis(Vector3.UP, float(_arg("d11fyaw", "0.35"))) * Basis(Vector3.RIGHT, float(_arg("d11fpitch", "-0.6" if r2 else "-0.10"))) * Basis(Vector3.BACK, float(_arg("d11froll", "0.3" if r2 else "0.5")))   # 2026-12-06 16時: from her right and a little below, the forefinger going to 録画 (from straight above it was a fist hung over the keys)
 	var over := ROOM + Vector3(float(_arg("d11fx", "0.115")), 0.178 + float(_arg("d11fh", "0.014")), 0.118)
 	if c11: over = ROOM + Vector3(float(_arg("d11fx", "0.118")), float(_arg("d11cfy", "0.165")), float(_arg("d11cfz", "0.150")))
 	if face11 != "": over = ROOM + Vector3(float(_arg("d11fx", str(REC_X))), 0.178 + float(_arg("d11fh", "-0.003")), float(_arg("d11fz", "0.124")))   # 2026-12-06 16時（ユーザー「録画ボタンを押そうとする手、自然にして」）: just over 録画
@@ -1674,7 +1666,6 @@ func _b_finger_at(k: float):
 	var tip := away.lerp(over, k)
 	finger.global_transform = Transform3D(bas, tip - bas * fin_tip)
 	if k >= 1.0 or glass_arm != null: _glass_arm(k)
-	_glass_hand(k)
 	if k >= 1.0 and not has_meta("gh") and mio_n != null:
 		set_meta("gh", 1); var inv := mio_n.global_transform.affine_inverse()
 		print("B11 mirror: fingertip ", tip - ROOM, " elbow ", finger.global_transform * Vector3(0.033, -0.045, 0.297) - ROOM, " in her ", inv * (finger.global_transform * Vector3(0.033, -0.045, 0.297)), " shoulder ", mio_n.global_transform * Vector3(0.18, ARM_SH.x, ARM_SH.y) - ROOM, " her elbow ", ARM_EL)
