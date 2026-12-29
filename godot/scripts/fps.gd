@@ -29,7 +29,7 @@ const LOW_EYE := 1.36
 # camera's frame) a step away from the kitchen brings her shoulder, arm and hip in at the frame's lower left, against the tripod.
 # She stays there, unable to move, until Natsuki is on her. (Before: [4.35, 3.15], all of her outside)
 const TAPE_MIO := [4.47, 2.93]
-const WEAPON_AT := [4.21, 2.76]   # (the wall it always stood by: [4.16, 2.62] until 試作381, a leg through the apple box, plan 4.09..4.39 by 2.20..2.70; now just past the box, two of its feet along the box's end and the pan bar away from her eye (WEAPON_YAW). 2026-12-29 ユーザー「元の位置からズレた場所に置かれてる」: it had gone to the middle of the hall, [4.49, 2.64])                  # the tripod, moved from the genkan to the stair's foot for this night
+const WEAPON_AT := [4.12, 2.81]   # (the wall it always stood by: [4.16, 2.62] until 試作381, a leg through the apple box, plan 4.09..4.39 by 2.20..2.70; now just past the box, its pan bar along the wall (at 35 degrees it went into the wall, at -150 it stood before her eye). 2026-12-29 ユーザー「元の位置からズレた場所に置かれてる」: it had gone to the middle of the hall, [4.49, 2.64])                  # the tripod, moved from the genkan to the stair's foot for this night
 const DOOR_OPEN := 88.0                           # as Kiryu left it open at two (scene.json state.t02.front)
 const HEAD_R := 0.14
 const REACH := 1.75                               # eye to her head: the tripod's length and an arm
@@ -401,7 +401,7 @@ static func legs_in(weapon: Node3D, k: float):
 	print("FPS tripod legs in: feet %s -> %s" % [F, T])
 
 func _weapon_rest():
-	weapon.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(-150.0)), gp(WEAPON_AT[0], WEAPON_AT[1], 0.0))
+	weapon.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(-60.0)), gp(WEAPON_AT[0], WEAPON_AT[1], 0.0))
 	# 試作339（docs/仕上げに回す物.md 2026-11-14 120「三脚の脚が壁にめり込む（第四章）」）: 11 cm off the hall's west wall
 	# (plan x 4.05), its spread feet went into the wall. It is moved east just as far as its feet need. --tpdwall: as it was
 	# (試作339 で撮って確かめた：東へずらすと前の脚が箱を突き抜けた。いまの置き場所では脚は床にあり、壁に入って見えない。
