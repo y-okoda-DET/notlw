@@ -2715,12 +2715,11 @@ func to_title():
 # loaded, then the words were suddenly there. Now the title goes over, in under a second, into 序章's own card, words and
 # all; it stands over the loading and the scene's own card, the same picture, takes its place unseen
 func title_card():
-	var rows: Array = load("res://scripts/%s" % CARD0_FROM).call("card_rows")
+	var rows: Array = load("res://scripts/ch0.gd").call("card_rows")
 	var c := make_card(get_tree().root, rows, Type.card())
 	COVER = c.get_parent(); COVER.layer = 100; leaving = true
 	c.modulate.a = 0.0
 	return c
-const CARD0_FROM := "ch0.gd"
 func title_go(cont: String):
 	SCENE = ""; TIME = ""   # (the title's house set them)
 	if cont == "":
