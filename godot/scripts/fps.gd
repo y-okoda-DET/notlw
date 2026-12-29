@@ -29,7 +29,7 @@ const LOW_EYE := 1.36
 # camera's frame) a step away from the kitchen brings her shoulder, arm and hip in at the frame's lower left, against the tripod.
 # She stays there, unable to move, until Natsuki is on her. (Before: [4.35, 3.15], all of her outside)
 const TAPE_MIO := [4.47, 2.93]
-const WEAPON_AT := [4.31, 2.64]                   # the tripod, moved from the genkan to the stair's foot for this night
+const WEAPON_AT := [4.49, 2.64]   # (4.31 stood it through the apple box, x 4.09..4.39)                  # the tripod, moved from the genkan to the stair's foot for this night
 const DOOR_OPEN := 88.0                           # as Kiryu left it open at two (scene.json state.t02.front)
 const HEAD_R := 0.14
 const REACH := 1.75                               # eye to her head: the tripod's length and an arm
@@ -272,11 +272,11 @@ func _stage():
 		(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		(mi as MeshInstance3D).extra_cull_margin = 2.0
 	if main.lights.has("rec_light"): (main.lights.rec_light as Light3D).visible = false   # the camcorder is not here (2026-11-13 夜)
-	_legs_in(0.55)
+	_legs_in(0.65)
 	_weapon_rest()
 	# 2026-11-13 (ユーザー「三脚の通り抜け、直したい」): standing, it is a thing she bumps into, until she takes it
 	tripod_col = StaticBody3D.new(); tripod_col.name = "tripod_col"
-	var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 0.21; cy.height = maxf(weapon_h, 1.2)
+	var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 0.17; cy.height = maxf(weapon_h, 1.2)
 	cs.shape = cy; cs.position = Vector3(0.0, cy.height * 0.5, 0.0); tripod_col.add_child(cs)
 	main.add_child(tripod_col); tripod_col.global_position = weapon.global_position
 	# the storm's light in the doorway when the door is open: she is a shape against it before she is anyone
@@ -351,47 +351,57 @@ func _mio_shadow():
 # about the hinge under the head (ch6.gd _tri_rig finds them the same way), and the whole is let down onto its feet again
 func _legs_in(k: float):
 	if "--tpdwide" in OS.get_cmdline_user_args(): return
+	# (the export joins the three legs into one mesh a part, and in the genkan two of them stand up on the hall's floor, 18 cm
+	# above the third: set down on one floor, two feet hung in the air. So it is done vertex by vertex: each leg turned in about its
+	# hinge and drawn out to the floor)
 	var parts := weapon.get_children().filter(func(n): return n is MeshInstance3D)
-	var box := func(mi: Node) -> AABB: return (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()
-	var c := Vector3.ZERO; var nf := 0
+	var foot: Array = []; var ax := Vector3.ZERO; var na := 0
+	var legs: Array = parts.filter(func(n): var nm := String(n.name); return nm.begins_with("tpd_leg") or nm.begins_with("tpd_collar") or nm.begins_with("tpd_lock") or nm.begins_with("tpd_foot"))
+	var arrs := {}
+	for mi in legs + parts.filter(func(n): return String(n.name).begins_with("tpd_spider")):
+		for si in (mi as MeshInstance3D).mesh.get_surface_count():
+			var ar: Array = (mi as MeshInstance3D).mesh.surface_get_arrays(si); arrs[[mi, si]] = ar
+			for v in ar[Mesh.ARRAY_VERTEX]:
+				var q: Vector3 = (mi as Node3D).transform * (v as Vector3)
+				if String(mi.name).begins_with("tpd_spider"): ax += q; na += 1
+				elif String(mi.name).begins_with("tpd_foot"): foot.append(q)
+	if foot.is_empty() or na == 0: print("FPS tripod: no feet or spider in ", parts.map(func(n): return String(n.name))); return
+	ax /= na
+	var ang := func(q: Vector3) -> float: return atan2(q.z - ax.z, q.x - ax.x)
+	var a0: float = ang.call(foot[0])
+	var grp := func(q: Vector3) -> int: return posmod(int(round(wrapf(float(ang.call(q)) - a0, 0.0, TAU) / (TAU / 3.0))), 3)
+	var F := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var nf := [0, 0, 0]; var H := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var nh := [0, 0, 0]
+	for q in foot: var g0: int = grp.call(q); F[g0] += q; nf[g0] += 1
+	var top := -9.0
+	for key in arrs: if String(key[0].name).begins_with("tpd_leg"):
+		for v in arrs[key][Mesh.ARRAY_VERTEX]: top = maxf(top, ((key[0] as Node3D).transform * (v as Vector3)).y)
+	for key in arrs: if String(key[0].name).begins_with("tpd_leg"):
+		for v in arrs[key][Mesh.ARRAY_VERTEX]:
+			var q: Vector3 = (key[0] as Node3D).transform * (v as Vector3)
+			if q.y > top - 0.03: var g1: int = grp.call(q); H[g1] += q; nh[g1] += 1
+	for i in 3:
+		if nf[i] == 0 or nh[i] == 0: print("FPS tripod: leg %d not found" % i); return
+		F[i] /= nf[i]; H[i] /= nh[i]
+	var fl := minf(F[0].y, minf(F[1].y, F[2].y)); var T := []
+	for i in 3: T.append(Vector3(H[i].x + (F[i].x - H[i].x) * (1.0 - k), fl, H[i].z + (F[i].z - H[i].z) * (1.0 - k)))
+	for mi in legs:
+		var am := ArrayMesh.new(); var inv: Transform3D = (mi as Node3D).transform.affine_inverse(); var om: Mesh = (mi as MeshInstance3D).mesh
+		for si in om.get_surface_count():
+			var ar: Array = arrs[[mi, si]]; var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+			for n in vs.size():
+				var q: Vector3 = (mi as Node3D).transform * vs[n]; var i: int = grp.call(q)
+				var d: Vector3 = (F[i] - H[i]).normalized(); var d2: Vector3 = (T[i] - H[i]).normalized()
+				var u: float = (q - H[i]).dot(d); var off: Vector3 = q - H[i] - d * u
+				vs[n] = inv * (H[i] + Quaternion(d, d2) * off + d2 * (u * (T[i] - H[i]).length() / (F[i] - H[i]).length()))
+			ar[Mesh.ARRAY_VERTEX] = vs; am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar); am.surface_set_material(si, om.surface_get_material(si))
+		(mi as MeshInstance3D).mesh = am
 	for mi in parts:
-		if String(mi.name).begins_with("tpd_foot"): c += (box.call(mi) as AABB).get_center(); nf += 1
-	if nf == 0: return
-	c /= nf; c.y = 0.0
-	var turned := 0
-	for up in parts:
-		if not String(up.name).begins_with("tpd_leg"): continue
-		var ua: AABB = box.call(up)
-		if ua.end.y < weapon_h * 0.75: continue
-		var out := Vector3(ua.get_center().x - c.x, 0.0, ua.get_center().z - c.z).normalized()
-		var hinge := Vector3.ZERO; var knee := Vector3.ZERO; var n1 := 0; var n2 := 0
-		var um := up as MeshInstance3D
-		for si in um.mesh.get_surface_count():
-			for v in (um.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
-				var q: Vector3 = um.transform * v
-				if q.y > ua.end.y - 0.03: hinge += q; n1 += 1
-				if q.y < ua.position.y + 0.03: knee += q; n2 += 1
-		hinge /= maxf(n1, 1); knee /= maxf(n2, 1)
-		var dir := (knee - hinge).normalized()
-		var tr := Transform3D(Basis(dir.cross(Vector3.DOWN).normalized(), dir.angle_to(Vector3.DOWN) * k), Vector3.ZERO)
-		tr = Transform3D(Basis(), hinge) * tr * Transform3D(Basis(), -hinge)
-		for mi in parts:
-			var nm := String(mi.name)
-			if mi.has_meta("legin") or not (nm.begins_with("tpd_leg") or nm.begins_with("tpd_collar") or nm.begins_with("tpd_lock") or nm.begins_with("tpd_foot")): continue
-			var a: AABB = box.call(mi)
-			var o := Vector3(a.get_center().x - c.x, 0.0, a.get_center().z - c.z)
-			if o.length() < 0.01 or o.normalized().dot(out) < 0.8: continue
-			mi.set_meta("legin", tr * (mi as Node3D).transform); turned += 1
-	var low := 9.0
-	for mi in parts:
-		if mi.has_meta("legin"): (mi as Node3D).transform = mi.get_meta("legin")
 		if String(mi.name).begins_with("tpd_spread"): (mi as Node3D).visible = false   # folded up between the legs
-		if String(mi.name).begins_with("tpd_foot"): low = minf(low, (box.call(mi) as AABB).position.y)
-	for mi in parts: (mi as Node3D).position -= Vector3(c.x, low, c.z)   # about its own middle, on its feet
-	print("FPS tripod legs in: %d parts, let down %.3f" % [turned, low])
+		(mi as Node3D).position -= Vector3(ax.x, 0.0, ax.z)   # about its own middle
+	print("FPS tripod legs in: feet %s -> %s" % [F, T])
 
 func _weapon_rest():
-	weapon.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(35.0)), gp(WEAPON_AT[0], WEAPON_AT[1], 0.0))
+	weapon.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(180.0)), gp(WEAPON_AT[0], WEAPON_AT[1], 0.0))
 	# 試作339（docs/仕上げに回す物.md 2026-11-14 120「三脚の脚が壁にめり込む（第四章）」）: 11 cm off the hall's west wall
 	# (plan x 4.05), its spread feet went into the wall. It is moved east just as far as its feet need. --tpdwall: as it was
 	# (試作339 で撮って確かめた：東へずらすと前の脚が箱を突き抜けた。いまの置き場所では脚は床にあり、壁に入って見えない。
