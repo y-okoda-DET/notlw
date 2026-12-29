@@ -428,6 +428,7 @@ func _people():
 	# (件 7 の「手は天板の上」: tried with a reach from the shoulder; her arms are too short for this low table and came out
 	# straight and stiff, a standing woman's. Left in the lap as before; --handtable to see the try)
 	if ppl.has("mio") and not "--laphandsold" in OS.get_cmdline_user_args(): _lap_hands(ppl.mio)
+	if ppl.has("kikite"): _rest_hands(ppl.kikite)
 	if ppl.has("mio") and "--handtable" in OS.get_cmdline_user_args(): _table_hands(ppl.mio)
 	# 2026-12-10（ユーザー、試作320 18「影、不自然なのでもとに戻す」）: the knuckles' shading (件 18) is off; --knuckles to see it
 	if "--knuckles" in OS.get_cmdline_user_args():
@@ -493,6 +494,52 @@ class TableHand extends SkeletonModifier3D:
 			var g3 := sk.get_bone_global_pose(ha)
 			sk.set_bone_global_pose(ha, Transform3D(Basis((inv.basis.orthonormalized() * (turn as Basis)).get_rotation_quaternion()).scaled(g3.basis.get_scale()), g3.origin))
 
+# 2026-12-29（ユーザー、版381 #33「interview3／手が机にめり込む」）: the interviewer's forms were set with their fingertips up to 2 cm down in the table, or in
+# what lies on it. Each frame, the hand is lifted from the wrist by as much as its deepest fingertip is under what is below it.
+# --handsink: as it was
+class RestHand extends TableHand:
+	var things: Array = []         # MeshInstance3D: the table's top and what lies on it
+	var tips: Array = []
+	var last := 0.0
+	func _process_modification():
+		var sk := get_skeleton()
+		if sk == null or not sk.is_inside_tree(): return
+		if tips.is_empty(): for f in ["thumb", "index", "middle", "ring", "pinky"]: tips.append([sk.find_bone("%s_02_%s" % [f, side]), sk.find_bone("%s_03_%s" % [f, side])])
+		var ha := sk.find_bone("hand_" + side); var la := sk.find_bone("lowerarm_" + side); var ua := sk.find_bone("upperarm_" + side)
+		var g := sk.global_transform; var need := 0.0
+		for t in tips:
+			if t[0] < 0 or t[1] < 0: continue
+			var a: Vector3 = g * sk.get_bone_global_pose(t[0]).origin; var b: Vector3 = g * sk.get_bone_global_pose(t[1]).origin
+			var tip := b + (b - a).normalized() * 0.022
+			for q in [b, tip]:
+				for m: MeshInstance3D in things:
+					if not is_instance_valid(m) or not m.is_inside_tree() or not m.is_visible_in_tree(): continue
+					var bb := m.get_aabb(); var l: Vector3 = m.global_transform.affine_inverse() * q
+					if l.x < bb.position.x or l.x > bb.end.x or l.z < bb.position.z or l.z > bb.end.z: continue
+					var top: float = (m.global_transform * bb).end.y
+					if top - q.y < 0.10: need = maxf(need, top + 0.0065 - q.y)
+		last = lerpf(last, clampf(need, 0.0, 0.05), 0.35) if last > 0.0 else clampf(need, 0.0, 0.05)
+		if last < 0.0005: return
+		var hg: Transform3D = g * sk.get_bone_global_pose(ha)
+		target = hg.origin + Vector3.UP * last; w = 1.0; turn = hg.basis.orthonormalized()
+		var s0: Vector3 = g * sk.get_bone_global_pose(ua).origin; var e0: Vector3 = g * sk.get_bone_global_pose(la).origin
+		pole = e0 - (s0 + hg.origin) * 0.5
+		super()
+
+func _rest_hands(p: Dictionary):
+	if "--handsink" in OS.get_cmdline_user_args(): return
+	var sk: Skeleton3D = p.sk; var th := []; var c: Vector3 = b2g([0.0, 0.33, 0.33]); var nm := []
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if (p.root as Node).is_ancestor_of(mi) or (ppl.has("mio") and (ppl.mio.root as Node).is_ancestor_of(mi)): continue
+		if mi.mesh == null: continue
+		var bb := mi.global_transform * mi.get_aabb()
+		if bb.end.y < c.y - 0.05 or bb.end.y > c.y + 0.10 or absf(bb.get_center().x - c.x) > 0.8 or absf(bb.get_center().z - c.z) > 0.6: continue
+		if bb.size.y > 0.4: continue
+		th.append(mi); nm.append("%s %.3f" % [mi.name, bb.end.y])
+	print("RESTHANDS on ", nm)
+	for sd in ["l", "r"]:
+		var rh := RestHand.new(); rh.side = sd; rh.things = th; rh.name = "rest_" + sd; sk.add_child(rh)
+
 # 2026-12-25（ユーザー、試作360 #37「澪の手が身体にめり込む」）: the forms rest her hands on her lap, but her back is then rounded, turned
 # and tipped (MIO_SIT), and her arms went with it, the hands down through her thighs. They are held where the form has them
 var lap_iks: Array = []
@@ -509,12 +556,33 @@ func _lap_hands(p: Dictionary):
 	_set_form_pose(p, "lap", "lap", 1.0)
 	for side in ["l", "r"]:
 		var th := TableHand.new(); th.side = side; th.name = "lap_" + side; th.w = 1.0; sk.add_child(th); lap_iks.append(th)
+	_good_hands(p)
 	_lap_tick(0.0)
 
+# 2026-12-29（ユーザー、版381 #34「証言のシーン、澪の手がずっと変」）: laphands.gd. --oldhands: the baked ones
+var lap_h: Node3D = null
+func _good_hands(p: Dictionary):
+	if "--oldhands" in OS.get_cmdline_user_args(): return
+	var old: MeshInstance3D = null; var skirt: MeshInstance3D = null
+	for mi: MeshInstance3D in (p.root as Node).find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name).begins_with("mio_hands"): old = mi
+		elif String(mi.name).begins_with("mio_skirt"): skirt = mi
+	if old == null: return
+	lap_h = load("res://scripts/laphands.gd").new(); lap_h.top_level = true; (p.root as Node).add_child(lap_h); lap_h.global_transform = Transform3D()
+	if not lap_h.make(old, HAND_K): lap_h.queue_free(); lap_h = null; return
+	old.visible = false
+	var a: Vector3 = lap_at.r[0][0]; var b: Vector3 = lap_at.l[0][0]
+	var right := a - b; right.y = 0.0; right = right.normalized()
+	(p.sk as Skeleton3D).force_update_all_bone_transforms()
+	lap_h.lay((a + b) * 0.5, Vector3.UP.cross(right), right, skirt, {"r": lap_at.r[0][2], "l": lap_at.l[0][2]})
+	print("LAPELBOW ", lap_at.r[0][2], lap_at.l[0][2])
+
 func _lap_tick(fist: float):
+	if lap_h: lap_h.close(smoothstep(0.0, 1.0, fist))
 	for ik in lap_iks:
 		var a: Array = lap_at[ik.side][0]; var b: Array = lap_at[ik.side][1]
 		ik.target = (a[0] as Vector3).lerp(b[0], fist); ik.turn = (a[1] as Basis).slerp(b[1], fist)
+		if lap_h: ik.target = lap_h.wrist[ik.side]
 		ik.pole = (a[2] as Vector3) - (ik.target as Vector3) + Vector3(0, -0.2, 0)
 
 func _table_hands(p: Dictionary):
@@ -1329,6 +1397,8 @@ const MEISHI_DOWN := [-0.12, 0.25, 0.3605]   # pushed toward Mio, in front of th
 # the shots made here (Blender's axes, as cuts.json): the choosing, the answer, the pen, the set
 const SHOTS := {
 	"選ぶ_肩越し": [[0.55, -1.50, 0.84], [-0.06, 0.80, 0.24], 58.0, 0.0, [], [0.48, -1.28, 0.82], 8.0],
+	"手_確認上": [[-0.25, -0.15, 0.95], [0.0, -0.60, 0.33], 34.0, 0.0, ["people"], [-0.25, -0.15, 0.95], 10.0],   # (check stills only)
+	"手_確認横": [[-0.85, -0.45, 0.62], [0.0, -0.60, 0.33], 30.0, 0.0, ["people"], [-0.85, -0.45, 0.62], 10.0],
 	"選ぶ_手元": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 38.0, 0.0, ["people"], [-0.70, -0.54, 0.42], 10.0],
 	# 2026-11-22（全体レビュー 2）：口元の二つは顎から下しか入っていなかった。20 cm 上げて、鼻から胸までに
 	"選ぶ_口元": [[0.0, 0.45, 0.52], [0.0, -0.72, 0.52], 40.0, 0.0, ["people"], [0.0, 0.20, 0.50], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）

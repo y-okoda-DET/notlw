@@ -1589,8 +1589,43 @@ func _b_finger():
 		dc.global_transform = Transform3D(Basis(), o + Vector3(0.30, 0.12, 0.22)).looking_at(o, Vector3.UP); dc.call_deferred("make_current")
 		var dl := OmniLight3D.new(); dl.light_energy = 2.0; dl.omni_range = 3.0; dl.light_cull_mask = 0xFFFFF; main.add_child(dl); dl.global_position = o + Vector3(0.2, 0.4, 0.4)
 
+# 2026-12-29（ユーザー、版381 #36「手を伸ばしてるのに、画面に映る澪の手は伸びてない」）: her body for the glass is one still shape, both arms down.
+# Its right sleeve now goes out toward the set with her hand: the body's own mesh, turned about the shoulder (all of it at the
+# elbow, none at the collar), the forearm kept as it points; one blend shape, so k runs it. (A sleeve of cylinders first: a joint on a doll)
+const ARM_SH := Vector2(0.735, 0.675)   # y, z in the model (facing -z)
+const ARM_EL := Vector2(0.42, 0.63)
+var glass_arm: MeshInstance3D
+func _glass_arm(k: float):
+	if mio_n == null or "--d11noglassarm" in OS.get_cmdline_user_args(): return
+	if glass_arm == null:
+		if k <= 0.0: return
+		var bm := mio_n.find_child("mio_body", true, false) as MeshInstance3D
+		if bm == null: return
+		var A := deg_to_rad(float(_arg("d11armout", "62.0"))); var T: Transform3D = mio_n.global_transform.affine_inverse() * bm.global_transform; var Ti := T.affine_inverse()
+		var am := ArrayMesh.new(); am.add_blend_shape("out"); am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+		var turn := func(q: Vector2, a: float) -> Vector2: return Vector2(q.x * cos(a) - q.y * sin(a), q.y * cos(a) + q.x * sin(a))
+		var el: Vector2 = ARM_SH + (turn.call(ARM_EL - ARM_SH, A) as Vector2)
+		for si in bm.mesh.get_surface_count():
+			var ar: Array = bm.mesh.surface_get_arrays(si); var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = ar[Mesh.ARRAY_NORMAL]
+			var v2 := vs.duplicate(); var n2 := ns.duplicate()
+			for n in vs.size():
+				var p := T * vs[n]
+				if p.x < 0.10: continue
+				var w := smoothstep(0.10, 0.145, p.x + maxf(p.y - 0.70, 0.0) * 0.3) * (1.0 - smoothstep(0.70, 0.80, p.y))
+				if w <= 0.0: continue
+				var q := Vector2(p.y, p.z); var fo := 1.0 - smoothstep(0.36, 0.48, p.y)   # the forearm
+				var r: Vector2 = (ARM_SH + (turn.call(q - ARM_SH, A * w) as Vector2)).lerp(el + q - ARM_EL, fo * w)
+				v2[n] = Ti * Vector3(p.x, r.x, r.y)
+				var nn := T.basis * ns[n]; var rn: Vector2 = turn.call(Vector2(nn.y, nn.z), A * w * (1.0 - fo)); n2[n] = (Ti.basis * Vector3(nn.x, rn.x, rn.y)).normalized()
+			var bl: Array = []; bl.resize(3); bl[0] = v2; bl[1] = n2
+			if ar[Mesh.ARRAY_TANGENT] != null: bl[2] = ar[Mesh.ARRAY_TANGENT]
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [bl]); am.surface_set_material(si, bm.mesh.surface_get_material(si))
+		bm.mesh = am; glass_arm = bm
+	glass_arm.set_blend_shape_value(0, k)
+
 func _b_finger_at(k: float):
 	# k 0 = out of the picture (low, at her right), 1 = stopped over the keys
+	_glass_arm(k)
 	if finger == null: return
 	finger.visible = k > 0.001
 	var r2 := face11 != ""   # 試作262: the hand over the gap from above, so neither word under it is hidden

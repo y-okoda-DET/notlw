@@ -61,6 +61,13 @@ static func b2g(v) -> Vector3:
 static var DATA_MISSING := ""
 # 2-20: the build number (version.txt, written by build.sh; "dev" in the editor), small in the settings corner and in the log
 static var VERSION := ""
+# 2026-12-29: the things of 版381 #21 that stand against an inner wall are looked at from their own side only (the walls are thinner than the
+# 45 cm left for a thing's own box: the gloves of the genkan could be read through the study's wall). [axis 0 x / 1 z, the side the eye is on]
+const OWN_SIDE := {"m_gloves": [0, -1], "m_laundry": [0, -1], "m_cal": [0, 1], "m_plan": [0, 1], "m_conte": [0, 1], "m_clock": [0, 1], "m_memo": [1, 1], "m_cups": [1, 1]}
+static func own_side(k: String, eye: Vector3, p: Vector3) -> bool:
+	if not OWN_SIDE.has(k): return true
+	var a: Array = OWN_SIDE[k]
+	return ((eye.x - p.x) if a[0] == 0 else (eye.z - p.z)) * float(a[1]) > -0.15
 static func version() -> String:
 	if VERSION == "":
 		var f := FileAccess.open("res://version.txt", FileAccess.READ)
@@ -259,6 +266,7 @@ func _ready():
 		if ResourceLoader.exists(BASE + "%s.glb" % n): _load_scene(BASE + "%s.glb" % n, n)
 	_lt("chars")
 	ch2_house = (CH2 or ARGS.has("ch2")) and SCENE == "house"; CH2 = false
+	preload("res://scripts/faceink.gd").day = TIME == "dusk" and not ARGS.has("facebright")
 	if ch2_house: _t20_people()
 	if play == "ch1" and not ARGS.has("nochars"): _ch1_set()
 	if play == "door" and not ARGS.has("nochars"): _door_set()
@@ -436,6 +444,36 @@ func _keep_used():
 		var sp: String = n.scene_file_path
 		if sp == "" or used.has(sp) or keep.has(sp) or not (sp.begins_with("res://assets/dusk/") or sp.begins_with("res://props/")): continue
 		if ResourceLoader.has_cached(sp): used[sp] = load(sp)
+# 2026-12-29（ユーザー、版381 #14「桐生、首を下げるとき、一気に絵変わりするときがある」）: a moving clip that goes round does not end where
+# it began: every 20 s his head sprang 37 degrees in one frame. The last `sec` seconds are led back to the first pose
+static func loop_close(a: Animation, who := "", sec := 2.0):
+	if a.has_meta("closed") or "--loopold" in OS.get_cmdline_user_args(): return
+	a.set_meta("closed", true)
+	var L := a.length; sec = minf(sec, L * 0.3); var worst := 0.0
+	for i in a.get_track_count():
+		var ty := a.track_get_type(i)
+		if ty != Animation.TYPE_ROTATION_3D and ty != Animation.TYPE_POSITION_3D: continue
+		if a.track_get_key_count(i) < 2: continue
+		var rot := ty == Animation.TYPE_ROTATION_3D
+		var v0 = a.rotation_track_interpolate(i, 0.0) if rot else a.position_track_interpolate(i, 0.0)
+		var v1 = a.rotation_track_interpolate(i, L) if rot else a.position_track_interpolate(i, L)
+		var off: float = rad_to_deg((v0 as Quaternion).angle_to(v1)) if rot else (v0 as Vector3).distance_to(v1) * 1000.0
+		if off < 0.5: continue
+		worst = maxf(worst, off)
+		if a.track_is_compressed(i): continue
+		var n := int(ceil(sec * 24.0)); var put := []
+		for k in n + 1:
+			var t := L - sec + sec * float(k) / n; var w := smoothstep(0.0, 1.0, float(k) / n)
+			if rot:
+				var q: Quaternion = a.rotation_track_interpolate(i, t)
+				put.append([t, (Quaternion().slerp(((v0 as Quaternion) * (v1 as Quaternion).inverse()).normalized(), w) * q).normalized()])
+			else: put.append([t, (a.position_track_interpolate(i, t) as Vector3) + ((v0 as Vector3) - (v1 as Vector3)) * w])
+		for k in range(a.track_get_key_count(i) - 1, -1, -1): if a.track_get_key_time(i, k) >= L - sec - 0.0001: a.track_remove_key(i, k)
+		for p in put:
+			if rot: a.rotation_track_insert_key(i, p[0], p[1])
+			else: a.position_track_insert_key(i, p[0], p[1])
+	if worst > 0.5: print("LOOP %s closed: was %.0f off" % [who, worst])
+
 func _load_scene(path: String, key: String):
 	var keep := _ps_keep() if SCENE == "house" and not ARGS.has("bake") else {}
 	var ps: PackedScene = keep.get(path)
@@ -453,7 +491,7 @@ func _load_scene(path: String, key: String):
 			for nm in names:
 				if String(nm).begins_with(key + "_rig"): pick = nm
 			var a: Animation = ap.get_animation(pick)
-			a.loop_mode = Animation.LOOP_LINEAR
+			a.loop_mode = Animation.LOOP_LINEAR; loop_close(a, key)
 			ap.play(pick)
 			anims.append(ap)
 	S[key + "_node"] = inst
@@ -904,12 +942,23 @@ func _house_state():
 			var m := mi.get_active_material(i) as StandardMaterial3D
 			if m == null: continue
 			var d := m.duplicate() as StandardMaterial3D
-			if lit.has(key): d.emission_enabled = true; d.emission_energy_multiplier = max(d.emission_energy_multiplier, 2.0)
+			if lit.has(key):
+				d.emission_enabled = true; d.emission_energy_multiplier = max(d.emission_energy_multiplier, 2.0)
+				# 2026-12-29: the export brings some of them in with a black emission: on, and giving nothing. The flame's and the bulb's own colour
+				if d.emission.get_luminance() < 0.01: d.emission = Color(1.0, 0.55, 0.2) if key.begins_with("candle_") else Color(1.0, 0.72, 0.45)
 			else:
 				d.emission_enabled = false
 				# 試作176 A5（ユーザー「ライトもついているみたい」、20時）: at night a dead lamp's white glass in a phone's torch read as a
 				# bulb that was on (as the cellar's did before the generator: generator()). Its glass is grey when it is out
 				if TIME != "dusk" and TIME != "t0430" and key.begins_with("lamp_"): d.albedo_color = d.albedo_color * Color(0.3, 0.3, 0.3, 1.0)
+			if key.begins_with("lantern_") and d.emission_enabled:
+				# 2026-12-29: the lit glass stood a millimetre outside the scanned shade (opaque, printed dark) and the two fought:
+				# a lantern that lit the room looked out itself. The glass a little wider, and bright as what it lights
+				d.emission_energy_multiplier = max(d.emission_energy_multiplier, 2.0)
+				if not mi.has_meta("wide"):
+					mi.set_meta("wide", true)
+					var gc: Vector3 = mi.transform * mi.get_aabb().get_center()
+					mi.transform = Transform3D(Basis.from_scale(Vector3(1.05, 1.0, 1.05)), Vector3(-gc.x * 0.05, 0.0, -gc.z * 0.05)) * mi.transform
 			mi.set_surface_override_material(i, d)
 	for mi in S.env_node.find_children("ext_sky*", "MeshInstance3D", true, false):
 		if String(mi.name).ends_with("_cap"): continue
@@ -972,6 +1021,7 @@ func _lights_house():
 		# beam makes no haze of its own at dusk now (the room's fog still lies in it)
 		if L.name == "fresnel_key" and TIME == "dusk": l.light_volumetric_fog_energy = float(ARGS.get("fresfog", "0.0"))
 		if g.has("spec"): l.light_specular = g.spec
+		if L.name == "lantern_wash": l.light_specular = 0.06   # 2026-12-29: on the bath's black partition it stood as a ball of light of its own, beside the towels
 		l.set_meta("e", float(g.get("e", 0.0))); l.set_meta("flick", String(g.get("flick", "")))
 		lights[L.name] = l
 
@@ -1266,13 +1316,33 @@ class Hush extends Node:
 	func _ready():
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		amp = AudioEffectAmplify.new(); AudioServer.add_bus_effect(0, amp)
+		_say.call_deferred()
 	func _process(dt):
+		# (2026-12-29: counted afresh from the cards that stand, not from a running tally: a tally one too high is silence for good)
+		var n := 0
+		for c in get_tree().get_nodes_in_group("card_hush"): if (c as CardHush).up: n += 1
+		cards_up = n
 		var down := cards_up > 0 or (of.COVER != null and is_instance_valid(of.COVER))
+		_watch(dt)
 		k = move_toward(k, 0.0 if down else 1.0, minf(dt, 0.1) / (HUSH_OUT if down else HUSH_IN))
 		amp.volume_db = linear_to_db(maxf(k * k, 0.0001))
+	# 2026-12-29（ユーザー、版381 #2「音が鳴らない？」）: what the sound goes out by, written down (godot.log), and if the mixer has stood
+	# still (the device gone or changed under it) the device is opened again
+	var still := 0.0
+	var tries := 0
+	func _say():
+		print("AUDIO driver=%s out=%s of %s rate=%d master=%.1fdB mute=%s" % [AudioServer.get_driver_name(), AudioServer.output_device, AudioServer.get_output_device_list(), int(AudioServer.get_mix_rate()), AudioServer.get_bus_volume_db(0), AudioServer.is_bus_mute(0)])
+	func _watch(dt: float):
+		if tries >= 3 or AudioServer.get_driver_name() == "Dummy": return
+		still = still + minf(dt, 0.1) if AudioServer.get_time_since_last_mix() > 1.0 else 0.0
+		if still < 2.0: return
+		still = 0.0; tries += 1
+		print("AUDIO stood still: opened again (%d)" % tries); _say()
+		AudioServer.output_device = "Default"
 class CardHush extends Node:
 	var card: ColorRect
 	var up := false
+	func _ready(): add_to_group("card_hush")
 	func _process(_dt):
 		var vis := is_instance_valid(card) and card.is_visible_in_tree() and card.modulate.a > 0.5 and card.color.a > 0.5
 		if vis != up: _hush(vis)
@@ -1282,7 +1352,6 @@ class CardHush extends Node:
 			var tx := ""
 			if is_instance_valid(card): for lb in card.find_children("*", "Label", true, false): tx += (lb as Label).text.replace("\u200b", "").replace("\n", " ") + " "
 			print("CARD %s %d %s" % ["UP" if v else "DOWN", Engine.get_process_frames(), tx])
-		Hush.cards_up = maxi(0, Hush.cards_up + (1 if v else -1))
 	func _exit_tree():
 		if up: _hush(false)
 
@@ -1880,7 +1949,7 @@ func _t20_people():
 		var mv: Node = (load("res://assets/dusk/%s_t20.glb" % k) as PackedScene).instantiate()
 		var src: AnimationPlayer = mv.find_children("*", "AnimationPlayer", true, false)[0]
 		var an: Animation = src.get_animation(src.get_animation_list()[0]).duplicate()
-		an.loop_mode = Animation.LOOP_LINEAR
+		an.loop_mode = Animation.LOOP_LINEAR; loop_close(an, k)
 		var sk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
 		for ap in inst.find_children("*", "AnimationPlayer", true, false): ap.stop()
 		_talk_anims(k, inst)
@@ -2295,7 +2364,9 @@ func _round_corners(pts: Array) -> Array:
 func _stair_feet(k: String, w: Dictionary, rig: Node3D, mode: String, seg: Vector3, p: Vector3, v: float, dur: float) -> float:
 	var sf: Node = w.get("feet")
 	var px := p.x + 4.8
-	var on: bool = mode != "walk" and px > 5.05 and px < 6.0 and absf(seg.x) < 0.3
+	# 2026-12-29（ユーザー、版381 #32「夏希が一瞬消える」）: the porch steps have the same plan x: her feet were held to the house's stair, five metres
+	# off, and her body went after them, 30 cm a frame, out of the picture and back. The house's stairs lie past y 1.8
+	var on: bool = mode != "walk" and px > 5.05 and px < 6.0 and absf(seg.x) < 0.3 and (p.z + 6.3 > 1.8 or "--porchold" in OS.get_cmdline_user_args())
 	if not on:
 		if sf and is_instance_valid(sf): sf.want = 0.0
 		return v
@@ -2652,6 +2723,15 @@ func to_title():
 	_cut_away()
 
 # the title screen's choice (title.gd): "" = はじめる (序章), else the chapter last reached (user://progress.json)
+# 2026-12-29（ユーザー、版381 #1「NEW GAME押したあと、画面がスムーズに遷移しない」）: the paper came at once and stood bare while the house
+# loaded, then the words were suddenly there. Now the title goes over, in under a second, into 序章's own card, words and
+# all; it stands over the loading and the scene's own card, the same picture, takes its place unseen
+func title_card():
+	var rows: Array = load("res://scripts/ch0.gd").call("card_rows")
+	var c := make_card(get_tree().root, rows, Type.card())
+	COVER = c.get_parent(); COVER.layer = 100; leaving = true
+	c.modulate.a = 0.0
+	return c
 func title_go(cont: String):
 	SCENE = ""; TIME = ""   # (the title's house set them)
 	if cont == "":
@@ -2684,6 +2764,7 @@ func _cut_away():
 # of the old one, or showed the new one before its card. The card's paper over everything until the next scene draws its own
 func _cover():
 	_keep_used()
+	if COVER != null and is_instance_valid(COVER): return   # (title_card)
 	var layer := CanvasLayer.new(); layer.layer = 100; get_tree().root.add_child(layer)
 	var c := ColorRect.new(); c.color = CARD_BG; c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(c)

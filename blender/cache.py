@@ -98,11 +98,13 @@ def _mesh(h, o, dg, uvs=True):
                 a = np.empty(nl * 2, np.float32); uv.data.foreach_get('uv', a); cols.append(a.reshape(-1, 2))
                 h.update(f'uv:{uv.name}:{uv.active_render}'.encode())
         cols += [mi[pid].astype(np.float32)[:, None], sm[pid].astype(np.float32)[:, None]]
+        # (2026-12-29: three small bevelled boxes came out different by the last bits on every run, so no key was ever met again)
+        cols = [np.round(c.astype(np.float64), 4).astype(np.float32) + 0.0 for c in cols]
         rows = np.concatenate(cols, 1) if nl else np.zeros((0, 1), np.float32)
         h.update(f'{n} {nl} {npo}'.encode()); h.update(rows[np.lexsort(rows.T[::-1])].tobytes())
         if npo:
             cen = np.add.reduceat(co[lv][np.argsort(pid, kind='stable')], np.concatenate([[0], np.cumsum(pt)[:-1]]), axis=0) / pt[:, None]
-            prow = np.concatenate([cen.astype(np.float32), pt[:, None].astype(np.float32), mi[:, None].astype(np.float32), sm[:, None].astype(np.float32)], 1)
+            prow = np.concatenate([(np.round(cen.astype(np.float64), 4) + 0.0).astype(np.float32), pt[:, None].astype(np.float32), mi[:, None].astype(np.float32), sm[:, None].astype(np.float32)], 1)
             h.update(prow[np.lexsort(prow.T[::-1])].tobytes())
     finally:
         ev.to_mesh_clear()
@@ -143,7 +145,8 @@ def get(kind, key, dst, ext='.exr'):
 
 def put(kind, key, src, ext='.exr'):
     os.makedirs(f'{DIR}/{kind}', exist_ok=True)
-    shutil.copyfile(src, _path(kind, key, ext))
+    # (2026-12-29: the disk filled in the middle of a copy: half a lightmap stayed under its key, and the next build would have taken it)
+    tmp = _path(kind, key, ext) + '.part'; shutil.copyfile(src, tmp); os.replace(tmp, _path(kind, key, ext))
     old = sorted(glob.glob(f'{DIR}/{kind}/*{ext}'), key=os.path.getmtime)[:-KEEP]
     for f in old: os.remove(f)
 

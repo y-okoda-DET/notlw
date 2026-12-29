@@ -23,6 +23,9 @@ if "snap.gd" not in s:
 open(p,'w').write(s)
 PY
 cd /tmp
-timeout ${TMO:-14000} xvfb-run -a -s "-screen 0 ${RES}x24" $GODOT --path $O --windowed --resolution $RES --fixed-fps 24 --quit-after ${QA:-40000} -- \
+H=; [ -n "${HEADLESS:-}" ] && H=--headless
+run() { if [ -n "$H" ]; then "$@"; else xvfb-run -a -s "-screen 0 ${RES}x24" "$@"; fi; }
+export -f run; export H RES
+timeout ${TMO:-14000} bash -c 'run "$@"' _ $GODOT $H --path $O --windowed --resolution $RES --fixed-fps ${FFPS:-24} --quit-after ${QA:-40000} -- \
   --basepack=$PD/RULES.pck $([ -f $PD/RULES_house.pck ] && echo --housepack=$PD/RULES_house.pck) --demo --demoquit --lite=${LITE:-t} ${SARGS:-} --snaps=$SN --snapdir=$OUT > $OUT/log.txt 2>&1 || true
 grep -a "SNAP \|DEMO FAIL\|SCRIPT ERROR" $OUT/log.txt | head -40; tail -2 $OUT/log.txt

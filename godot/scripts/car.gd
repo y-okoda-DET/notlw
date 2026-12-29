@@ -625,6 +625,11 @@ func _people():
 					else: preload("res://scripts/knit.gd").put_on(m0, "car")
 		nat_ik = ReachIK.new(); nat_ik.name = "reach"; sk.add_child(nat_ik)
 		nat_ik.setup()
+		var nb := (main.S.natsuki_node as Node).find_children("*_body*", "MeshInstance3D", true, false)
+		if not nb.is_empty() and not "--handold" in OS.get_cmdline_user_args():
+			var oh: Node3D = preload("res://scripts/laphands.gd").new(); add_child(oh)
+			if oh.make(nb[0], 0.62): (oh.h.r.root as Node3D).visible = false; oh.close(0.0); oh.visible = false; nat_ik.open_h = oh
+			else: oh.queue_free()
 
 # the same material with only its cloth deeper: her hands and neck are on the same picture and keep their skin (a small mask read
 # off that picture; the first try dimmed the whole of it, and the neck went grey under a white face)
@@ -1489,11 +1494,14 @@ class ReachIK extends SkeletonModifier3D:
 			var pw := point_w if side < 0.0 and point_at != Vector3.ZERO else 0.0
 			if pw > 0.0:
 				var e := pw * pw * (3.0 - 2.0 * pw)
-				var pt_w: Vector3 = sh_w + (point_at - sh_w).normalized() * 0.47
+				var pt_w: Vector3 = sh_w + (point_at - sh_w).normalized() * 0.46 - Vector3.UP * 0.05 + car_basis.z * 0.03   # (clear of the phone on its vent)
 				tgt_w = tgt_w.lerp(pt_w, e)
 				pole_w = pole_w.lerp(pt_w + car_basis * Vector3(0.05, -0.5, 0.15), e)
 			_two_bone(sk, arm[0], arm[1], arm[2], inv * tgt_w, inv * pole_w)
-			if pw > 0.5: _point(sk, arm, inv * point_at, (pw - 0.5) * 2.0)
+			if side < 0.0 and open_h: open_h.visible = pw > 0.5
+			if pw > 0.5:
+				_point(sk, arm, inv * point_at, (pw - 0.5) * 2.0)
+				if open_h: _open_hand(sk, arm)
 			elif grip > 0.0 and not (side < 0.0 and pe > 0.35): _grip(sk, arm, inv * rim_w, inv * ctr_w, (inv.basis * (-out_w * palm_in - wheel.global_basis.z)).normalized())
 		if head >= 0 and look_road != Vector3.ZERO:
 			var q := _look_q(sk, inv)
@@ -1556,31 +1564,51 @@ class ReachIK extends SkeletonModifier3D:
 			var q := Quaternion((tip - g.origin).normalized(), want.normalized())
 			var qa := clampf(q.get_angle(), 0.0, 0.9) * grip
 			if q.get_angle() > 0.001: sk.set_bone_global_pose(th[0], Transform3D(Basis(Quaternion(q.get_axis().normalized(), qa)) * g.basis, g.origin))
-	# the hand off the wheel, pointing: the fingers' line turned to the thing, the index straight, the other three closed
+	# 2026-12-29（ユーザー、版381「夏希がテープを示す、手の形がへん。掌を上にして示す形にしよう」）: it was a pointing finger, the other three
+	# shut, and read as a lump. The open hand, its palm up, held out to the thing; the fingers a little bent, more toward the little
+	# one, the thumb off to the side. The forearm turns over with it (a wrist alone cannot)
 	func _point(sk: Skeleton3D, arm: Array, at: Vector3, k: float):
 		var fl: Array = fingers.get(arm[3], [])
 		if fl.size() < 5 or fl[1].is_empty() or fl[3].is_empty(): return
-		var hb: int = arm[2]
+		var hb: int = arm[2]; var eb: int = arm[1]
+		var up: Vector3 = (sk.global_transform.affine_inverse().basis * (Vector3.UP + (wheel.get_parent() as Node3D).global_basis.z * 0.35)).normalized()   # (tipped to whoever it is shown to)
 		var gh := sk.get_bone_global_pose(hb)
-		var fdir := (sk.get_bone_global_pose(fl[0][0]).origin - gh.origin).normalized()
-		var q := Quaternion(fdir, (at - gh.origin).normalized())
-		var qa := clampf(q.get_angle(), 0.0, 0.8) * k
+		var fdir := (sk.get_bone_global_pose(fl[1][0]).origin - gh.origin).normalized()
+		var q := Quaternion(fdir, (at - gh.origin).normalized()); var qa := clampf(q.get_angle(), 0.0, 0.7) * k
 		if q.get_angle() > 0.001: sk.set_bone_global_pose(hb, Transform3D(Basis(Quaternion(q.get_axis().normalized(), qa)) * gh.basis, gh.origin))
+		for pass_i in 2:   # first the forearm about its own line, then what is left in the wrist
+			gh = sk.get_bone_global_pose(hb); var ge := sk.get_bone_global_pose(eb)
+			var ax := (gh.origin - ge.origin).normalized() if pass_i == 0 else (sk.get_bone_global_pose(fl[1][0]).origin - gh.origin).normalized()
+			var fd := (sk.get_bone_global_pose(fl[1][0]).origin - gh.origin).normalized()
+			var ac := (sk.get_bone_global_pose(fl[3][0]).origin - sk.get_bone_global_pose(fl[0][0]).origin).normalized()
+			var pm: Vector3 = fd.cross(ac).normalized() * float(arm[3])
+			var a0 := (pm - ax * pm.dot(ax)); var a1 := (up - ax * up.dot(ax))
+			if a0.length() < 0.05 or a1.length() < 0.05: continue
+			var tw := a0.normalized().signed_angle_to(a1.normalized(), ax) * k * (0.62 if pass_i == 0 else 1.0)
+			var bi: int = eb if pass_i == 0 else hb; var g := sk.get_bone_global_pose(bi)
+			sk.set_bone_global_pose(bi, Transform3D(Basis(ax, tw) * g.basis, g.origin))
 		gh = sk.get_bone_global_pose(hb)
-		var k0 := sk.get_bone_global_pose(fl[0][0]).origin; var k3 := sk.get_bone_global_pose(fl[3][0]).origin
-		var across := (k3 - k0).normalized()
+		var across := (sk.get_bone_global_pose(fl[3][0]).origin - sk.get_bone_global_pose(fl[0][0]).origin).normalized()
 		fdir = (sk.get_bone_global_pose(fl[1][0]).origin - gh.origin).normalized()
 		var palm: Vector3 = fdir.cross(across).normalized() * float(arm[3])
 		var sgn := 1.0 if across.cross(fdir).dot(palm) > 0.0 else -1.0
-		for fi in [1, 2, 3]:
+		for fi in 4:
 			for j in fl[fi].size():
-				var bi: int = fl[fi][j]
-				var g := sk.get_bone_global_pose(bi)
-				sk.set_bone_global_pose(bi, Transform3D(Basis(across, sgn * [1.3, 1.5, 1.0][j] * k) * g.basis, g.origin))
-		var th: Array = fl[4]
-		for j in th.size():
-			var g := sk.get_bone_global_pose(th[j])
-			sk.set_bone_global_pose(th[j], Transform3D(Basis(across, sgn * 0.35 * k) * g.basis, g.origin))
+				var bi: int = fl[fi][j]; var g := sk.get_bone_global_pose(bi)
+				sk.set_bone_global_pose(bi, Transform3D(Basis(across, sgn * [0.10, 0.20, 0.14][mini(j, 2)] * (1.0 + 0.45 * fi) * k) * g.basis, g.origin))
+	# her own hand has its fingers grown together and, held out, was a lump whichever way it was turned: while she shows the tape the hand
+	# with every finger its own (laphands.gd, props/mio_arm_l.glb) is on her wrist, and hers drawn in to nothing under it. --handold: hers
+	var open_h: Node3D
+	func _open_hand(sk: Skeleton3D, arm: Array):
+		var fl: Array = fingers.get(arm[3], [])
+		var hb: int = arm[2]; var gh := sk.get_bone_global_pose(hb)
+		var fd := (sk.get_bone_global_pose(fl[1][0]).origin - gh.origin).normalized()
+		var ac := (sk.get_bone_global_pose(fl[3][0]).origin - sk.get_bone_global_pose(fl[0][0]).origin).normalized()
+		var g := sk.global_transform
+		var f := (g.basis * fd).normalized(); var bb := -(g.basis * (fd.cross(ac).normalized() * float(arm[3]))).normalized()   # the back of the hand
+		bb = (bb - f * bb.dot(f)).normalized()
+		(open_h.get("h").l.root as Node3D).global_transform = Transform3D(Basis(bb.cross(-f), bb, -f), g * gh.origin - f * 0.012)
+		sk.set_bone_global_pose(hb, Transform3D(gh.basis * 0.02, gh.origin))
 	func _two_bone(sk: Skeleton3D, a: int, b: int, c: int, t: Vector3, pole: Vector3):
 		var ga := sk.get_bone_global_pose(a); var gb := sk.get_bone_global_pose(b); var gc := sk.get_bone_global_pose(c)
 		var A := ga.origin; var Bp := gb.origin; var C := gc.origin

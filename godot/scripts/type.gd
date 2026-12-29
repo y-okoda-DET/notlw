@@ -54,7 +54,8 @@ void fragment() {
 	// second line as for the first; on the left it was lost on dark clothes, so it stood to the right. It keeps to each line's own length now
 	float r = clamp((UV.y * px.y - pad) / (px.y - 2.0 * pad) * float(n) - 0.5, 0.0, float(n - 1)); int i0 = int(floor(r)); int i1 = min(i0 + 1, n - 1);
 	vec2 e = mix(rows[i0], rows[i1], smoothstep(0.25, 0.75, r - float(i0))); float x = UV.x * px.x;
-	COLOR = vec4(ink, most * mix(av, hi, 0.6) * smoothstep(-over, over * 0.35, min(x - e.x, e.y - x)) * smoothstep(0.0, pad, d.y));
+	// 2026-12-29: COLOR.a carries the line's own fading. Without it the band under a line already said stood on at full strength (版381 #17)
+	COLOR = vec4(ink, COLOR.a * most * mix(av, hi, 0.6) * smoothstep(-over, over * 0.35, min(x - e.x, e.y - x)) * smoothstep(0.0, pad, d.y));
 }"""
 
 static func soft(lb: Label, u: float) -> Label:
@@ -91,6 +92,11 @@ class Soft extends Control:
 		show_behind_parent = true; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _process(_dt):
 		var p := get_parent() as Label
+		# 2026-12-29（ユーザー、版381 #17「文字部分のシャドウが強すぎる」）: a line already said is paled, and the pool under it stood on as a grey
+		# smear over the next: it goes sooner than the letters
+		var al := 1.0; var c: Node = p
+		while c is CanvasItem and al > 0.0: al *= (c as CanvasItem).modulate.a; c = c.get_parent()
+		modulate.a = al * al
 		var now := p.text + str(p.size) + str(p.horizontal_alignment) + str(p.visible_characters)
 		if now != seen: seen = now; queue_redraw()
 	func _draw():

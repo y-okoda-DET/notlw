@@ -12,8 +12,8 @@ extends "res://scripts/ch5.gd"
 func _sixth() -> bool: return true
 # ch0.gd SIT_AT: where the game's first picture finds her. 試作315 #23（ユーザー「ここ座る位置が冒頭と合ってない。冒頭に合わせる」）:
 # it was 4.42, 3.42 from before ch0 moved her (2026-11-17) and was not moved with it. Now the same, and she faces as there
-const SIT6 := [4.22, 2.15]   # = ch0.gd SIT_AT (keep the two the same; ch0 preloads this script, so not read from there)
-const SIT_EYE6 := 0.86
+const SIT6 := [4.28, 2.42]   # = ch0.gd SIT_AT (keep the two the same; ch0 preloads this script, so not read from there)
+const SIT_EYE6 := 1.0
 const STAND_EYE6 := 1.52
 const KNEEL_EYE := 0.95
 const TAP := [7.42, 7.78, 1.02]       # the kitchen's tap (plan), over the sink
@@ -43,8 +43,15 @@ const LOOKS := [
 	["bed_m", "bed3_blanket", [7.6, 1.2, F2 + 0.55], "ベッド", "見る.真琴のベッド"],
 	["sweets", "bag_makoto", [7.3, 0.5, F2 + 0.2], "鞄", "見る.お菓子"],
 	["reflector", "makoto_reflector", [9.9, 3.75, F2 + 0.33], "レフ板", "見る.レフ板"],
+	# 2026-12-29（ユーザー、版381 #21）: there only when the block is in ch6.txt (docs/資料/部屋の物の文_2026-12-29.md; the lines wait for the user's word)
+	["m_plan", "", [4.08, 2.85, 1.62], "段取り", "見る.段取り"],
+	["m_curry", "", [8.3, 7.5, 0.90], "カレーの材料", "見る.カレー"],
+	["m_mugs", "", [2.75, 6.55, 0.79], "マグカップ", "見る.マグカップ"],
+	["m_cups", "", [7.20, 3.92, 0.93], "湯呑み", "見る.湯呑み"],
+	["m_brush", "wash_glass", [6.235, 5.055, F2 + 0.95], "歯ブラシ", "見る.歯ブラシ"],
 ]
 
+var cups6: AudioStreamPlayer3D
 var done6 := {}                # tripod, cam, batt, phone, box, sleeve, uptape: the hands' work that is finished
 var act := ""                  # the hands' work now ("" = she walks and looks)
 var step := 0
@@ -324,7 +331,7 @@ func _ret_row(body: String, typed := false) -> Dictionary:
 		var pad := Control.new(); pad.custom_minimum_size = Vector2(26 * u, 2 * u); row.add_child(pad); row.move_child(pad, 0)
 	var sz := 22.0 if body.begins_with("（") else 26.0
 	var lb := _label(sz); lb.text = _wrap_row(Tw(text), sz)
-	lb.add_theme_constant_override("line_spacing", int(6 * u)); Type.band(lb)
+	lb.add_theme_constant_override("line_spacing", int(6 * u)); Type.band(lb, 0.20)
 	row.add_child(lb)
 	ret_box.add_child(row)
 	var r := {"row": row, "lb": lb, "sz": sz}
@@ -456,10 +463,16 @@ func _ret_tick(dt: float):
 	# the mission line steps aside while the page has lines on it (story.gd does this for tes_box)
 	# 2026-12-01（ユーザー、試作303「左上テキスト、表示位置が違う？」）: the page's rows began at 150 under a mission line that was
 	# often not there, so her words stood lower than everywhere else (92). With the line away they take its place
-	ret_box.offset_top = (150.0 if mission_box and mission_box.visible else 92.0) * u
+	ret_box.offset_top = 92.0 * u
 	# 2026-12-20（ユーザー試作333 4時半「左上の字幕被っている」）: a testimony line from the script (the tape ending, 12.5 s) came
 	# over her looking at Natsuki in the same place. The page steps aside while the testimony is up
 	ret_box.visible = tes_box == null or tes_box.get_child_count() == 0
+
+# 2026-12-29（ユーザー、版381 #28「二要素が左上に並ぶのは避けたい」）: one thing at a time at the page's top left. While what she sees or
+# does stands there the errand (「このままだと……」 among them) is away; it comes back when that has gone
+func _mission_vis():
+	super()
+	if mission_box and ret_box and ret_box.get_child_count() > 0: mission_box.visible = false
 
 func _ret_busy() -> bool:
 	return not ret_q.is_empty() or not type_q.is_empty()
@@ -479,6 +492,7 @@ func _looks6():
 	# 試作231（ユーザー「このなつきのテープなくす」）: the crew's floor mark is hidden at 4時半 (main.gd _house_state), and with
 	# it 【見る.床のテープ】
 	for it in LOOKS:
+		if String(it[0]).begins_with("m_") and not D.has(String(it[4])): continue
 		if it[0] == "mark" or it[0] == "lantern_l" and not (has_flag("anbako_dark") or "--c6lantern" in OS.get_cmdline_user_args()): continue
 		var pos: Vector3 = gp(it[2][0], it[2][1], it[2][2])
 		if it[1] != "":
@@ -492,9 +506,16 @@ func _looks6():
 					main.add_child(gl); gl.global_position = bb.get_center() + Vector3(0, 0.05, 0)
 			else: print("CH6 look %s: no node %s, at the plan point" % [it[0], it[1]])
 		var k: String = it[0]; var nm: String = it[3]; var block: String = it[4]
+		if k == "m_cups": cups6 = Sound.cups(self, pos)
 		var reach := 2.4 if k in ["screen", "window", "back"] else 1.9
 		if k == "cellar": reach = 1.3   # 試作277（ユーザー「ここから地下の扉が選択できるのなしに」、4時半の廊下の奥から）
-		_add_target(k, pos, reach, 24.0, func(): return true, func(): return "［%s］" % T(nm), _look_press.bind(k, block))
+		_add_target(k, pos, reach, 24.0, func(): return not k.begins_with("m_") or main.own_side(k, _cam().global_position, pos) and _clear_to(pos), func(): return "［%s］" % T(nm), _look_press.bind(k, block))
+
+func _clear_to(p: Vector3) -> bool:   # no wall between her eye and it (the last 45 cm may be the thing's own box)
+	var eye: Vector3 = _cam().global_position
+	if eye.distance_to(p) > 2.6: return false
+	var q := PhysicsRayQueryParameters3D.create(eye, p + (eye - p).normalized() * 0.45); q.exclude = [player.get_rid()]
+	return main.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 func _look_dbg(k: String):
 	for it in LOOKS:
@@ -1013,7 +1034,7 @@ func _holding() -> bool:
 # the fingers point to -Z, the palm faces -Y, the forearm (the sleeve) runs back to +Z. They ride the camera (rig6).
 const SKIN := Color(0.74, 0.58, 0.49)
 const CUFF_Z := 0.02
-const POLICE_HEAD_K := 0.44
+const POLICE_HEAD_K := 0.396   # 2026-12-29（ユーザー、版381「顔が大きすぎる。90%程度のサイズにしたい」）: 0.44 before
 const POLICE_HEAD_Z := 0.0
 const CLOTH := Color(0.62, 0.60, 0.56)
 const SLEEVE_SHADER := """
@@ -2882,7 +2903,7 @@ func _sit():
 	var nat := _target("nat")
 	var look: Vector3 = (nat.pos as Vector3) if not nat.is_empty() else gp(SIT6[0] - 0.1, SIT6[1] + 1.6, 0.2)
 	_go(SIT6, SIT_EYE6, look, 2.0)
-	_candle_down(gp(SIT6[0] + 0.36, SIT6[1] - 0.12, 0.0))
+	_candle_down(gp(SIT6[0] - 0.06, SIT6[1] + 0.46, 0.0))
 	_on_her6()
 	_car(); _front_door6()
 	_after(2.6, func(): _run_block("座る"))
@@ -2949,7 +2970,7 @@ func _car():
 			# body cut at the chin (tripo/police_nohead.py), its cap's top 4 cm over where the body's crown was
 			var ph: Node3D = (load("res://props/police_head.glb") as PackedScene).instantiate(); police.add_child(ph)
 			ph.scale = Vector3.ONE * POLICE_HEAD_K
-			ph.position = Vector3(0, 0.978 * 1.72 + 0.04 - 0.667 * POLICE_HEAD_K, POLICE_HEAD_Z)
+			ph.position = Vector3(0, 1.4286, POLICE_HEAD_Z)   # the chin stays where it was
 		else:
 			var navy := StandardMaterial3D.new(); navy.albedo_color = Color(0.06, 0.07, 0.12); navy.roughness = 0.6
 			var cap := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.115; cy.bottom_radius = 0.105; cy.height = 0.085; cap.mesh = cy
@@ -2983,6 +3004,7 @@ func _gen_off6():
 	main.gen_on = false
 	gen_want = -60.0; gen_db = -60.0; gen_fore.volume_db = -60.0
 	Sound.one(self, "generator_stop", -6.0)
+	if cups6: cups6.stop()   # they rang to the engine below
 	for k in ["lamp_lobby", "lamp_cellar", "lamp_cellarw"]:
 		if main.lights.has(k): main.lights[k].visible = false
 	for mi in main.S.env_node.find_children("lampshade_*", "MeshInstance3D", true, false):

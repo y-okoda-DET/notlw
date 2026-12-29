@@ -26,15 +26,50 @@ func _ready():
 				var w := l.strip_edges().split(" ", false)
 				if w.size() >= 2 and not w[0].begins_with("#"): shots.append(w)
 		if a.begins_with("--snapdir="): dir = a.substr(10)
+	for w in shots: if "jerk" in w: jk_on = true
 	full = get_window().size
 	_small(true)
 
 var small := false
+var jk_v := {}
+var jk_t := {}
 var shown := true   # the window's viewport is drawn
 func _subs():   # the small screens too (a camera's finder, a monitor): the scene drawn again for each kept the runs slow
 	for v in get_tree().root.find_children("*", "SubViewport", true, false):
 		(v as SubViewport).disable_3d = small
 		if not small and v.has_meta("snapoff"): v.remove_meta("snapoff"); RenderingServer.viewport_set_active((v as SubViewport).get_viewport_rid(), true)
+
+# item=<鍵>：主人公を、その物の前（1.0m、空いている向き）に立たせて向ける。名前の札が出るか、その物が見えるかを撮る（+0.8 を付ける）
+var placed := {}
+func _key(on: bool):   # press=E：Ｅを 0.3 秒押す（話の途中で押せるか、など）
+	var e := InputEventKey.new(); e.keycode = KEY_E; e.physical_keycode = KEY_E; e.pressed = on; Input.parse_input_event(e)
+var stick := []   # 撮るまで、向きと場所をこのまま保つ（場面の側が主人公を向け直すことがある）
+func _at_item(k: String):
+	var st0 = _main().story; var pos = null
+	if "up_items" in st0 and st0.up_items.has(k): pos = st0.up_items[k].pos
+	elif "items" in st0 and st0.items is Dictionary and st0.items.has(k): pos = st0.items[k].pos
+	if pos == null and "targets" in st0:
+		for q in st0.targets: if q.k == k: pos = q.pos
+	if pos == null and "gaps" in st0:
+		for q in st0.gaps: if q.key == k: pos = q.at
+	if pos == null: print("SNAPITEM %s: none" % k); return
+	var pl: CharacterBody3D = st0.player; var sp := pl.get_world_3d().direct_space_state; var fl := 0.0
+	for f in [-2.6, 0.0, 2.75]: if pos.y > f - 0.05: fl = f
+	for d in [1.0, 1.25, 0.8, 1.5]:
+		for j in 16:
+			var a := TAU * j / 16.0; var at := Vector3(pos.x + cos(a) * d, fl + 0.02, pos.z + sin(a) * d)
+			if at.x + 4.8 > 9.8 or at.x + 4.8 < 0.1 or at.z + 6.3 < 0.1 or at.z + 6.3 > 7.9: continue   # 家の中だけ
+			var sh := CapsuleShape3D.new(); sh.radius = 0.19; sh.height = 1.4
+			var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.transform = Transform3D(Basis(), at + Vector3(0, 0.9, 0)); q.exclude = [pl.get_rid()]
+			if not sp.intersect_shape(q, 1).is_empty(): continue
+			var eye := at + Vector3(0, 1.5, 0); var to: Vector3 = pos - eye
+			var rq := PhysicsRayQueryParameters3D.create(eye, pos - to.normalized() * 0.4); rq.exclude = [pl.get_rid()]
+			if not sp.intersect_ray(rq).is_empty() or not _main().own_side(k, eye, pos): continue
+			var fq := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.6, 0), at - Vector3(0, 0.3, 0)); fq.exclude = [pl.get_rid()]
+			if sp.intersect_ray(fq).is_empty(): continue
+			pl.global_position = at; pl.yaw = atan2(-to.x, -to.z); pl.pitch = asin(to.normalized().y); pl.velocity = Vector3.ZERO; stick = [pl, at, pl.yaw, pl.pitch]
+			print("SNAPITEM %s at plan(%.2f, %.2f)" % [k, at.x + 4.8, at.z + 6.3]); return
+	print("SNAPITEM %s: nowhere to stand" % k)
 
 func _small(on: bool):
 	get_viewport().disable_3d = on; small = on; _subs()
@@ -65,7 +100,19 @@ func _due(w: Array) -> bool:
 	var v = e.execute([m, m.get("story"), st], null, false)
 	return not e.has_execute_failed() and bool(v)
 
+var slow_ms := -1.0; var slow_u := 0
+func _slow():   # --slow=ミリ秒：それより長くかかったコマを、場面の秒と一緒に出す（固まる所を探す。HEADLESS=1 と使う）
+	if slow_ms < 0.0:
+		slow_ms = 0.0
+		for a in OS.get_cmdline_user_args(): if a.begins_with("--slow="): slow_ms = float(a.substr(7))
+	var n := Time.get_ticks_usec()
+	if slow_ms > 0.0 and slow_u > 0 and (n - slow_u) / 1000.0 > slow_ms:
+		var m := _main(); var s0 = m.get("story") if m else null
+		print("SLOW %.0f ms st=%.2f %s" % [(n - slow_u) / 1000.0, st, str(s0.get("t_now")) if s0 is Object and "t_now" in s0 else ""])
+	slow_u = n
+
 func _process(dt: float):
+	_slow()
 	if int((t + dt) / 5.0) != int(t / 5.0): print("SNAPCLK %.1f drawn %d of %d, %.0fs" % [t + dt, Engine.get_frames_drawn(), Engine.get_process_frames(), Time.get_ticks_msec() / 1000.0])
 	t += dt
 	if small and Engine.get_process_frames() % 24 == 0: _subs()
@@ -80,10 +127,30 @@ func _process(dt: float):
 		roll_n += 1; roll_t -= dt
 		if roll_t <= 0.0: print("SNAP roll end"); get_tree().quit()
 		return
+	if stick and is_instance_valid(stick[0]):
+		if i < shots.size() and " item=" in " " + " ".join(PackedStringArray(shots[i])):
+			var off: float = absf(wrapf(stick[0].yaw - stick[2], -PI, PI)) + absf(stick[0].pitch - stick[3]) + stick[0].global_position.distance_to(stick[1])
+			if off > 0.3 and not placed.has("off%d" % i): placed["off%d" % i] = 1; print("SNAPITEM moved by the scene: %.2f" % off)
+			for dk in ["demo3", "demo5", "demo6", "demo_on"]:   # 自動の歩きを止める
+				if dk in _main().story: _main().story.set(dk, false)
+			stick[0].auto_path = []; stick[0].global_position = stick[1]; stick[0].yaw = stick[2]; stick[0].pitch = stick[3]; stick[0].velocity = Vector3.ZERO
+		else: stick = []
 	if i < shots.size() and _due(shots[i]):
 		for wr in shots[i]:
+			if String(wr).begins_with("item=") and not placed.has(shots[i][0]): placed[shots[i][0]] = 1; _at_item(String(wr).substr(5))
+			if wr == "press=E" and not placed.has("press%d" % i): placed["press%d" % i] = 1; print("SNAP press E, mode %s" % str(_main().story.get("mode"))); _key(true); get_tree().create_timer(0.3).timeout.connect(_key.bind(false))
+			if wr == "lamps" and not placed.has("lamps"):   # lamps：灯りの笠（lampshade_*）が光っているか、その灯りの強さ
+				placed["lamps"] = 1
+				for lm: MeshInstance3D in _main().S.env_node.find_children("lampshade_*", "MeshInstance3D", true, false):
+					var mt = lm.get_active_material(0); var kk := String(lm.name).substr(10); var li = _main().lights.get(kk)
+					if kk.begins_with("lantern_"):
+						for bo in _main().S.env_node.find_children("*lantern*body*", "MeshInstance3D", true, false):
+							var bb: AABB = bo.global_transform * bo.get_aabb()
+							if bb.grow(0.3).intersects(lm.global_transform * lm.get_aabb()): print("SNAPBODY ", bo.name, " ", bb, " vis ", bo.is_visible_in_tree(), " layers ", lm.layers, " ", bo.layers)
+					print("SNAPLAMP %s vis=%s emi=%s x%.2f tex=%s light=%s" % [kk, lm.is_visible_in_tree(), mt.get("emission_enabled"), float(mt.get("emission_energy_multiplier")) if mt is BaseMaterial3D else -1.0, mt.get("emission_texture"), str(lm.global_transform * lm.get_aabb()) + str(mt.emission) + str(li.visible) + " %.2f spec %.2f" % [li.light_energy, li.light_specular] if li else "none"])
 			if String(wr).begins_with("roll="): rolling = shots[i][0]; roll_t = float(String(wr).substr(5)); roll_n = -10; _small(false); RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), true); shown = true; print("SNAP roll st=%.2f" % st); return
 	if i < shots.size() and "bones" in shots[i]: _watch()
+	if jk_on: _jerk()
 	var m := _main()
 	if m != cur_main: cur_main = m; st = 0.0
 	st += dt
@@ -246,6 +313,45 @@ func _watch():
 				for b in ["head", "neck_01", "spine_03"]:
 					var bi := sk.find_bone(b)
 					if bi >= 0: seen["%d %s" % [sk.get_instance_id(), b]] = sk.get_bone_global_pose(bi) * _bind(sk, b))
+
+# jerk（行のどこかに書く）：毎コマ、人の頭・肘・手が一コマで大きく動いたら JERK と出す（絵が一気に変わる・ぴくつく所を探す）。人が出る・消えるのも
+var jk_on := false; var jk := {}; var jk0 := {}; var jk_vis := {}
+func _jerk():
+	var m := _main()
+	if m == null: return
+	for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
+		if not m.S.has(who + "_node") or not is_instance_valid(m.S[who + "_node"]): continue
+		var nd: Node = m.S[who + "_node"]
+		for sk: Skeleton3D in nd.find_children("*", "Skeleton3D", true, false):
+			if sk.find_bone("head") < 0: continue
+			var v := sk.is_visible_in_tree(); var kk: String = who + str(sk.get_instance_id())
+			if jk_vis.get(kk, v) != v: print("JERK %s %s t=%.2f st=%.2f at plan(%.2f, %.2f)" % [who, "appears" if v else "gone", t, st, sk.global_position.x + 4.8, sk.global_position.z + 6.3])
+			jk_vis[kk] = v
+			if not sk.has_meta("jk"):
+				sk.set_meta("jk", true)
+				sk.skeleton_updated.connect(func():
+					for b in ["head", "pelvis", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r"]:
+						var bi := sk.find_bone(b)
+						if bi >= 0: jk[kk + " " + b] = sk.global_transform * sk.get_bone_global_pose(bi))
+			if not v: for b in ["head", "pelvis", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r"]: jk0.erase(kk + " " + b)
+			else:
+				for b in ["head", "pelvis", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r"]:
+					var q: String = kk + " " + b
+					if not jk.has(q): continue
+					if jk0.has(q):
+						var a: Transform3D = jk0[q]; var c: Transform3D = jk[q]
+						var dg := rad_to_deg(a.basis.get_rotation_quaternion().angle_to(c.basis.get_rotation_quaternion())); var dm := a.origin.distance_to(c.origin)
+						if dg > (9.0 if b in ["head", "pelvis"] else 25.0) or dm > (0.05 if b in ["head", "pelvis"] else 0.09):
+							var ap: AnimationPlayer = nd.find_children("*", "AnimationPlayer", true, false)[0]
+							print("JERK %s %s %.0fdeg %.1fcm t=%.2f st=%.2f %s %.2f" % [who, b, dg, dm * 100.0, t, st, ap.current_animation, ap.current_animation_position if ap.is_playing() else -1.0])
+						# a twitch: there and back again, a few times in half a second (2026-12-29, the elbow of 版381 #13)
+						var vel: Vector3 = c.origin - a.origin; var pv: Vector3 = jk_v.get(q, Vector3.ZERO)
+						if vel.length() > 0.004 and pv.length() > 0.004 and vel.dot(pv) < 0.0:
+							var l: Array = jk_t.get(q, []); l.append(t); while l.size() > 0 and t - float(l[0]) > 0.6: l.pop_front()
+							jk_t[q] = l
+							if l.size() >= 3: print("TWITCH %s %s t=%.2f %.1fcm" % [who, b, t, vel.length() * 100.0]); l.clear()
+						jk_v[q] = vel
+					jk0[q] = jk[q]
 
 func _bind(sk: Skeleton3D, b: String) -> Transform3D:   # the skin's own bind: the import may have turned the bones since the glb
 	for me: MeshInstance3D in sk.find_children("*_head*", "MeshInstance3D", true, false):

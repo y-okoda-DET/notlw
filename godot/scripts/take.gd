@@ -101,8 +101,10 @@ func does(what: String) -> bool:
 			_natsuki_aside()
 			# 2026-12-25（ユーザー、試作360「三脚まで寄ってからEが表示されるようにしたい」）: E was up while she still stood by the living
 			# room's door with the tripod behind Kiryu. She lets Natsuki by, goes up to it, and only then is it hers to take
-			_walk_mio([[0.12, 3.56, 14.0, -6.0], [0.12, 3.60, 28.0, -10.0], [-0.06, 3.84, 34.0, -22.0]], 3.4)
-			get_tree().create_timer(3.5).timeout.connect(func(): want_take = true); return true
+			# 2026-12-29（ユーザー、版381「すぐに三脚を手にするんじゃなくて、澪が玄関の手前まで移動、三脚を取るという流れにしたい」）: she had been
+			# stopped by a collider on the way. The walk is led all the way now, to the floor's edge, and only there is it offered
+			_walk_mio([[0.12, 3.30, 8.0, -5.0], [0.12, 3.62, 14.0, -8.0], [0.10, 4.02, 30.0, -24.0]], 4.0)
+			get_tree().create_timer(4.3).timeout.connect(func(): want_take = true); return true
 		"zom_again":      # to her on the mark
 			st.script_q.clear(); st.mode = st.FREE; stopped = false; can_swing = true; t_wait = 0.0
 			waiting = true; _lamp(); return true
@@ -210,12 +212,12 @@ func _walk_mio(to: Array, sec: float):
 	for i in to.size():
 		var y1: float = y0 + wrapf(float(to[i][2]) - y0, -180.0, 180.0); y0 = y1
 		path.append([sec * float(i + 1) / to.size(), float(to[i][0]), -float(to[i][1]), y1, float(to[i][3])])
-	pl.auto_path = path; pl.auto_t = 0.0
+	pl.auto_path = path; pl.auto_t = 0.0; pl.auto_ghost = true
 	# 2026-12-23（ユーザー、試作349「三脚振り下ろすの、玄関まで寄ってからにする？」）: she was meant to be on Natsuki's mark by then.
 	# E pressed within 1.6 s of the offer: the first walk's own timer then cleared the second one's path, and she swung from
 	# back by the stair. Each walk clears only itself
 	walk_n += 1; var me := walk_n
-	get_tree().create_timer(sec + 0.15).timeout.connect(func(): if me == walk_n: pl.auto_path = [])
+	get_tree().create_timer(sec + 0.15).timeout.connect(func(): if me == walk_n: pl.auto_path = []; pl.auto_ghost = false)
 var walk_n := 0
 
 func _take():
@@ -236,7 +238,7 @@ func _take():
 	main.remove_child(weapon); st.player.get_node("Head/Camera").add_child(weapon)
 	_held(0.0)
 	Sound.one(self, "tripod_bump", -10.0, st.player.global_position + Vector3.UP)
-	print("STORY take tripod t=%.1f" % st.t_now)
+	print("STORY take tripod t=%.1f at=%s mio=%s" % [st.t_now, str(bb.get_center()), str(st.player.global_position)])
 	_walk_mio([[MARK[0], MARK[1], 6.0, -4.0], [SWING_AT[0], SWING_AT[1], 0.0, -2.0]], 2.2)
 	st._start(st.B("本番.寸止め"))
 
@@ -356,4 +358,4 @@ func _process(dt):
 			var cam: Camera3D = st.player.get_node("Head/Camera"); var to := _head() - cam.global_position
 			st.player.yaw = lerp_angle(st.player.yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 5.0))
 			st.player.pitch = lerpf(st.player.pitch, asin(clampf(to.normalized().y, -1.0, 1.0)), 1.0 - exp(-dt * 5.0))
-			if to.length() < (1.45 if swings == 0 else 1.3) or nstate == "stand": swing()
+			if (to.length() < (1.45 if swings == 0 else 1.3) or nstate == "stand") and not "--noswing" in OS.get_cmdline_user_args(): swing()

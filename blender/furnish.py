@@ -218,7 +218,7 @@ def tripo_prop(n, loc, rot_z=0.0, scale=1.0, name=None):
     for e in new:
         if e is not o: bpy.data.objects.remove(e)
     o.parent = None; o.name = name or f'prop_{n}'
-    if n in ('woodstove', 'gasstove', 'chair', 'fridge', 'bathtub', 'washer', 'makeupkit', 'washstand'): weld(o.data)   # 2026-12-27: as the sink's (weld)
+    if n in ('woodstove', 'gasstove', 'chair', 'fridge', 'bathtub', 'washer', 'makeupkit', 'washstand', 'towel_bar'): weld(o.data)   # 2026-12-27: as the sink's (weld)
     o.rotation_mode = 'XYZ'   # the glTF importer leaves it on quaternions, and rotation_euler did nothing
     o.rotation_euler = (0, 0, rot_z); o.scale = tuple(scale) if isinstance(scale, (tuple, list)) else (scale, scale, scale); o.location = loc
     bpy.context.view_layer.update()
@@ -254,8 +254,10 @@ def dining(M):
     for i in range(3):
         x = tx0 + .35 + i * .65
         for side in (-1, 1):
-            chair(M, x, ty0 - .18 if side < 0 else ty1 + .18, side)
-    collide(tx0 - .05, ty0 - .45, tx1 + .05, ty1 + .45, 0, .95)
+            # 2026-12-29（ユーザー、版381 #10「机の上に立っているみたいになってる」）: the window side's three stood out in the 1 m there is
+            # between the table and the wall, right where the window is boarded from. Pushed in under the table, one a little out
+            chair(M, x, ty0 - .18 if side < 0 else ty1 - (.055, .015, .06)[i], side)
+    collide(tx0 - .05, ty0 - .45, tx1 + .05, ty1 + .24, 0, .95)
     # on the table: the storyboard pages and a closed laptop (Kiryu's), a few mugs
     for i, (x, y, a) in enumerate(((1.4, 6.2, .1), (1.62, 6.3, -.15), (1.5, 6.45, .3))):
         o = prim('plane', 'furn_paper', loc=(X(x), Y(y), .741 + i * .001), rot=(0, 0, a), scale=(.105, .148, 1), mat=M['screen'])
@@ -390,6 +392,7 @@ def kitchen(M):
     for i in range(3):
         prim('cone', 'furn_carrot', loc=(X(8.25 + i * .03), Y(7.68 - i * .05), .88), rot=(0, math.pi / 2, .2 * i), scale=(.018, .018, .09), mat=M['carrot'], vertices=10)
     box('furn_roux', 8.25, 7.45, 8.4, 7.53, .862, .895, M['roux'])
+    box('furn_roux', 8.262, 7.452, 8.412, 7.532, .8952, .928, M['roux']).rotation_euler[2] = .12   # a second box
     rice_cooker(M, 9.0, 3.95, .864)
     # the light is on in here (someone started on the rice)
     cyl('furn_kcord', 7.9, 5.6, 2.0, H4.H1, .006, M['plastic'], 6)

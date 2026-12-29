@@ -71,6 +71,14 @@ static func one(parent: Node, name: String, db := 0.0, at = null) -> Node:
 	if not (name.begins_with("step") or name.begins_with("creak")): print("SOUND one %s %.1f" % [name, db])
 	return p
 
+# the stacked teacups over the cellar's engine (版381 #21, 「重ねた湯呑みが、小さく鳴っていました」): heard only close to the shelf
+static func cups(parent: Node, at: Vector3) -> AudioStreamPlayer3D:
+	var s := stream("cups_rattle", true)
+	if s == null: return null
+	var p := AudioStreamPlayer3D.new(); p.stream = s; p.volume_db = -15.0; p.unit_size = 0.9; p.max_distance = 3.2; p.max_db = -9.0
+	parent.add_child(p); p.global_position = at; p.play(); print("SOUND loop cups_rattle %.1f" % p.volume_db)
+	return p
+
 func _loop(name: String, db: float, at = null) -> Node:
 	if loops.has(name): return loops[name]
 	var s := stream(name, true)
