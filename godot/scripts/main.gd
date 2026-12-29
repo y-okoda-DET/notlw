@@ -942,12 +942,23 @@ func _house_state():
 			var m := mi.get_active_material(i) as StandardMaterial3D
 			if m == null: continue
 			var d := m.duplicate() as StandardMaterial3D
-			if lit.has(key): d.emission_enabled = true; d.emission_energy_multiplier = max(d.emission_energy_multiplier, 2.0)
+			if lit.has(key):
+				d.emission_enabled = true; d.emission_energy_multiplier = max(d.emission_energy_multiplier, 2.0)
+				# 2026-12-29: the export brings some of them in with a black emission: on, and giving nothing. The flame's and the bulb's own colour
+				if d.emission.get_luminance() < 0.01: d.emission = Color(1.0, 0.55, 0.2) if key.begins_with("candle_") else Color(1.0, 0.72, 0.45)
 			else:
 				d.emission_enabled = false
 				# 試作176 A5（ユーザー「ライトもついているみたい」、20時）: at night a dead lamp's white glass in a phone's torch read as a
 				# bulb that was on (as the cellar's did before the generator: generator()). Its glass is grey when it is out
 				if TIME != "dusk" and TIME != "t0430" and key.begins_with("lamp_"): d.albedo_color = d.albedo_color * Color(0.3, 0.3, 0.3, 1.0)
+			if key.begins_with("lantern_") and d.emission_enabled:
+				# 2026-12-29: the lit glass stood a millimetre outside the scanned shade (opaque, printed dark) and the two fought:
+				# a lantern that lit the room looked out itself. The glass a little wider, and bright as what it lights
+				d.emission_energy_multiplier = max(d.emission_energy_multiplier, 2.0)
+				if not mi.has_meta("wide"):
+					mi.set_meta("wide", true)
+					var gc: Vector3 = mi.transform * mi.get_aabb().get_center()
+					mi.transform = Transform3D(Basis.from_scale(Vector3(1.05, 1.0, 1.05)), Vector3(-gc.x * 0.05, 0.0, -gc.z * 0.05)) * mi.transform
 			mi.set_surface_override_material(i, d)
 	for mi in S.env_node.find_children("ext_sky*", "MeshInstance3D", true, false):
 		if String(mi.name).ends_with("_cap"): continue
@@ -1010,6 +1021,7 @@ func _lights_house():
 		# beam makes no haze of its own at dusk now (the room's fog still lies in it)
 		if L.name == "fresnel_key" and TIME == "dusk": l.light_volumetric_fog_energy = float(ARGS.get("fresfog", "0.0"))
 		if g.has("spec"): l.light_specular = g.spec
+		if L.name == "lantern_wash": l.light_specular = 0.06   # 2026-12-29: on the bath's black partition it stood as a ball of light of its own, beside the towels
 		l.set_meta("e", float(g.get("e", 0.0))); l.set_meta("flick", String(g.get("flick", "")))
 		lights[L.name] = l
 

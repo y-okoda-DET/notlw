@@ -139,6 +139,15 @@ func _process(dt: float):
 		for wr in shots[i]:
 			if String(wr).begins_with("item=") and not placed.has(shots[i][0]): placed[shots[i][0]] = 1; _at_item(String(wr).substr(5))
 			if wr == "press=E" and not placed.has("press%d" % i): placed["press%d" % i] = 1; print("SNAP press E, mode %s" % str(_main().story.get("mode"))); _key(true); get_tree().create_timer(0.3).timeout.connect(_key.bind(false))
+			if wr == "lamps" and not placed.has("lamps"):   # lamps：灯りの笠（lampshade_*）が光っているか、その灯りの強さ
+				placed["lamps"] = 1
+				for lm: MeshInstance3D in _main().S.env_node.find_children("lampshade_*", "MeshInstance3D", true, false):
+					var mt = lm.get_active_material(0); var kk := String(lm.name).substr(10); var li = _main().lights.get(kk)
+					if kk.begins_with("lantern_"):
+						for bo in _main().S.env_node.find_children("*lantern*body*", "MeshInstance3D", true, false):
+							var bb: AABB = bo.global_transform * bo.get_aabb()
+							if bb.grow(0.3).intersects(lm.global_transform * lm.get_aabb()): print("SNAPBODY ", bo.name, " ", bb, " vis ", bo.is_visible_in_tree(), " layers ", lm.layers, " ", bo.layers)
+					print("SNAPLAMP %s vis=%s emi=%s x%.2f tex=%s light=%s" % [kk, lm.is_visible_in_tree(), mt.get("emission_enabled"), float(mt.get("emission_energy_multiplier")) if mt is BaseMaterial3D else -1.0, mt.get("emission_texture"), str(lm.global_transform * lm.get_aabb()) + str(mt.emission) + str(li.visible) + " %.2f spec %.2f" % [li.light_energy, li.light_specular] if li else "none"])
 			if String(wr).begins_with("roll="): rolling = shots[i][0]; roll_t = float(String(wr).substr(5)); roll_n = -10; _small(false); RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), true); shown = true; print("SNAP roll st=%.2f" % st); return
 	if i < shots.size() and "bones" in shots[i]: _watch()
 	if jk_on: _jerk()
