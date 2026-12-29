@@ -1295,12 +1295,25 @@ func _look_at_things():
 		var e: Dictionary = B("四.まだ")[0]; _say(e.who, e.text, true)
 
 var tripod_col: StaticBody3D
+const TAKE_DUR := 0.38
+var legs_shut := false
+# taken up, its legs fall in: as 第5章 and 第6章 have it on the floor (ch5.gd, 0.65; spread as it stands, 0.25, a leg would lie on Natsuki's hand)
+func _legs_shut():
+	if legs_shut: return
+	legs_shut = true; var t0 := Time.get_ticks_usec()
+	legs_in(weapon, 1.0 - 0.35 / (1.0 - _arg_f("--tpdin=", 0.25))); print("FPS legs shut in %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+var take_from := Transform3D()
+var take_t := -1.0
 func _take():
 	holding = true
 	if is_instance_valid(tripod_col): tripod_col.queue_free()
 	note_lb.text = ""
 	if weapon.get_parent() != player.get_node("Head/Camera"):
 		weapon.get_parent().remove_child(weapon); player.get_node("Head/Camera").add_child(weapon)
+	# 2026-12-29: it stands over the box from her now, an arm and a half away: it comes to her hands from there, not in one frame
+	take_from = weapon.global_transform; take_t = 0.0
+	_legs_shut()
+	if "--d4hold" in OS.get_cmdline_user_args(): take_t = -1.0
 	_held(0.0)
 	for c in weapon.get_children():
 		if c is MeshInstance3D: (c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1323,6 +1336,7 @@ func _held(k: float):
 		var q3 := (k - 0.5) / 0.5; q3 = q3 * q3 * (3.0 - 2.0 * q3)
 		b = down.slerp(rest, q3); hand = Vector3(0.12, -0.50, -0.50).lerp(hand, q3)
 	weapon.transform = Transform3D(b, hand) * Transform3D(Basis(), Vector3(0, -grip, 0))
+	if take_t >= 0.0: weapon.global_transform = take_from.interpolate_with(weapon.global_transform, smoothstep(0.0, 1.0, take_t / TAKE_DUR))
 
 func _aim() -> Dictionary:
 	# what the middle of the view is on: {head: bool, body: bool, dist: float}
@@ -1375,6 +1389,10 @@ func _swing_k(t: float) -> float:
 	return 0.14 + (t - HEAVE) / 0.78 * 0.86
 
 func _swing(dt: float):
+	if take_t >= 0.0:
+		take_t += dt
+		if take_t >= TAKE_DUR or swing_t >= 0.0: take_t = -1.0
+		_held(0.0)
 	if has_meta("swingk") and holding: _held(float(get_meta("swingk"))); return
 	if swing_t < 0.0: return
 	var t0 := swing_t
@@ -1593,7 +1611,7 @@ func _grab_start():
 	mio_g = {"t": 0.0, "pull": d * -1.0, "hit": false, "yaw0": player.yaw, "pitch0": player.pitch}
 	if not holding and weapon.get_parent() == main and (tp - mp).length() < 1.7:
 		var v: Vector3 = tp - mp; var vl: float = v.length()
-		mio_g["to"] = v / maxf(vl, 0.01) * maxf(vl - 0.55, 0.0)   # her shoulder half a metre short: her hand on it
+		mio_g["to"] = v / maxf(vl, 0.01) * clampf(vl - 0.55, 0.0, 0.24)   # up against the box; her hand goes over it, to the tripod
 		mio_g["tripod"] = true
 	else:
 		mio_g["to"] = d * 0.22; mio_g["tripod"] = false
@@ -1804,9 +1822,9 @@ func _wobble(dt: float):
 	wob_t += dt
 	var a := 0.09 * exp(-wob_t * 3.2) * sin(wob_t * 17.0)
 	_weapon_rest()
-	if wob_side:   # tipped off the wall's side feet, and down on them again, twice or three times less
-		a = 0.17 * exp(-wob_t * 1.9) * absf(sin(wob_t * 6.0))
-		weapon.global_basis = Basis(Vector3(0, 0, 1), -a) * weapon.global_basis
+	if wob_side:   # her heel hits the box, the box the foot that stands against it: tipped toward the genkan, and down again, twice or three times less
+		a = 0.10 * exp(-wob_t * 1.9) * absf(sin(wob_t * 6.0))
+		weapon.global_basis = Basis(Vector3(1, 0, 0), -a) * weapon.global_basis
 	else:
 		weapon.global_transform = weapon.global_transform * Transform3D(Basis(Vector3(1, 0, 0.4).normalized(), a), Vector3.ZERO)
 	if wob_t > 2.0: wob_t = -1.0; _weapon_rest()

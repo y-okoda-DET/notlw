@@ -1162,6 +1162,7 @@ func _tape_swing(dt: float):
 	if clock < TAPE_TAKE:
 		_tape_mio_edge(gp(4.90, 5.70, 1.5) if nstate == "out" else _nhead())   # to the kitchen's door, then to her as she comes
 		return   # 2026-11-14: she takes it up only after Natsuki has caught her sleeve and her hand has hit it
+	_legs_shut()
 	if weapon.get_parent() != main:
 		weapon.get_parent().remove_child(weapon); main.add_child(weapon)
 	var hands := gp(TAPE_MIO[0] + 0.12, TAPE_MIO[1] - 0.25, 1.18)
@@ -1251,6 +1252,9 @@ func _tape_mio_edge(tgt: Vector3):
 	# caught by the sleeve she staggers back, away from Natsuki and out of the frame: the tripod is swung from there, and what the
 	# tape has of the blows is the tripod (2026-12-05: not all of her, not her face)
 	p = p.lerp(gp(BACK_AT[0], BACK_AT[1], 0.0), smoothstep(GRAB_AT + 0.6, GRAB_AT + 1.5, clock))
+	# 2026-12-29: the tripod stands on the genkan's side of the box: she comes to the box and reaches over it for it, and back
+	var fetch := smoothstep(TAPE_TAKE - 0.7, TAPE_TAKE - 0.1, clock) * (1.0 - smoothstep(TAPE_TAKE + 0.35, TAPE_TAKE + 1.1, clock))
+	p = p.lerp(gp(4.42, 2.86, 0.0), fetch)
 	var to := tgt - p; to.y = 0.0
 	var yaw := atan2(to.x, to.z)
 	if edge_yaw > 90.0: edge_yaw = yaw
@@ -1258,6 +1262,7 @@ func _tape_mio_edge(tgt: Vector3):
 	# the swing goes through her: she leans into it a little as the tripod comes down
 	var lean := 0.0
 	if clock < TAPE_TAKE: lean = -0.10 * sin(PI * clampf((door_t - HEARD_AT + 0.45) / 0.9, 0.0, 1.0))   # rocked back off it
+	lean += 0.30 * fetch
 	if tswing >= 0.0: lean = 0.18 * sin(clampf(tswing / 0.9, 0.0, 1.0) * PI)
 	rig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean), p)
 
