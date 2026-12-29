@@ -1601,7 +1601,7 @@ func _glass_arm(k: float):
 		if k <= 0.0: return
 		var bm := mio_n.find_child("mio_body", true, false) as MeshInstance3D
 		if bm == null: return
-		var A := deg_to_rad(float(_arg("d11armout", "76.0"))); var T: Transform3D = mio_n.global_transform.affine_inverse() * bm.global_transform; var Ti := T.affine_inverse()
+		var A := deg_to_rad(float(_arg("d11armout", "62.0"))); var T: Transform3D = mio_n.global_transform.affine_inverse() * bm.global_transform; var Ti := T.affine_inverse()
 		var am := ArrayMesh.new(); am.add_blend_shape("out"); am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
 		var turn := func(q: Vector2, a: float) -> Vector2: return Vector2(q.x * cos(a) - q.y * sin(a), q.y * cos(a) + q.x * sin(a))
 		var el: Vector2 = ARM_SH + (turn.call(ARM_EL - ARM_SH, A) as Vector2)

@@ -10,6 +10,7 @@ import lib, cloth
 from lib import prim, mat_basic, mat_image, tex_path, tube
 import house4 as H4
 from house4 import X, Y
+import furnish as F
 from furnish import box, soft, collide, cyl
 
 def wv(x, y, z): return (X(x), Y(y), z)
@@ -122,9 +123,11 @@ def bath(M, z):
     o = lib.mesh_obj('bath_curtain', vs, fs, smooth=True); o.data.materials.append(M['curtw']); _thick(o, .003)
     for i in range(7): prim('torus', 'bath_curring', loc=wv(xc, 6.07 + i * .052, z + 1.955), rot=(0, 0, 0) if False else (math.pi / 2, 0, 0), major_radius=.019, minor_radius=.0022, major_segments=14, minor_segments=5, mat=M['steel'])
     # used towels on a rail on the partition's other side
-    xr = 7.945; tube('bath_rail', [wv(8.0, 6.46, z + 1.22), wv(xr, 6.46, z + 1.22), wv(xr, 6.47, z + 1.22), wv(xr, 7.15, z + 1.22), wv(xr, 7.16, z + 1.22), wv(8.0, 7.16, z + 1.22)], [.007] * 6, M['steel'], seg=8, sub=1)
-    hang('bath_towel_a', M['tow_a'], 'Y', xr, 6.50, 6.82, z + 1.222, .56, .44, out=-1, seed=2)
-    hang('bath_towel_b', M['tow_b'], 'Y', xr, 6.88, 7.11, z + 1.222, .36, .30, out=-1, seed=5, folds=1.6)
+    # (2026-12-29: the user's Tripo model, bar and both towels: tripo_13/towel_bar.glb. The built ones when it is not there)
+    if not F.tripo_prop('towel_bar', (X(7.996 - .1140 * .76), Y(6.81), z + .49), -math.pi / 2, .76, name='bath_towels'):
+        xr = 7.945; tube('bath_rail', [wv(8.0, 6.46, z + 1.22), wv(xr, 6.46, z + 1.22), wv(xr, 6.47, z + 1.22), wv(xr, 7.15, z + 1.22), wv(xr, 7.16, z + 1.22), wv(8.0, 7.16, z + 1.22)], [.007] * 6, M['steel'], seg=8, sub=1)
+        hang('bath_towel_a', M['tow_a'], 'Y', xr, 6.50, 6.82, z + 1.222, .56, .44, out=-1, seed=2)
+        hang('bath_towel_b', M['tow_b'], 'Y', xr, 6.88, 7.11, z + 1.222, .36, .30, out=-1, seed=5, folds=1.6)
     # a hand towel by the window (three pale boards hung there)
     yr = 7.875; tube('wash_rail', [wv(7.65, 7.93, z + 1.36), wv(7.65, yr, z + 1.36), wv(7.96, yr, z + 1.36), wv(7.96, 7.93, z + 1.36)], [.006] * 4, M['steel'], seg=8, sub=1)
     hang('wash_handtowel', M['tow_c'], 'X', yr, 7.69, 7.92, z + 1.362, .40, .34, out=-1, seed=9, folds=1.5, wave=.007)

@@ -218,7 +218,7 @@ def tripo_prop(n, loc, rot_z=0.0, scale=1.0, name=None):
     for e in new:
         if e is not o: bpy.data.objects.remove(e)
     o.parent = None; o.name = name or f'prop_{n}'
-    if n in ('woodstove', 'gasstove', 'chair', 'fridge', 'bathtub', 'washer', 'makeupkit', 'washstand'): weld(o.data)   # 2026-12-27: as the sink's (weld)
+    if n in ('woodstove', 'gasstove', 'chair', 'fridge', 'bathtub', 'washer', 'makeupkit', 'washstand', 'towel_bar'): weld(o.data)   # 2026-12-27: as the sink's (weld)
     o.rotation_mode = 'XYZ'   # the glTF importer leaves it on quaternions, and rotation_euler did nothing
     o.rotation_euler = (0, 0, rot_z); o.scale = tuple(scale) if isinstance(scale, (tuple, list)) else (scale, scale, scale); o.location = loc
     bpy.context.view_layer.update()
