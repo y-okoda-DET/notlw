@@ -358,4 +358,4 @@ func _process(dt):
 			var cam: Camera3D = st.player.get_node("Head/Camera"); var to := _head() - cam.global_position
 			st.player.yaw = lerp_angle(st.player.yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 5.0))
 			st.player.pitch = lerpf(st.player.pitch, asin(clampf(to.normalized().y, -1.0, 1.0)), 1.0 - exp(-dt * 5.0))
-			if to.length() < (1.45 if swings == 0 else 1.3) or nstate == "stand": swing()
+			if (to.length() < (1.45 if swings == 0 else 1.3) or nstate == "stand") and not "--noswing" in OS.get_cmdline_user_args(): swing()
