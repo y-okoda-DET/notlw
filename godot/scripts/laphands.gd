@@ -38,7 +38,7 @@ func make(old: MeshInstance3D, k: float) -> bool:
 			var qj := Quaternion()
 			if f != "thumb" and f != "middle" and dirs.has(f) and dirs.has("middle"):
 				var d0: Vector3 = dirs[f]; var m0: Vector3 = dirs.middle; var yaw := Vector2(-d0.z, d0.x).angle_to(Vector2(-m0.z, m0.x))
-				qj = Quaternion(Vector3.UP, -yaw * _arg("lapjoin", 0.9))
+				qj = Quaternion(Vector3.UP, -yaw * _arg("lapjoin", 0.45))
 				print("LAPHANDS join %s %s %.1f deg" % [sd, f, rad_to_deg(yaw)])
 			for j in 3:
 				var bi := sk.find_bone("%s_0%d_%s" % [f, j + 1, sd])
@@ -96,13 +96,15 @@ func _skirt_now(mi: MeshInstance3D):
 # c: the middle of the lap (between the two wrists as the forms had them); fwd, right: hers
 func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, elbow := {}):
 	if skirt_mesh: _skirt_now(skirt_mesh)
-	var back := _arg("lapback", 0.02); var out := _arg("lapout", 0.070)
-	var spec := {"r": [right * out - fwd * back, (-right * 0.86 + fwd * 0.50).normalized(), 0.0], "l": [-right * out - fwd * (back - 0.015), (right * 0.86 + fwd * 0.42).normalized(), 0.020]}
+	# 2026-12-29（ユーザーの写真 docs/参考写真/手_7）: each palm flat on its own thigh, the wrist low; the under (right) hand runs mostly forward, over
+	# the lap's edge, the upper (left) one lies across its knuckles, so that the under one's fingers come out past it
+	var back := _arg("lapback", -0.02); var out := _arg("lapout", 0.075)
+	var spec := {"r": [right * out - fwd * back, (-right * _arg("laprx", 0.62) + fwd * 0.80).normalized(), 0.0], "l": [-right * _arg("laplo", 0.07) - fwd * (back - _arg("laplb", -0.005)), (right * _arg("laplx", 0.90) + fwd * 0.45).normalized(), _arg("laplh", 0.026)]}
 	for sd in spec:
 		var p: Vector3 = c + spec[sd][0]; var f: Vector3 = spec[sd][1]
 		if elbow.has(sd):   # the hand goes on from its forearm, a little inward (across it, the wrist was broken and the sleeve's end stood open)
 			var g: Vector3 = p - (elbow[sd] as Vector3); g.y = 0.0
-			f = (g.normalized() + f * _arg("lapin", 0.7)).normalized()
+			f = (g.normalized() + f * _arg("lapin", 1.6)).normalized()
 		var tip := p + f * 0.13
 		var y0 := _under(p); var y1 := _under(tip)
 		if y0 == -INF: y0 = c.y - 0.03
