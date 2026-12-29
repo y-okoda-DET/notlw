@@ -254,8 +254,10 @@ def dining(M):
     for i in range(3):
         x = tx0 + .35 + i * .65
         for side in (-1, 1):
-            chair(M, x, ty0 - .18 if side < 0 else ty1 + .18, side)
-    collide(tx0 - .05, ty0 - .45, tx1 + .05, ty1 + .45, 0, .95)
+            # 2026-12-29（ユーザー、版381 #10「机の上に立っているみたいになってる」）: the window side's three stood out in the 1 m there is
+            # between the table and the wall, right where the window is boarded from. Pushed in under the table, one a little out
+            chair(M, x, ty0 - .18 if side < 0 else ty1 - (.055, .015, .06)[i], side)
+    collide(tx0 - .05, ty0 - .45, tx1 + .05, ty1 + .24, 0, .95)
     # on the table: the storyboard pages and a closed laptop (Kiryu's), a few mugs
     for i, (x, y, a) in enumerate(((1.4, 6.2, .1), (1.62, 6.3, -.15), (1.5, 6.45, .3))):
         o = prim('plane', 'furn_paper', loc=(X(x), Y(y), .741 + i * .001), rot=(0, 0, a), scale=(.105, .148, 1), mat=M['screen'])
