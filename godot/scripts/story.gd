@@ -3133,7 +3133,7 @@ func _ham_hand():
 		_ham_fit_fist(arm, grip, Vector3(0, -0.205, hz), fore)
 		# 2026-12-23: the model ends at the elbow, and from where she stands now that end was in the picture, a sleeve cut off in the
 		# air. The rest of the sleeve goes on from it to her shoulder, out of the frame at her own side (_ham_pose lays it)
-		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham, Color(0.21, 0.21, 0.213))])
+		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham, Color(0.17, 0.17, 0.174))])
 		# 2026-12-25: a step nearer the nail, the light by her eye burnt the fist white and the grey sleeve went into the boards' own grey
 		for mi in arm.find_children("*", "MeshInstance3D", true, false):
 			var sm := (mi as MeshInstance3D).get_active_material(0)

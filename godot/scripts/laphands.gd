@@ -5,10 +5,10 @@
 extends Node3D
 const SH := """shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
-uniform sampler2D tex : source_color, filter_linear_mipmap; uniform float k = 0.75; uniform float cuff = 0.02; uniform mat4 to_hand = mat4(1.0);
+uniform sampler2D tex : source_color, filter_linear_mipmap; uniform float k = 0.75; uniform float cuff = 0.02; uniform mat4 to_hand = mat4(1.0); uniform vec3 cutn = vec3(0.0, 0.0, 1.0);
 varying float lz;
-void vertex() { lz = (to_hand * vec4(VERTEX, 1.0)).z; }
-void fragment() { if (lz > cuff) discard; ALBEDO = texture(tex, UV).rgb * k; ROUGHNESS = 0.75; SPECULAR = 0.2; }
+void vertex() { lz = dot((to_hand * vec4(VERTEX, 1.0)).xyz, cutn); }
+void fragment() { if (lz > cuff) discard; ALBEDO = FRONT_FACING ? texture(tex, UV).rgb * k : vec3(0.02); ROUGHNESS = 0.75; SPECULAR = 0.2; }   // (inside the cut wrist: the sleeve's own dark)
 """
 var h := {}                    # side -> {root, sk, ax: [[bone, rest, axis, share, thumb]]}
 var wrist := {}                # side -> the wrist's place (world), for the arm's reach
@@ -60,8 +60,8 @@ func make(old: MeshInstance3D, k: float) -> bool:
 			sm.set_shader_parameter("to_hand", Projection(rel))
 			mi.material_override = sm; mi.layers = old.layers; mi.cast_shadow = old.cast_shadow; mi.extra_cull_margin = 0.5
 			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		sm.set_shader_parameter("k", _arg("lapk", k)); sm.set_shader_parameter("cuff", _arg("lapcuff", 0.012))
-		h[sd] = {"root": root, "sk": sk, "ax": ax}
+		sm.set_shader_parameter("k", _arg("lapk", k)); sm.set_shader_parameter("cuff", _arg("lapcuff", 0.0))
+		h[sd] = {"root": root, "sk": sk, "ax": ax, "mat": sm}
 	return true
 
 # the wool under a point: the highest of the skirt round it
@@ -119,6 +119,9 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 		wrist[sd] = p + fa * _arg("lapover", 0.042)   # (her own sleeve comes on over the hand's cuff)
 		var bb := (Vector3.UP - f * f.y).normalized()
 		(h[sd].root as Node3D).global_transform = Transform3D(Basis(bb.cross(-f), bb, -f), p)
+		# the hand ends across the sleeve's own line, not across its own: cut square to the hand, its open end stood out behind the cuff
+		var cn := (Vector3(0, 0, 1) * (1.0 - _arg("lapcut", 0.8)) + Basis(bb.cross(-f), bb, -f).inverse() * (-fa) * _arg("lapcut", 0.8)).normalized()
+		(h[sd].mat as ShaderMaterial).set_shader_parameter("cutn", cn)
 	var bx := AABB(skirt[0], Vector3.ZERO) if not skirt.is_empty() else AABB()
 	for v in skirt: bx = bx.expand(v)
 	print("LAPHANDS c %s wrists %s skirt %d %s" % [c, wrist, skirt.size(), bx])
