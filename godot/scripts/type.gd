@@ -91,6 +91,11 @@ class Soft extends Control:
 		show_behind_parent = true; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _process(_dt):
 		var p := get_parent() as Label
+		# 2026-12-29（ユーザー、版381 #17「文字部分のシャドウが強すぎる」）: a line already said is paled, and the pool under it stood on as a grey
+		# smear over the next: it goes sooner than the letters
+		var al := 1.0; var c: Node = p
+		while c is CanvasItem and al > 0.0: al *= (c as CanvasItem).modulate.a; c = c.get_parent()
+		modulate.a = al * al
 		var now := p.text + str(p.size) + str(p.horizontal_alignment) + str(p.visible_characters)
 		if now != seen: seen = now; queue_redraw()
 	func _draw():

@@ -524,7 +524,7 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 	var t := _label(sz); t.text = _wrap_row(Tw(text), sz)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if tes else HORIZONTAL_ALIGNMENT_CENTER
 	if tes: t.add_theme_constant_override("line_spacing", int(6 * u))
-	Type.band(t, 0.20 if tes else CHOICE_BAND if kind == "choose" else 0.30)   # (what is said: half as dark, or it reads as a plate under the words) 2026-12-26: under what is said too（採点「スマホの白に字が重なる」、ch5「ゾンビなんて、いない。」）
+	Type.band(t, 0.20 if tes else CHOICE_BAND if kind == "choose" else 0.20)   # (what is said: half as dark, or it reads as a plate under the words) 2026-12-26: under what is said too（採点「スマホの白に字が重なる」、ch5「ゾンビなんて、いない。」）
 	row.add_child(t)
 	box.add_child(row)
 	if kind == "say" and who != "": last_who = who

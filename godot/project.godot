@@ -7,6 +7,8 @@ config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/RULES - 23:00"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
+boot_splash/bg_color=Color(0.071, 0.165, 0.133, 1)
+boot_splash/show_image=false
 run/flush_stdout_on_print=true
 run/flush_stdout_on_print.debug=true
 
@@ -23,6 +25,7 @@ pointing/emulate_touch_from_mouse=false
 
 [rendering]
 
+environment/defaults/default_clear_color=Color(0.071, 0.165, 0.133, 1)
 renderer/rendering_method="forward_plus"
 rendering_device/fallback_to_opengl3=false
 anti_aliasing/quality/msaa_3d=1
