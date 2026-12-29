@@ -2384,6 +2384,25 @@ func _stair_feet(k: String, w: Dictionary, rig: Node3D, mode: String, seg: Vecto
 		ap.seek(ph * dur, true)
 	return 2.0 * float(sf.stair.run) / dur
 
+# on the porch and its steps each foot finds the height under it (porchfeet.gd)
+func _porch_feet(k: String, rig: Node3D, on: bool):
+	var pf: Node = S.get(k + "_pfeet")
+	if not on:
+		if pf and is_instance_valid(pf): pf.want = 0.0
+		return
+	if pf == null or not is_instance_valid(pf):
+		var sk: Skeleton3D = S[k + "_node"].find_children("*", "Skeleton3D", true, false)[0]
+		pf = load("res://scripts/porchfeet.gd").new(); pf.rig = rig; pf.w = 1.0
+		var but: Array[RID] = []
+		for c in find_children("*", "CollisionObject3D", true, false): if c is CharacterBody3D or c == S.get(k + "_col"): but.append((c as CollisionObject3D).get_rid())
+		for c in get_children(): if "ramp_rids" in c: but.append_array(c.ramp_rids)
+		pf.ground = func(x: float, z: float) -> float:
+			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 1.0, z), Vector3(x, -3.0, z)); q.exclude = but
+			var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
+			return float(hit.position.y) if not hit.is_empty() else rig.global_position.y
+		sk.add_child(pf); S[k + "_pfeet"] = pf
+	pf.want = 1.0
+
 func _walk_tick(dt: float):
 	for k in walkers.keys():
 		var w: Dictionary = walkers[k]
@@ -2402,6 +2421,9 @@ func _walk_tick(dt: float):
 		var hz := Vector2(seg.x, seg.z).length()
 		var mode := "walk"
 		if hz > 0.01 and absf(seg.y) / hz > 0.4: mode = "up" if seg.y > 0.0 else "down"
+		# 2026-12-29（ユーザー「32 夏希の歩き方がおかしい」）: outside, the porch's two steps: not the house stairs' clip (she sat down them)
+		if mode != "walk" and p.z + 6.3 < 0.5 and not "--porchold" in OS.get_cmdline_user_args(): mode = "walk"
+		_porch_feet(k, rig, p.z + 6.3 < -0.6 and p.z + 6.3 > -4.2 and not "--porchold" in OS.get_cmdline_user_args())
 		if mode != w.mode:
 			w.mode = mode; (w.ap as AnimationPlayer).play("walk/" + mode, 0.3)
 		var J: Dictionary = WALKJ.get(k, {}).get(mode, {})

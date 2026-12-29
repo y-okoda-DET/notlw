@@ -29,16 +29,28 @@ func make(old: MeshInstance3D, k: float) -> bool:
 		var to_h := Transform3D(); var nd: Node3D = sk
 		while nd != root: to_h = nd.transform * to_h; nd = nd.get_parent()
 		var ax := []
+		# the hand was modelled with its fingers spread; at rest they lie side by side (spread and bent, they read as a rake)
+		var dirs := {}
+		for f in ["index", "middle", "ring", "pinky"]:
+			var b1 := sk.find_bone("%s_01_%s" % [f, sd])
+			if b1 >= 0: dirs[f] = (to_h * sk.get_bone_global_rest(b1)).basis.orthonormalized().y
 		for f in ["index", "middle", "ring", "pinky", "thumb"]:
+			var qj := Quaternion()
+			if f != "thumb" and f != "middle" and dirs.has(f) and dirs.has("middle"):
+				var d0: Vector3 = dirs[f]; var m0: Vector3 = dirs.middle; var yaw := Vector2(-d0.z, d0.x).angle_to(Vector2(-m0.z, m0.x))
+				qj = Quaternion(Vector3.UP, -yaw * _arg("lapjoin", 0.9))
+				print("LAPHANDS join %s %s %.1f deg" % [sd, f, rad_to_deg(yaw)])
 			for j in 3:
 				var bi := sk.find_bone("%s_0%d_%s" % [f, j + 1, sd])
 				if bi < 0: continue
-				var gb: Basis = (to_h * sk.get_bone_global_rest(bi)).basis.orthonormalized()
+				var g0: Basis = (to_h * sk.get_bone_global_rest(bi)).basis.orthonormalized(); var gb := Basis(qj) * g0
+				var rq := sk.get_bone_rest(bi).basis.get_rotation_quaternion()
+				if j == 0: rq = rq * (g0.inverse() * Basis(qj) * g0).get_rotation_quaternion()
 				var a: Vector3 = gb.y.cross(Vector3.DOWN).normalized()
 				if f == "thumb":
 					var o: Vector3 = (to_h * sk.get_bone_global_rest(bi)).origin
 					a = gb.y.cross((Vector3(0.0, -0.035, -0.075) - o).normalized()).normalized()
-				ax.append([bi, sk.get_bone_rest(bi).basis.get_rotation_quaternion(), (gb.inverse() * a).normalized(), [0.75, 1.0, 0.7][j] * {"index": 0.8, "middle": 0.95, "ring": 1.05, "pinky": 1.1, "thumb": 0.45}[f], f == "thumb"])
+				ax.append([bi, rq, (gb.inverse() * a).normalized(), [0.75, 1.0, 0.7][j] * {"index": 0.8, "middle": 0.95, "ring": 1.05, "pinky": 1.1, "thumb": 0.45}[f], f == "thumb"])
 		var sm := ShaderMaterial.new(); var sh := Shader.new(); sh.code = SH; sm.shader = sh
 		for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
 			var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
@@ -84,24 +96,24 @@ func _skirt_now(mi: MeshInstance3D):
 # c: the middle of the lap (between the two wrists as the forms had them); fwd, right: hers
 func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, elbow := {}):
 	if skirt_mesh: _skirt_now(skirt_mesh)
-	var back := _arg("lapback", 0.02); var out := _arg("lapout", 0.066)
-	var spec := {"r": [right * out - fwd * back, (-right * 0.86 + fwd * 0.50).normalized(), 0.0], "l": [-right * out - fwd * (back - 0.015), (right * 0.86 + fwd * 0.42).normalized(), 0.024]}
+	var back := _arg("lapback", 0.02); var out := _arg("lapout", 0.070)
+	var spec := {"r": [right * out - fwd * back, (-right * 0.86 + fwd * 0.50).normalized(), 0.0], "l": [-right * out - fwd * (back - 0.015), (right * 0.86 + fwd * 0.42).normalized(), 0.020]}
 	for sd in spec:
 		var p: Vector3 = c + spec[sd][0]; var f: Vector3 = spec[sd][1]
 		if elbow.has(sd):   # the hand goes on from its forearm, a little inward (across it, the wrist was broken and the sleeve's end stood open)
 			var g: Vector3 = p - (elbow[sd] as Vector3); g.y = 0.0
-			f = (g.normalized() + f * _arg("lapin", 0.35)).normalized()
+			f = (g.normalized() + f * _arg("lapin", 0.7)).normalized()
 		var tip := p + f * 0.13
 		var y0 := _under(p); var y1 := _under(tip)
 		if y0 == -INF: y0 = c.y - 0.03
 		if y1 == -INF: y1 = y0
-		p.y = y0 + _arg("lapup", 0.012) + float(spec[sd][2]) * 0.6
-		f.y = clampf((y1 + _arg("lapup", 0.012) * 0.75 + float(spec[sd][2]) - p.y) / 0.13, -0.6, 0.6); f = f.normalized()
+		p.y = y0 + _arg("lapup", 0.0) + float(spec[sd][2]) * 0.6
+		f.y = clampf((y1 + _arg("lapup", 0.0) * 0.75 + float(spec[sd][2]) - p.y) / 0.13, -0.6, 0.6); f = f.normalized()
 		var fa := f
 		if elbow.has(sd):   # and bends at the wrist no more than a resting hand does: the wrist is up as far as that takes, the fingers on the wool
 			fa = (p + Vector3.UP * 0.02 - (elbow[sd] as Vector3)).normalized()
-			f = (f * (1.0 - _arg("lapbend", 0.38)) + fa * _arg("lapbend", 0.38)).normalized()
-			p.y = maxf(p.y, _under(p + f * 0.14) + _arg("lapup", 0.012) + float(spec[sd][2]) - f.y * 0.14)
+			f = (f * (1.0 - _arg("lapbend", 0.0)) + fa * _arg("lapbend", 0.0)).normalized()
+			p.y = maxf(p.y, _under(p + f * 0.14) + _arg("lapup", 0.0) + float(spec[sd][2]) - f.y * 0.14)
 		wrist[sd] = p + fa * _arg("lapover", 0.042)   # (her own sleeve comes on over the hand's cuff)
 		var bb := (Vector3.UP - f * f.y).normalized()
 		(h[sd].root as Node3D).global_transform = Transform3D(Basis(bb.cross(-f), bb, -f), p)
@@ -112,5 +124,5 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 
 func close(k: float):          # 0 lying, 1 holding
 	for sd in h:
-		var a := lerpf(_arg("lapcurl", 0.22), _arg("lapfist", 1.0 if sd == "r" else 0.62), k)
+		var a := lerpf(_arg("lapcurl", 0.28), _arg("lapfist", 1.0 if sd == "r" else 0.62), k)
 		for x in h[sd].ax: (h[sd].sk as Skeleton3D).set_bone_pose_rotation(x[0], (x[1] as Quaternion) * Quaternion(x[2], a * float(x[3])))

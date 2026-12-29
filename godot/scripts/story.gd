@@ -3086,8 +3086,6 @@ func _arg_f(pre: String, dflt: float) -> float:   # (stills: a number from the c
 func _ham_hand():
 	if is_instance_valid(ham): ham.queue_free()
 	ham = Node3D.new(); ham.name = "hammer"; main.add_child(ham)
-	var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.74, 0.58, 0.4); wood.roughness = 0.7
-	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.6, 0.6, 0.63); steel.metallic = 0.6; steel.roughness = 0.3
 	# at the blow: the head's face on the nail, the handle down from it to her fist, her forearm down and back toward her
 	var hand_at := Vector3(0, -0.24, 0.035)        # in the pivot's frame below (x along the wall, y up, z out of it)
 	var fore := Vector3(0.0, -0.55, 0.83).normalized()
@@ -3108,24 +3106,17 @@ func _ham_hand():
 	# 2026-12-29（ユーザー、版381「トンカチの形がおかしい。直して。ここモデリングしてもいいかもね」）: the claw hammer built here had a neck as thin as
 	# its claw and read as no tool at all. A 玄能 as in a toolbox at home: one short barrel of iron, flat at both ends, its middle a
 	# little boxy where the eye is, and the handle through it, its end showing on top with the wedge
+	# 2026-12-29（ユーザー「トンカチ、物が良くなってない」）: the one built here from turned shapes was no better. The user's own Tripo 玄能 (props/genno.glb,
+	# blender-side prep in tripo/prep_genno.py: brought to 32 cm, the head to 10.5 by 4 cm)
 	var hy := 0.035   # the head's line (its near face is at z -0.0368, where the blow is measured from)
-	wood.albedo_color = Color(0.46, 0.33, 0.20)
-	var hz := 0.0165   # the handle's line through the head's middle
-	var hdl := _loft([[0.0, 0.0, 0.0125, 0.0165, 2.6, 0.0, 0.0], [0.010, 0.0, 0.0135, 0.0175, 2.6, 0.0, 0.0], [0.045, 0.0, 0.0125, 0.0160, 2.6, 0.0, 0.0],
-		[0.110, 0.0, 0.0118, 0.0150, 2.6, 0.0, 0.0], [0.190, 0.0, 0.0098, 0.0128, 2.6, 0.0, 0.0], [0.262, 0.0, 0.0088, 0.0118, 2.8, 0.0, 0.0],
-		[0.319, 0.0, 0.0084, 0.0112, 3.0, 0.0, 0.0], [0.321, 0.0, 0.0074, 0.0102, 3.0, 0.0, 0.0]], wood, 24)
-	hdl.rotation.x = -PI / 2.0; hdl.position = Vector3(0, -0.262, hz + 0.0); grip.add_child(hdl)
-	var iron := StandardMaterial3D.new(); iron.albedo_color = Color(0.105, 0.11, 0.12); iron.metallic = 0.35; iron.roughness = 0.46
-	var bright := StandardMaterial3D.new(); bright.albedo_color = Color(0.46, 0.46, 0.48); bright.metallic = 0.4; bright.roughness = 0.35
-	var hl := hz + 0.0368   # half its length
-	var secs := []
-	for q in [[-1.0, 0.0148, 2.0], [-0.955, 0.0165, 2.0], [-0.70, 0.0166, 2.1], [-0.42, 0.0160, 2.6], [-0.26, 0.0168, 3.4], [0.0, 0.0172, 3.8], [0.26, 0.0168, 3.4], [0.42, 0.0160, 2.6], [0.70, 0.0166, 2.1], [0.955, 0.0165, 2.0], [1.0, 0.0148, 2.0]]:
-		secs.append([hz + hl * float(q[0]), hy, float(q[1]), float(q[1]), float(q[2]), 0.0, 0.0])
-	grip.add_child(_loft(secs, iron, 32))
-	for e1 in [[-0.0374, -0.0360], [hz + hl - 0.0008, hz + hl + 0.0006]]:   # the two faces, worn bright
-		grip.add_child(_loft([[e1[0], hy, 0.0128, 0.0128, 2.0, 0.0, 0.0], [e1[1], hy, 0.0136, 0.0136, 2.0, 0.0, 0.0]], bright, 28))
-	var wedge := MeshInstance3D.new(); var wbx := BoxMesh.new(); wbx.size = Vector3(0.0022, 0.003, 0.017); wedge.mesh = wbx; wedge.material_override = iron
-	grip.add_child(wedge); wedge.position = Vector3(0.0, 0.0588, hz)
+	var hz := 0.0157   # the handle's line through the head's middle
+	var gen: Node3D = (load("res://props/genno.glb") as PackedScene).instantiate(); grip.add_child(gen)
+	for mi: MeshInstance3D in gen.find_children("*", "MeshInstance3D", true, false):
+		var gm := (mi.mesh.surface_get_material(0) as BaseMaterial3D).duplicate() as BaseMaterial3D
+		gm.metallic = 0.0; gm.metallic_texture = null; gm.metallic_specular = 0.45; mi.material_override = gm
+	var bright := StandardMaterial3D.new(); bright.albedo_color = Color(0.36, 0.36, 0.37); bright.metallic = 0.3; bright.roughness = 0.4
+	for e1 in [[-0.0374, -0.0340], [0.0660, 0.0688]]:   # the two faces, worn bright (the model had a square hole in each)
+		grip.add_child(_loft([[e1[0], hy, 0.0160, 0.0160, 2.0, 0.0, 0.0], [e1[1], hy, 0.0160, 0.0160, 2.0, 0.0, 0.0]], bright, 28))
 	var arm := _fp_arm("mio", "r", fore, fore.cross(Vector3.UP), 0.95)
 	if arm:
 		arm.get_parent().remove_child(arm); grip.add_child(arm)

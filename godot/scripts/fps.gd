@@ -29,7 +29,7 @@ const LOW_EYE := 1.36
 # camera's frame) a step away from the kitchen brings her shoulder, arm and hip in at the frame's lower left, against the tripod.
 # She stays there, unable to move, until Natsuki is on her. (Before: [4.35, 3.15], all of her outside)
 const TAPE_MIO := [4.47, 2.93]
-const WEAPON_AT := [4.49, 2.64]   # (4.31 stood it through the apple box, x 4.09..4.39)                  # the tripod, moved from the genkan to the stair's foot for this night
+const WEAPON_AT := [4.21, 2.76]   # (the wall it always stood by: [4.16, 2.62] until 試作381, a leg through the apple box, plan 4.09..4.39 by 2.20..2.70; now just past the box, two of its feet along the box's end and the pan bar away from her eye (WEAPON_YAW). 2026-12-29 ユーザー「元の位置からズレた場所に置かれてる」: it had gone to the middle of the hall, [4.49, 2.64])                  # the tripod, moved from the genkan to the stair's foot for this night
 const DOOR_OPEN := 88.0                           # as Kiryu left it open at two (scene.json state.t02.front)
 const HEAD_R := 0.14
 const REACH := 1.75                               # eye to her head: the tripod's length and an arm
@@ -272,11 +272,11 @@ func _stage():
 		(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		(mi as MeshInstance3D).extra_cull_margin = 2.0
 	if main.lights.has("rec_light"): (main.lights.rec_light as Light3D).visible = false   # the camcorder is not here (2026-11-13 夜)
-	_legs_in(0.65)
+	legs_in(weapon, 0.65)
 	_weapon_rest()
 	# 2026-11-13 (ユーザー「三脚の通り抜け、直したい」): standing, it is a thing she bumps into, until she takes it
 	tripod_col = StaticBody3D.new(); tripod_col.name = "tripod_col"
-	var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 0.17; cy.height = maxf(weapon_h, 1.2)
+	var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 0.11; cy.height = maxf(weapon_h, 1.2)   # (its legs are drawn in, legs_in)
 	cs.shape = cy; cs.position = Vector3(0.0, cy.height * 0.5, 0.0); tripod_col.add_child(cs)
 	main.add_child(tripod_col); tripod_col.global_position = weapon.global_position
 	# the storm's light in the doorway when the door is open: she is a shape against it before she is anyone
@@ -349,7 +349,7 @@ func _mio_shadow():
 # 2026-12-29（ユーザー、版381 #23「三脚がめり込んでいる」）: with its legs spread as in the genkan it is 80 cm across, in a hall a metre wide: a leg
 # went into the wall's post and one through the box. In the hall it stands with its legs drawn half in. Each leg's parts turn
 # about the hinge under the head (ch6.gd _tri_rig finds them the same way), and the whole is let down onto its feet again
-func _legs_in(k: float):
+static func legs_in(weapon: Node3D, k: float):
 	if "--tpdwide" in OS.get_cmdline_user_args(): return
 	# (the export joins the three legs into one mesh a part, and in the genkan two of them stand up on the hall's floor, 18 cm
 	# above the third: set down on one floor, two feet hung in the air. So it is done vertex by vertex: each leg turned in about its
@@ -401,7 +401,7 @@ func _legs_in(k: float):
 	print("FPS tripod legs in: feet %s -> %s" % [F, T])
 
 func _weapon_rest():
-	weapon.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(180.0)), gp(WEAPON_AT[0], WEAPON_AT[1], 0.0))
+	weapon.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(-150.0)), gp(WEAPON_AT[0], WEAPON_AT[1], 0.0))
 	# 試作339（docs/仕上げに回す物.md 2026-11-14 120「三脚の脚が壁にめり込む（第四章）」）: 11 cm off the hall's west wall
 	# (plan x 4.05), its spread feet went into the wall. It is moved east just as far as its feet need. --tpdwall: as it was
 	# (試作339 で撮って確かめた：東へずらすと前の脚が箱を突き抜けた。いまの置き場所では脚は床にあり、壁に入って見えない。
@@ -519,6 +519,11 @@ func _drops_upto(j: int):
 		for k in n:
 			var p := a.lerp(b, float(k) / float(n)); if k > n / 2: p.y = b.y
 			_drops_walk(p, atan2(b.x - a.x, b.z - a.z))
+
+# the same trail for a later chapter (ch5.gd, ch6.gd): one seed, so the same drops
+static func trail(m: Node):
+	var f = load("res://scripts/fps.gd").new(); f.main = m
+	f._drops_upto(NPATH.size() - 1); f.free()
 
 func _blood_tick():
 	for bm in blood_mats:
