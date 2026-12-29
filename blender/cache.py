@@ -143,7 +143,8 @@ def get(kind, key, dst, ext='.exr'):
 
 def put(kind, key, src, ext='.exr'):
     os.makedirs(f'{DIR}/{kind}', exist_ok=True)
-    shutil.copyfile(src, _path(kind, key, ext))
+    # (2026-12-29: the disk filled in the middle of a copy: half a lightmap stayed under its key, and the next build would have taken it)
+    tmp = _path(kind, key, ext) + '.part'; shutil.copyfile(src, tmp); os.replace(tmp, _path(kind, key, ext))
     old = sorted(glob.glob(f'{DIR}/{kind}/*{ext}'), key=os.path.getmtime)[:-KEEP]
     for f in old: os.remove(f)
 

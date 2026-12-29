@@ -162,6 +162,21 @@ def door_open(sec=3.5):
     creak = np.sin(2 * np.pi * np.cumsum(f) / R) * (np.sin(np.pi * k) ** 2) * (0.5 + 0.5 * (lp_fast(rng.standard_normal(n), 30) > 0))
     return lock * 0.6 + lp_fast(creak, 1500) * 0.35
 
+# 重ねた湯呑みが、下の部屋の発電機のふるえで小さく触れ合う（ユーザー、版381 #21、文の OK 2026-12-29）
+def cups_rattle(sec=11.0):
+    r = np.random.default_rng(2912); n = int(sec * R); out = np.zeros(n + R)
+    def tick(at, f, a):   # two glazed rims: three partials, short; the higher the sooner gone
+        m = int(0.09 * R); t = np.arange(m) / R
+        x = sum(g * np.sin(2 * np.pi * f * k * t + r.uniform(0, 6)) * np.exp(-t * d) for k, g, d in ((1, 1, 60), (2.32, .5, 95), (4.1, .22, 160)))
+        x[:int(.0006 * R)] *= np.linspace(0, 1, int(.0006 * R)); i = int(at * R); out[i:i + m] += a * x
+    at = 0.3
+    while at < sec - 1.2:   # runs of ticks at about the engine's 29 a second halved, uneven, then nothing for a moment
+        c = r.uniform(.25, 1.1); end = min(at + c, sec - 1.1); top = r.uniform(.5, 1.0); f = r.choice([2350, 2610, 2920]); t0 = at
+        while at < end:
+            u = (at - t0) / c; tick(at, f * r.uniform(.985, 1.015), top * np.sin(np.pi * min(1, u + .08)) * r.uniform(.35, 1)); at += r.uniform(.055, .095)
+        at += r.uniform(.5, 1.9)
+    return hp_fast(out[:n], 900)
+
 if __name__ == '__main__':
     # knock / knock1 / knock_weak / knock_weak1 / radio_static: the user's recordings (2026-11-12), cut by sound/cut_recordings.py
     save('radio_voice', radio_voice())
@@ -169,3 +184,4 @@ if __name__ == '__main__':
     save('tape_clunk', tape_clunk())
     save('car_arrive', car_arrive())
     save('car_door', car_door())
+    save('cups_rattle', cups_rattle())

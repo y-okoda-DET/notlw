@@ -617,6 +617,7 @@ func _up_items():
 				if it[0] == "blanket": blanket_mesh = mi
 			else: print("CH3 item %s: no node %s, at the plan point" % [it[0], it[1]])
 		up_items[it[0]] = {"pos": pos, "name": it[3], "block": it[4], "seen": false}
+		if it[0] == "m_cups": Sound.cups(self, pos)
 	# the old schedule in Taiga's bag (the one thing put here for this chapter): a folded sheet on top of the bag
 	shiori = MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.15, 0.004, 0.21); shiori.mesh = bm
 	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.93, 0.92, 0.88); pm.roughness = 0.9

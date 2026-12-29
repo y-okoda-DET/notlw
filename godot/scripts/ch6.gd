@@ -51,6 +51,7 @@ const LOOKS := [
 	["m_brush", "wash_glass", [6.235, 5.055, F2 + 0.95], "歯ブラシ", "見る.歯ブラシ"],
 ]
 
+var cups6: AudioStreamPlayer3D
 var done6 := {}                # tripod, cam, batt, phone, box, sleeve, uptape: the hands' work that is finished
 var act := ""                  # the hands' work now ("" = she walks and looks)
 var step := 0
@@ -505,6 +506,7 @@ func _looks6():
 					main.add_child(gl); gl.global_position = bb.get_center() + Vector3(0, 0.05, 0)
 			else: print("CH6 look %s: no node %s, at the plan point" % [it[0], it[1]])
 		var k: String = it[0]; var nm: String = it[3]; var block: String = it[4]
+		if k == "m_cups": cups6 = Sound.cups(self, pos)
 		var reach := 2.4 if k in ["screen", "window", "back"] else 1.9
 		if k == "cellar": reach = 1.3   # 試作277（ユーザー「ここから地下の扉が選択できるのなしに」、4時半の廊下の奥から）
 		_add_target(k, pos, reach, 24.0, func(): return not k.begins_with("m_") or _clear_to(pos), func(): return "［%s］" % T(nm), _look_press.bind(k, block))
@@ -3002,6 +3004,7 @@ func _gen_off6():
 	main.gen_on = false
 	gen_want = -60.0; gen_db = -60.0; gen_fore.volume_db = -60.0
 	Sound.one(self, "generator_stop", -6.0)
+	if cups6: cups6.stop()   # they rang to the engine below
 	for k in ["lamp_lobby", "lamp_cellar", "lamp_cellarw"]:
 		if main.lights.has(k): main.lights[k].visible = false
 	for mi in main.S.env_node.find_children("lampshade_*", "MeshInstance3D", true, false):
