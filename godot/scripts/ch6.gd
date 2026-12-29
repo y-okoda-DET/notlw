@@ -509,7 +509,7 @@ func _looks6():
 		if k == "m_cups": cups6 = Sound.cups(self, pos)
 		var reach := 2.4 if k in ["screen", "window", "back"] else 1.9
 		if k == "cellar": reach = 1.3   # 試作277（ユーザー「ここから地下の扉が選択できるのなしに」、4時半の廊下の奥から）
-		_add_target(k, pos, reach, 24.0, func(): return not k.begins_with("m_") or _clear_to(pos), func(): return "［%s］" % T(nm), _look_press.bind(k, block))
+		_add_target(k, pos, reach, 24.0, func(): return not k.begins_with("m_") or main.own_side(k, _cam().global_position, pos) and _clear_to(pos), func(): return "［%s］" % T(nm), _look_press.bind(k, block))
 
 func _clear_to(p: Vector3) -> bool:   # no wall between her eye and it (the last 45 cm may be the thing's own box)
 	var eye: Vector3 = _cam().global_position

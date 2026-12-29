@@ -1072,7 +1072,7 @@ func _focus(eye: Vector3, dir: Vector3) -> String:
 		var ang := acos(clamp(to.normalized().dot(dir), -1.0, 1.0))
 		var allow: float = atan2(it.r, d) + 0.05
 		if ang > allow: continue
-		if it.has("block") and _walled(eye, it.pos): continue
+		if it.has("block") and (_walled(eye, it.pos) or not main.own_side(k, eye, it.pos)): continue
 		var s := ang / allow + d * 0.15
 		if k == "taiga" and items.has("w_cellar") and taiga_at == "out": s += 0.6   # 試作281: he crouches beside the window she came to board; the window wins where both are in the look
 		if s < best_s: best_s = s; best = k

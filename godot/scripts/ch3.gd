@@ -1661,6 +1661,7 @@ func _item_open(k: String) -> bool:
 	var p: Vector3 = up_items[k].pos; var eye: Vector3 = (player.get_node("Head/Camera") as Node3D).global_position
 	if k in ["m_boots", "m_gloves"] and has_blanket: return false
 	if p.y < 2.0 and anb and (anb.flap or anb.held or anb.is_dark()): return false
+	if not main.own_side(k, eye, p): return false
 	return not _wall_between(eye, p + (eye - p).normalized() * 0.45)   # (the last 45 cm may be the thing's own box)
 
 # 2026-12-23（ユーザー、試作349「中盤までゾンビの存在をプレイヤーにもう少し信じさせたい」）: seen with her own eyes, and true: as she takes
@@ -1745,6 +1746,9 @@ func _up_tick(_dt: float):
 	var k := _item_looked()
 	look_at_k = k
 	var who := _one_looked()
+	if who == "taiga" and k == "m_cal":   # (the calendar hangs beside his door: whichever she looks straight at)
+		var ec: Camera3D = player.get_node("Head/Camera")
+		if (-ec.global_basis.z).angle_to((up_items[k].pos as Vector3) - ec.global_position) < deg_to_rad(11.0): who = ""
 	if who != "" and k != "blanket": look_at_k = ""; one_k = who; note_lb.text = T("［%s］" % ONE_NAME[who]); return
 	one_k = ""
 	if anb and k == "" and anb.note() != "": note_lb.text = T(anb.note()); return

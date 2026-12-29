@@ -59,7 +59,7 @@ func _at_item(k: String):
 			if not sp.intersect_shape(q, 1).is_empty(): continue
 			var eye := at + Vector3(0, 1.5, 0); var to: Vector3 = pos - eye
 			var rq := PhysicsRayQueryParameters3D.create(eye, pos - to.normalized() * 0.4); rq.exclude = [pl.get_rid()]
-			if not sp.intersect_ray(rq).is_empty(): continue
+			if not sp.intersect_ray(rq).is_empty() or not _main().own_side(k, eye, pos): continue
 			var fq := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.6, 0), at - Vector3(0, 0.3, 0)); fq.exclude = [pl.get_rid()]
 			if sp.intersect_ray(fq).is_empty(): continue
 			pl.global_position = at; pl.yaw = atan2(-to.x, -to.z); pl.pitch = asin(to.normalized().y); pl.velocity = Vector3.ZERO; stick = [pl, at, pl.yaw, pl.pitch]
@@ -114,7 +114,9 @@ func _process(dt: float):
 		if i < shots.size() and " item=" in " " + " ".join(PackedStringArray(shots[i])):
 			var off: float = absf(wrapf(stick[0].yaw - stick[2], -PI, PI)) + absf(stick[0].pitch - stick[3]) + stick[0].global_position.distance_to(stick[1])
 			if off > 0.3 and not placed.has("off%d" % i): placed["off%d" % i] = 1; print("SNAPITEM moved by the scene: %.2f" % off)
-			stick[0].global_position = stick[1]; stick[0].yaw = stick[2]; stick[0].pitch = stick[3]; stick[0].velocity = Vector3.ZERO
+			for dk in ["demo3", "demo6", "demo_on"]:   # 自動の歩きを止める
+				if dk in _main().story: _main().story.set(dk, false)
+			stick[0].auto_path = []; stick[0].global_position = stick[1]; stick[0].yaw = stick[2]; stick[0].pitch = stick[3]; stick[0].velocity = Vector3.ZERO
 		else: stick = []
 	if i < shots.size() and _due(shots[i]):
 		for wr in shots[i]:

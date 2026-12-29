@@ -61,6 +61,13 @@ static func b2g(v) -> Vector3:
 static var DATA_MISSING := ""
 # 2-20: the build number (version.txt, written by build.sh; "dev" in the editor), small in the settings corner and in the log
 static var VERSION := ""
+# 2026-12-29: the things of 版381 #21 that stand against an inner wall are looked at from their own side only (the walls are thinner than the
+# 45 cm left for a thing's own box: the gloves of the genkan could be read through the study's wall). [axis 0 x / 1 z, the side the eye is on]
+const OWN_SIDE := {"m_gloves": [0, -1], "m_laundry": [0, -1], "m_cal": [0, 1], "m_plan": [0, 1], "m_conte": [0, 1], "m_clock": [0, 1], "m_memo": [1, 1], "m_cups": [1, 1]}
+static func own_side(k: String, eye: Vector3, p: Vector3) -> bool:
+	if not OWN_SIDE.has(k): return true
+	var a: Array = OWN_SIDE[k]
+	return ((eye.x - p.x) if a[0] == 0 else (eye.z - p.z)) * float(a[1]) > -0.15
 static func version() -> String:
 	if VERSION == "":
 		var f := FileAccess.open("res://version.txt", FileAccess.READ)
