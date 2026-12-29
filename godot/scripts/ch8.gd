@@ -1085,7 +1085,7 @@ func _natsuki_out():
 	if ap.has_animation("car/sit"):
 		var fw := car_body.global_transform.basis.z; var o_w: Vector3 = dr.out
 		var y_in := atan2(fw.x, fw.z); var y_out := y_in + wrapf(atan2(o_w.x, o_w.z) - y_in, -PI, PI)
-		var flat := func(k: float) -> Vector3: return Vector3(dr.c.x, 0, dr.c.z) + o_w * k
+		var flat := func(k: float) -> Vector3: return Vector3(dr.c.x, 0, dr.c.z) + o_w * k - fw.normalized() * 0.26 * smoothstep(-0.15, 0.40, k)   # (2026-12-29: toward the car's tail as she stands: the open door's corner went into her)
 		var bend: Node = load("res://scripts/bend.gd").new(); (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)[0].add_child(bend)
 		main.walkers.erase("natsuki"); ap.play("car/sit", 0.0); ap.advance(0.0)
 		var place := func(k: float, yw: float, up: float): var q: Vector3 = flat.call(k); r.global_position = Vector3(q.x, at.y + up, q.z); r.rotation.y = yw
@@ -1132,7 +1132,7 @@ func _shut_her_door(dr: Dictionary, r: Node3D, pl: Callable, on_to: Vector3, the
 	var ap: AnimationPlayer = (main.S.natsuki_node as Node).find_children("*", "AnimationPlayer", true, false)[0]
 	main.walkers.erase("natsuki"); ap.play("walk/walk", 0.35, 0.50)
 	var a0 := r.global_position; var b0 := Vector3(st.x, _ground(pl.call(st)[0], pl.call(st)[1]), st.z); var ya := r.rotation.y; var yb := ya + wrapf(atan2(f.x, f.z) - ya, -PI, PI)
-	var mid := c + o * 1.02 - fr * 0.05
+	var mid := c + o * 0.98 - fr * 0.34
 	var sw := create_tween()
 	sw.tween_method(func(k: float): var h := a0.lerp(Vector3(mid.x, lerpf(a0.y, b0.y, 0.5), mid.z), k).lerp(Vector3(mid.x, lerpf(a0.y, b0.y, 0.5), mid.z).lerp(b0, k), k); r.global_position = h; r.rotation.y = lerpf(ya, yb, smoothstep(0.15, 1.0, k)), 0.0, 1.0, 1.15).set_trans(Tween.TRANS_SINE)
 	sw.tween_callback(func():

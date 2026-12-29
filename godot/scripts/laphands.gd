@@ -48,7 +48,7 @@ func make(old: MeshInstance3D, k: float) -> bool:
 			sm.set_shader_parameter("to_hand", Projection(rel))
 			mi.material_override = sm; mi.layers = old.layers; mi.cast_shadow = old.cast_shadow; mi.extra_cull_margin = 0.5
 			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		sm.set_shader_parameter("k", _arg("lapk", k)); sm.set_shader_parameter("cuff", _arg("lapcuff", 0.006))
+		sm.set_shader_parameter("k", _arg("lapk", k)); sm.set_shader_parameter("cuff", _arg("lapcuff", 0.012))
 		h[sd] = {"root": root, "sk": sk, "ax": ax}
 	return true
 
@@ -84,7 +84,7 @@ func _skirt_now(mi: MeshInstance3D):
 # c: the middle of the lap (between the two wrists as the forms had them); fwd, right: hers
 func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, elbow := {}):
 	if skirt_mesh: _skirt_now(skirt_mesh)
-	var back := _arg("lapback", 0.02); var out := _arg("lapout", 0.095)
+	var back := _arg("lapback", 0.02); var out := _arg("lapout", 0.066)
 	var spec := {"r": [right * out - fwd * back, (-right * 0.86 + fwd * 0.50).normalized(), 0.0], "l": [-right * out - fwd * (back - 0.015), (right * 0.86 + fwd * 0.42).normalized(), 0.024]}
 	for sd in spec:
 		var p: Vector3 = c + spec[sd][0]; var f: Vector3 = spec[sd][1]
@@ -100,9 +100,9 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 		var fa := f
 		if elbow.has(sd):   # and bends at the wrist no more than a resting hand does: the wrist is up as far as that takes, the fingers on the wool
 			fa = (p + Vector3.UP * 0.02 - (elbow[sd] as Vector3)).normalized()
-			f = (f * (1.0 - _arg("lapbend", 0.62)) + fa * _arg("lapbend", 0.62)).normalized()
+			f = (f * (1.0 - _arg("lapbend", 0.56)) + fa * _arg("lapbend", 0.56)).normalized()
 			p.y = maxf(p.y, _under(p + f * 0.14) + _arg("lapup", 0.012) + float(spec[sd][2]) - f.y * 0.14)
-		wrist[sd] = p + fa * _arg("lapover", 0.022)   # (her own sleeve comes on over the hand's cuff)
+		wrist[sd] = p + fa * _arg("lapover", 0.042)   # (her own sleeve comes on over the hand's cuff)
 		var bb := (Vector3.UP - f * f.y).normalized()
 		(h[sd].root as Node3D).global_transform = Transform3D(Basis(bb.cross(-f), bb, -f), p)
 	var bx := AABB(skirt[0], Vector3.ZERO) if not skirt.is_empty() else AABB()

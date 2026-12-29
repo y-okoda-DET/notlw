@@ -50,6 +50,15 @@ def flat(name, pts, mat, at, face, t=.006):
 
 SOCK = [(-.035, 0), (.035, 0), (.034, -.13), (.040, -.165), (.085, -.195), (.105, -.215), (.100, -.240), (.070, -.250), (.010, -.235), (-.028, -.205), (-.038, -.16)]
 
+def _round(p, n=2):   # corners cut twice: knitted, not cut from board
+    for _ in range(n):
+        q = p[:2]
+        for i in range(1, len(p)):
+            a, b = p[i], p[(i + 1) % len(p)]
+            q += [(a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25), (a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75)]
+        p = q
+    return p
+
 # ---------------------------------------------------------------- the hall
 def hall(M):
     W = H4.T / 2 + .021
@@ -80,7 +89,7 @@ def hall(M):
     for k in (.3, .5, .7, .86, 1.0):
         tube('hall_net', [bag(i / 18 * math.tau, k) for i in range(19)], [.0016] * 19, M['netcord'], seg=4, sub=1, cap=False)
     # his map, pinned to a board on the stair's side
-    xm = H4.STAIR[0] - .010; cy, cz, hw, hh = 5.20, 1.42, .33, .238
+    xm = H4.STAIR[0] - .010; cy, cz, hw, hh = 5.145, 1.42, .33, .238
     box('hall_mapboard', xm - .012, cy - hw - .018, xm, cy + hw + .018, cz - hh - .018, cz + hh + .018, M['walnut'])
     prim('plane', 'hall_map', loc=(X(xm - .0132), Y(cy), cz), rot=(math.pi / 2, 0, -math.pi / 2), scale=(hw, hh, 1), mat=M['hallmap'])
     # a worn rag runner down the boards (the cable along the west wall stays clear of it)
@@ -129,7 +138,7 @@ def bath(M, z):
     tube('wash_peghook', [top, wv(hx + .02, hy, hz + .215), wv(hx + .12, hy, hz + .235), wv(8.03, hy, hz + .212), wv(8.075, hy, hz + .15)], [.003] * 5, M['steel'], seg=6, sub=3)
     r = random.Random(4)
     for i, (dx, dy, m) in enumerate(((-.13, -.12, 'tow_c'), (-.13, -.02, 'tow_c'), (-.13, .11, 'tow_a'), (.13, -.09, 'tow_b'), (.13, .06, 'tow_b'), (0, .13, 'tow_a'))):
-        flat(f'wash_sock_{i}', [(u * (1 if i % 2 else -1), v) for (u, v) in SOCK], M[m], (hx + dx, hy + dy, hz - .030), 'x', .007)
+        flat(f'wash_sock_{i}', _round(SOCK), M[m], (hx + dx + (i % 3 - 1) * .011, hy + dy, hz - .030), 'x', .007)
         box('wash_peg', hx + dx - .005, hy + dy - .007, hx + dx + .005, hy + dy + .007, hz - .045, hz + .006, cols[(i * 2) % 5])
     hang('wash_pegtowel', M['tow_a'], 'Y', hx, hy - .165, hy + .035, hz - .012, .34, .30, out=-1, seed=12, folds=1.2, wave=.006)
     # the basin: a glass with five brushes, the paste, a comb, two small bottles, the cap left off

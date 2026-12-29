@@ -129,7 +129,10 @@ func _right_free(sk: Skeleton3D) -> bool:
 	return true
 
 func _hang_right(sk: Skeleton3D, walking: bool, dt: float):
-	hang_r = move_toward(hang_r, 1.0 if walking and _right_free(sk) else 0.0, dt * 3.0)
+	# 2026-12-29（版381 #31）: up at once and down slowly: the clips' own cross-fade is .35-.5 s, and while this came in with it (or went out before
+	# it was over) the hand rose to the face and fell again at every start and stop. The stand's arm is where she comes from and goes to
+	var hr := walking and _right_free(sk)
+	hang_r = move_toward(hang_r, 1.0 if hr else 0.0, dt * (12.0 if hr else 1.4))
 	if hang_r <= 0.001: return
 	if idle_r.is_empty():
 		_anim(sk)
