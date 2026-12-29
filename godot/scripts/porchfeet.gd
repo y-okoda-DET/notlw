@@ -13,7 +13,7 @@ var by := INF                   # the body's own height, eased
 func _process_modification():
 	var sk := get_skeleton(); var dt := get_process_delta_time()
 	w = move_toward(w, want, dt * 3.5)
-	if sk == null or rig == null or w <= 0.0: return
+	if sk == null or rig == null or w <= 0.0 or not sk.is_inside_tree() or not rig.is_inside_tree(): return
 	var xf := sk.global_transform; var inv := xf.affine_inverse(); var ry := rig.global_position.y
 	var fwd := rig.global_basis.z.normalized()
 	var at := {}; var mid := 0.0

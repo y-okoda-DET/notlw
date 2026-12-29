@@ -2398,7 +2398,9 @@ func _porch_feet(k: String, rig: Node3D, on: bool):
 		for c in get_children(): if "ramp_rids" in c: but.append_array(c.ramp_rids)
 		pf.ground = func(x: float, z: float) -> float:
 			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 1.0, z), Vector3(x, -3.0, z)); q.exclude = but
-			var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
+			var wd := get_world_3d() if is_inside_tree() else null   # (the chapter is left while she walks: the house goes out of the tree under her)
+			if wd == null: return -INF
+			var hit: Dictionary = wd.direct_space_state.intersect_ray(q)
 			return float(hit.position.y) if not hit.is_empty() else rig.global_position.y
 		sk.add_child(pf); S[k + "_pfeet"] = pf
 	pf.want = 1.0
