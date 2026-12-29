@@ -143,15 +143,15 @@ def bath(M, z):
     hang('wash_pegtowel', M['tow_a'], 'Y', hx, hy - .165, hy + .035, hz - .012, .34, .30, out=-1, seed=12, folds=1.2, wave=.006)
     # the basin: a glass with five brushes, the paste, a comb, two small bottles, the cap left off
     zc = z + .853
-    cyl('wash_glass', 6.235, 5.055, zc, zc + .092, .034, M['bottle_w'], 20)
+    cyl('wash_glass', 6.205, 5.425, zc, zc + .092, .034, M['bottle_w'], 20)
     for i in range(5):
-        a = i / 5 * math.tau + .5; b = Vector(wv(6.235 + .012 * math.cos(a + 2.6), 5.055 + .012 * math.sin(a + 2.6), zc + .012)); t = Vector(wv(6.235 + .040 * math.cos(a), 5.055 + .040 * math.sin(a), zc + .185))
+        a = i / 5 * math.tau + .5; b = Vector(wv(6.205 + .012 * math.cos(a + 2.6), 5.425 + .012 * math.sin(a + 2.6), zc + .012)); t = Vector(wv(6.205 + .040 * math.cos(a), 5.425 + .040 * math.sin(a), zc + .185))
         tube(f'wash_tbrush_{i}', [b, b.lerp(t, .5), t], [.0036, .0042, .0030], cols[i], seg=6, sub=2)
         d = (t - b).normalized(); s = d.cross(Vector((0, 0, 1))).normalized(); c = b.lerp(t, .93) + d.cross(s) * .006
         o = prim('cube', f'wash_tbristle_{i}', loc=c, scale=(.0045, .0055, .013), mat=M['bottle_w']); o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = d.to_track_quat('Z', 'Y'); o.rotation_mode = 'XYZ'
     tube('wash_paste', [wv(6.33, 5.00, zc + .016), wv(6.365, 5.035, zc + .014), wv(6.41, 5.078, zc + .006)], [(.016, .016), (.018, .013), (.021, .003)], M['tow_a'], seg=12, sub=2)
     cyl('wash_pastecap', 6.318, 4.986, zc, zc + .020, .010, cols[1], 12)
-    o = box('wash_comb', 6.50, 5.52, 6.52, 5.66, zc, zc + .004, M['plastic']); o.rotation_euler[2] = .35
+    box('wash_comb', 6.325, 5.600, 6.465, 5.622, zc, zc + .004, M['plastic'])
     for (x, y, hh, rr, m) in ((6.20, 5.52, .115, .021, 'bottle_p'), (6.245, 5.575, .085, .024, 'bottle_w'), (6.19, 5.60, .14, .018, 'curtw')):
         cyl('wash_vial', x, y, zc, zc + hh, rr, M[m], 16); cyl('wash_vialcap', x, y, zc + hh, zc + hh + .022, rr * .55, M['plastic'], 12)
     # the machine: its tap on the wall with the grey hose down to its back, the drain hose to the floor, folded towels and the powder on its lid
