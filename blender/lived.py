@@ -217,3 +217,4 @@ def steel(M):
 def build(M):
     mats(M); steel(M)
     living(M); hall(M); kitchen(M); study(M)
+    import hall_bath; hall_bath.hall(M)   # 2026-12-29（ユーザー、版381 #18）

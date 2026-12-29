@@ -201,11 +201,13 @@ func _go(cont: String):
 	if cont == "":
 		# 2026-11-29 (user: "NEW GAME押したら一瞬黒に近いグレーの画面…パッと章カードに切り替わるように"): no fade to ink; the
 		# card's own paper at once, and kept over the reload (main._cover) until the card draws
-		cover.color = main.CARD_BG; cover.modulate.a = 1.0
+		# 2026-12-29（ユーザー、版381 #1）: into the card itself, with its words (main.title_card)
+		var card: ColorRect = main.title_card()
+		var tw := create_tween(); tw.tween_property(card, "modulate:a", 1.0, 0.8).set_trans(Tween.TRANS_SINE); tw.tween_callback(func(): main.title_go(cont))
 		for c in get_children():
-			if c is AudioStreamPlayer: c.stop()
-		get_tree().process_frame.connect(func(): main.title_go(cont), CONNECT_ONE_SHOT)
+			if c is AudioStreamPlayer: create_tween().tween_property(c, "volume_db", -60.0, 0.8)
 		return
+	cover.color = main.CARD_BG   # (as far as the next chapter's paper, not to black and then to paper)
 	_fade(func(): main.title_go(cont))
 
 func _fade(then: Callable):

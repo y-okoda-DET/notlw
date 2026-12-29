@@ -317,12 +317,9 @@ func _natsuki():
 	# her (FPS.LIE_AT), or where this night's 第4章 did (LAST_FALL; on the night's record too, for a game taken up again here)
 	var at := gp(FPS.LIE_AT[0], FPS.LIE_AT[1], 0.0); var yaw: float = FPS.LIE_YAW
 	var rec = get_flag("fall_0330")
-	if not FPS.LAST_FALL.is_empty() and FPS.LAST_FALL.has("at"):
-		at = FPS.LAST_FALL.at; yaw = FPS.LAST_FALL.yaw
-		fall_mio = FPS.LAST_FALL.mio
-	elif rec is Array and (rec as Array).size() >= 5:
-		at = Vector3(float(rec[0]), 0.0, float(rec[1])); yaw = float(rec[2])
-		fall_mio = Vector3(float(rec[3]), 0.0, float(rec[4]))
+	# 2026-12-29（ユーザー、版381「倒れている位置と冒頭で倒れている場所が違う」）: always the one place, whatever the player did at half past three
+	if (not FPS.LAST_FALL.is_empty() and FPS.LAST_FALL.has("at")) or (rec is Array and (rec as Array).size() >= 5):
+		fall_mio = gp(FPS.MIO_AT[0], FPS.MIO_AT[1], 0.0)
 	FPS.lie(nsk, nrig, at, yaw)
 	if not "--c5dry" in OS.get_cmdline_user_args(): preload("res://scripts/wet.gd").put_on(nat, 0.22)   # 2026-12-27（採点「冷たい」の場面で、頭・腕・血が斑になり人とわからない）: as she was at half past three; her pale jersey was one tone with her arms
 	if fall_mio != Vector3.INF:
@@ -952,7 +949,7 @@ func _do(what: String):
 			# 試作338（ユーザー「歩き方が不自然…」; 620 she walked over Natsuki's left arm and hip): Natsuki lies as the photos have
 			# her (fps.gd LIE_*: --lieprobe her left hand at plan (4.19, 3.25), her hip 4.58, 3.84, her feet y 4.5), so the way
 			# back keeps west of her arm and comes round her feet
-			_stand_up(func(): main.walk_to("makoto", [[5.2, 2.3, 0.0], [4.45, 2.95, 0.0], [4.05, 3.05, 0.0], [3.98, 3.5, 0.0], [4.05, 4.15, 0.0], [4.3, 4.8, 0.0], [4.3, 5.2, 0.0], [5.0, 5.9, 0.0], [5.5, 5.9, 0.0], [5.75, 6.42, 0.0], [7.0, 6.45, 0.0], [8.1, 6.2, 0.0], [MK_BACK[0], MK_BACK[1], 0.0]],
+			_stand_up(func(): main.walk_to("makoto", [[5.2, 2.05, 0.0], [4.7, 1.92, 0.0], [4.15, 2.15, 0.0], [4.0, 3.0, 0.0], [3.98, 3.5, 0.0], [4.05, 4.15, 0.0], [4.3, 4.8, 0.0], [4.3, 5.2, 0.0], [5.0, 5.9, 0.0], [5.5, 5.9, 0.0], [5.75, 6.42, 0.0], [7.0, 6.45, 0.0], [8.1, 6.2, 0.0], [MK_BACK[0], MK_BACK[1], 0.0]],
 				Callable(), _face(MK_BACK, [BACK_DOOR[0], BACK_DOOR[1]])))
 		"makoto_light":
 			_ill(0.07, 0.14, 0.01, 0.6, 0.74)
@@ -1312,11 +1309,15 @@ func _hw_test():
 			_cwin_ready(); outside = true; player.global_position = gp(11.2, 6.45, -1.75); player.yaw = PI * 0.5; player.eye_height = 1.0
 			_hand_work().begin_boards(boards5.slice(0), Vector3(1, 0, 0), func(_i: int): _board_off(), func(): pass)
 
+func _tape_over_talk() -> bool:   # a tape in reach while somebody is still speaking
+	if not stage in ["peel", "done"] or outside or cur.has("choose") or cur.has("silence") or hold: return false
+	return not _near_tape().is_empty()
+
 func _peel_tick(dt: float):
 	if not hw_tested: _hw_test()
 	_lights_tick(dt)
 	if is_instance_valid(hw) and hw.on:   # her hands are at a tape or a board
-		idle_t = 0.0; note_lb.text = hw.note() if mode == FREE else ""
+		idle_t = 0.0; note_lb.text = hw.note() if mode == FREE or hw.kind == "peel" else ""
 		hw.lines_wait = mode != FREE
 		# both her hands are at it: the dish stands on the ground by the wall, out of the way of them
 		if hw.kind == "peel" and candle.visible:
@@ -1337,7 +1338,7 @@ func _peel_tick(dt: float):
 	if stage == "done" and end_wait >= 0.0 and not outside:
 		end_wait += dt
 		if end_wait > 40.0 and mode == FREE and tried_down: _begin("end"); return
-	if mode != FREE: note_lb.text = ""; return
+	if mode != FREE: note_lb.text = T(String(D.lines("はがす.案内")[0])) if mode == TALK and _tape_over_talk() else ""; return
 	look_k = _what_looked()
 	if outside: look_k = "board" if boards_off < 4 and _looking_at(gp(CWIN[0], CWIN[1], CWIN[2]), 2.6, 35.0) else ""
 	match look_k:
@@ -1395,7 +1396,8 @@ func _peeled(gq: Dictionary):
 		q.append_array(B("はがす.五つ目"))
 		stage = "done"; end_wait = 0.0
 	_peel_mission()
-	if not q.is_empty(): _start(q)
+	if mode == TALK: script_q.append_array(q)   # (after what is being said)
+	elif not q.is_empty(): _start(q)
 	while below_i < BELOW.size() and int(BELOW[below_i][0]) <= _progress(): _below_step()
 
 # ---------------------------------------------------------------- 2026-11-20（12時35分 B）: out by the back door, the cellar window's boards by hand
@@ -1815,20 +1817,48 @@ func _try_do(what: String):
 			get_tree().create_timer(3.0).timeout.connect(func(): if stage == "done": _begin("end"))
 
 func _blood_on(n: Node3D, k: int):
-	# 2026-12-25（九回目の採点）: a red box in the middle of the board could not be read in the print. Where she took hold of the one
-	# above: four fingers' drag at each end, darker and longer with every board, near black (the print's darkest)
+	# 2026-12-25（九回目の採点）: a red box in the middle of the board could not be read in the print. Where she took hold of the one above.
+	# 2026-12-29（ユーザー、版381 #27「木の板の黒い跡がなんなのかよくわからない」）: four short bars at each end read as nothing. Now it is the print of her
+	# whole hand (palm, four fingers and the thumb, broken where the skin did not touch), dragged down as the board gave
 	var ab := (n as MeshInstance3D).get_aabb() if n is MeshInstance3D else AABB(Vector3.ZERO, Vector3(0.02, 0.14, 0.6))
 	var gb := n.global_transform * ab; var c := gb.get_center(); var hz := gb.size.z * 0.5
-	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.085, 0.006, 0.006, 0.62 + 0.11 * k); mt.roughness = 0.5
-	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for sd in [-1.0, 1.0]:
-		for f in 4:
-			var ln: float = (0.030 + 0.016 * k) * [0.8, 1.2, 1.0, 0.6][f] * randf_range(0.85, 1.2)
-			var m := MeshInstance3D.new(); var bx := CapsuleMesh.new(); bx.radius = 0.0052 + 0.0008 * k; bx.height = maxf(ln, 0.02); bx.radial_segments = 10; bx.rings = 3; m.mesh = bx
-			m.material_override = mt; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.add_child(m)   # 2026-11-21 (review): on the board, so it goes with the board when that comes off
-			var at := Vector3(gb.end.x + 0.0006, gb.end.y - 0.022 - 0.021 * f, c.z + sd * (hz - 0.035 - ln * 0.5 - 0.006 * absf(f - 1.5)))
-			m.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5 + sd * 0.16 * (f - 1.5) + randf_range(-0.10, 0.10)).scaled(Vector3(0.16, 1.0, 1.0)), at + Vector3(0.0, randf_range(-0.004, 0.004), sd * randf_range(-0.016, 0.006)))   # (fanned as fingers are)
+		var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.085, 0.006, 0.006, 0.80 + 0.05 * k); mt.roughness = 0.5
+		mt.albedo_texture = _hand_print(sd > 0.0, k); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.125, 0.1875); m.mesh = q
+		m.material_override = mt; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(m)   # on the board, so it goes with the board when that comes off
+		# the quad's face to +x (toward her), its up up; the fingertips just under the board's upper edge
+		var b := Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, sd * 0.14 + randf_range(-0.05, 0.05))
+		m.global_transform = Transform3D(b, Vector3(gb.end.x + 0.0012, gb.end.y - 0.090, c.z + sd * (hz - 0.105)))
+
+# the print of a hand (palm side): alpha only. right: the right hand's (its thumb to the left, seen on the board); k: more of it, and longer drags
+func _hand_print(right: bool, k: int) -> ImageTexture:
+	var W := 128; var H := 192; var im := Image.create(W, H, true, Image.FORMAT_RGBA8)
+	var nz := FastNoiseLite.new(); nz.seed = 7 + k + (40 if right else 0); nz.frequency = 0.085
+	var fine := FastNoiseLite.new(); fine.seed = 3 + k; fine.frequency = 0.32
+	# [from, to, radius] in pixels, a left hand's (thumb to the right)
+	var seg := [[Vector2(28, 74), Vector2(17, 40), 6.6], [Vector2(46, 66), Vector2(41, 20), 7.4], [Vector2(65, 64), Vector2(66, 12), 7.8], [Vector2(84, 69), Vector2(91, 24), 7.4], [Vector2(94, 108), Vector2(117, 80), 8.2]]
+	for y in H:
+		for x in W:
+			var p := Vector2(W - 1 - x if right else x, y); var a := 0.0
+			for i in seg.size():
+				var s: Array = seg[i]; var d: Vector2 = s[1] - s[0]; var t := clampf((p - s[0]).dot(d) / d.length_squared(), 0.0, 1.0)
+				var e: float = (p - (s[0] + d * t)).length()
+				var joint := 1.0 - 0.75 * exp(-pow((t - 0.40) / 0.05, 2.0)) - 0.6 * exp(-pow((t - 0.72) / 0.045, 2.0))   # the creases of the joints
+				a = maxf(a, smoothstep(float(s[2]) + 1.0, float(s[2]) - 2.0, e) * joint)
+			var pq := (p - Vector2(58, 98)) / Vector2(37, 31)            # the palm: its middle hardly touches
+			var r := pq.length()
+			a = maxf(a, smoothstep(1.05, 0.90, r) * lerpf(0.30, 1.0, smoothstep(0.15, 0.62, r)))
+			# dragged down from the palm's heel and from the fingers' roots
+			if p.y > 100.0:
+				var ln := 26.0 + 16.0 * k; var dn := (p.y - 112.0) / ln
+				var strip := smoothstep(0.05, 0.45, nz.get_noise_2d(p.x * 2.4, 5.0) + 0.22) * smoothstep(38.0, 28.0, absf(p.x - 58.0))
+				if dn < 1.0: a = maxf(a, strip * (1.0 - maxf(dn, 0.0)) * 0.85)
+			a *= smoothstep(-0.42, -0.05, nz.get_noise_2d(p.x, p.y) + 0.06 * k) * (0.72 + 0.5 * fine.get_noise_2d(p.x, p.y))
+			im.set_pixel(x, y, Color(1, 1, 1, clampf(a * 1.25, 0.0, 1.0)))
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
 
 # ---------------------------------------------------------------- the cellar: heard, not seen
 func _below_start():
@@ -1934,7 +1964,9 @@ func _end_card():
 # ---------------------------------------------------------------- input
 func _unhandled_input(e):
 	if card_t > 0.0 or stage in ["end_card", "fin"]: return
-	if is_instance_valid(hw) and hw.on and mode == FREE:   # her hands are at a tape or a board (handwork.gd reads the held key itself)
+	# 2026-12-29（ユーザー、版381「真琴のセリフが見えているのに、テープを剥がす作業を始められなかった」）: her hands stood still for as long as a
+	# line was up, and Ｅ only turned the page. The mouse is her hands' all the time now, and Ｅ at a tape takes hold of it, line or no line
+	if is_instance_valid(hw) and hw.on and (mode == FREE or hw.kind == "peel" and not cur.has("choose")):   # her hands are at a tape or a board (handwork.gd reads the held key itself)
 		if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: hw.mouse((e as InputEventMouseMotion).relative)
 		return
 	if _choice_input(e): return
@@ -1943,6 +1975,7 @@ func _unhandled_input(e):
 	if wb_t >= 0.0:
 		if not wb_done and _wb_near(): _wb_end(false)
 		return
+	if mode == TALK and _tape_over_talk(): look_k = "tape"; _press_peel(); return
 	if mode == TALK: _advance(); return
 	if stage in ["peel", "done"]: _press_peel()
 

@@ -549,8 +549,6 @@ def upstairs(M):
     else:
         box('wash_machine', 7.0, 7.28, 7.6, 7.93, z, z + .85, M['fridge'], col=True)
         cyl('wash_machine_lid', 7.3, 7.6, z + .85, z + .86, .22, M['plastic'], 20)
-    for i in range(3):
-        box('wash_towel', 7.6 + i * .12, 7.9, 7.68 + i * .12, 7.94, z + 1.05, z + 1.5, M['towel'])
     # 試作232（ユーザー「この部屋、もう少しオブジェクト置いて、探索できるようにしたい。人が住んでいる感」、2階の洗面と浴室）:
     # what five people staying the night leave in a bathroom: the bowl on the stool, bottles by the tub, a mat, a towel over
     # the partition, the laundry basket, cups and a pouch and a dryer on the basin
@@ -562,14 +560,11 @@ def upstairs(M):
     prim('cone', 'bath_bowl', loc=(X(9.05), Y(5.75), z + .275), radius1=.095, radius2=.135, depth=.075, vertices=28, mat=M['bathbowl'])
     prim('torus', 'bath_bowlrim', loc=(X(9.05), Y(5.75), z + .313), major_radius=.135, minor_radius=.008, major_segments=28, minor_segments=6, mat=M['bathbowl'])
     cyl('bath_bowlin', 9.05, 5.75, z + .3, z + .302, .125, M['basin_in'] if 'basin_in' in M else M['bathbowl'], 28)
-    for i, (bx, by, h, m) in enumerate(((8.45, 7.2, .21, 'bottle_w'), (8.45, 7.3, .19, 'bottle_p'), (8.46, 7.4, .17, 'bottle_w'))):
-        cyl(f'bath_bottle_{i}', bx, by, z + .015, z + .015 + h, .033, M[m], 12)
-        cyl(f'bath_pump_{i}', bx, by, z + .015 + h, z + .04 + h, .008, M['plastic'], 6)
-    box('bath_mat', 8.75, 6.55, 9.45, 6.98, z + .015, z + .026, M['towel'])
-    # over the partition's top, one fold each side (not a block through the board: its faces inside the board leaked light)
-    box('bath_hungtowel', 7.988, 6.48, 7.996, 6.88, z + 1.66, z + 2.0, M['towel'])
-    box('bath_hungtowel', 8.064, 6.48, 8.072, 6.88, z + 1.74, z + 2.0, M['towel'])
-    box('bath_hungtowel', 7.988, 6.48, 8.072, 6.88, z + 2.0, z + 2.008, M['towel'])
+    for i, (bx, by, h, m) in enumerate(((8.23, 7.845, .21, 'bottle_w'), (8.32, 7.845, .19, 'bottle_p'), (8.41, 7.845, .17, 'bottle_w'))):
+        cyl(f'bath_bottle_{i}', bx, by, z + .708, z + .708 + h, .033, M[m], 16)   # 2026-12-29: on the wire shelf (hall_bath.py); they stood on the floor
+        cyl(f'bath_pump_{i}', bx, by, z + .708 + h, z + .733 + h, .008, M['plastic'], 6)
+    import hall_bath; hall_bath.bath(M, z)   # 2026-12-29（ユーザー、版381 #20「実際のバスルームに感じられるように」）
+    box('bath_mat', 8.75, 6.55, 9.45, 6.98, z + .015, z + .026, M['matwet'])
     # (感想12「洗濯機の横も」): a round wicker basket, wider at the rim, with the clothes heaped over it (was two boxes)
     o = prim('cone', 'wash_basket', loc=(X(7.82), Y(7.39), z + .15), radius1=.13, radius2=.165, depth=.3, vertices=20, mat=M['basket'])
     prim('torus', 'wash_basketrim', loc=(X(7.82), Y(7.39), z + .3), major_radius=.165, minor_radius=.012, major_segments=20, minor_segments=6, mat=M['basket'])
@@ -581,8 +576,7 @@ def upstairs(M):
         for i in range(3): cyl(f'wash_brush_{i}', 6.24 + i * .012, 5.0 + (i - 1) * .01, z + .9, z + 1.07, .004, M['plastic'] if i % 2 else M['canred'], 6)
         o = box('wash_pouch', 6.22, 5.5, 6.42, 5.68, z + .86, z + .95, M['bagnavy']); apply_bevel(o, .03)
         o = cyl('wash_dryer', 6.52, 5.0, z + .86, z + .92, .035, M['plastic'], 12)
-    else:   # (2026-12-20) the pouch on the washing machine's lid, beside the stand
-        o = box('wash_pouch', 7.12, 7.4, 7.32, 7.58, z + .9, z + .99, M['bagnavy']); apply_bevel(o, .03)
+    # (2026-12-29: the pouch on the machine's lid, a blue block, is folded towels now: hall_bath.py)
     # 試作232（同じ感想。筋のスレッドと合わせて 2026-11-20「持ち主ごとの台本の跡」）: what each one brought for the shoot, by
     # their things; each can be looked at (ch3.gd UP_ITEMS)
     M['notebook'] = mat_basic('notebook', (.2, .22, .26), .7)

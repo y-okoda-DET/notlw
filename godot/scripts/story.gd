@@ -122,10 +122,10 @@ func _ready():
 				_boards_start(); player.global_position = gp(CELLAR_WIN[0] + 0.95, CELLAR_WIN[1], -1.88); _hammer_start()
 				if "--hamlast" in OS.get_cmdline_user_args():   # stills only: the last board, two nails in, the third to go
 					for j in ham_nails.size(): (ham_nails[j].n as Node3D).visible = false
-					ham_board = cellar_boards.size() - 1; _ham_show(ham_board); ham_hits = 2
-					for j in 2:
-						ham_nails[j].sunk = 1.0; (ham_nails[j].n as Node3D).global_position = ham_nails[j].at
-					(ham_b[ham_board] as Node3D).global_position = (ham_org[ham_board] as Vector3) + ham_out * 0.0102)
+					ham_board = cellar_boards.size() - 1; _ham_show(ham_board); ham_hits = 1; _ham_next()
+					for j in 1:
+						ham_nails[j].sunk = 1.0; (ham_nails[j].n as Node3D).visible = true; (ham_nails[j].n as Node3D).global_position = ham_nails[j].at
+					(ham_b[ham_board] as Node3D).global_position = (ham_org[ham_board] as Vector3) + ham_out * 0.0)
 		return
 	# the handrail's top line (house4.stairs_up): z_rail(y) = 2.295 + (y_plan - 4.215) * .9167, plan y = 6.3 - Y
 	var a := _rail_z(3.65); var b := _rail_z(0.95)
@@ -447,7 +447,7 @@ func _page():
 	var mrule := ColorRect.new(); mrule.color = Color(paper.r, paper.g, paper.b, 0.85)
 	mrule.custom_minimum_size = Vector2(26 * u, 2 * u); mrule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mission_box.add_child(mrule)
-	mission_lb = _label(24); Type.band(mission_lb); mission_box.add_child(mission_lb)
+	mission_lb = _label(24); Type.band(mission_lb, 0.20); mission_box.add_child(mission_lb)
 	mission_box.visible = false
 	page.add_child(mission_box)
 	note_lb = _label(26)
@@ -522,7 +522,7 @@ func _line_row(who: String, text: String, size := SAY_SIZE, kind := "say") -> Ar
 	var t := _label(sz); t.text = _wrap_row(Tw(text), sz)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if tes else HORIZONTAL_ALIGNMENT_CENTER
 	if tes: t.add_theme_constant_override("line_spacing", int(6 * u))
-	Type.band(t, 0.38 if tes else CHOICE_BAND if kind == "choose" else 0.30)   # (what is said: half as dark, or it reads as a plate under the words) 2026-12-26: under what is said too（採点「スマホの白に字が重なる」、ch5「ゾンビなんて、いない。」）
+	Type.band(t, 0.20 if tes else CHOICE_BAND if kind == "choose" else 0.30)   # (what is said: half as dark, or it reads as a plate under the words) 2026-12-26: under what is said too（採点「スマホの白に字が重なる」、ch5「ゾンビなんて、いない。」）
 	row.add_child(t)
 	box.add_child(row)
 	if kind == "say" and who != "": last_who = who
@@ -1044,6 +1044,7 @@ func _speaking(dt: float) -> String:
 # a wider look (it is small in the eye). ch6.gd _pick_target was the first
 func _aim_ok(to: Vector3, reach: float, deg: float) -> bool:
 	var cam := player.get_node("Head/Camera") as Camera3D
+	if absf(to.y) > 2.1: return false   # 2026-12-29（ユーザー、版381「二階にいてもテープを貼るが出てくる」）: it is on another floor
 	var dist := Vector3(to.x, to.y * 0.45, to.z).length()
 	var d := deg + (8.0 if to.y < -0.8 else 0.0)
 	return dist < reach and (-cam.global_basis.z).angle_to(to) < deg_to_rad(d)
@@ -1905,6 +1906,7 @@ func _demo_fail(what: String):
 
 # the head turns as a person's does (no jump), the feet go to (x, z)
 func _demo_face(dt: float, yaw_deg: float, pitch_deg: float, x: float, z: float, rate := 4.0):
+	if board_hand and board_hand.get("on"): return   # (at a window by hand her eyes are on the board, whoever talks)
 	var y0 := rad_to_deg(player.yaw); var k := 1.0 - exp(-dt * rate)
 	var y := y0 + wrapf(yaw_deg - y0, -180.0, 180.0) * k
 	var pt: float = lerp(rad_to_deg(player.pitch), pitch_deg, k)
@@ -2738,6 +2740,7 @@ func _helpers_tick():
 # by the back door, round the north-east corner. When it is done: the cut to 23:00 (ch2_cut).
 var wins := []                 # [{"boards": [MeshInstance3D], "c": Vector3}], one per window
 var wins_done := 0
+var win_mine := []             # the ones she boarded herself
 # 2026-12-05（決定事項、レビュー③「澪が手で打つ一階の窓は2つ」）: two windows, then 【板.残りはみんなが】; the cellar's four get the care
 var BOARD_WINS: int:
 	# 2026-12-11（ユーザー、試作321 #7「そもそも塞ぐ窓はひとつでいいかもね」）: one by hand (with Taiga), then the cellar's
@@ -2863,6 +2866,7 @@ func _board_use(key: String):
 		return
 	var w: Dictionary = wins[int(key.substr(2))]
 	items.erase(key)
+	win_mine.append(int(key.substr(2)))
 	if nails_box and nails_have and board_hand and board_hand.pre_on:   # the box goes down beside the boards
 		var bw: Dictionary = board_hand.W
 		nails_box.global_position = bw.o + bw.out * 0.62 - bw.s * bw.sp * 0.42; nails_box.rotation.y = atan2(-bw.out.x, -bw.out.z) + 0.2; nails_box.visible = true
@@ -3022,26 +3026,42 @@ func _ham_show(i: int):
 	ham_nails = []; ham_hits = 0
 	if i >= ham_b.size(): return
 	var n := ham_b[i] as Node3D
-	# 試作281: the camera goes to each board in turn (the hammer and her hand in the lower right of the frame)
-	var bc: Vector3 = ham_rest[i]
-	var cp := bc + ham_out * 0.44 - ham_side * 0.46 + Vector3.UP * 0.12   # from the side: the swing's arc seen across, not end-on
-	var tf := Transform3D(Basis(), cp).looking_at(bc + ham_out * 0.12 + ham_side * 0.06 - Vector3.UP * 0.1, Vector3.UP)   # 試作281: down a little, so her fist on the handle is in the frame
-	if i == 0: ham_cam.global_transform = tf
-	else: create_tween().tween_property(ham_cam, "global_transform", tf, 0.4).set_trans(Tween.TRANS_SINE)
-	n.visible = true; n.global_position = (ham_org[i] as Vector3) + ham_out * 0.03
+	# 2026-12-29（ユーザー、版381「釘を打つと他の釘が浮き上がったりする」「釘を打つ場所（それぞれの板材に3つ打つ必要がある？）も考え直して」）: two to a
+	# board, one at each end, where the window's posts are (the middle one went in over the glass). One nail stands at a time. The board
+	# was held 3 cm off and its nails measured from there: as it went back they were left standing in the air. They are measured from the wall now
+	n.visible = true; n.global_position = (ham_org[i] as Vector3) + ham_out * HAM_OFF
+	var ab := (n as MeshInstance3D).get_aabb(); var half := 0.0
+	for k in 3: half = maxf(half, (n.global_basis[k] * ab.size[k]).length() * 0.5)
+	ham_ends = [-(half - 0.075), half - 0.075]
+	var up_a := Vector3.UP * (0.018 if i % 2 == 0 else -0.014)   # (by hand: not all in one line)
 	# 2026-12-25（ユーザー、試作360「釘が見えない」）: bright steel on a pale board printed as the board. Dark wire nails with a wider head,
 	# standing a little further out, and a shadow under each
 	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.09, 0.09, 0.1); steel.metallic = 0.2; steel.roughness = 0.55
-	for j in 3:
+	for j in 2:
 		var nail := Node3D.new(); ham_set.add_child(nail)
 		var sh := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.0034; cy.bottom_radius = 0.0034; cy.height = 0.06
 		sh.mesh = cy; sh.material_override = steel; sh.rotation.x = PI / 2; sh.position = Vector3(0, 0, -0.03); nail.add_child(sh)
 		var hd := MeshInstance3D.new(); var cy2 := CylinderMesh.new(); cy2.top_radius = 0.0095; cy2.bottom_radius = 0.0095; cy2.height = 0.003
 		hd.mesh = cy2; hd.material_override = steel; hd.rotation.x = PI / 2; nail.add_child(hd)
-		var at: Vector3 = (ham_rest[i] as Vector3) + ham_out * (0.03 + float(ham_face[i])) + (ham_axis[i] as Vector3) * (float(j - 1) * 0.16)
+		var at: Vector3 = (ham_rest[i] as Vector3) + ham_out * float(ham_face[i]) + (ham_axis[i] as Vector3) * float(ham_ends[j]) + up_a * (1.0 if j == 0 else -0.8)
 		nail.global_position = at + ham_out * 0.04
 		nail.look_at(nail.global_position - ham_out, Vector3.UP)   # 試作285（ユーザー「釘の頭の向きが逆」）: -Z local into the board, the shank there; the head at the origin, toward her
+		nail.visible = j == 0
 		ham_nails.append({"n": nail, "at": at, "sunk": 0.0})
+	_ham_eye(i == 0)
+
+const HAM_OFF := 0.012
+var ham_ends := [-0.3, 0.3]
+func _ham_eye(at_once := false):   # the camera to the nail that is next (the hammer and her hand in the lower right of the frame)
+	if ham_nails.is_empty() or not is_instance_valid(ham_cam): return
+	var bc: Vector3 = ham_nails[mini(ham_hits, ham_nails.size() - 1)].at
+	var cp := bc + ham_out * 0.44 - ham_side * 0.46 + Vector3.UP * 0.12   # from the side: the swing's arc seen across, not end-on
+	var tf := Transform3D(Basis(), cp).looking_at(bc + ham_out * 0.12 + ham_side * 0.06 - Vector3.UP * 0.1, Vector3.UP)   # 試作281: down a little, so her fist on the handle is in the frame
+	if at_once: ham_cam.global_transform = tf
+	else: create_tween().tween_property(ham_cam, "global_transform", tf, 0.45).set_trans(Tween.TRANS_SINE)
+func _ham_next():
+	if ham_hits >= ham_nails.size(): return
+	(ham_nails[ham_hits].n as Node3D).visible = true; _ham_eye()
 
 func _arg_f(pre: String, dflt: float) -> float:   # (stills: a number from the command line)
 	for a in OS.get_cmdline_user_args():
@@ -3071,54 +3091,34 @@ func _ham_hand():
 	var elbow := hand_at + fore * 0.27
 	ham.set_meta("elbow", elbow)
 	var grip := Node3D.new(); ham.add_child(grip)
-	# 試作281（ユーザー「板打ちのかなづちが箱の組み合わせに見える」）: a claw hammer, not a bar on a stick: an oval wooden handle that
-	# flares to a knob at her fist; on its top a round striking face toward the wall, a waisted neck through the eye, and the
-	# claw's two prongs curving down away from the wall (the same place and reach as the bar it was, so the blow lands the same)
-	# the handle: oval in section (deeper along the head than across), a swell for the fist, thinner in the shank, a flared foot
-	var hdl := _loft([[0.0, 0.0, 0.0105, 0.0150, 2.4, 0.0, 0.0], [0.012, 0.0, 0.0112, 0.0158, 2.4, 0.0, 0.0], [0.030, 0.0, 0.0096, 0.0133, 2.4, 0.0, 0.0],
-		[0.090, 0.0, 0.0099, 0.0136, 2.4, 0.0, 0.0], [0.190, 0.0, 0.0086, 0.0114, 2.4, 0.0, 0.0], [0.262, 0.0, 0.0090, 0.0118, 2.4, 0.0, 0.0],
-		[0.295, 0.0, 0.0098, 0.0128, 2.4, 0.0, 0.0]], wood, 20)
-	hdl.rotation.x = -PI / 2.0; hdl.position = Vector3(0, -0.262, 0.035); grip.add_child(hdl)
-	var dark_steel := StandardMaterial3D.new(); dark_steel.albedo_color = Color(0.2, 0.2, 0.22); dark_steel.metallic = 0.75; dark_steel.roughness = 0.38
-	var bright := StandardMaterial3D.new(); bright.albedo_color = Color(0.72, 0.72, 0.74); bright.metallic = 0.85; bright.roughness = 0.22
-	var hy := 0.035   # the head's line, through the handle's top (z 0.035)
-	# 試作281（ユーザー「ヘッドの部分ももっと追い込んで造形して」）: one forged piece, lofted through its sections from the face to
-	# the claw's root: a bevelled round face, the bell flaring behind it, the waisted neck, the eye's block with rounded corners
-	# where the handle goes in, and the cheeks narrowing into the claw. The face itself is bright where it has struck
-	var body := _loft([
-		[-0.036, hy, 0.0120, 0.0120, 2.0, 0.0, 0.0],   # the face's edge, bevelled
-		[-0.0345, hy, 0.0150, 0.0150, 2.0, 0.0, 0.0],
-		[-0.030, hy, 0.0158, 0.0158, 2.0, 0.0, 0.0],   # the bell
-		[-0.022, hy, 0.0150, 0.0150, 2.2, 0.0, 0.0],
-		[-0.012, hy, 0.0115, 0.0118, 2.6, 0.0, 0.0],   # into the neck
-		[-0.002, hy, 0.0098, 0.0104, 3.0, 0.0, 0.0],
-		[0.010, hy, 0.0104, 0.0128, 3.6, 0.0, 0.0],    # out to the eye
-		[0.018, hy, 0.0112, 0.0150, 4.5, 0.0, 0.0],
-		[0.035, hy, 0.0114, 0.0156, 5.0, 0.0, 0.0],    # the eye, round the handle
-		[0.050, hy, 0.0108, 0.0146, 4.5, 0.0, 0.0],
-		[0.058, hy - 0.001, 0.0095, 0.0118, 3.6, deg_to_rad(8.0), 0.0],   # the cheeks narrowing to the claw
-	], dark_steel)
-	grip.add_child(body)
-	var face_m := _loft([[-0.0368, hy, 0.0112, 0.0112, 2.0, 0.0, 0.0], [-0.0355, hy, 0.0128, 0.0128, 2.0, 0.0, 0.0]], bright)
-	grip.add_child(face_m)
-	# the claw: two tines out of the cheeks, curving down and apart, thinning to edges, with the V between them for a nail's head
-	for sx in [-1.0, 1.0]:
-		var secs := []
-		for k in 9:
-			var u := float(k) / 8.0
-			var ang := deg_to_rad(8.0 + 62.0 * u * u)                    # the curve steepens toward the tip
-			var z := 0.058 + 0.040 * sin(u * 1.25) / sin(1.25)
-			var y := hy - 0.001 - 0.024 * u * u
-			var x: float = sx * (0.0042 + 0.0030 * u)
-			secs.append([z, y, lerpf(0.0046, 0.0018, u), lerpf(0.0112, 0.0032, u), lerpf(3.4, 2.4, u), ang, x])
-		grip.add_child(_loft(secs, dark_steel, 16))
+	# 2026-12-29（ユーザー、版381「トンカチの形がおかしい。直して。ここモデリングしてもいいかもね」）: the claw hammer built here had a neck as thin as
+	# its claw and read as no tool at all. A 玄能 as in a toolbox at home: one short barrel of iron, flat at both ends, its middle a
+	# little boxy where the eye is, and the handle through it, its end showing on top with the wedge
+	var hy := 0.035   # the head's line (its near face is at z -0.0368, where the blow is measured from)
+	wood.albedo_color = Color(0.46, 0.33, 0.20)
+	var hz := 0.0165   # the handle's line through the head's middle
+	var hdl := _loft([[0.0, 0.0, 0.0125, 0.0165, 2.6, 0.0, 0.0], [0.010, 0.0, 0.0135, 0.0175, 2.6, 0.0, 0.0], [0.045, 0.0, 0.0125, 0.0160, 2.6, 0.0, 0.0],
+		[0.110, 0.0, 0.0118, 0.0150, 2.6, 0.0, 0.0], [0.190, 0.0, 0.0098, 0.0128, 2.6, 0.0, 0.0], [0.262, 0.0, 0.0088, 0.0118, 2.8, 0.0, 0.0],
+		[0.319, 0.0, 0.0084, 0.0112, 3.0, 0.0, 0.0], [0.321, 0.0, 0.0074, 0.0102, 3.0, 0.0, 0.0]], wood, 24)
+	hdl.rotation.x = -PI / 2.0; hdl.position = Vector3(0, -0.262, hz + 0.0); grip.add_child(hdl)
+	var iron := StandardMaterial3D.new(); iron.albedo_color = Color(0.105, 0.11, 0.12); iron.metallic = 0.35; iron.roughness = 0.46
+	var bright := StandardMaterial3D.new(); bright.albedo_color = Color(0.46, 0.46, 0.48); bright.metallic = 0.4; bright.roughness = 0.35
+	var hl := hz + 0.0368   # half its length
+	var secs := []
+	for q in [[-1.0, 0.0148, 2.0], [-0.955, 0.0165, 2.0], [-0.70, 0.0166, 2.1], [-0.42, 0.0160, 2.6], [-0.26, 0.0168, 3.4], [0.0, 0.0172, 3.8], [0.26, 0.0168, 3.4], [0.42, 0.0160, 2.6], [0.70, 0.0166, 2.1], [0.955, 0.0165, 2.0], [1.0, 0.0148, 2.0]]:
+		secs.append([hz + hl * float(q[0]), hy, float(q[1]), float(q[1]), float(q[2]), 0.0, 0.0])
+	grip.add_child(_loft(secs, iron, 32))
+	for e1 in [[-0.0374, -0.0360], [hz + hl - 0.0008, hz + hl + 0.0006]]:   # the two faces, worn bright
+		grip.add_child(_loft([[e1[0], hy, 0.0128, 0.0128, 2.0, 0.0, 0.0], [e1[1], hy, 0.0136, 0.0136, 2.0, 0.0, 0.0]], bright, 28))
+	var wedge := MeshInstance3D.new(); var wbx := BoxMesh.new(); wbx.size = Vector3(0.0022, 0.003, 0.017); wedge.mesh = wbx; wedge.material_override = iron
+	grip.add_child(wedge); wedge.position = Vector3(0.0, 0.0588, hz)
 	var arm := _fp_arm("mio", "r", fore, fore.cross(Vector3.UP), 0.95)
 	if arm:
 		arm.get_parent().remove_child(arm); grip.add_child(arm)
 		arm.position = hand_at; arm.visible = true
 		# 試作281（ユーザー「金づち、手が棒の部分を握ってない」）: the arm came with its wrist on the handle's line and the fist 7 cm off
 		# it. Turn the arm so the fist's knuckle line runs along the handle, and set it so the handle passes through the curled fingers
-		_ham_fit_fist(arm, grip, Vector3(0, -0.205, 0.035), fore)
+		_ham_fit_fist(arm, grip, Vector3(0, -0.205, hz), fore)
 		# 2026-12-23: the model ends at the elbow, and from where she stands now that end was in the picture, a sleeve cut off in the
 		# air. The rest of the sleeve goes on from it to her shoulder, out of the frame at her own side (_ham_pose lays it)
 		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham, Color(0.15, 0.155, 0.165))])
@@ -3251,8 +3251,8 @@ func _loft(secs: Array, mat: Material, seg := 28) -> MeshInstance3D:
 
 func _ham_pose():
 	if not is_instance_valid(ham) or ham_board >= cellar_boards.size(): return
-	var nail_at: Vector3 = ham_nails[mini(ham_hits, 2)].at if not ham_nails.is_empty() else ham_mid
-	var nail_head: Vector3 = nail_at + ham_out * (0.04 * (1.0 - float(ham_nails[mini(ham_hits, 2)].sunk))) if not ham_nails.is_empty() else ham_mid
+	var nail_at: Vector3 = ham_nails[mini(ham_hits, ham_nails.size() - 1)].at if not ham_nails.is_empty() else ham_mid
+	var nail_head: Vector3 = nail_at + ham_out * (0.04 * (1.0 - float(ham_nails[mini(ham_hits, ham_nails.size() - 1)].sunk))) if not ham_nails.is_empty() else ham_mid
 	var b := Basis(ham_side, Vector3.UP, ham_out)
 	var elbow: Vector3 = ham.get_meta("elbow")
 	var shake := 0.0
@@ -3284,7 +3284,7 @@ func _ham_tick(dt: float):
 		if not has_meta("hamdbg") and not ham_nails.is_empty():   # stills only: where the face lands against the nail's head
 			set_meta("hamdbg", true)
 			var g: Node3D = ham.get_meta("grip")
-			var nl: Dictionary = ham_nails[mini(ham_hits, 2)]
+			var nl: Dictionary = ham_nails[mini(ham_hits, ham_nails.size() - 1)]
 			print("HAMDBG face=%s head=%s nail_node=%s out=%s" % [g.global_transform * (ham.get_meta("face") as Vector3), (nl.at as Vector3) + ham_out * 0.04, (nl.n as Node3D).global_position, ham_out])
 		return
 	if demo_on or "--hamlast" in OS.get_cmdline_user_args(): held = ham_st in ["ready", "raise"] and fmod(ham_t, 1.3) < 0.62
@@ -3308,9 +3308,9 @@ func _ham_press():
 	pass   # 試作281: the blow is on letting go (_ham_tick)
 
 func _ham_blow():
-	if ham_board >= cellar_boards.size() or ham_nails.is_empty() or ham_hits >= 3: return
+	if ham_board >= cellar_boards.size() or ham_nails.is_empty() or ham_hits >= ham_nails.size(): return
 	var held := ham_hold
-	var nl: Dictionary = ham_nails[mini(ham_hits, 2)]
+	var nl: Dictionary = ham_nails[mini(ham_hits, ham_nails.size() - 1)]
 	var S := preload("res://scripts/sound.gd")
 	if held > HAM_GOOD[1] and ham_miss < 2:   # held too long: the arm shook, the nail bends over
 		ham_miss += 1; ham_bent += 1
@@ -3331,12 +3331,13 @@ func _ham_blow():
 	S.one(self, "nail%d" % (randi() % 5 + 1), -6.0 if add > 0.3 else -14.0, nl.at)   # 2026-12-14（2-33）: the nails' own strokes
 	(nl.n as Node3D).global_position = nl.at + ham_out * (0.04 * (1.0 - float(nl.sunk)))
 	var n := ham_b[ham_board] as Node3D
-	var o := 0.03 * (1.0 - 0.33 * (ham_hits + float(nl.sunk)))
+	var o := HAM_OFF * (1.0 - float(nl.sunk)) if ham_hits == 0 else 0.0
 	var tw := create_tween(); tw.tween_property(n, "global_position", (ham_org[ham_board] as Vector3) + ham_out * o, 0.06)
 	if float(nl.sunk) >= 1.0:
 		ham_miss = 0; ham_hits += 1
 		if not ham_any: ham_any = true; note_lb.text = ""
-		if ham_hits >= 3:
+		if ham_hits < ham_nails.size(): get_tree().create_timer(0.35).timeout.connect(_ham_next)
+		else:
 			# 2026-12-20（ユーザー試作333「3本目を打ち終わった後、その段の左の釘にいくのなしに」）: the count went back to 0 here, and
 			# for the 0.45 s before the next board the hammer went to this board's first nail. It stays on the last until _ham_show
 			ham_board += 1
@@ -3370,8 +3371,10 @@ func _hammer_end():
 
 func _boards_show_rest():
 	for i in range(wins.size()):
-		if not items.has("w_%d" % i): continue
+		# 2026-12-29（ユーザー、版381「板打ち後、他の窓も作業が済んでいるはずが普通の窓のまま」）: since only one window is hers (試作321 #7) the
+		# others were never in items, and this passed them all by. Every window but the one she did by hand
 		items.erase("w_%d" % i)
+		if i in win_mine: continue
 		for b in wins[i].boards: (b as Node3D).visible = true
 	items["w_cellar"] = {"pos": gp(CELLAR_WIN[0] + 0.3, CELLAR_WIN[1], CELLAR_WIN[2]), "r": 0.35, "kind": "look", "name": "地下の窓"}
 	# 試作93: outside at night it was black (Mio has no light): Taiga goes out first, by the kitchen and the back door,

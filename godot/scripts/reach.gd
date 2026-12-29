@@ -7,6 +7,7 @@ var target_node: Node3D = null
 var target := Vector3.ZERO
 var offset := Vector3.ZERO      # added to the target (world), e.g. the palm a little off the knob
 var w := 0.0
+var soft := 0.0                 # > 0: over how many metres it nears its full length (a straight arm held to a wall)
 var hand_at := Vector3.INF      # where the wrist came to be, and which way the forearm points (the bones as read from outside are the clip's own)
 var arm_dir := Vector3.UP
 var palm_at := Vector3.INF      # the middle of the palm and the way out of it, as the hand was left (for a thing held in it: sitpose.gd's can)
@@ -36,7 +37,11 @@ func _process_modification():
 	var ep := sk.get_bone_global_pose(la).origin
 	var hp := sk.get_bone_global_pose(ha).origin
 	var l1 := sp.distance_to(ep); var l2 := ep.distance_to(hp)
-	var n := t - sp; var d := clampf(n.length(), 0.05, l1 + l2 - 0.005); n = n.normalized()
+	var n := t - sp; var d := clampf(n.length(), 0.05, l1 + l2 - 0.005)
+	if soft > 0.0:   # near its full length an arm's elbow goes in and out by centimetres for a breath's millimetres: it nears it slowly instead
+		var d0 := l1 + l2 - 0.004 - soft
+		if n.length() > d0: d = d0 + soft * (1.0 - exp(-(n.length() - d0) / soft))
+	n = n.normalized()
 	var a := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
 	var pp := (pl - n * pl.dot(n))
 	if pp.length() < 0.01: pp = Vector3(0, -1, 0) - n * n.y
@@ -120,12 +125,15 @@ func _roll_forearm(sk: Skeleton3D, la: int, ha: int):
 	var ro := _roll_of(sk, ha, ax)
 	# 2026-12-27（採点 90点2回目「ろうそくを持つ真琴の手首がねじれて見える」）: past a quarter turn one bone cannot carry it: half way
 	# down, the sleeve wrung to nothing. An arm turns from the shoulder: the upper arm takes a third, the elbow another
-	if absf(ro) > 1.2 and not "--roll1" in OS.get_cmdline_user_args():
+	# 2026-12-29（ユーザー、版381「大河、肘がピクピク動く」）: the share came all at once past 1.2, and his arm breathed back and forth over that
+	# line: the elbow jumped each time. It comes in gradually
+	var rk := smoothstep(0.85, 1.65, absf(ro))
+	if rk > 0.0 and not "--roll1" in OS.get_cmdline_user_args():
 		var ua := sk.find_bone("upperarm_" + side)
 		var gh := sk.get_bone_global_pose(ha); var gl := sk.get_bone_global_pose(la); var gu := sk.get_bone_global_pose(ua)
 		var al := (gh.origin - gl.origin).normalized(); var au := (gl.origin - gu.origin).normalized()
-		sk.set_bone_global_pose(ua, Transform3D(Basis(au, ro * 0.33) * gu.basis, gu.origin))
-		sk.set_bone_global_pose(la, Transform3D(Basis(al, ro * 0.66) * gl.basis, gl.origin))
+		sk.set_bone_global_pose(ua, Transform3D(Basis(au, ro * 0.33 * rk) * gu.basis, gu.origin))
+		sk.set_bone_global_pose(la, Transform3D(Basis(al, ro * 0.66 * rk) * gl.basis, gl.origin))
 		sk.set_bone_global_pose(ha, gh)
 	if "--rolldbg" in OS.get_cmdline_user_args(): print("ROLL %s %.0f -> %.0f" % [side, rad_to_deg(ro), rad_to_deg(_roll_of(sk, ha, ax))])
 	var roll := _roll_of(sk, ha, ax)

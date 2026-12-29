@@ -65,6 +65,25 @@ const UP_ITEMS := [
 	["batt_t", "", [1.55, 6.38, F2 + 0.04], "電池", "二階.備え"],
 	["photo", "", [4.03, 5.275, 1.54], "写真", "廊下.写真"],
 ]
+# 2026-12-29（ユーザー、版381 #21「一階、二階の部屋にある物や痕跡、もっと調べられるように」）: docs/資料/部屋の物の文_2026-12-29.md. One is there only when its
+# block is in ch3.txt (the lines wait for the user's word); each is seen only from its own room (_item_open)
+const MORE_ITEMS := [
+	["m_boots", "lived_boots", [5.42, 0.70, 0.10], "長靴", "一階.長靴"],
+	["m_gloves", "lived_gloves", [5.80, 1.12, 0.75], "手袋", "一階.手袋"],
+	["m_axe", "", [0.90, 4.20, 0.20], "手斧", "一階.手斧"],
+	["m_chair", "", [1.35, 7.03, 0.80], "椅子", "一階.椅子"],
+	["m_mugs", "", [2.75, 6.55, 0.79], "マグカップ", "一階.マグカップ"],
+	["m_mark", "", [2.55, 5.22, 0.0], "床の印", "一階.床の印"],
+	["m_curry", "", [8.3, 7.5, 0.90], "カレーの材料", "一階.カレー"],
+	["m_cal", "", [6.08, 5.78, 1.42], "カレンダー", "一階.カレンダー"],
+	["m_memo", "", [9.60, 4.33, 1.15], "メモ", "一階.メモ"],
+	["m_cups", "", [7.20, 3.92, 0.93], "湯呑み", "一階.湯呑み"],
+	["m_potato", "", [9.37, 6.87, 0.20], "じゃがいも", "一階.じゃがいも"],
+	["m_novel", "", [0.40, 2.05, F2 + 0.63], "本", "二階.文庫本"],
+	["m_script", "", [1.95, 5.75, F2 + 0.01], "台本", "二階.台本"],
+	["m_primer", "", [8.55, 1.05, F2 + 0.72], "本", "二階.入門書"],
+	["m_laundry", "wash_basket_clothes", [7.82, 7.39, F2 + 0.35], "洗濯かご", "二階.洗濯かご"],
+]
 # 試作232: in 零時半 (the tape round with Makoto) the hall's photograph, and a word with Makoto, once each
 const HALL_PHOTO := [4.03, 5.275, 1.54]
 var photo_said := false
@@ -587,7 +606,7 @@ func _candle_put(at: Vector3, now := false):
 
 # ---------------------------------------------------------------- upstairs
 func _up_items():
-	for it in UP_ITEMS:
+	for it in UP_ITEMS + MORE_ITEMS.filter(func(e): return D.has(String(e[4]))):
 		var pos: Vector3 = gp(it[2][0], it[2][1], it[2][2])
 		if it[1] != "":
 			var found: Array = main.S.env_node.find_children(String(it[1]) + "*", "MeshInstance3D", true, false)
@@ -1437,7 +1456,10 @@ func _mk_tape_tick(dt: float):
 		(mk_tape.roll as Node).queue_free(); SEAL_STRIPS[String(gq.key)] = mk_hw.record(); mk_hw.other_end()   # (hers too are peeled as she laid them)
 		if mk_tape.get("stood", false):
 			mk_tape = {"gq": gq, "take": false, "t": 0.0}
-			var cp := gp(STAND[gq.key][0], STAND[gq.key][1], 0.0); main.turn_person("makoto", atan2(cp.x - r.global_position.x, cp.z - r.global_position.z))
+			# 2026-12-29（ユーザー、版381「真琴がめりこんでる」）: an arm's reach from the boards, she turned where she stood and her elbow and her
+			# back went into the wall. A step out into the room first, then round to the table
+			var cp := gp(STAND[gq.key][0], STAND[gq.key][1], 0.0); var so := r.global_position + nn * maxf(0.0, 0.66 - absf((r.global_position - mk_hw.o).dot(nn)))
+			main.walk_to("makoto", [[so.x + 4.8, so.z + 6.3, 0.0]], func(): pass, atan2(cp.x - so.x, cp.z - so.z))
 		else: mk_tape = {}
 		mk_turn.yaw = 0.0; mk_turn.side = 0.0
 		_seal(gq, true); (gq.tape as Node3D).visible = false; sealed_n += 1
@@ -1624,13 +1646,21 @@ func _item_looked() -> String:
 	var best := ""; var ba := 99.0
 	for k in up_items:
 		var it: Dictionary = up_items[k]
-		if k == "blanket" and has_blanket: continue
+		if k == "blanket" and has_blanket or String(k).begins_with("m_") and not _item_open(k): continue
 		var to: Vector3 = (it.pos as Vector3) - cam.global_position
 		var reach := 3.2 if k == "window" else 1.9
 		if not _aim_ok(to, reach, 22.0): continue   # 試作281: 16° was narrow (story.gd _aim_ok)
 		var a := (-cam.global_basis.z).angle_to(to)
 		if a < ba: ba = a; best = k
 	return best
+
+# the things of 版381 #21: not through a wall or a shut door; not the genkan's once she has the blanket (「座る」 is there); none downstairs while
+# the dark-box is on (the tape turned back, the screen in her hands, the rooms dark: E is for those)
+func _item_open(k: String) -> bool:
+	var p: Vector3 = up_items[k].pos; var eye: Vector3 = (player.get_node("Head/Camera") as Node3D).global_position
+	if k in ["m_boots", "m_gloves"] and has_blanket: return false
+	if p.y < 2.0 and anb and (anb.flap or anb.held or anb.is_dark()): return false
+	return not _wall_between(eye, p + (eye - p).normalized() * 0.45)   # (the last 45 cm may be the thing's own box)
 
 # 2026-12-23（ユーザー、試作349「中盤までゾンビの存在をプレイヤーにもう少し信じさせたい」）: seen with her own eyes, and true: as she takes
 # the blanket it lightens over the front window. Down by the car someone stands in the rain, not moving, the face up to the house,

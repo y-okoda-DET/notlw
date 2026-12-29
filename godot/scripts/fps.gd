@@ -29,7 +29,7 @@ const LOW_EYE := 1.36
 # camera's frame) a step away from the kitchen brings her shoulder, arm and hip in at the frame's lower left, against the tripod.
 # She stays there, unable to move, until Natsuki is on her. (Before: [4.35, 3.15], all of her outside)
 const TAPE_MIO := [4.47, 2.93]
-const WEAPON_AT := [4.16, 2.62]                   # the tripod, moved from the genkan to the stair's foot for this night
+const WEAPON_AT := [4.31, 2.64]                   # the tripod, moved from the genkan to the stair's foot for this night
 const DOOR_OPEN := 88.0                           # as Kiryu left it open at two (scene.json state.t02.front)
 const HEAD_R := 0.14
 const REACH := 1.75                               # eye to her head: the tripod's length and an arm
@@ -272,10 +272,11 @@ func _stage():
 		(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		(mi as MeshInstance3D).extra_cull_margin = 2.0
 	if main.lights.has("rec_light"): (main.lights.rec_light as Light3D).visible = false   # the camcorder is not here (2026-11-13 夜)
+	_legs_in(0.55)
 	_weapon_rest()
 	# 2026-11-13 (ユーザー「三脚の通り抜け、直したい」): standing, it is a thing she bumps into, until she takes it
 	tripod_col = StaticBody3D.new(); tripod_col.name = "tripod_col"
-	var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 0.3; cy.height = maxf(weapon_h, 1.2)
+	var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 0.21; cy.height = maxf(weapon_h, 1.2)
 	cs.shape = cy; cs.position = Vector3(0.0, cy.height * 0.5, 0.0); tripod_col.add_child(cs)
 	main.add_child(tripod_col); tripod_col.global_position = weapon.global_position
 	# the storm's light in the doorway when the door is open: she is a shape against it before she is anyone
@@ -344,6 +345,50 @@ func _mio_shadow():
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		mio_shadow.add_child(mi)
 	mio_shadow.global_position = gp(MIO_AT[0], MIO_AT[1], 0.0)
+
+# 2026-12-29（ユーザー、版381 #23「三脚がめり込んでいる」）: with its legs spread as in the genkan it is 80 cm across, in a hall a metre wide: a leg
+# went into the wall's post and one through the box. In the hall it stands with its legs drawn half in. Each leg's parts turn
+# about the hinge under the head (ch6.gd _tri_rig finds them the same way), and the whole is let down onto its feet again
+func _legs_in(k: float):
+	if "--tpdwide" in OS.get_cmdline_user_args(): return
+	var parts := weapon.get_children().filter(func(n): return n is MeshInstance3D)
+	var box := func(mi: Node) -> AABB: return (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()
+	var c := Vector3.ZERO; var nf := 0
+	for mi in parts:
+		if String(mi.name).begins_with("tpd_foot"): c += (box.call(mi) as AABB).get_center(); nf += 1
+	if nf == 0: return
+	c /= nf; c.y = 0.0
+	var turned := 0
+	for up in parts:
+		if not String(up.name).begins_with("tpd_leg"): continue
+		var ua: AABB = box.call(up)
+		if ua.end.y < weapon_h * 0.75: continue
+		var out := Vector3(ua.get_center().x - c.x, 0.0, ua.get_center().z - c.z).normalized()
+		var hinge := Vector3.ZERO; var knee := Vector3.ZERO; var n1 := 0; var n2 := 0
+		var um := up as MeshInstance3D
+		for si in um.mesh.get_surface_count():
+			for v in (um.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				var q: Vector3 = um.transform * v
+				if q.y > ua.end.y - 0.03: hinge += q; n1 += 1
+				if q.y < ua.position.y + 0.03: knee += q; n2 += 1
+		hinge /= maxf(n1, 1); knee /= maxf(n2, 1)
+		var dir := (knee - hinge).normalized()
+		var tr := Transform3D(Basis(dir.cross(Vector3.DOWN).normalized(), dir.angle_to(Vector3.DOWN) * k), Vector3.ZERO)
+		tr = Transform3D(Basis(), hinge) * tr * Transform3D(Basis(), -hinge)
+		for mi in parts:
+			var nm := String(mi.name)
+			if mi.has_meta("legin") or not (nm.begins_with("tpd_leg") or nm.begins_with("tpd_collar") or nm.begins_with("tpd_lock") or nm.begins_with("tpd_foot")): continue
+			var a: AABB = box.call(mi)
+			var o := Vector3(a.get_center().x - c.x, 0.0, a.get_center().z - c.z)
+			if o.length() < 0.01 or o.normalized().dot(out) < 0.8: continue
+			mi.set_meta("legin", tr * (mi as Node3D).transform); turned += 1
+	var low := 9.0
+	for mi in parts:
+		if mi.has_meta("legin"): (mi as Node3D).transform = mi.get_meta("legin")
+		if String(mi.name).begins_with("tpd_spread"): (mi as Node3D).visible = false   # folded up between the legs
+		if String(mi.name).begins_with("tpd_foot"): low = minf(low, (box.call(mi) as AABB).position.y)
+	for mi in parts: (mi as Node3D).position -= Vector3(c.x, low, c.z)   # about its own middle, on its feet
+	print("FPS tripod legs in: %d parts, let down %.3f" % [turned, low])
 
 func _weapon_rest():
 	weapon.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(35.0)), gp(WEAPON_AT[0], WEAPON_AT[1], 0.0))
@@ -525,6 +570,7 @@ func _clock(dt: float) -> bool:
 	# the chapter's card first; the night's clock starts when it has gone
 	if card4 and card_t > 0.0:
 		card_t -= main.card_dt(dt)
+		_tape_rehearse()
 		player.move_enabled = false; player.look_enabled = false
 		if card_t <= 0.0:
 			card4.visible = false; player.move_enabled = true; player.look_enabled = true
@@ -635,6 +681,23 @@ func _do4(what: String):
 # the tape she put down its seam at half past twelve, torn from the jamb, lifting in the wind through the gap. Then her eye again
 # 2026-12-28（ユーザー「ちょっと安っぽく見える…ごくリッチにしたい」）: the sheet itself, scripts/tapecut.gd. Not in the tape: the rail's camera cannot cut
 const TAPE_CUT := 3.7
+# 2026-12-29（ユーザー、版381「このシーンの直前、画面が固まる」）: the cut's own materials, lamps and sounds were made in the frame that
+# showed it. All of it is drawn once under the chapter's card, whole and then torn, and put away again
+var reh := -1
+var reh_keep := []
+func _tape_rehearse():
+	if tape or reh >= 9 or main.card_frames <= main.CARD_SETTLE or not (get_script() as Script).resource_path.ends_with("/fps.gd"): return
+	if "--notapecut" in OS.get_cmdline_user_args(): return
+	reh += 1
+	if reh == 0:
+		for n in ["ch3_rattle", "ch4_rip", "ch4_backdoor_open", "ch3_thud", "swing"]: reh_keep.append(Sound.stream(n))
+		_tape_cut()
+	elif reh < 8 and tcut: tcut.tick(0.0 if reh < 4 else 0.35)
+	elif reh == 8 and tcut:
+		var piv: Node3D = tcut.pivot; var p0: float = tcut.piv0
+		tcut.queue_free(); tcut = null
+		player.get_node("Head/Camera").make_current()
+		if piv: piv.rotation.y = p0
 const RIPS := [[0.14, "ch3_rattle", -9.0], [0.60, "ch3_rattle", -4.0], [0.68, "ch4_rip", -3.0]]   # the two pulls and the tape (the sounds have a slow start: they are loudest at 0.45, 0.95 and 1.0; tapecut.gd GAP)
 var tcut: Node3D
 var rip_i := 0
@@ -663,6 +726,7 @@ var lamp_e := 0.30
 var drag_t := 0.0
 var drag_i := 0
 func _night(dt: float):
+	_grab_done_hands()
 	if door_t >= 0.0:
 		if door_t == 0.0:
 			var dn = main.get_node_or_null("Doors")
@@ -819,10 +883,10 @@ func _fall_begin():
 	# the night as it is written (Mio by the stair's foot, she a step up the hall): the one place every chapter shows.
 	# Only if the player has taken the two of them somewhere else does she lie where that leaves her
 	var can := gp(LIE_AT[0], LIE_AT[1], 0.0)
-	var canon := Vector2(at.x - can.x, at.z - can.z).length() < 0.7 and absf(angle_difference(yaw, LIE_YAW)) < 1.0 and absf(at.y) < 0.05
+	var canon := Vector2(at.x - can.x, at.z - can.z).length() < 1.75 and absf(angle_difference(yaw, LIE_YAW)) < 1.6 and absf(at.y) < 0.05
 	if canon: at = can; yaw = LIE_YAW
 	# on the tape she comes down past the small camera, out of the foot of its picture, along the hall
-	if tape: at = gp(4.80, fall_f.z + 6.3 + 0.95, 0.0); yaw = 0.0
+	if tape: at = can; yaw = LIE_YAW
 	var keep_xf := nrig.global_transform; var keep := {}
 	if nsk.has_method("force_update_all_bone_transforms"): nsk.force_update_all_bone_transforms()
 	var pb := nsk.find_bone("pelvis")
@@ -926,8 +990,8 @@ func _fall_pose(t: float):
 # chest, her back to the stair: the lower arm out before her, the upper arm fallen across to the boards, the knees drawn
 # up a little, the upper one forward on the floor. Built from her rest pose (not from the stride the blow caught), so it is
 # the same every time. at: her hips, on the boards; yaw: from her hips toward her head.
-const LIE_AT := [4.58, 3.84]      # plan: her hips. On the stair's side of the hall (1 m wide here, x 4.05..5.05): the tripod Mio drops lies along the other side (ch5.gd TRIPOD_AT)
-const LIE_YAW := -3.03            # toward Mio, down the hall
+const LIE_AT := [4.62, 3.10]      # plan: her hips. On the stair's side of the hall (1 m wide here, x 4.05..5.05): the tripod Mio drops lies along the other side (ch5.gd TRIPOD_AT)
+const LIE_YAW := 0.08             # forward, past Mio, up the hall (2026-12-29: 第4章, the tape, 第5・6章 and the prologue: one place. Before: [4.58, 3.84], -3.03, which 第4章 no longer reached)
 # where her head lies on the boards, from the bones themselves (the pool under it)
 static func head_top(sk: Skeleton3D) -> Vector3:
 	var h: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin
@@ -1547,6 +1611,7 @@ func _grab_face(g: float):
 
 # 4回目の手1「体を手で見せる」: she does not see who it is. Light behind her, her edge only; what is lit is one hand on Mio's own sleeve,
 # and what lies on the floor under it, the shadow of the two of them
+var tape_arm: Node = null
 var hw4; var hand4: SpotLight3D; var rim4: Array = []; var rh4
 var dark4: ShaderMaterial
 # against the light behind her she is black but for her edge, and for what is round the hand
@@ -1584,6 +1649,14 @@ func _grab_hand(g: float):
 			l.set_meta("own_shadow", true); main.add_child(l); rim4.append(l)
 		rh4 = load("res://scripts/reach.gd").new(); rh4.side = "r"; rh4.palm_up = true; rh4.palm_dir = Vector3.DOWN; nsk.add_child(rh4)
 	var q := _grip4(); var vf: Vector3 = q.f; var left: Vector3 = q.l; var wrist: Vector3 = q.w; var elbow: Vector3 = q.e
+	# 2026-12-29（ユーザー、版381 #35「左下、伸びている手がずっと表示される」）: this arm, made for her own eyes, was left standing in the air when Natsuki had
+	# let go (on the tape beside Mio's whole body, to its end). It goes down out of the picture as the sleeve is let go; on the
+	# tape it is not there at all: her body's own arm is taken hold of
+	wrist += (Vector3.DOWN * 0.55 - vf * 0.25) * smoothstep(1.85, 2.3, g)
+	(hw4.arms.l.root as Node3D).visible = not tape and g < 2.28
+	if tape and main.S.has("mio_node"):
+		if tape_arm == null: tape_arm = _reach("mio", null, wrist); tape_arm.side = "l"; tape_arm.soft = 0.08
+		tape_arm.target = wrist; tape_arm.w = smoothstep(0.1, 0.4, g) * (1.0 - smoothstep(0.6, 1.2, g))
 	hw4._arm("l", get_process_delta_time(), wrist, (wrist - elbow).normalized() + Vector3.UP * 0.1, (Vector3.UP + vf * 0.15).normalized(), _arg_f("--h4fist=", 0.12))   # 2026-12-28: a fist from behind has no fingers: its row of knuckles read as something cut off (「もう1本の手」)
 	var ar: Dictionary = hw4.arms.l; var gp4: Vector3 = (ar.p as Vector3) + (ar.root as Node3D).global_basis.z.normalized() * 0.10   # (on the sleeve as it lies, over the wrist)
 	var h4: Vector3 = rh4.hand_at if rh4.hand_at != Vector3.INF else gp4
@@ -1608,6 +1681,11 @@ func _sleeve() -> Vector3:
 	var left := Vector3.UP.cross(f).normalized()
 	return e + Vector3.DOWN * 0.55 + left * 0.22 + f * 0.18
 
+func _grab_done_hands():   # (a blow, or her letting go: Mio's own arm is not left standing in the air)
+	if nstate == "grab": return
+	if hw4 and (hw4.arms.l.root as Node3D).visible: (hw4.arms.l.root as Node3D).visible = false
+	if tape_arm: tape_arm.w = 0.0
+
 func _grab_nat(dt: float):
 	grab_t += dt
 	var g := grab_t
@@ -1625,6 +1703,8 @@ func _grab_nat(dt: float):
 	_grab_face(g)
 	if g >= 2.3:
 		reach.w = 0.0; nstate = "stand"; ni = _np().size(); grab_t = -1.0
+		if hw4: (hw4.arms.l.root as Node3D).visible = false
+		if tape_arm: tape_arm.w = 0.0
 		nrig.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.12), p)
 
 # 試作176 A16（ユーザー「歩いて勝手口の方へ向かうと、夏希がすり抜けていく。足がすくんで動けなかった、とかにする？」）:

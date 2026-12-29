@@ -15,8 +15,8 @@
 ## It rides on fps.gd's stage (her, the trail, the blood, the small camera on the handrail, the lantern), as tape.gd does.
 extends "res://scripts/fps.gd"
 
-const SIT_AT := [4.62, 2.15]          # plan x, y: on the floor of the hall (試作334: 4.22 → 4.62, out from behind the stair: she now lies a metre further up, where 第4章 leaves her), a step back toward the door from where she stood at 3:30 (2026-11-17 夜: Natsuki lies where 第4章 played puts her, between Mio and the kitchen)
-const SIT_EYE := 0.86
+const SIT_AT := [4.28, 2.42]          # plan x, y: on the floor of the hall (試作334: 4.22 → 4.62, out from behind the stair: she now lies a metre further up, where 第4章 leaves her), a step back toward the door from where she stood at 3:30 (2026-11-17 夜: Natsuki lies where 第4章 played puts her, between Mio and the kitchen)
+const SIT_EYE := 1.0           # (2026-12-29: on the wooden box by the wall, beside her; it was 0.86, on the boards)
 const STAND_EYE := 1.52
 const FRONT_DOOR := [5.0, 0.02, 1.05] # plan x, y, z: the middle of the front door's leaf (what she looks at to open it)
 const OPEN_REACH := 1.7
@@ -50,6 +50,17 @@ var demo0 := false
 var dstep := 0
 var dwait := 0.0
 
+static func card_rows() -> Array:   # (main.gd title_card draws the same over the loading)
+	var c: Array = D.lines("序.カード")
+	return [[c[0], 46, 40], [c[1], 150, 90], [c[2], 36, 0]]
+
+# 2026-12-29（ユーザー、版381「ここ、カメラのランプ、赤でOKなんだっけ？」）: at five the camera has stopped with the generator; its lamp is out
+func _night_cam4():
+	super()
+	(fixed_cam.get_node("rec") as OmniLight3D).light_energy = 0.0
+	var dm := (fixed_cam.get_node("recdot") as MeshInstance3D).material_override as StandardMaterial3D
+	dm.emission_energy_multiplier = 0.0; dm.albedo_color = Color(0.05, 0.01, 0.01)
+
 func _ready():
 	player = main.player
 	font = Type.say()
@@ -64,8 +75,7 @@ func _ready():
 	if lantern: lantern.light_energy = LANTERN_E   # its battery nearly gone
 	_lay_her_down()
 	L0 = _flow("序.流れ")
-	var c: Array = D.lines("序.カード")
-	card4 = main.make_card(self, [[c[0], 46, 40], [c[1], 150, 90], [c[2], 36, 0]], Type.card())
+	card4 = main.make_card(self, card_rows(), Type.card())
 	black = ColorRect.new(); black.color = Color(0, 0, 0, 0); black.set_anchors_preset(Control.PRESET_FULL_RECT); black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bl := CanvasLayer.new(); bl.layer = 12; add_child(bl); bl.add_child(black)   # under the transcript (13)
 	player.global_position = gp(SIT_AT[0], SIT_AT[1], 0.0)
@@ -291,7 +301,7 @@ func _police():
 			const CH6 := preload("res://scripts/ch6.gd")
 			var ph: Node3D = (load("res://props/police_head.glb") as PackedScene).instantiate(); police.add_child(ph)
 			ph.scale = Vector3.ONE * CH6.POLICE_HEAD_K
-			ph.position = Vector3(0, 0.978 * 1.72 + 0.04 - 0.667 * CH6.POLICE_HEAD_K, CH6.POLICE_HEAD_Z)
+			ph.position = Vector3(0, 1.4286, CH6.POLICE_HEAD_Z)   # the chin stays where it was
 		# 試作315 #2（ユーザー「まだ警察官の帽子が浮いている」、310 #8・313 #2 に続いて4回目）: the Tripo officer faces the model's
 		# +Z (toes, nose), not -Z: turned by PI he stood with his back to the hall, and from inside one saw the back of his head with
 		# the cap's tall crown over it, a lid off the skull. Turned by -0.2 he faces in
@@ -594,7 +604,7 @@ func _jump0(t: float):
 	clock = t
 
 # the unattended run: sit through it, get up, round her by the west wall, open the door
-const DEMO_PATH := [[4.75, 2.05], [4.85, 1.25], [4.80, 0.75]]   # 2026-11-17 夜: she sits on the door side of Natsuki now. 試作167: round the tripod (x 4.0..4.6, y 1.3..1.9) on its east
+const DEMO_PATH := [[4.42, 2.30], [4.85, 1.25], [4.80, 0.75]]   # 2026-11-17 夜: she sits on the door side of Natsuki now. 試作167: round the tripod (x 4.0..4.6, y 1.3..1.9) on its east
 func _demo0(dt: float):
 	var cam: Camera3D = player.get_node("Head/Camera")
 	match dstep:

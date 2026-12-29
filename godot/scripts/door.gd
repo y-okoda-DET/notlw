@@ -291,7 +291,7 @@ func _taiga_back(now := false):
 	for i in 2:   # palms flat on the wood behind him, a hand's width out from the hips
 		var h = tb_hands[i]
 		h.target = g([TB_AT[0] + (0.33 if i == 0 else -0.33), 6.30 - 0.045, 0.98 if arm0 else 0.77])
-		h.palm_up = true; h.palm_sign = -1.0; h.palm_dir = Vector3(0, 0, -1); h.flat_dir = Vector3(0.35 if i == 0 else -0.35, -1.0, 0.0)   # the fingers down and a little out
+		h.soft = 0.05; h.palm_up = true; h.palm_sign = -1.0; h.palm_dir = Vector3(0, 0, -1); h.flat_dir = Vector3(0.35 if i == 0 else -0.35, -1.0, 0.0)   # the fingers down and a little out
 		h.pole = Vector3(0.5 if i == 0 else -0.5, -0.3, 0.8)
 		if not arm0: h.pole = Vector3(1.0 if i == 0 else -1.0, 0.0, 0.2)   # out to the side (it was forward: an elbow bent the wrong way)
 	ap.play("talk/idle", 0.0 if now else 0.8)

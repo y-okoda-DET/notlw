@@ -26,10 +26,13 @@ func _ready():
 				var w := l.strip_edges().split(" ", false)
 				if w.size() >= 2 and not w[0].begins_with("#"): shots.append(w)
 		if a.begins_with("--snapdir="): dir = a.substr(10)
+	for w in shots: if "jerk" in w: jk_on = true
 	full = get_window().size
 	_small(true)
 
 var small := false
+var jk_v := {}
+var jk_t := {}
 var shown := true   # the window's viewport is drawn
 func _subs():   # the small screens too (a camera's finder, a monitor): the scene drawn again for each kept the runs slow
 	for v in get_tree().root.find_children("*", "SubViewport", true, false):
@@ -84,6 +87,7 @@ func _process(dt: float):
 		for wr in shots[i]:
 			if String(wr).begins_with("roll="): rolling = shots[i][0]; roll_t = float(String(wr).substr(5)); roll_n = -10; _small(false); RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), true); shown = true; print("SNAP roll st=%.2f" % st); return
 	if i < shots.size() and "bones" in shots[i]: _watch()
+	if jk_on: _jerk()
 	var m := _main()
 	if m != cur_main: cur_main = m; st = 0.0
 	st += dt
@@ -246,6 +250,45 @@ func _watch():
 				for b in ["head", "neck_01", "spine_03"]:
 					var bi := sk.find_bone(b)
 					if bi >= 0: seen["%d %s" % [sk.get_instance_id(), b]] = sk.get_bone_global_pose(bi) * _bind(sk, b))
+
+# jerk（行のどこかに書く）：毎コマ、人の頭・肘・手が一コマで大きく動いたら JERK と出す（絵が一気に変わる・ぴくつく所を探す）。人が出る・消えるのも
+var jk_on := false; var jk := {}; var jk0 := {}; var jk_vis := {}
+func _jerk():
+	var m := _main()
+	if m == null: return
+	for who in ["mio", "natsuki", "kiryu", "taiga", "makoto"]:
+		if not m.S.has(who + "_node") or not is_instance_valid(m.S[who + "_node"]): continue
+		var nd: Node = m.S[who + "_node"]
+		for sk: Skeleton3D in nd.find_children("*", "Skeleton3D", true, false):
+			if sk.find_bone("head") < 0: continue
+			var v := sk.is_visible_in_tree(); var kk: String = who + str(sk.get_instance_id())
+			if jk_vis.get(kk, v) != v: print("JERK %s %s t=%.2f st=%.2f at plan(%.2f, %.2f)" % [who, "appears" if v else "gone", t, st, sk.global_position.x + 4.8, sk.global_position.z + 6.3])
+			jk_vis[kk] = v
+			if not sk.has_meta("jk"):
+				sk.set_meta("jk", true)
+				sk.skeleton_updated.connect(func():
+					for b in ["head", "pelvis", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r"]:
+						var bi := sk.find_bone(b)
+						if bi >= 0: jk[kk + " " + b] = sk.global_transform * sk.get_bone_global_pose(bi))
+			if not v: for b in ["head", "pelvis", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r"]: jk0.erase(kk + " " + b)
+			else:
+				for b in ["head", "pelvis", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r"]:
+					var q: String = kk + " " + b
+					if not jk.has(q): continue
+					if jk0.has(q):
+						var a: Transform3D = jk0[q]; var c: Transform3D = jk[q]
+						var dg := rad_to_deg(a.basis.get_rotation_quaternion().angle_to(c.basis.get_rotation_quaternion())); var dm := a.origin.distance_to(c.origin)
+						if dg > (9.0 if b in ["head", "pelvis"] else 25.0) or dm > (0.05 if b in ["head", "pelvis"] else 0.09):
+							var ap: AnimationPlayer = nd.find_children("*", "AnimationPlayer", true, false)[0]
+							print("JERK %s %s %.0fdeg %.1fcm t=%.2f st=%.2f %s %.2f" % [who, b, dg, dm * 100.0, t, st, ap.current_animation, ap.current_animation_position if ap.is_playing() else -1.0])
+						# a twitch: there and back again, a few times in half a second (2026-12-29, the elbow of 版381 #13)
+						var vel: Vector3 = c.origin - a.origin; var pv: Vector3 = jk_v.get(q, Vector3.ZERO)
+						if vel.length() > 0.004 and pv.length() > 0.004 and vel.dot(pv) < 0.0:
+							var l: Array = jk_t.get(q, []); l.append(t); while l.size() > 0 and t - float(l[0]) > 0.6: l.pop_front()
+							jk_t[q] = l
+							if l.size() >= 3: print("TWITCH %s %s t=%.2f %.1fcm" % [who, b, t, vel.length() * 100.0]); l.clear()
+						jk_v[q] = vel
+					jk0[q] = jk[q]
 
 func _bind(sk: Skeleton3D, b: String) -> Transform3D:   # the skin's own bind: the import may have turned the bones since the glb
 	for me: MeshInstance3D in sk.find_children("*_head*", "MeshInstance3D", true, false):

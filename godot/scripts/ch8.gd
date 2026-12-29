@@ -292,6 +292,10 @@ func _load_natsuki():
 	sk.reset_bone_poses()
 	main._talk_anims("natsuki", inst)
 	main._walk_anims("natsuki", inst)
+	# 2026-12-29（ユーザー、版381 #31「夏希のモーション、自然にする」）: the one person without life.gd: the walk's clip holds the right hand up before
+	# the face with the 20時 phone in it, and she walked from the car to the door with an empty hand held up to her cheek
+	if not sk.has_node("life") and not "--nolife" in OS.get_cmdline_user_args():
+		var lf: SkeletonModifier3D = load("res://scripts/life.gd").new(); lf.name = "life"; lf.set("who", "natsuki"); lf.set("main", main); sk.add_child(lf)
 	for ba in sk.find_children("nphone*", "BoneAttachment3D", true, false): (ba as Node3D).visible = false
 	if not main.S.has("natsuki_col"):
 		var col := StaticBody3D.new(); var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new()
@@ -350,7 +354,7 @@ func _load_mio():
 		var lib := AnimationLibrary.new()
 		if names.size() > 0:
 			var an: Animation = (ap as AnimationPlayer).get_animation(names[0]).duplicate()
-			an.loop_mode = Animation.LOOP_LINEAR; lib.add_animation("loop", an)
+			an.loop_mode = Animation.LOOP_LINEAR; main.loop_close(an, "mio"); lib.add_animation("loop", an)
 		main.lib_set(ap, "t20", lib)
 		if ResourceLoader.exists("res://assets/dusk/mio_talk.res"):
 			var src: AnimationLibrary = load("res://assets/dusk/mio_talk.res"); var tl := AnimationLibrary.new()
@@ -1100,6 +1104,11 @@ func _natsuki_out():
 		tw.tween_interval(0.5)
 		tw.tween_property(r, "global_position", at.lerp(Vector3(seat.x, at.y, seat.z), 0.55) + Vector3(0, -0.12, 0), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		tw.tween_property(r, "global_position", at, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var go := func(): nat_getting_out = false; main.walk_to("natsuki", _way([pl.call(p1), pl.call(p2)]), func(): main.set_stand("natsuki", "talk/idle", 0.5), _face(pl.call(p2), _plan()))
+	if not nodoor and not "--doorold" in OS.get_cmdline_user_args():
+		tw.tween_callback(func(): _shut_her_door(dr, r, pl, p1, go))
+		talk_with = "natsuki"
+		return
 	if not nodoor:
 		tw.tween_interval(0.25)
 		tw.tween_callback(func(): _car_door_swing(false, 0.35))
@@ -1107,8 +1116,55 @@ func _natsuki_out():
 	# 試作232（全体レビュー6「約50秒の会話の間、腕を下ろした棒立ち」）: where she stops she talks with her hands (talk_a), not idle
 	# 試作333 の感想（ユーザー「夏希のモデル、アニメーション、全体的におかしい。スクショは人間の体の動きになっていない」）: talk_a's
 	# hands-at-the-hips read as a doll's bent arms in the viewfinder. She stands (idle), cold, as she says she is
-	tw.tween_callback(func(): nat_getting_out = false; main.walk_to("natsuki", _way([pl.call(p1), pl.call(p2)]), func(): main.set_stand("natsuki", "talk/idle", 0.5), _face(pl.call(p2), _plan())))
+	tw.tween_callback(go)
 	talk_with = "natsuki"
+
+# 2026-12-29（ユーザー、版381 #31「車のドアを閉める夏希のモーション、自然にする」）: she stood with her arms down and the door shut by itself. Now she takes a
+# step out of the door's way, toward the car's tail, puts her hand to its edge, and pushes: her shoulder goes with it, the
+# hand stays on the edge as far as her arm reaches and lets it go, and it shuts on the last of the push
+func _shut_her_door(dr: Dictionary, r: Node3D, pl: Callable, on_to: Vector3, then: Callable):
+	var o: Vector3 = dr.out; var fr := car_body.global_transform.basis.z; fr.y = 0.0; fr = fr.normalized()
+	var c := Vector3(dr.c.x, 0, dr.c.z)
+	var st := c + o * 0.95 - fr * 0.40; var look := c + o * 0.30 + fr * 0.15
+	var f := (look - st).normalized()
+	print("CARDOOR c %s out %s fr %s stand %s (plan %.2f %.2f)" % [c, o, fr, st, st.x + 4.8, st.z + 6.3])
+	# (not walk_to: half a metre of it was a start, a spin and a stop at a walk's full pace)
+	var ap: AnimationPlayer = (main.S.natsuki_node as Node).find_children("*", "AnimationPlayer", true, false)[0]
+	main.walkers.erase("natsuki"); ap.play("walk/walk", 0.35, 0.50)
+	var a0 := r.global_position; var b0 := Vector3(st.x, _ground(pl.call(st)[0], pl.call(st)[1]), st.z); var ya := r.rotation.y; var yb := ya + wrapf(atan2(f.x, f.z) - ya, -PI, PI)
+	var mid := c + o * 1.02 - fr * 0.05
+	var sw := create_tween()
+	sw.tween_method(func(k: float): var h := a0.lerp(Vector3(mid.x, lerpf(a0.y, b0.y, 0.5), mid.z), k).lerp(Vector3(mid.x, lerpf(a0.y, b0.y, 0.5), mid.z).lerp(b0, k), k); r.global_position = h; r.rotation.y = lerpf(ya, yb, smoothstep(0.15, 1.0, k)), 0.0, 1.0, 1.15).set_trans(Tween.TRANS_SINE)
+	sw.tween_callback(func():
+		main.set_stand("natsuki", "talk/idle", 0.35)
+		var edge := Node3D.new(); car_door.add_child(edge)
+		var sx := signf(car_door.position.x)
+		edge.position = Vector3(sx * 0.224, 0.235, -0.030) - car_door.position
+		var rc := _reach("natsuki", edge, edge.global_position)
+		rc.side = "r" if f.cross(Vector3.UP).dot(fr) > 0.0 else "l"   # the hand on the door's side
+		rc.soft = 0.08
+		var bend: Node = load("res://scripts/bend.gd").new(); rc.get_parent().add_child(bend); rc.get_parent().move_child(bend, rc.get_index())
+		var y0 := r.rotation.y; var turn := 0.42 * signf(f.cross(-o).y); var p0 := r.global_position
+		var tw := create_tween()
+		tw.tween_property(rc, "w", 1.0, 0.45).set_trans(Tween.TRANS_SINE)
+		tw.tween_interval(0.08)
+		tw.tween_callback(func(): _car_door_push(0.62))
+		tw.tween_method(func(k: float): bend.pitch = 0.20 * sin(PI * k * 0.85); r.rotation.y = y0 + turn * k; r.global_position = p0 - o * 0.10 * k, 0.0, 1.0, 0.62).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.parallel().tween_property(rc, "w", 0.0, 0.42).set_delay(0.40).set_trans(Tween.TRANS_SINE)
+		tw.tween_method(func(k: float): bend.pitch = 0.20 * sin(PI * 0.85) * (1.0 - k), 0.0, 1.0, 0.30)
+		tw.tween_callback(func(): rc.queue_free(); bend.queue_free(); edge.queue_free())
+		tw.tween_interval(0.15)
+		var g := on_to - st; var ym := atan2(g.x, g.z)   # she turns the way she goes before she sets off
+		tw.tween_method(func(k: float): r.rotation.y = lerp_angle(y0 + turn, ym, k), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE)
+		tw.tween_callback(then))
+
+# pushed: slow off her hand, quick at the end, the sound as it meets the frame
+func _car_door_push(dur: float):
+	var tw := create_tween()
+	tw.tween_property(car_door, "rotation:y", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		_one("car_door", -9.0, car_door.global_position)
+		car_body.material_override = car_mat0; car_door.visible = false)
 
 # #30 the door. The Tripo car (tripo/car_prop.glb, 0.446 x 0.383 x 0.982 before its scale of 4; Blender's front -Y is the
 # mesh's +Z here, up +Y): the front door from z -0.04 to 0.205, y 0.07 to 0.33, its skin outside |x| 0.135. The hinge
@@ -1322,6 +1378,8 @@ func _cel_look() -> bool:
 	var hd: Vector3 = main._rig_of("mio").global_position + Vector3(0, 1.2, 0)
 	var to := hd - _cam().global_position
 	# 試作277（ユーザー「澪に近づいてから止める」）: not from the stair head: he goes down to her (within arm's reach and a step)
+	# 2026-12-29（ユーザー、版381 #30「桐生はもう少し澪に近づかないと「E」ボタンが出てこないようにする」）: 2.1 → an arm's length and a little, down the stair to her
+	if Vector2(to.x, to.z).length() > 1.05 or player.global_position.y - main._rig_of("mio").global_position.y > 1.0: return false
 	if not _aim_ok(to, 2.1, 40.0): return false   # 試作281: the height counts for less (story.gd _aim_ok)
 	# 試作281: not his own body. Looking down the stair, the ray from the eye met the top of his capsule and E never took
 	# (the run stopped here at 「……大河くん！」, no error).

@@ -87,11 +87,15 @@ class Hands extends Node:
 		for i in 2:
 			var h: Vector3 = at[i * 2].global_position; var p: Vector3 = h + (h - at[i * 2 + 1].global_position).normalized() * 0.07
 			for m: ShaderMaterial in mats: m.set_shader_parameter("hand_a" if i == 0 else "hand_b", p)
+# 2026-12-29（ユーザー、版381「夏希の顔が明るくなりすぎて白く見える」「全員の顔が明るくなりすぎて白く見える。全体直す」）: by day, in the car and in the
+# house, the light on a face is well over what is about it, and even pressed it went to bare paper. By day it is held under the
+# middle of the sheet (main.gd sets this before the people are made; the nights stay as they were)
+static var day := false
 static func put_skin(d: BaseMaterial3D, inst: Node):
 	if "--noskin" in OS.get_cmdline_user_args() or d == null or d.next_pass != null: return
 	put_on(d)
 	if d.next_pass is ShaderMaterial:
-		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0], ["lift", 0.7], ["boost", 1.8], ["knee", 2.0], ["top", 4.0], ["cloth_edge", 0.0 if "--cloth0" in OS.get_cmdline_user_args() else 0.7]]: d.next_pass.set_shader_parameter(q[0], q[1])
+		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0], ["lift", 0.7], ["boost", 1.8], ["knee", 0.7 if day else 2.0], ["top", 1.3 if day else 4.0], ["cloth_edge", 0.0 if "--cloth0" in OS.get_cmdline_user_args() else 0.7]]: d.next_pass.set_shader_parameter(q[0], q[1])
 		var h: Hands = inst.get_node_or_null("skin_hands")
 		if h == null:
 			h = Hands.new(); h.name = "skin_hands"; h.sk = inst.find_children("*", "Skeleton3D", true, false)[0]
@@ -110,6 +114,7 @@ static func put_on(d: BaseMaterial3D):
 	if "--ink0" in OS.get_cmdline_user_args() or d == null or d.albedo_texture == null or d.next_pass != null: return
 	if SH == null: SH = Shader.new(); SH.code = CODE
 	var m := ShaderMaterial.new(); m.shader = SH; m.set_shader_parameter("tex", d.albedo_texture); m.set_shader_parameter("lift", 0.7)
+	if day: m.set_shader_parameter("knee", 0.48); m.set_shader_parameter("top", 0.90)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fk="): var q := a.substr(5).split(","); m.set_shader_parameter("knee", float(q[0])); m.set_shader_parameter("top", float(q[1])); m.set_shader_parameter("far_k", float(q[2]))
 	d.next_pass = m

@@ -191,7 +191,7 @@ func _frame(s: Dictionary, n: Vector3):
 	elif ud.y < -0.7: o = s.s1; ud = -ud
 
 func _enter(k: String, eye: Vector3, at: Vector3, fv := 54.0):
-	_note_pool(8.0)   # (white letters over pale tape and boards)
+	_note_pool(3.5)   # (white letters over pale tape and boards)
 	on = true; kind = k; t = 0.0; gave_up = false; leaving = false; lean = 0.0; need_release = true; mv = Vector2.ZERO; told = {}; gust_t = 1.4; gust_on = false
 	var pc: Camera3D = player.get_node("Head/Camera")
 	cc = Camera3D.new(); cc.name = "hands_eye"; cc.near = 0.02; cc.fov = pc.fov; cc.far = pc.far; cc.cull_mask = pc.cull_mask
@@ -210,8 +210,9 @@ func begin_lay(gq: Dictionary, s: Dictionary, n: Vector3, lamp_k: float, then: C
 	_frame(s, n); wind = gq.player; strips = old.duplicate(); cur = null; laid = strips.size(); tries = 0; done_cb = then; lamp_e = lamp_k
 	var tall := absf(ud.y) > 0.7
 	var mid := P(L * 0.5, 0.0)
-	var d := 0.62 if tall else maxf(0.60, L * 0.62)
-	if wet: _enter("wet", mid + nn * 0.66 + Vector3.UP * 0.52 - cam_side() * 0.06, mid + Vector3.UP * 0.05, 52.0)
+	# 2026-12-29（ユーザー、版381「左端が見えない。直す。あと、勝手口も上の方が見えない」）: 0.62 and L * 0.62 before: a step farther back, both ends in the picture
+	var d := 0.90 if tall else maxf(0.70, L * 0.74)
+	if wet: _enter("wet", mid + nn * 0.54 + Vector3.UP * 0.43 - cam_side() * 0.04, mid + Vector3.UP * 0.035, 52.0)   # 2026-12-29: nearer (ユーザー「貼っている感覚がない、ビジュアルも分かりづらい」)
 	elif tall: _enter("lay", P(0.34, 0.0) + nn * d - cam_side() * 0.10 + Vector3.UP * 0.18, P(0.34, 0.0), 56.0)
 	else: _enter("lay", mid + nn * d + Vector3.UP * 0.12, mid, 54.0)
 	ru = 0.0; rv = 0.0
@@ -309,7 +310,7 @@ const STANDS := ["roll", "press", "wipe", "find", "peel", "grab"]   # where Ｓ 
 func _note_of() -> String:
 	match phase:
 		"roll": return st.T("［マウス　テープを　すき間の端へ　　Ｅ（押したまま）　貼りはじめる］")
-		"pull": return st.T("［マウス　すき間にそって　引く　　Ｅを離して　切る］")
+		"pull": return st.T("［マウス　すき間の　端まで　引く　　Ｅを離して　切る］")
 		"press": return st.T("［Ｅ（押したまま）マウス　てのひらで　押さえていく］")
 		"wipe": return st.T("［Ｅ（押したまま）マウス　袖で　拭く］")
 		"find", "peel": return st.T("［Ｅ（押したまま）端を　つまんで　　マウス　付いているほうへ　引く］")
@@ -368,7 +369,7 @@ func _follow(dt: float):
 			var ox := (cam_b.origin - P(L * 0.5, 0.0)).dot(ud)
 			cam_b.origin += ud * (flame_u + 0.20 - L * 0.5 - ox) * (1.0 - exp(-dt * 3.2))
 			cam_b.origin.y = lerpf(cam_b.origin.y, P(0.0, 0.0).y + 0.17, 1.0 - exp(-dt * 3.2)); return
-		var to := (clampf(ru, 0.0, L) - L * 0.5) * (0.80 if kind == "peel" else 0.22) - (0.15 if kind == "peel" and phase == "peel" and end_sg > 0 else 0.0)
+		var to := (clampf(ru, 0.0, L) - L * 0.5) * (0.80 if kind == "peel" else 0.16) - (0.15 if kind == "peel" and phase == "peel" and end_sg > 0 else 0.0)
 		var o0 := (cam_b.origin - P(L * 0.5, 0.0)).dot(ud)
 		cam_b.origin += ud * (to - o0) * (1.0 - exp(-dt * (5.0 if kind == "peel" else 2.5))); return
 	if kind != "lay": return
@@ -401,16 +402,21 @@ static func tape_mat() -> StandardMaterial3D:
 
 func _len(s: Dictionary) -> float: return Vector2(float(s.u1) - float(s.u0), float(s.v1) - float(s.v0)).length()
 
+# 2026-12-29（ユーザー、版381「ここだけテープを貼っている感覚がない…作業が終わらなかった」）: by the front door the strip could be led
+# down under the tiles, out of sight, or let go of a hand long: then it covered nothing, and the roll came back without end
+const WET_V := 0.014
 func _lay(dt: float, d: Vector2):
 	match phase:
 		"roll":
 			ru = clampf(ru + d.x, -0.05, L + 0.05); rv = clampf(rv + d.y, -0.10, 0.10)
+			if kind == "wet": rv = clampf(rv, 0.004, WET_V)
 			if held and lean >= 1.0:
 				cur = _new_strip(ru, rv); strips.append(cur); used["layroll"] = int(used.get("layroll", 0)) + 1
 				Sound.one(st, "ch3_tape", -12.0, P(ru, rv)); ahead = 0.0; stick = 0.0; way = 1.0; taut = false; run = randf_range(0.14, 0.30); _go("pull")
 		"pull":
 			# the roll does not run by itself: it lags behind her hand, sticks now and then until she draws harder, and what lies loose
 			# already is a sail (in a gust it holds her back, and lifts)
+			if kind == "wet" and not held: d = Vector2.ZERO
 			var a := Vector2(float(cur.u0), float(cur.v0)); var gk := clampf((gust - 0.3) / 0.7, 0.0, 1.0); var sail := gk * smoothstep(0.15, 0.6, _len(cur))
 			if absf(ru - a.x) > 0.012 or absf(d.x) > 0.0005: way = signf(ru - a.x) if absf(ru - a.x) > 0.012 else signf(d.x)   # (from either end)
 			var dx := d.x * way
@@ -428,10 +434,15 @@ func _lay(dt: float, d: Vector2):
 			elif (q - a).length() < SPAN - 0.03: taut = false
 			var went := (q - Vector2(ru, rv)).length()
 			ru = clampf(q.x, -0.06, L + 0.06); rv = clampf(q.y, -0.12, 0.12)
+			if kind == "wet": rv = clampf(rv, 0.004, WET_V)
 			cur.u1 = ru; cur.v1 = rv
 			snd_t += went
 			if snd_t > 0.045: snd_t = 0.0; _pitch(Sound.one(st, "ch3_tape", -16.0, P(ru, rv)), 0.93, 1.12)
-			if not held:
+			if kind == "wet":   # one length, end to end: let go halfway it hangs from the roll and she goes on; at the far end she tears it
+				var whole: bool = open_places().is_empty() or _len(cur) >= minf(L - 0.06, SPAN - 0.02)
+				if whole and (not held or ru >= L + 0.02 or ru <= -0.02):
+					Sound.one(st, "tape_rip", -9.0, P(ru, rv)); laid += 1; used["laypull"] = int(used.get("laypull", 0)) + 1; _go("cut")
+			elif not held:
 				if _len(cur) < 0.05: (cur.mi as Node).queue_free(); strips.erase(cur); cur = null; _go("roll")
 				else:
 					Sound.one(st, "tape_rip", -9.0, P(ru, rv)); laid += 1; used["laypull"] = int(used.get("laypull", 0)) + 1; _go("cut")
@@ -446,6 +457,7 @@ func _lay(dt: float, d: Vector2):
 			var hard := gust_on and held and open_f > 0.02   # in a gust what is behind the tape leans on her hand: it goes slower, and a place takes longer to hold
 			if hard: d *= 0.42
 			ru = clampf(ru + d.x, -0.08, L + 0.08); rv = clampf(rv + d.y, -0.12, 0.12)
+			if kind == "wet": rv = lerpf(float(cur.v0), float(cur.v1), clampf((ru - float(cur.u0)) / (float(cur.u1) - float(cur.u0)), 0.0, 1.0))   # (her palm keeps to the strip)
 			if corner > 0.0 and held and not shoved:   # the back door alone: the storm leans on the leaf from outside, once, under her hand
 				var hd := 0
 				for x in cur.press: if x >= 1.0: hd += 1
@@ -475,11 +487,15 @@ func _lay(dt: float, d: Vector2):
 				if held and off < 0.055 and si > minf(s, s0) - PALM and si < maxf(s, s0) + PALM:
 					if pr[i] < 1.0: got += 1.0 - pr[i]
 					pr[i] = minf(1.0, pr[i] + maxf(dt * (4.5 if hard else 9.0), absf(s - s0) / ((3.4 if hard else 1.6) * PALM)))   # (one pass of the hand shuts it, however quick)
-				elif gust_on and pr[i] > 0.0 and pr[i] < 1.0: pr[i] = maxf(0.0, pr[i] - dt * 2.0)   # (half stuck: it lifts again)
+				elif gust_on and kind != "wet" and pr[i] > 0.0 and pr[i] < 1.0: pr[i] = maxf(0.0, pr[i] - dt * 2.0)   # (half stuck: it lifts again)
 				if pr[i] < 1.0: full = false
 			if got > 0.0 and not full:   # nothing is open any more: what lies past the slit's end is smoothed down with it
 				cur.press = pr
 				if open_places().is_empty(): pr.fill(1.0); full = true
+				elif kind == "wet":
+					var hn := 0
+					for x in pr: if x >= 1.0: hn += 1
+					if hn >= pr.size() * 0.86: pr.fill(1.0); full = true
 			cur.press = pr
 			if held and off < 0.055 and (Vector2(ru, rv) - was).length() > 0.0005:
 				snd_t += (Vector2(ru, rv) - was).length()
@@ -514,7 +530,7 @@ func _pressed():
 	if kind == "wet" and tries == 0:
 		tries = 1; _go("falls"); return
 	var left := open_places()
-	if left.is_empty(): _go("sealed"); return
+	if left.is_empty() or kind == "wet": _go("sealed"); return   # (2026-12-29: by the front door the second strip always holds, for its two seconds)
 	# still open somewhere: the roll again, and the one with the candle says where
 	var m := 0.0
 	for x in left: m += float(x) / left.size()
@@ -1399,6 +1415,7 @@ func _auto(dt: float) -> Vector2:
 
 # where across the slit a strip should go to shut what is open at u
 func _open_v(u: float) -> float:
+	if kind == "wet": return 0.008
 	var lo := 9.0; var hi := -9.0
 	for k in 5:
 		var v := h * (k / 4.0 - 0.5)

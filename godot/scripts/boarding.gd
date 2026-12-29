@@ -174,13 +174,17 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 		# 試作310 の感想 #17（ユーザー「人がめり込んでいる」）: beside the window's end was the kitchen counter. The first place
 		# by the window, at their end and then the other, a little further out each time, where nothing stands
 		spot = _spot(sp); sp = int(W.sp)
-	var me: Vector3 = W.o + W.out * 0.95 - W.s * sp * 0.22
+	# 2026-12-29（ユーザー、版381 #10「机の上に立っているみたいになってる」）: 95 cm off the dining room's window is in the row of chairs, over the
+	# table's edge: looking down she saw them under her. Where something stands there she stands up to the wall, in front of it
+	var c0: Vector3 = W.o + W.out * 0.95 - W.s * sp * 0.22; c0.y = player.global_position.y
+	W["off"] = 0.95 if _clear(c0) else 0.64
+	var me: Vector3 = W.o + W.out * float(W.off) - W.s * sp * 0.22
 	back_to = player.global_position
 	player.auto_path = []   # (the unattended run steers her by it: it would pull her back and turn her head)   # (her place before the window may be in a chair's or a table's box: she goes back here after)
 	player.global_position = Vector3(me.x, player.global_position.y, me.z)
 	W["me"] = player.global_position
 	player.yaw = atan2(W.out.x, W.out.z)   # looking at the wall (-out)
-	player.pitch = deg_to_rad(-42.0)
+	player.pitch = _down()
 	player.look_enabled = true
 	_piles()
 	_light()
@@ -196,7 +200,7 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 			if not on or phase != "pick" or absf(wrapf(player.yaw - yk, -PI, PI)) > 0.12: return
 			var tw := create_tween().set_parallel(true)
 			tw.tween_property(player, "yaw", player.yaw + wrapf(y1 - player.yaw, -PI, PI), 0.6).set_trans(Tween.TRANS_SINE)
-			tw.tween_property(player, "pitch", deg_to_rad(-42.0), 0.6).set_trans(Tween.TRANS_SINE))
+			tw.tween_property(player, "pitch", _down(), 0.6).set_trans(Tween.TRANS_SINE))
 	elif who != "":
 		if who == "taiga": main.carry_boards("taiga", false)
 		var mid: Vector3 = W.o + W.out * 1.5
@@ -212,7 +216,7 @@ func begin(win_c: Vector3, env_boards: Array, n_done: int, then: Callable):
 	else:
 		phase = "pick"
 	get_tree().create_timer(4.0).timeout.connect(func(): if on and phase == "walk": phase = "pick")   # (never wait long on someone's feet)
-	print("BOARDS hand window %s w=%.2f who=%s side=%d" % [W.key, W.w, who, sp])
+	print("BOARDS hand window %s w=%.2f who=%s side=%d off=%.2f" % [W.key, W.w, who, sp, W.off])
 
 func _clear(c: Vector3) -> bool:   # room for a body standing here (the house's colliders)
 	var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.24; q.shape = sh
@@ -270,6 +274,8 @@ func _bark(ev: String):
 	st._start(lines)
 
 # ---------------------------------------------------------------- the piles at her feet
+func _down() -> float: return deg_to_rad(-42.0 if float(W.get("off", 0.95)) > 0.8 else -62.0)   # at the boards by her feet
+
 func _piles():
 	for p in piles:
 		for n in p.nodes: if is_instance_valid(n): n.queue_free()
@@ -321,9 +327,9 @@ func tick(dt: float):
 		var mp: Vector3 = W.me
 		if phase in ["nail", "place"] and not bd.is_empty():
 			var sx: float = (clampf(aim.x, -W.w * 0.5 - 0.05, W.w * 0.5 + 0.05) * 0.8) if phase == "nail" else 0.0
-			var foot: Vector3 = W.o + W.s * sx + W.out * (0.66 if phase == "nail" else 0.85)
+			var foot: Vector3 = W.o + W.s * sx + W.out * (0.66 if phase == "nail" else minf(0.85, float(W.get("off", 0.95))))
 			mp = Vector3(foot.x, mp.y, foot.z)
-		else: mp = W.o + W.out * 0.95 - W.s * float(W.sp) * 0.22
+		else: mp = W.o + W.out * float(W.get("off", 0.95)) - W.s * float(W.sp) * 0.22
 		var now := Vector2(player.global_position.x, player.global_position.z); var tgt := Vector2(mp.x, mp.z)
 		if not W.has("walked"): W["walked"] = now
 		now = (W.walked as Vector2)
@@ -659,7 +665,7 @@ func _board_done():
 	else:
 		if left == 0: _one_more(maxi(need, 1))
 		phase = "pick"; player.look_enabled = true
-		create_tween().tween_property(player, "pitch", deg_to_rad(-42.0), 0.5).set_trans(Tween.TRANS_SINE)
+		create_tween().tween_property(player, "pitch", _down(), 0.5).set_trans(Tween.TRANS_SINE)
 		if placed.size() - int(W.get("pre", 0)) == 1: _bark("最後" if W.has("pre") else "次")
 
 func _one_more(n := 1):
