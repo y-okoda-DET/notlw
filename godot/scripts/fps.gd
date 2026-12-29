@@ -696,16 +696,18 @@ const TAPE_CUT := 3.7
 var reh := -1
 var reh_keep := []
 func _tape_rehearse():
-	if tape or reh >= 9 or main.card_frames <= main.CARD_SETTLE or not (get_script() as Script).resource_path.ends_with("/fps.gd"): return
+	if tape or reh >= 9 or main.card_frames <= main.CARD_SETTLE or (get_script() as Script).resource_path.get_file().trim_prefix("ov_") != "fps.gd": return
 	if "--notapecut" in OS.get_cmdline_user_args(): return
 	reh += 1
 	if reh == 0:
 		for n in ["ch3_rattle", "ch4_rip", "ch4_backdoor_open", "ch3_thud", "swing"]: reh_keep.append(Sound.stream(n))
-		_tape_cut()
+		_tape_cut(); _grab_ready()
+		var pc: Node3D = player.get_node("Head/Camera"); (hw_pre.arms.l.root as Node3D).global_position = pc.global_position - pc.global_basis.z * 0.7
 	elif reh < 8 and tcut: tcut.tick(0.0 if reh < 4 else 0.35)
 	elif reh == 8 and tcut:
 		var piv: Node3D = tcut.pivot; var p0: float = tcut.piv0
 		tcut.queue_free(); tcut = null
+		if hw_pre: (hw_pre.arms.l.root as Node3D).visible = false
 		player.get_node("Head/Camera").make_current()
 		if piv: piv.rotation.y = p0
 const RIPS := [[0.14, "ch3_rattle", -9.0], [0.60, "ch3_rattle", -4.0], [0.68, "ch4_rip", -3.0]]   # the two pulls and the tape (the sounds have a slow start: they are loudest at 0.45, 0.95 and 1.0; tapecut.gd GAP)
@@ -1640,6 +1642,10 @@ func _grip4() -> Dictionary:   # Mio's left forearm, half raised before her, acr
 	# a hand on a black lump. Now Mio's forearm goes up and away to the right, and Natsuki's comes to it across the picture from the left
 	var w := e + Vector3.DOWN * _arg_f("--h4wd=", 0.56) - l * _arg_f("--h4wr=", 0.02) + f * _arg_f("--h4wf=", 0.44); var el := e + Vector3.DOWN * _arg_f("--h4ed=", 0.66) + l * 0.04 + f * 0.21
 	return {"f": f, "l": l, "w": w, "e": el, "g": w.lerp(el, 0.40)}
+# her own arm for the grab, made under the chapter's card: made in the frame Natsuki took hold of her, it held the picture for half a second (12-29)
+var hw_pre: Node
+func _grab_ready():
+	hw_pre = load("res://scripts/handwork.gd").new(); add_child(hw_pre); hw_pre.setup(self); hw_pre.arms["l"] = hw_pre._mk_arm("l")
 func _grab_hand(g: float):
 	var up := smoothstep(0.30, 0.6, g) * (1.0 - smoothstep(1.9, 2.3, g))
 	lift.w = 0.0; reach.w = 0.0
@@ -1649,8 +1655,8 @@ func _grab_hand(g: float):
 		dark4 = ShaderMaterial.new(); var ds := Shader.new(); ds.code = DARK4; dark4.shader = ds
 		for gi in nat.find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).material_overlay = dark4
 		for gi in nat.find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= GRAB_LAYER
-		hw4 = load("res://scripts/handwork.gd").new(); add_child(hw4); hw4.setup(self); hw4.cc = player.get_node("Head/Camera"); hw4.nn = -f
-		hw4.arms["l"] = hw4._mk_arm("l")
+		if hw_pre == null: _grab_ready()
+		hw4 = hw_pre; hw4.cc = player.get_node("Head/Camera"); hw4.nn = -f
 		(hw4.arms.l.sm as ShaderMaterial).set_shader_parameter("skin", _arg_f("--h4mio=", 0.24))   # Mio's own hand down, below Natsuki's（採点「照らすのは夏希の手と澪の袖だけに」. An overlay over this hand came out in stripes: its shader moves the points）
 		hand4 = SpotLight3D.new(); hand4.light_color = Color(1.0, 0.86, 0.68); hand4.spot_range = 2.6; hand4.spot_angle = _arg_f("--h4ang=", 8.0); hand4.spot_angle_attenuation = 0.5; hand4.spot_attenuation = 0.6
 		hand4.shadow_enabled = false; hand4.light_cull_mask = GRAB_LAYER; hand4.light_volumetric_fog_energy = 0.0; hand4.set_meta("own_shadow", true); main.add_child(hand4)

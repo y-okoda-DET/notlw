@@ -95,7 +95,19 @@ func _due(w: Array) -> bool:
 	var v = e.execute([m, m.get("story"), st], null, false)
 	return not e.has_execute_failed() and bool(v)
 
+var slow_ms := -1.0; var slow_u := 0
+func _slow():   # --slow=ミリ秒：それより長くかかったコマを、場面の秒と一緒に出す（固まる所を探す。HEADLESS=1 と使う）
+	if slow_ms < 0.0:
+		slow_ms = 0.0
+		for a in OS.get_cmdline_user_args(): if a.begins_with("--slow="): slow_ms = float(a.substr(7))
+	var n := Time.get_ticks_usec()
+	if slow_ms > 0.0 and slow_u > 0 and (n - slow_u) / 1000.0 > slow_ms:
+		var m := _main(); var s0 = m.get("story") if m else null
+		print("SLOW %.0f ms st=%.2f %s" % [(n - slow_u) / 1000.0, st, str(s0.get("t_now")) if s0 is Object and "t_now" in s0 else ""])
+	slow_u = n
+
 func _process(dt: float):
+	_slow()
 	if int((t + dt) / 5.0) != int(t / 5.0): print("SNAPCLK %.1f drawn %d of %d, %.0fs" % [t + dt, Engine.get_frames_drawn(), Engine.get_process_frames(), Time.get_ticks_msec() / 1000.0])
 	t += dt
 	if small and Engine.get_process_frames() % 24 == 0: _subs()
