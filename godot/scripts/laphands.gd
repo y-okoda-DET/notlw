@@ -100,7 +100,7 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 		var fa := f
 		if elbow.has(sd):   # and bends at the wrist no more than a resting hand does: the wrist is up as far as that takes, the fingers on the wool
 			fa = (p + Vector3.UP * 0.02 - (elbow[sd] as Vector3)).normalized()
-			f = (f * (1.0 - _arg("lapbend", 0.56)) + fa * _arg("lapbend", 0.56)).normalized()
+			f = (f * (1.0 - _arg("lapbend", 0.38)) + fa * _arg("lapbend", 0.38)).normalized()
 			p.y = maxf(p.y, _under(p + f * 0.14) + _arg("lapup", 0.012) + float(spec[sd][2]) - f.y * 0.14)
 		wrist[sd] = p + fa * _arg("lapover", 0.042)   # (her own sleeve comes on over the hand's cuff)
 		var bb := (Vector3.UP - f * f.y).normalized()

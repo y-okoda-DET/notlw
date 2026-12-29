@@ -1808,6 +1808,7 @@ func _demo_script():
 
 func _demo_tick(dt):
 	if demo.is_empty() or demo_i >= demo.size(): return
+	if not house and ("--boardnow" in OS.get_cmdline_user_args() or "--hamnow" in OS.get_cmdline_user_args()): return   # (stills only: the house's own story is played, not this one)
 	var s: Array = demo[demo_i]
 	if s[0] != "until_free" and board_hand and board_hand.get("on"): return   # (boarding by hand: boarding.gd plays itself, her feet stay at the window)
 	demo_t += dt

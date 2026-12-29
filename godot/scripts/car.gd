@@ -625,6 +625,11 @@ func _people():
 					else: preload("res://scripts/knit.gd").put_on(m0, "car")
 		nat_ik = ReachIK.new(); nat_ik.name = "reach"; sk.add_child(nat_ik)
 		nat_ik.setup()
+		var nb := (main.S.natsuki_node as Node).find_children("*_body*", "MeshInstance3D", true, false)
+		if not nb.is_empty() and not "--handold" in OS.get_cmdline_user_args():
+			var oh: Node3D = preload("res://scripts/laphands.gd").new(); add_child(oh)
+			if oh.make(nb[0], 0.62): (oh.h.r.root as Node3D).visible = false; oh.close(0.0); oh.visible = false; nat_ik.open_h = oh
+			else: oh.queue_free()
 
 # the same material with only its cloth deeper: her hands and neck are on the same picture and keep their skin (a small mask read
 # off that picture; the first try dimmed the whole of it, and the neck went grey under a white face)
@@ -1493,7 +1498,10 @@ class ReachIK extends SkeletonModifier3D:
 				tgt_w = tgt_w.lerp(pt_w, e)
 				pole_w = pole_w.lerp(pt_w + car_basis * Vector3(0.05, -0.5, 0.15), e)
 			_two_bone(sk, arm[0], arm[1], arm[2], inv * tgt_w, inv * pole_w)
-			if pw > 0.5: _point(sk, arm, inv * point_at, (pw - 0.5) * 2.0)
+			if side < 0.0 and open_h: open_h.visible = pw > 0.5
+			if pw > 0.5:
+				_point(sk, arm, inv * point_at, (pw - 0.5) * 2.0)
+				if open_h: _open_hand(sk, arm)
 			elif grip > 0.0 and not (side < 0.0 and pe > 0.35): _grip(sk, arm, inv * rim_w, inv * ctr_w, (inv.basis * (-out_w * palm_in - wheel.global_basis.z)).normalized())
 		if head >= 0 and look_road != Vector3.ZERO:
 			var q := _look_q(sk, inv)
@@ -1588,6 +1596,19 @@ class ReachIK extends SkeletonModifier3D:
 			for j in fl[fi].size():
 				var bi: int = fl[fi][j]; var g := sk.get_bone_global_pose(bi)
 				sk.set_bone_global_pose(bi, Transform3D(Basis(across, sgn * [0.10, 0.20, 0.14][mini(j, 2)] * (1.0 + 0.45 * fi) * k) * g.basis, g.origin))
+	# her own hand has its fingers grown together and, held out, was a lump whichever way it was turned: while she shows the tape the hand
+	# with every finger its own (laphands.gd, props/mio_arm_l.glb) is on her wrist, and hers drawn in to nothing under it. --handold: hers
+	var open_h: Node3D
+	func _open_hand(sk: Skeleton3D, arm: Array):
+		var fl: Array = fingers.get(arm[3], [])
+		var hb: int = arm[2]; var gh := sk.get_bone_global_pose(hb)
+		var fd := (sk.get_bone_global_pose(fl[1][0]).origin - gh.origin).normalized()
+		var ac := (sk.get_bone_global_pose(fl[3][0]).origin - sk.get_bone_global_pose(fl[0][0]).origin).normalized()
+		var g := sk.global_transform
+		var f := (g.basis * fd).normalized(); var bb := -(g.basis * (fd.cross(ac).normalized() * float(arm[3]))).normalized()   # the back of the hand
+		bb = (bb - f * bb.dot(f)).normalized()
+		(open_h.get("h").l.root as Node3D).global_transform = Transform3D(Basis(bb.cross(-f), bb, -f), g * gh.origin - f * 0.012)
+		sk.set_bone_global_pose(hb, Transform3D(gh.basis * 0.02, gh.origin))
 	func _two_bone(sk: Skeleton3D, a: int, b: int, c: int, t: Vector3, pole: Vector3):
 		var ga := sk.get_bone_global_pose(a); var gb := sk.get_bone_global_pose(b); var gc := sk.get_bone_global_pose(c)
 		var A := ga.origin; var Bp := gb.origin; var C := gc.origin
