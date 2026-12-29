@@ -265,6 +265,8 @@ func _items():
 	if main.SCENE == "house":
 		_mesh_look("deer", "furn_deer", 0.3, "鹿の剥製"); _mesh_look("stove", "furn_stove", 0.35, "ストーブ")
 		_mesh_look("proj", "furn_proj", 0.2, "映写機"); _mesh_look("screen", "furn_screen", 0.5, "スクリーン")
+		# 2026-12-29（ユーザー、版381 #21「もっと調べられるようにしたい」）: each only when its lines are in ch1.txt
+		_more_look("m_plan", gp(4.08, 2.85, 1.62), 0.15, "段取り", "調べる.段取り"); _more_look("m_conte", gp(4.08, 2.50, 1.13), 0.14, "絵コンテ", "調べる.絵コンテ")
 
 # a thing to look at, where the house's mesh of that name is (the middle of its box). Nothing when the house has none
 func _mesh_look(key: String, prefix: String, r: float, name: String):
@@ -1049,6 +1051,13 @@ func _aim_ok(to: Vector3, reach: float, deg: float) -> bool:
 	var d := deg + (8.0 if to.y < -0.8 else 0.0)
 	return dist < reach and (-cam.global_basis.z).angle_to(to) < deg_to_rad(d)
 
+# a small thing in the rooms: only when its lines are there, and only from its own room (no wall between)
+func _more_look(k: String, p: Vector3, r: float, nm: String, block: String):
+	if D.has(block): items[k] = {"pos": p, "r": r, "kind": "look", "name": nm, "block": block}
+func _walled(eye: Vector3, p: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(eye, p + (eye - p).normalized() * 0.45); q.exclude = [player.get_rid()]   # (the last 45 cm may be the thing's own box)
+	return not main.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
 func _focus(eye: Vector3, dir: Vector3) -> String:
 	var best := ""; var best_s := 9.0
 	for k in items:
@@ -1063,6 +1072,7 @@ func _focus(eye: Vector3, dir: Vector3) -> String:
 		var ang := acos(clamp(to.normalized().dot(dir), -1.0, 1.0))
 		var allow: float = atan2(it.r, d) + 0.05
 		if ang > allow: continue
+		if it.has("block") and _walled(eye, it.pos): continue
 		var s := ang / allow + d * 0.15
 		if k == "taiga" and items.has("w_cellar") and taiga_at == "out": s += 0.6   # 試作281: he crouches beside the window she came to board; the window wins where both are in the look
 		if s < best_s: best_s = s; best = k
@@ -1179,6 +1189,7 @@ func _judge() -> Array:
 func _conversation(key: String) -> Array:
 	if key == "taiga" and boards_wait and not taiga_moving: return B("板.受け取る" if BOARD_WINS != 1 else "板.釘は下")   # 試作282; 2026-12-22 he sends her for the nails
 	var n: int = talked.get(key, 0); talked[key] = n + 1
+	if key.begins_with("m_") and items.has(key) and items[key].has("block"): return B(String(items[key].block))
 	if house: return _house_conv(key, n)
 	match key:
 		"kiryu":
@@ -2258,6 +2269,7 @@ func _house_ready():
 	look.call("h_fridge", g([4.55, 2.3, 1.1]), 0.35, "冷蔵庫")
 	# 2026-11-28（ユーザー試作298 #13・#14）: upstairs the tub and the washing machine, and the water tank on the landing
 	_mesh_look("h_bath", "bath_tub", 0.45, "浴槽"); _mesh_look("h_washer", "wash_machine", 0.35, "洗濯機"); _mesh_look("h_tank", "polytank_landing", 0.2, "ポリタンク")
+	_more_look("m_curry", gp(8.3, 7.5, 0.90), 0.16, "カレーの材料", "20時.見る.カレー"); _more_look("m_clock", gp(6.1, 5.3, 1.95), 0.16, "時計", "20時.見る.時計")
 	main.TALK = {}
 	main.generator(false)
 	if main.env: main.env.tonemap_exposure = 0.0

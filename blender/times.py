@@ -92,10 +92,11 @@ def lantern_cellar(e=1.0):
 # stands where its owner put it down. bed1: on the nightstand between the girls' beds; bed2: on the chest of drawers
 # by the make-up kit; bed3: on Makoto's nightstand; the landing: the one left on the floor, at the head of the stair so
 # the treads catch it going down (試作74: on the stair itself); the study: by his low desk (試作74: on it)
-P_CREW = {'lantern_bed1': (.38, 2.1, H4.F2 + .616), 'lantern_bed2': (3.62, 5.62, H4.F2 + .676), 'lantern_bed3': (9.6, 1.76, H4.F2 + .616),
+P_CREW = {'lantern_bed1': (.33, 2.24, H4.F2 + .616), 'lantern_bed2': (3.62, 5.62, H4.F2 + .676), 'lantern_bed3': (9.6, 1.76, H4.F2 + .616),
           'lantern_stair': (5.75, 4.56, 1.904), 'lantern_landing': (5.2, 7.3, H4.F2), 'lantern_study': (9.42, 2.3, .37),
           # 試作83 (レビュー 試作82): with the lightmap packed tight the south counter's doors no longer took the light off its top
           # and went one flat mid-tone through the print, their gaps lost. On the floor before the doors
+          'lantern_wash': (7.47, 7.34, H4.F2 + .893),   # 2026-12-29（ユーザー、版381 #20）: on the washing machine: the washroom went under in the print
           'lantern_kitchen': (8.4, 4.95, 0.0)}   # 試作84: at (8.55, 4.6) and .5 the doors' right half blew out
 # 試作74 (レビュー 試作73: from 67 the stair seen from the hall and the study desk went dark at 23:00): a lantern left on
 # the stair's ninth tread (east half, out of the way of feet), so the treads below and the hall catch it; the study's
@@ -103,7 +104,7 @@ P_CREW = {'lantern_bed1': (.38, 2.1, H4.F2 + .616), 'lantern_bed2': (3.62, 5.62,
 # half (レビュー 試作73: the lantern on the table by the window blew out through the print). 試作75: with only the stair
 # one the landing went black, so the landing keeps one by the bathroom door, low (試作65's place); the desk's at .6 blew
 # the desk's far half out
-CREW_E = {'lantern_bed1': .5, 'lantern_bed2': .5, 'lantern_bed3': .5, 'lantern_stair': 1.0, 'lantern_landing': .5, 'lantern_study': .35, 'lantern_kitchen': .3}
+CREW_E = {'lantern_bed1': .5, 'lantern_bed2': .5, 'lantern_bed3': .5, 'lantern_stair': 1.0, 'lantern_landing': .5, 'lantern_study': .35, 'lantern_kitchen': .3, 'lantern_wash': .45}
 # candles the crew stood about downstairs (試作64: the south counter and the dining table were black at 23:00; 試作67:
 # the kitchen's sink side still black)
 P_CANDLES = {'candle_counter': (6.95, 3.95, .862), 'candle_dining': (2.0, 6.35, .74), 'candle_sink': (6.85, 7.62, .862)}

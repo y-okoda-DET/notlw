@@ -568,7 +568,7 @@ def upstairs(M):
     # (感想12「洗濯機の横も」): a round wicker basket, wider at the rim, with the clothes heaped over it (was two boxes)
     o = prim('cone', 'wash_basket', loc=(X(7.82), Y(7.39), z + .15), radius1=.13, radius2=.165, depth=.3, vertices=20, mat=M['basket'])
     prim('torus', 'wash_basketrim', loc=(X(7.82), Y(7.39), z + .3), major_radius=.165, minor_radius=.012, major_segments=20, minor_segments=6, mat=M['basket'])
-    soft('wash_basket_clothes', 7.68, 7.25, 7.96, 7.53, z + .26, z + .38, M['coat'], r=.05, puff=.04)
+    soft('wash_basket_clothes', 7.68, 7.25, 7.96, 7.53, z + .24, z + .345, M['tow_a'], r=.05, puff=.04); soft('wash_basket_clothes', 7.72, 7.30, 7.90, 7.50, z + .31, z + .40, M['tow_c'], r=.04, puff=.035)   # wet towels
     # 試作313 #30（ユーザー「配置がバグっている」、4時半の二階の洗面台）: the pouch stood half over the bowl (x 6.23..6.57,
     # y 5.13..5.47) and the dryer in it, both in the air over the hollow. On the counter's two free ends now, either side of the bowl
     if not ws:
@@ -631,7 +631,7 @@ def clutter2(M, z):
     o = prim('cube', 'pouch_natsuki', loc=(X(3.05), Y(.95), z + .05), rot=(0, 0, .5), scale=(.11, .06, .05), mat=M['pouch']); apply_bevel(o, .03, 3)
     lib.tube('charger_natsuki', [(X(3.0), Y(1.0), z + .01), (X(2.75), Y(1.3), z + .006), (X(2.4), Y(1.25), z + .006), (X(1.95), Y(1.0), z + .62)],
              [.003] * 4, M['plastic'], seg=5, sub=3)
-    book('book_mio', .4, 2.05, z + .616, .35, M['book'])
+    book('book_mio', .41, 2.00, z + .616, .35, M['book'])
     tee('tee_mio', 1.95, 3.25, z + .9, M['tee_w'], beds('bed1b_mattress'), r=1.9, seed=42)   # folded off her bag onto the bed's end
 
     # 寝室2: Taiga's T-shirt on his bed, Kiryu's socks by his, a towel over the case; the script on the floor

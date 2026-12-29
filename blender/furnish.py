@@ -390,6 +390,7 @@ def kitchen(M):
     for i in range(3):
         prim('cone', 'furn_carrot', loc=(X(8.25 + i * .03), Y(7.68 - i * .05), .88), rot=(0, math.pi / 2, .2 * i), scale=(.018, .018, .09), mat=M['carrot'], vertices=10)
     box('furn_roux', 8.25, 7.45, 8.4, 7.53, .862, .895, M['roux'])
+    box('furn_roux', 8.262, 7.452, 8.412, 7.532, .8952, .928, M['roux']).rotation_euler[2] = .12   # a second box
     rice_cooker(M, 9.0, 3.95, .864)
     # the light is on in here (someone started on the rice)
     cyl('furn_kcord', 7.9, 5.6, 2.0, H4.H1, .006, M['plastic'], 6)
