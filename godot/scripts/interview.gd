@@ -503,7 +503,7 @@ class RestHand extends TableHand:
 	var last := 0.0
 	func _process_modification():
 		var sk := get_skeleton()
-		if sk == null: return
+		if sk == null or not sk.is_inside_tree(): return
 		if tips.is_empty(): for f in ["thumb", "index", "middle", "ring", "pinky"]: tips.append([sk.find_bone("%s_02_%s" % [f, side]), sk.find_bone("%s_03_%s" % [f, side])])
 		var ha := sk.find_bone("hand_" + side); var la := sk.find_bone("lowerarm_" + side); var ua := sk.find_bone("upperarm_" + side)
 		var g := sk.global_transform; var need := 0.0
@@ -513,7 +513,7 @@ class RestHand extends TableHand:
 			var tip := b + (b - a).normalized() * 0.022
 			for q in [b, tip]:
 				for m: MeshInstance3D in things:
-					if not is_instance_valid(m) or not m.is_visible_in_tree(): continue
+					if not is_instance_valid(m) or not m.is_inside_tree() or not m.is_visible_in_tree(): continue
 					var bb := m.get_aabb(); var l: Vector3 = m.global_transform.affine_inverse() * q
 					if l.x < bb.position.x or l.x > bb.end.x or l.z < bb.position.z or l.z > bb.end.z: continue
 					var top: float = (m.global_transform * bb).end.y
