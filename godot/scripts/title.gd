@@ -159,6 +159,7 @@ func _proof_open(from_new: bool):
 	proof_new = from_new
 	proof = Proof.new(); proof.u = u; proof.o = o; layer.add_child(proof); layer.move_child(proof, layer.get_child_count() - 2)
 	proof.setup(Proof.level(_prefs())); print("TITLE proof")
+	proof.modulate.a = 0.0; create_tween().tween_property(proof, "modulate:a", 1.0, 0.45).set_trans(Tween.TRANS_SINE)   # (版381 #1: it was there from one frame to the next)
 func _proof_done(keep: bool):
 	var p := _prefs()
 	if keep: p["bright"] = proof.lv; _save_prefs(p)
