@@ -41,6 +41,8 @@ func _subs():   # the small screens too (a camera's finder, a monitor): the scen
 
 # item=<鍵>：主人公を、その物の前（1.0m、空いている向き）に立たせて向ける。名前の札が出るか、その物が見えるかを撮る（+0.8 を付ける）
 var placed := {}
+func _key(on: bool):   # press=E：Ｅを 0.3 秒押す（話の途中で押せるか、など）
+	var e := InputEventKey.new(); e.keycode = KEY_E; e.physical_keycode = KEY_E; e.pressed = on; Input.parse_input_event(e)
 var stick := []   # 撮るまで、向きと場所をこのまま保つ（場面の側が主人公を向け直すことがある）
 func _at_item(k: String):
 	var st0 = _main().story; var pos = null
@@ -48,12 +50,15 @@ func _at_item(k: String):
 	elif "items" in st0 and st0.items is Dictionary and st0.items.has(k): pos = st0.items[k].pos
 	if pos == null and "targets" in st0:
 		for q in st0.targets: if q.k == k: pos = q.pos
+	if pos == null and "gaps" in st0:
+		for q in st0.gaps: if q.key == k: pos = q.at
 	if pos == null: print("SNAPITEM %s: none" % k); return
 	var pl: CharacterBody3D = st0.player; var sp := pl.get_world_3d().direct_space_state; var fl := 0.0
 	for f in [-2.6, 0.0, 2.75]: if pos.y > f - 0.05: fl = f
 	for d in [1.0, 1.25, 0.8, 1.5]:
 		for j in 16:
 			var a := TAU * j / 16.0; var at := Vector3(pos.x + cos(a) * d, fl + 0.02, pos.z + sin(a) * d)
+			if at.x + 4.8 > 9.8 or at.x + 4.8 < 0.1 or at.z + 6.3 < 0.1 or at.z + 6.3 > 7.9: continue   # 家の中だけ
 			var sh := CapsuleShape3D.new(); sh.radius = 0.19; sh.height = 1.4
 			var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.transform = Transform3D(Basis(), at + Vector3(0, 0.9, 0)); q.exclude = [pl.get_rid()]
 			if not sp.intersect_shape(q, 1).is_empty(): continue
@@ -126,13 +131,14 @@ func _process(dt: float):
 		if i < shots.size() and " item=" in " " + " ".join(PackedStringArray(shots[i])):
 			var off: float = absf(wrapf(stick[0].yaw - stick[2], -PI, PI)) + absf(stick[0].pitch - stick[3]) + stick[0].global_position.distance_to(stick[1])
 			if off > 0.3 and not placed.has("off%d" % i): placed["off%d" % i] = 1; print("SNAPITEM moved by the scene: %.2f" % off)
-			for dk in ["demo3", "demo6", "demo_on"]:   # 自動の歩きを止める
+			for dk in ["demo3", "demo5", "demo6", "demo_on"]:   # 自動の歩きを止める
 				if dk in _main().story: _main().story.set(dk, false)
 			stick[0].auto_path = []; stick[0].global_position = stick[1]; stick[0].yaw = stick[2]; stick[0].pitch = stick[3]; stick[0].velocity = Vector3.ZERO
 		else: stick = []
 	if i < shots.size() and _due(shots[i]):
 		for wr in shots[i]:
 			if String(wr).begins_with("item=") and not placed.has(shots[i][0]): placed[shots[i][0]] = 1; _at_item(String(wr).substr(5))
+			if wr == "press=E" and not placed.has("press%d" % i): placed["press%d" % i] = 1; print("SNAP press E, mode %s" % str(_main().story.get("mode"))); _key(true); get_tree().create_timer(0.3).timeout.connect(_key.bind(false))
 			if String(wr).begins_with("roll="): rolling = shots[i][0]; roll_t = float(String(wr).substr(5)); roll_n = -10; _small(false); RenderingServer.viewport_set_active(get_tree().root.get_viewport_rid(), true); shown = true; print("SNAP roll st=%.2f" % st); return
 	if i < shots.size() and "bones" in shots[i]: _watch()
 	if jk_on: _jerk()
