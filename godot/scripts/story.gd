@@ -2949,7 +2949,7 @@ var ham_slammed_said := false
 var ham_mid := Vector3.ZERO
 var ham_out := Vector3.ZERO
 var ham_side := Vector3.ZERO
-const HAM_UP := 68.0            # the hammer drawn back (deg)
+const HAM_UP := 52.0            # the hammer drawn back (deg)
 const HAM_GOOD := [0.28, 1.05]  # held this long: a full blow
 func _hammer_start():
 	ham_on = true; ham_board = 0; ham_hits = 0; ham_miss = 0; ham_t = 0.0; ham_bent = 0; ham_st = "ready"; ham_any = false
@@ -3282,7 +3282,7 @@ func _ham_pose():
 	# the wrist cocks back as the hammer goes up, and is straight again at the blow
 	if ham.has_meta("wrist"):
 		var w: Array = ham.get_meta("wrist"); var sk := w[0] as Skeleton3D; var hp: Transform3D = w[2]; var in_s: Basis = w[3]
-		var ck := Basis(Vector3.RIGHT, deg_to_rad(_arg_f("--hamcock=", 24.0)) * clampf(ham_ang / HAM_UP, 0.0, 1.0))
+		var ck := Basis(Vector3.RIGHT, deg_to_rad(_arg_f("--hamcock=", 5.0)) * clampf(ham_ang / HAM_UP, 0.0, 1.0))
 		sk.set_bone_global_pose(int(w[1]), Transform3D(in_s * ck * in_s.inverse() * hp.basis, hp.origin))
 		var at: Vector3 = grip.global_transform.affine_inverse() * (sk.global_transform * hp.origin)
 		(ham.get_meta("tool") as Node3D).transform = Transform3D(ck, at - ck * at)
