@@ -41,6 +41,7 @@ func _subs():   # the small screens too (a camera's finder, a monitor): the scen
 
 # item=<鍵>：主人公を、その物の前（1.0m、空いている向き）に立たせて向ける。名前の札が出るか、その物が見えるかを撮る（+0.8 を付ける）
 var placed := {}
+var stick := []   # 撮るまで、向きと場所をこのまま保つ（場面の側が主人公を向け直すことがある）
 func _at_item(k: String):
 	var st0 = _main().story; var pos = null
 	if "up_items" in st0 and st0.up_items.has(k): pos = st0.up_items[k].pos
@@ -61,7 +62,7 @@ func _at_item(k: String):
 			if not sp.intersect_ray(rq).is_empty(): continue
 			var fq := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.6, 0), at - Vector3(0, 0.3, 0)); fq.exclude = [pl.get_rid()]
 			if sp.intersect_ray(fq).is_empty(): continue
-			pl.global_position = at; pl.yaw = atan2(-to.x, -to.z); pl.pitch = asin(to.normalized().y); pl.velocity = Vector3.ZERO
+			pl.global_position = at; pl.yaw = atan2(-to.x, -to.z); pl.pitch = asin(to.normalized().y); pl.velocity = Vector3.ZERO; stick = [pl, at, pl.yaw, pl.pitch]
 			print("SNAPITEM %s at plan(%.2f, %.2f)" % [k, at.x + 4.8, at.z + 6.3]); return
 	print("SNAPITEM %s: nowhere to stand" % k)
 
@@ -109,6 +110,12 @@ func _process(dt: float):
 		roll_n += 1; roll_t -= dt
 		if roll_t <= 0.0: print("SNAP roll end"); get_tree().quit()
 		return
+	if stick and is_instance_valid(stick[0]):
+		if i < shots.size() and " item=" in " " + " ".join(PackedStringArray(shots[i])):
+			var off: float = absf(wrapf(stick[0].yaw - stick[2], -PI, PI)) + absf(stick[0].pitch - stick[3]) + stick[0].global_position.distance_to(stick[1])
+			if off > 0.3 and not placed.has("off%d" % i): placed["off%d" % i] = 1; print("SNAPITEM moved by the scene: %.2f" % off)
+			stick[0].global_position = stick[1]; stick[0].yaw = stick[2]; stick[0].pitch = stick[3]; stick[0].velocity = Vector3.ZERO
+		else: stick = []
 	if i < shots.size() and _due(shots[i]):
 		for wr in shots[i]:
 			if String(wr).begins_with("item=") and not placed.has(shots[i][0]): placed[shots[i][0]] = 1; _at_item(String(wr).substr(5))

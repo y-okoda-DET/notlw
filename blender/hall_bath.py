@@ -5,7 +5,7 @@ print), his rods and creel in the corner, the net on its hook; on the stair's si
 The bathroom: tiles round the tub, a gathered curtain on its rail, used towels, what five people brush their teeth with, the
 machine's tap and hoses, washing pegged up to dry, the tub's lid rolled up."""
 import bpy, bmesh, math, random
-from mathutils import Vector
+from mathutils import Vector, Matrix
 import lib, cloth
 from lib import prim, mat_basic, mat_image, tex_path, tube
 import house4 as H4
@@ -164,10 +164,11 @@ def bath(M, z):
     cyl('wash_tapstem', 7.66, 7.872, z + 1.12, z + 1.158, .006, M['steel'], 8)
     tube('wash_hose_in', [wv(7.66, 7.850, z + 1.06), wv(7.665, 7.845, z + .98), wv(7.64, 7.84, z + .84), wv(7.60, 7.85, z + .74), wv(7.545, 7.87, z + .72)], [.011] * 5, M['hose'], seg=10, sub=5)
     tube('wash_hose_out', [wv(7.55, 7.80, z + .16), wv(7.61, 7.78, z + .12), wv(7.65, 7.70, z + .040), wv(7.62, 7.58, z + .034), wv(7.68, 7.50, z + .034)], [.016] * 5, M['hose'], seg=10, sub=5)
-    zl = z + .895
+    zl = z + .761   # the lid slopes from .74 at the front to .82 at the back (measured): the pile leans with it, the powder and the lantern stand lower than the box round the machine
     for i, (m, hh) in enumerate((('tow_c', .042), ('tow_a', .046), ('tow_b', .038))):
-        k = sum((.042, .046, .038)[:i]); soft('wash_foldtowel', 7.12 + i * .004, 7.40, 7.34 - i * .006, 7.60, zl + k, zl + k + hh - .002, M[m], r=.019, puff=.004)
-    o = box('wash_powder', 7.40, 7.60, 7.50, 7.68, zl - .01, zl + .15, cols[0]); o.rotation_euler[2] = .22; box('wash_powderband', 7.399, 7.5985, 7.501, 7.6815, zl + .05, zl + .10, M['bottle_w']).rotation_euler[2] = .22
+        k = sum((.042, .046, .038)[:i]); o = soft('wash_foldtowel', 7.12 + i * .004, 7.40, 7.34 - i * .006, 7.60, zl + k, zl + k + hh - .002, M[m], r=.019, puff=.004)
+        T = Matrix.Translation(Vector(wv(7.23, 7.50, zl))); o.matrix_basis = T @ Matrix.Rotation(-.19, 4, 'X') @ T.inverted() @ o.matrix_basis
+    o = box('wash_powder', 7.40, 7.60, 7.50, 7.68, zl + .026, zl + .186, cols[0]); o.rotation_euler[2] = .22; box('wash_powderband', 7.399, 7.5985, 7.501, 7.6815, zl + .086, zl + .136, M['bottle_w']).rotation_euler[2] = .22
     # by the tub: the lid rolled up and stood against the tiles, the bottles on a wire shelf, the drain, the wet mat
     c0 = (8.155, 6.86)
     k = 0; a = 0.0

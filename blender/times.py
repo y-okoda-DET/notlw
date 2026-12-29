@@ -96,7 +96,7 @@ P_CREW = {'lantern_bed1': (.33, 2.24, H4.F2 + .616), 'lantern_bed2': (3.62, 5.62
           'lantern_stair': (5.75, 4.56, 1.904), 'lantern_landing': (5.2, 7.3, H4.F2), 'lantern_study': (9.42, 2.3, .37),
           # 試作83 (レビュー 試作82): with the lightmap packed tight the south counter's doors no longer took the light off its top
           # and went one flat mid-tone through the print, their gaps lost. On the floor before the doors
-          'lantern_wash': (7.47, 7.34, H4.F2 + .893),   # 2026-12-29（ユーザー、版381 #20）: on the washing machine: the washroom went under in the print
+          'lantern_wash': (7.455, 7.475, H4.F2 + .762),   # 2026-12-29（ユーザー、版381 #20）: on the washing machine: the washroom went under in the print
           'lantern_kitchen': (8.4, 4.95, 0.0)}   # 試作84: at (8.55, 4.6) and .5 the doors' right half blew out
 # 試作74 (レビュー 試作73: from 67 the stair seen from the hall and the study desk went dark at 23:00): a lantern left on
 # the stair's ninth tread (east half, out of the way of feet), so the treads below and the hall catch it; the study's
