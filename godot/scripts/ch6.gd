@@ -12,8 +12,8 @@ extends "res://scripts/ch5.gd"
 func _sixth() -> bool: return true
 # ch0.gd SIT_AT: where the game's first picture finds her. 試作315 #23（ユーザー「ここ座る位置が冒頭と合ってない。冒頭に合わせる」）:
 # it was 4.42, 3.42 from before ch0 moved her (2026-11-17) and was not moved with it. Now the same, and she faces as there
-const SIT6 := [4.28, 2.42]   # = ch0.gd SIT_AT (keep the two the same; ch0 preloads this script, so not read from there)
-const SIT_EYE6 := 1.0
+const SIT6 := [4.72, 4.75]   # = ch0.gd SIT_AT (keep the two the same; ch0 preloads this script, so not read from there)
+const SIT_EYE6 := 0.94
 const STAND_EYE6 := 1.52
 const KNEEL_EYE := 0.95
 const TAP := [7.42, 7.78, 1.02]       # the kitchen's tap (plan), over the sink
@@ -2901,9 +2901,9 @@ func _sit():
 	act = "sit"; note_lb.text = ""
 	# (as the first picture: up the hall at Natsuki on the floor, the door behind her; ch0.gd _ready)
 	var nat := _target("nat")
-	var look: Vector3 = (nat.pos as Vector3) if not nat.is_empty() else gp(SIT6[0] - 0.1, SIT6[1] + 1.6, 0.2)
+	var look: Vector3 = (nat.pos as Vector3) if not nat.is_empty() else gp(SIT6[0] - 0.1, SIT6[1] - 1.6, 0.2)
 	_go(SIT6, SIT_EYE6, look, 2.0)
-	_candle_down(gp(SIT6[0] - 0.06, SIT6[1] + 0.46, 0.0))
+	_candle_down(gp(5.0, 4.25, 0.0))
 	_on_her6()
 	_car(); _front_door6()
 	_after(2.6, func(): _run_block("座る"))
@@ -3241,12 +3241,12 @@ func _demo6_script() -> Array:
 	W.call([[7.9, 6.3], [9.2, 5.0]]); P.call("back"); U.call(free)
 	st.append(["mark", "sit"])
 	# Ｆ
-	W.call([[8.2, 4.9], [6.9, 6.2], [5.8, 6.2], [5.5, 5.9], [5.0, 5.9], [4.3, 5.2], [4.3, 3.9], [4.2, 3.8]])
+	W.call([[8.2, 4.9], [6.9, 6.2], [5.8, 6.2], [5.5, 5.9], [5.0, 5.9], [4.72, 5.3]])
 	P.call("sit")
 	st.append(["mark", "end"])
 	U.call(func(): return can_stand, 80.0); st.append(["wait", 6.0]); st.append(["getup"])
 	U.call(func(): return stood)
-	W.call([[4.30, 2.70], [4.30, 1.20], [4.80, 0.75]])
+	W.call([[4.30, 4.10], [4.20, 3.70], [4.20, 3.30], [4.35, 3.00], [4.30, 2.20], [4.30, 1.20], [4.80, 0.75]])
 	st.append(["aimv", gp(FRONT6[0], FRONT6[1], FRONT6[2])]); st.append(["press_end"])
 	U.call(func(): return stage == "fin", 200.0)
 	return st

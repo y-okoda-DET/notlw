@@ -1021,6 +1021,9 @@ func _lights_house():
 		# beam makes no haze of its own at dusk now (the room's fog still lies in it)
 		if L.name == "fresnel_key" and TIME == "dusk": l.light_volumetric_fog_energy = float(ARGS.get("fresfog", "0.0"))
 		if g.has("spec"): l.light_specular = g.spec
+		# 2026-12-30（採点 版382「居間の鹿の角のまわりが黒い塊になる」）: with the crew's lanterns halved this one, low on the floor, gets a place in the shadow
+		# budget from inside the living room, and the antlers' shadow stood round them, one black shape in the print. Its shadows are thinner now
+		if L.name == "lantern_living": l.shadow_opacity = float(ARGS.get("livsh", "0.3"))
 		if L.name == "lantern_wash": l.light_specular = 0.06   # 2026-12-29: on the bath's black partition it stood as a ball of light of its own, beside the towels
 		l.set_meta("e", float(g.get("e", 0.0))); l.set_meta("flick", String(g.get("flick", "")))
 		lights[L.name] = l

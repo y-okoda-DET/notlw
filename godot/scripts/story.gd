@@ -3103,7 +3103,7 @@ func _ham_hand():
 	# (HAM_LEAN), so that the arm still comes in from the lower corner on the right
 	if camn:
 		var sgn := 1.0 if camn.global_basis.x.dot(ham_side) >= 0.0 else -1.0
-		var fa := deg_to_rad(_arg_f("--hamfore=", 58.0))   # between the handle and the forearm at the blow
+		var fa := deg_to_rad(_arg_f("--hamfore=", 58.0 if ham_on else 28.0))   # between the handle and the forearm at the blow
 		fore = Vector3(0.0, -cos(fa), sin(fa))
 		ham.set_meta("lean", deg_to_rad(_arg_f("--hamlean=", 34.0 if ham_on else 18.0)) * sgn)
 	var elbow := hand_at + fore * 0.27
@@ -3266,7 +3266,26 @@ func _ham_pose():
 	if not is_instance_valid(ham) or ham_board >= cellar_boards.size(): return
 	var nail_at: Vector3 = ham_nails[mini(ham_hits, ham_nails.size() - 1)].at if not ham_nails.is_empty() else ham_mid
 	var nail_head: Vector3 = nail_at + ham_out * (0.04 * (1.0 - float(ham_nails[mini(ham_hits, ham_nails.size() - 1)].sunk))) if not ham_nails.is_empty() else ham_mid
-	var b := Basis(ham_side, Vector3.UP, ham_out) * Basis(Vector3.BACK, float(ham.get_meta("lean", 0.0)))
+	# 2026-12-30（採点 版382「腕が管のように折れて、画の中央をふさぐ」）: with one lean for every nail, a high nail at the board's far end put her elbow before
+	# her face, and the sleeve doubled back from there. For each nail the plane takes the lean that lets the elbow out of the picture at the
+	# foot or at her own side; not while she swings
+	var lean := float(ham.get_meta("lean", 0.0)); var ec := get_viewport().get_camera_3d(); var low := 0.0
+	if ec and not ham_on and not "--hamlow" in OS.get_cmdline_user_args():
+		var sg := signf(lean) if lean != 0.0 else 1.0; var el0: Vector3 = ham.get_meta("elbow"); var ci := ec.global_transform.affine_inverse()
+		if ham_ang < 15.5 or not ham.has_meta("lean_now"):
+			var best := lean; var bc := 1e9
+			for q in 20:
+				var l := deg_to_rad(-20.0 + 5.0 * q); var p := ci * (nail_head + Basis(ham_side, Vector3.UP, ham_out) * Basis(Vector3.BACK, l * sg) * el0)
+				var d := maxf(0.05, -p.z); var c := maxf(0.0, 1.15 - maxf(p.x / (d * 1.36), -p.y / (d * 0.767))) + 0.25 * absf(l - absf(lean))
+				if c < bc: bc = c; best = l * sg
+			ham.set_meta("lean_now", lerpf(float(ham.get_meta("lean_now", best)), best, 0.15))
+		lean = float(ham.get_meta("lean_now"))
+		# on her way from one end of the board to the other the arm hangs, and comes up as she faces the nail (seen from the side, the elbow is nearer
+		# her eyes than the fist, and stood out before them)
+		var lw := 0.0 if ham_st == "raise" or ham_ang > 15.0 else smoothstep(0.16, 0.42, (-ec.global_basis.z).angle_to(nail_at - ec.global_position))
+		low = move_toward(float(ham.get_meta("low", lw)), lw, get_process_delta_time() * 4.0); ham.set_meta("low", low)
+	ham.visible = low < 1.0
+	var b := Basis(ham_side, Vector3.UP, ham_out) * Basis(Vector3.BACK, lean)
 	var elbow: Vector3 = ham.get_meta("elbow")
 	var shake := 0.0
 	if ham_st == "raise" and ham_hold > HAM_GOOD[1]: shake = minf(1.0, (ham_hold - HAM_GOOD[1]) * 1.4)
@@ -3276,7 +3295,7 @@ func _ham_pose():
 	# pivot's -elbow; the pivot went at nail_head + elbow + fc, and the face landed fc off the head (3.5 cm up, 3.7 cm into the
 	# board: HAMDBG). The pivot (her elbow) at nail_head + elbow puts the face's middle on the head
 	var piv := nail_head + b * (elbow + (fc if "--hamold" in OS.get_cmdline_user_args() else Vector3.ZERO)) + wob
-	ham.global_transform = Transform3D(b * Basis(Vector3.RIGHT, deg_to_rad(ham_ang)), piv)
+	ham.global_transform = Transform3D(b * Basis(Vector3.RIGHT, deg_to_rad(ham_ang)), piv - Vector3.UP * 0.7 * low)
 	var grip := ham.get_meta("grip") as Node3D
 	grip.position = -elbow - fc
 	# the wrist cocks back as the hammer goes up, and is straight again at the blow
@@ -3290,7 +3309,10 @@ func _ham_pose():
 	if ham.has_meta("upper") and cam:
 		var u: Array = ham.get_meta("upper")
 		var from: Vector3 = (u[0] as Node3D).global_transform * STUMP
-		_sleeve_lay(u[1], from, cam.global_position + cam.global_basis.x * 0.22 - cam.global_basis.y * 0.32)
+		# 2026-12-30: her shoulder comes round with the arm (a fixed one at her right folded the sleeve back across the picture when the nail was on her left)
+		var ex := (cam.global_transform.affine_inverse() * from).x
+		var sx := 0.22 if ham_on or "--hamlow" in OS.get_cmdline_user_args() else clampf(ex + 0.10, -0.12, 0.22)
+		_sleeve_lay(u[1], from, cam.global_position + cam.global_basis.x * sx - cam.global_basis.y * lerpf(0.46, 0.32, smoothstep(0.0, 0.22, sx)))
 
 func _ham_tick(dt: float):
 	ham_t += dt
