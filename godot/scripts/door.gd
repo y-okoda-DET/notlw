@@ -313,6 +313,7 @@ func _taiga_back(now := false):
 
 func _event(e: Array):
 	if e.size() == 2 and _flag_do(String(e[1])): return
+	_finish_line()
 	if OS.get_cmdline_user_args().has("--demo"): print("SAY %.1f " % float(e[0]), "：".join(e.slice(1, 3)) if e.size() > 2 else "＞" + String(e[1]))
 	match e[1]:
 		"silence":

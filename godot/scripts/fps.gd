@@ -632,10 +632,15 @@ func _process(dt):
 
 func _typing(dt: float):
 	if cur.has("text") and typed < String(cur.text).length():
-		typed = min(float(String(cur.text).length()), typed + dt * (20.0 if cur.get("testimony", false) else 15.0))
+		typed = min(float(String(cur.text).length()), typed + dt * (_tes_rate() if cur.get("testimony", false) else 15.0))
 		_type(cur_lb, String(cur.text), int(typed))
 
+# her testimony on the clock: the same words are about twice as many letters in English, and the clock is the same
+func _tes_rate() -> float:
+	return 40.0 if TranslationServer.get_locale().begins_with("en") and not "--cutline" in OS.get_cmdline_user_args() else 20.0
+
 func _say(who: String, text: String, testimony := false):
+	_finish_line()
 	if demo4 or "--demo" in OS.get_cmdline_user_args(): print("SAY %.1f %s%s：%s" % [clock, who, "＊" if testimony else "", text])
 	cur = {"who": who, "text": _wrap_row(Tw(text)), "testimony": testimony}
 	typed = 0.0
@@ -675,7 +680,7 @@ func _event(e: Array):
 		"note":
 			if nstate == "down": return          # nothing more is heard
 			if demo4: print("SAY %.1f %s" % [clock, e[2]])
-			_line_row("", T(e[2]), 26, "note"); cur = {}
+			_finish_line(); _line_row("", T(e[2]), 26, "note"); cur = {}
 			if String(e[2]).contains("うめき") and head_hits == 0: nv_n += 1; _nv("ch4_natsuki%d" % nv_n, NV_DB)
 		"say": _say(e[2], e[3], e[4])
 
