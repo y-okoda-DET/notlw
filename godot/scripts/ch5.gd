@@ -1087,10 +1087,10 @@ func _do(what: String):
 			# 試作340: the chapter's one line was said to the sink, round the wall from Mio. In the hum she comes back to her
 			# (where she can be seen: a wall's end stands between the sink and the window) and says it to her face
 			talk_with = "makoto"
-			_sink_free(); _ill(_arg_f("--askst=", 0.10), _arg_f("--askhv=", 0.06), 0.006, 0.5, 0.62)
+			_sink_free(); _ill(_arg_f("--askst=", 0.12), _arg_f("--askhv=", 0.06), 0.006, 0.5, 0.62)
 			# 2026-12-30（ユーザー「確信100のトーンじゃなくしたい」、「ゾンビなんて、いない？」）: she stood up straight and told her so.
 			# Now it only comes to her: she is up from the wall but not upright, still unsteady, her head a little to one side
-			if is_instance_valid(ill): ill.ask = _arg_f("--ask=", 0.17)
+			if is_instance_valid(ill): ill.ask = _arg_f("--ask=", 0.30)
 			var mt: Node3D = _rig("makoto")
 			if mt:
 				var mp := _plan_of(player); var me5 := [mt.global_position.x + 4.8, mt.global_position.z + 6.3]
