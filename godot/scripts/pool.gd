@@ -79,7 +79,7 @@ static func _blob(main: Node, c: Vector3, rx: float, rz: float, seed: int, mat: 
 			var r := (1.0 + 0.16 * sin(3.0 * a + ph[0]) + 0.09 * sin(5.0 * a + ph[1]) + 0.05 * sin(9.0 * a + ph[2])) * t * 1.18   # (the shader takes the rim back in, along the grain)
 			var p := Vector3(cos(a) * rx * r, hmax * sqrt(maxf(0.0, 1.0 - pow(t, 6.0))), sin(a) * rz * r)
 			var out := Vector3(p.x, 0.0, p.z).normalized() if t > 0.0 else Vector3.ZERO
-			st.set_uv(Vector2(t, float(ia) / NA)); st.set_uv2(Vector2(1.0 if seed == 5 else 0.0, 0.22))
+			st.set_uv(Vector2(t, float(ia) / NA)); st.set_uv2(Vector2(1.0 if seed == 5 else 0.0, 0.42))   # (0.22 till 2026-12-30: from her head's side it lay across under her hair, a mouth)
 			st.set_normal((Vector3.UP + out * minf(6.0 * pow(t, 5.0) * hmax / maxf(rx * 0.15, 0.01), 0.35)).normalized())   # (steeper, the rim caught the dawn as a bright line across the boards)
 			st.add_vertex(p)
 	for ir in NR:

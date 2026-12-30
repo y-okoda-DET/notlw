@@ -111,7 +111,7 @@ func does(what: String) -> bool:
 		"tripod_down":
 			can_swing = false; holding = false
 			if weapon: weapon.visible = false
-			_stand(); st._line_face_off(); _bounce(false); return true
+			_stand(); st._line_face_off(); _face_off(); _bounce(false); return true
 	return false
 
 class Laugh extends SkeletonModifier3D:
@@ -161,6 +161,16 @@ func _lamp():
 	# on him alone: Natsuki on the mark stands in its way, and it burnt her sweater's knit out
 	for gi in (main.S.taiga_node as Node).find_children("*", "GeometryInstance3D", true, false): (gi as GeometryInstance3D).layers |= 1 << 11
 	if st.line_light: st.line_light.light_cull_mask = 1 << 11
+	# 2026-12-30（採点 版382「本番で、戸口の大河の顔が暗い」）: his head hangs in this walk, and the lamp, from above, found his cap of hair. What comes
+	# back off the hall's floor, on his face alone; it goes with the take (zom_off)
+	if not trig.has_node("facelamp"):
+		preload("res://scripts/facelamp.gd").put_on(trig, trig, Vector3(0.10, 1.05, 0.80), st._arg_f("--takeface=", 1.5))
+		var fl := trig.get_node_or_null("facelamp") as OmniLight3D
+		if fl: fl.light_color = Color(1.0, 0.76, 0.5)
+
+func _face_off():
+	var fl := trig.get_node_or_null("facelamp")
+	if fl: var tw := create_tween(); tw.tween_property(fl, "light_energy", 0.0, 0.9); tw.tween_callback(fl.queue_free)
 
 func _come(from: Array, to: Array):
 	trig.global_transform = Transform3D(Basis(Vector3.UP, _yaw(from, to)), _at(from))

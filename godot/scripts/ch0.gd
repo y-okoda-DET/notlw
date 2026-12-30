@@ -15,8 +15,8 @@
 ## It rides on fps.gd's stage (her, the trail, the blood, the small camera on the handrail, the lantern), as tape.gd does.
 extends "res://scripts/fps.gd"
 
-const SIT_AT := [4.28, 2.42]          # plan x, y: on the floor of the hall (試作334: 4.22 → 4.62, out from behind the stair: she now lies a metre further up, where 第4章 leaves her), a step back toward the door from where she stood at 3:30 (2026-11-17 夜: Natsuki lies where 第4章 played puts her, between Mio and the kitchen)
-const SIT_EYE := 1.0           # (2026-12-29: on the wooden box by the wall, beside her; it was 0.86, on the boards)
+const SIT_AT := [4.72, 4.75]          # 2026-12-30（採点 版382「夜明けの夏希を足元の側から見るので、頭と血が見えない」、ユーザー「1,3,5を入れて」）: at her head, the kitchen side, the front door beyond her. (She lies where 第4章 leaves her; till now Mio sat at her feet, 4.28, 2.42)
+const SIT_EYE := 0.94          # on her heels, on the boards
 const STAND_EYE := 1.52
 const FRONT_DOOR := [5.0, 0.02, 1.05] # plan x, y, z: the middle of the front door's leaf (what she looks at to open it)
 const OPEN_REACH := 1.7
@@ -604,7 +604,7 @@ func _jump0(t: float):
 	clock = t
 
 # the unattended run: sit through it, get up, round her by the west wall, open the door
-const DEMO_PATH := [[4.42, 2.30], [4.85, 1.25], [4.80, 0.75]]   # 2026-11-17 夜: she sits on the door side of Natsuki now. 試作167: round the tripod (x 4.0..4.6, y 1.3..1.9) on its east
+const DEMO_PATH := [[4.30, 4.10], [4.20, 3.70], [4.20, 3.30], [4.35, 3.00], [4.42, 2.30], [4.85, 1.25], [4.80, 0.75]]   # 2026-11-17 夜: she sits on the door side of Natsuki now. 試作167: round the tripod (x 4.0..4.6, y 1.3..1.9) on its east
 func _demo0(dt: float):
 	var cam: Camera3D = player.get_node("Head/Camera")
 	match dstep:
