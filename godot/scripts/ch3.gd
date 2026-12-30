@@ -3125,7 +3125,7 @@ func _demo_tick(dt):
 			player.pitch = lerpf(player.pitch, asin(clampf(to2.normalized().y, -1.0, 1.0)), k2)
 			if dwait > 1.2 and mode == FREE and not gq.sealed and trace.is_empty(): _press()
 			if gq.sealed and mode == FREE: done = true
-			if dwait > 110.0: _dfail("gap %s: cannot seal (Mio %s, candle %s)" % [s[1], _plan_of(player), _plan_of(candle) if candle else []]); _seal(gq); sealed_n += 1; done = true   # (40: 25 was cut fine — the talk after g3 runs long, and her boards by hand make its seam a little longer)
+			if dwait > (110.0 if TranslationServer.get_locale() == "ja" else 220.0): _dfail("gap %s: cannot seal (Mio %s, candle %s)" % [s[1], _plan_of(player), _plan_of(candle) if candle else []]); _seal(gq); sealed_n += 1; done = true   # (40: 25 was cut fine — the talk after g3 runs long, and her boards by hand make its seam a little longer)
 		"open":
 			if dn: dn.open_key(s[1])
 			print("DEMO open %s at plan(%.2f, %.2f) y=%.2f" % [s[1], player.global_position.x + 4.8, player.global_position.z + 6.3, player.global_position.y])

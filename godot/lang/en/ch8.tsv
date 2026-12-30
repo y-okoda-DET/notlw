@@ -34,14 +34,14 @@ fee517	夏希：寒いだけ。ねえ、それより。放送、ここじゃな�
 e8e978	夏希：零時のニュースで、地名、言ってた。全然、別のとこ。	On the midnight news, they said where. Somewhere totally different.
 074362	桐生：聞き間違いじゃないのか。この雨で。	Are you sure you didn't mishear? In this rain?
 aa95c3	夏希：聞き間違えてたのは、私たちのほう。	We're the ones who misheard.
-9eaa6b	桐生：大河が、おかしいんだ。零時から、地下に入れてる。うめいて、言葉になってない。	Something's wrong with Taiga. We've kept him in the cellar since midnight. Groaning, no words.
+9eaa6b	桐生：大河が、おかしいんだ。零時から、地下に入れてる。うめいて、言葉になってない。	Taiga's in bad shape. We've kept him in the cellar since midnight. Just groaning.
 7f773c	夏希：入れてるって、なに。大河のそれ、病気だよ。救急車。	What do you mean, "kept him"? Taiga's sick. He needs an ambulance.
 a89be8	桐生：電波がない。	There's no signal.
-5d6261	夏希：下の道なら、一本立つかも。車は無理。路肩、落ちてた。十時に見た。	Down on the road, you might get a bar. Not by car. The shoulder's collapsed. I saw it at ten.
+47b242	下の道なら、一本立つかも。あ、でも車は無理。路肩、落ちてた。十時に見た。	Might get a bar down on the road. Oh, not by car—the shoulder collapsed. Saw it at ten.
 cad694	夏希：澪は？	Where's Mio?
 1e2e7e	桐生：玄関。扉の番だ。朝まで誰も入れるなって、言ってきた。	At the front door. On door duty. I told her not to let anyone in till morning.
 6ae145	夏希：それ、私も入ってる？	Does that include me?
-f359ee	桐生：俺もだ。	Me too.
+f359ee	桐生：俺もだ。	That includes me.
 8cc7eb	夏希：ばかじゃないの。	Are you an idiot?
 d15fae	桐生：開く。俺が言ったんだ。俺が言えば、開く。	She'll open up. I'm the one who said it. If I tell her to, she'll open up.
 d97b05	◇扉を、叩く	Knock on the door
@@ -60,7 +60,7 @@ c5adaa	64.0 夏希：行こう。下の道。	Let's go. Down to the road.
 #【八.扉.問い】
 4ac57f	（夏希が咳きこむ）	(Natsuki has a coughing fit)
 #【八.道.一】
-f17171	桐生：二時、三十四分。記録しておく。	2:34 a.m. I'm putting it on record.
+f17171	桐生：二時、三十四分。記録しておく。	Two thirty-four a.m. I'm putting it on record.
 c4ffa1	桐生：大河は地下。真琴は二階。澪は、玄関。扉は、開かなかった。	Taiga's in the cellar. Makoto's upstairs. Mio's at the front door. The door didn't open.
 #【八.道.二】
 06d8c3	桐生：夏希は、放送はここじゃなかったって言ってる。車のラジオで聞いたって。	Natsuki says the broadcast wasn't about here. She heard it on the car radio.
@@ -68,7 +68,7 @@ a22b5d	桐生：本当なら、板も、目張りも、全部、俺の段取り�
 #【八.道.三】
 aab2f0	桐生：『ブレア・ウィッチ・プロジェクト』だと、このへんでカメラに謝るんだよ。泣きながら。	In The Blair Witch Project, this is where you apologize to the camera. Crying.
 7a4c46	夏希：いま、それ言う？	Seriously? Now?
-2ecaa8	桐生：言うだろ。お前の好きなやつだ。	Yes, now. It's your favorite.
+e05a94	言うだろ。お前も好きなやつだ。	Of course. You love that one too.
 #【八.道.四】
 aa212f	桐生：謝るのは、朝でいい。朝、全員そろってから、ちゃんと段取りして。	Apologies can wait till morning. Once everyone's together, we do it properly.
 58e7c1	桐生：撮れてるか、これ。	Is this even recording?
@@ -117,21 +117,21 @@ dea8c0	寒いだけ。ねえ、それより。零時のニュース、聞いた�
 0327fb	夏希の言うとおりなら、板も、目張りも、全部、俺の段取り違いだ。	If Natsuki's right, the boards, the taping—all of it was my call, and I called it wrong.
 cb12e9	すぐ、助け呼んでくるから。動かないで。	I'm going to get help. Don't move.
 # 2026-12-26 暗箱の返し・90点への直し
-fde827	夏希：さっき、居間の明かりが消えて。手、振ったら、点いて、また消えて。	The living room light went out before. I waved, and it came on, and went out again.
+fde827	夏希：さっき、居間の明かりが消えて。手、振ったら、点いて、また消えて。	The living room light went out earlier. I waved, and it came on, then went out again.
 b897c7	夏希：一回。だから私も、一回。……澪だよ、あれ。	Once. So I did it once, too. ...That was Mio.
 49558a	夏希：二回。だから私も、二回。……澪だよ、あれ。	Twice. So I did it twice, too. ...That was Mio.
 49dd53	夏希：三回。だから私も、三回。……澪だよ、あれ。	Three times. So I did it three times, too. ...That was Mio.
 ba0481	夏希：四回。だから私も、四回。……澪だよ、あれ。	Four times. So I did it four times, too. ...That was Mio.
 dfeb03	夏希：五回。だから私も、五回。……澪だよ、あれ。	Five times. So I did it five times, too. ...That was Mio.
 54cf56	夏希：二階の窓にも、手、振ったんだけど。	I waved at the upstairs window, too.
-840ae3	夏希：数えてたよ。一回。	I was counting! Once!
-0ef417	夏希：数えてたよ。二回。	I was counting! Twice!
-3a5501	夏希：数えてたよ。三回。	I was counting! Three times!
-ebe31a	夏希：数えてたよ。四回。	I was counting! Four times!
-143d3e	夏希：数えてたよ。五回。	I was counting! Five times!
+840ae3	夏希：数えてたよ。一回。	I was counting. Once.
+0ef417	夏希：数えてたよ。二回。	I was counting. Twice.
+3a5501	夏希：数えてたよ。三回。	I was counting. Three times.
+ebe31a	夏希：数えてたよ。四回。	I was counting. Four times.
+143d3e	夏希：数えてたよ。五回。	I was counting. Five times.
 400cf6	夏希：澪は、一緒にいるって、言ってくれたよ。	Mio said she'd be there with me.
 953aa6	夏希：澪には、みんなの前じゃなくても、って言われた。	Mio said it didn't have to be in front of everyone.
-a7fb37	夏希：澪に聞かれたよ。桐生は知ってるの、って。	Mio asked me. If you knew.
+a7fb37	夏希：澪に聞かれたよ。桐生は知ってるの、って。	Mio asked me if you knew.
 #【2026-12-28 動機の直し】
 abea99	桐生：なんで、すぐ言いに来なかった。	Why didn't you come and tell us right away?
 4a8c40	夏希：朝まで待てって言ったの、誰？	Who was it that said wait till morning?

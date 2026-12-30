@@ -30,7 +30,7 @@ f50e69	［Ｅ　三脚を拾う］	[E  Pick up the tripod]
 df5e93	［Ｅ（押したまま）　拭く］	[E (hold)  Wipe]
 #【三脚.袋】
 64efe8	［Ｅ　袋にしまう］	[E  Put it in the bag]
-fb18cb	［talked_kiryu_1am］澪＊：去年は、桐生さんが決めてくれました。今年は、私しかいませんでした。	Last year, Kiryu-san decided for us. This year, there was only me.
+c242ff	去年は、桐生さんが決めてくれました。今年は、もう私しかいませんでした。	Last year, Kiryu-san decided for us. This year, there was no one left but me.
 #【カメラ.見る】
 7c04d0	澪＊：定点のカメラの、赤いランプが消えていました。	The red light on the fixed camera was off.
 #【カメラ.出す】
@@ -42,7 +42,7 @@ ee399b	澪＊：夏希は、毛布の下で、動きませんでした。	Natsuk
 #【スマホ.取る】
 84d367	［Ｅ　ポケットを探る］	[E  Search her pocket]
 #【スマホ.押す】
-e1fbfc	（画面に、電池の印。すぐ消える）	(A battery icon on the screen. It goes out at once)
+e1fbfc	（画面に、電池の印。すぐ消える）	(A battery icon on the screen. It goes out right away)
 #【鞄.バッテリー】
 a0b02c	［Ｅ　充電用の電池を取る］	[E  Take the battery pack]
 #【スマホ.つなぐ】
@@ -96,7 +96,7 @@ a9305a	警察官：大丈夫ですか。けがは、ありませんか。	Are yo
 dce3b4	？もう、外に出ても、いいんですか。	Is it safe to go outside now?
 e60dfc	？放送の、とおりにしていました。	We did what the broadcast said.
 27114d	警察官：避難？　……ああ、ゆうべの。	Evacuation? ...Oh, you mean last night's.
-1f8ce4	警察官：あれは、海のほうですよ。ここは、対象じゃない。……百キロは、離れてます。	That was out by the coast. This area wasn't included. ...That's a good hundred kilometers away.
+1f8ce4	警察官：あれは、海のほうですよ。ここは、対象じゃない。……百キロは、離れてます。	That was over by the coast, not this area. ...At least a hundred kilometers away.
 ccc67c	？ここじゃ、なかったんですか。	It wasn't here?
 8a24ad	？ラジオが、よく聞こえなくて。	We couldn't hear the radio well.
 73b72f	？知りませんでした。	I didn't know.
@@ -111,7 +111,7 @@ f8d67e	警察官：カメラを、握ったままで。	Still holding a camera.
 #【見る.靴】
 874700	澪＊：玄関の靴は、三人ぶんでした。そろえたままでした。	There were three pairs of shoes at the entrance. Still neatly lined up.
 #【見る.床のテープ】
-c4d633	澪＊：夏希の名前のテープは、貼ったままでした。夏希は、そこから少し、ずれた所にいました。	The tape with Natsuki's name on it was still stuck to the floor. Natsuki was a little to one side of it.
+6518e9	夏希の立ち位置のテープは、貼ったままでした。夏希は、そこから少し、ずれた所にいました。	The tape marking Natsuki's spot was still on the floor. Natsuki was a little to one side of it.
 #【見る.地下の扉】
 742a64	澪＊：地下の扉は、開いたままでした。下からは、発電機の音しか、しませんでした。	The cellar door was still open. From below, there was nothing but the sound of the generator.
 873fb8	澪＊：下に、真琴ちゃんが倒れていると思うと、のぞくことが、できませんでした。	Thinking of Makoto-chan lying down there, I couldn't look.
@@ -131,7 +131,7 @@ af8e42	澪＊：ランタンは、点いたままでした。一晩じゅう、�
 #【見る.上着】
 8d78a7	澪＊：夏希の上着は、ベッドの上のままでした。乾いていました。	Natsuki's jacket was still on the bed. It was dry.
 #【見る.夏希の鞄】
-a1159b	澪＊：夏希の充電器は、出しっぱなしでした。いつも、忘れるんです。スマホだけ、持って出て。	Natsuki's charger was still out. She always forgets it. She just takes her phone and goes.
+a1159b	澪＊：夏希の充電器は、出しっぱなしでした。いつも、忘れるんです。スマホだけ、持って出て。	Natsuki's charger was still out. She always forgot it. She'd just take her phone and go.
 #【見る.夏希の鞄.差す所】
 9152e8	澪＊：差す所は、どこも、点いていませんでした。	None of the outlets had power.
 #【見る.窓】
@@ -151,7 +151,7 @@ ea1d10	澪＊：窓から、夏希の車が見えました。中は、暗かっ�
 28425c	澪＊：桐生さんの懐中電灯は、ありませんでした。真琴ちゃんが、持って下りたんです。	Kiryu-san's flashlight wasn't there. Makoto-chan had taken it down with her.
 #【見る.真琴のベッド】
 41794f	澪＊：真琴ちゃんのベッドは、枕が、へこんだままでした。	On Makoto-chan's bed, the pillow was still dented.
-9015d6	澪＊：スマホは、教科書の頁を開いたまま、電池が切れていました。中毒についての頁でした。	Her phone had died with a page of her textbook still open. It was the page on poisoning.
+9015d6	澪＊：スマホは、教科書の頁を開いたまま、電池が切れていました。中毒についての頁でした。	Her phone had died with a textbook page still open on it. It was the page on poisoning.
 #【見る.お菓子】
 573e1f	澪＊：真琴ちゃんのお菓子は、封を切っていない袋が、まだありました。	Makoto-chan still had unopened bags of snacks.
 #【見る.レフ板】
@@ -223,11 +223,11 @@ a39bf9	澪＊：カメラのテープが、終わったんです。四時間、�
 487525	（送る欄）放送、ここじゃなかった。車のラジオで聞いた。朝、二人で話す	(Unsent) The broadcast wasn't about here. Heard it on the car radio. Tell you in the morning, just us
 312b81	澪＊：夏希の、隣に、座っていました。	I was sitting next to Natsuki.
 2bfa1a	澪＊：返事は、まだ、していませんでした。	I still hadn't given her an answer.
-585635	澪＊：ランタンは、点いたままでした。夜中に、私が消して、また点けました。	The lantern was still on. In the night I had put it out, and lit it again.
+585635	澪＊：ランタンは、点いたままでした。夜中に、私が消して、また点けました。	The lantern was still on. During the night, I had put it out and lit it again.
 #【見る.段取り】
-7ea2f5	澪＊：段取りのいちばん下に、「定点は、朝まで回す」とありました。夏希の字でした。	At the bottom of the schedule: "Fixed camera runs till morning." Natsuki's writing.
+7ea2f5	澪＊：段取りのいちばん下に、「定点は、朝まで回す」とありました。夏希の字でした。	At the bottom of the schedule, it said, "Keep the fixed camera rolling till morning." It was Natsuki's handwriting.
 #【見る.カレー】
-f36a4b	澪＊：カレーの材料は、台所にありました。ルーは、二箱とも、開けていませんでした。	The things for curry were in the kitchen. Neither box of roux had been opened.
+f36a4b	澪＊：カレーの材料は、台所にありました。ルーは、二箱とも、開けていませんでした。	The curry ingredients were in the kitchen. Neither box of roux had been opened.
 #【見る.マグカップ】
 b1a556	澪＊：マグカップは、二つとも、テーブルの上でした。	The mugs were on the table, both of them.
 #【見る.湯呑み】

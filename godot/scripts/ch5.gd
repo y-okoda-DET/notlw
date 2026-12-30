@@ -850,7 +850,7 @@ func _next():
 # In the room her voice is at her mouth; from below it comes up the cellar stair, the highs gone under the floor.
 # While she speaks, the line waits for her (it does not run on after the reading time).
 # 2026-11-17（ユーザー「ミニマムにしたほうがいい」）: only the voices from out of sight and the one line the chapter turns on
-const VOICE5 := {"ゾンビなんて、いない。": 1, "……大河さん？": 2, "開いてた。……閂、外してある。": 3, "大河さん！": 4,
+const VOICE5 := {"ゾンビなんて、いない？": 1, "……大河さん？": 2, "開いてた。……閂、外してある。": 3, "大河さん！": 4,
 	"澪さん、……板、外せましたか。": 5, "澪さん、……止め方、……つまみ、……どれ。": 6}
 var voice_p: Node = null
 
@@ -1087,7 +1087,10 @@ func _do(what: String):
 			# 試作340: the chapter's one line was said to the sink, round the wall from Mio. In the hum she comes back to her
 			# (where she can be seen: a wall's end stands between the sink and the window) and says it to her face
 			talk_with = "makoto"
-			_sink_free(); _ill(0.03, 0.02, 0.0, 0.25, 0.62)   # for this one line she stands up straight
+			_sink_free(); _ill(_arg_f("--askst=", 0.10), _arg_f("--askhv=", 0.06), 0.006, 0.5, 0.62)
+			# 2026-12-30（ユーザー「確信100のトーンじゃなくしたい」、「ゾンビなんて、いない？」）: she stood up straight and told her so.
+			# Now it only comes to her: she is up from the wall but not upright, still unsteady, her head a little to one side
+			if is_instance_valid(ill): ill.ask = _arg_f("--ask=", 0.17)
 			var mt: Node3D = _rig("makoto")
 			if mt:
 				var mp := _plan_of(player); var me5 := [mt.global_position.x + 4.8, mt.global_position.z + 6.3]
@@ -1476,7 +1479,7 @@ func _board_near(to: Vector3) -> Vector3:
 
 # 2026-12-23（ユーザー、試作349「真琴の推理が整いすぎている。体の演技も加えられたら嬉しいけど、いい方法あるかな」）: what the gas does to
 # her is in the body, not in the lines (ill.gd): slower, stooped, a step missed, held up by the board and then the sink; for
-# 「ゾンビなんて、いない。」 alone she stands straight. --noill: before
+# 「ゾンビなんて、いない？」 she is half up, her head to one side (2026-12-30; before that, straight). --noill: before
 var ill: Node = null
 func _ill(stoop: float, heavy: float, knees: float, sway: float, pace := 1.0):
 	if "--noill" in OS.get_cmdline_user_args() or not main.S.has("makoto_node"): return

@@ -10,7 +10,7 @@ d6b6f6	聞き手：改めまして。あの夜のことを、本にしようと�
 9b28a4	聞き手：桐生さんのお母さまから、テープを預かりました。	Kiryu-san's mother entrusted me with the tape.
 6e5eb3	聞き手：回しますね。お茶、いただきます。	I'll start recording. Thank you for the tea.
 9a040b	聞き手：映画のサークル、だったんですよね。	You were all in a film club, weren't you?
-38ca33	聞き手：私は、怖いのは駄目で。若いころに『リング』を観て、ひと月、テレビに布をかけていました。	I'm hopeless with scary things. When I was young I saw Ringu, and for a month I kept a cloth over my TV.
+38ca33	聞き手：私は、怖いのは駄目で。若いころに『リング』を観て、ひと月、テレビに布をかけていました。	I'm awful with horror. I saw Ringu when I was young and covered my TV for a month.
 50ce14	聞き手：桐生さんは、どんな監督でしたか。	What kind of director was Kiryu-san?
 6f4ddb	？自分の、いちばんいいカメラを、私に貸してくれる人でした。『ハロウィン』を撮るならこれだ、って。｜本当	He was the kind of person who would lend me his best camera. If you're shooting Halloween, this is the one, he said.
 83be25	聞き手：貸してくれた。いい監督ですね。	He lent it to you. A good director, then.
@@ -20,8 +20,8 @@ d6b6f6	聞き手：改めまして。あの夜のことを、本にしようと�
 b7f14e	聞き手：ルール。ええ、テープでも、そう言っています。	The rules. Yes, he says so on the tape, too.
 180aab	［talked_kiryu_1am］？今年のは、俺が最後まで撮る、って。言う人でした。｜本当	He was someone who'd say, "This year, I'm filming it to the end."
 216806	聞き手：ええ。最後まで、撮っていました。	Yes. He filmed to the end.
-890ffa	聞き手：二時ごろから、回っています。玄関で、桐生さんが言うんです。「朝まで、誰も入れるな」。	The tape starts at around two o'clock. At the front door, Kiryu-san says: "Don't let anyone in till morning."
-675b90	聞き手：それから三十分ほどあとに、桐生さんは、外から扉を叩いています。声も、はっきり入っています。	About thirty minutes later, Kiryu-san is knocking on the door from outside. His voice is clearly on it, too.
+890ffa	聞き手：二時ごろから、回っています。玄関で、桐生さんが言うんです。「朝まで、誰も入れるな」。	It runs from around two. At the front door, Kiryu-san says, "Don't let anyone in till morning."
+675b90	聞き手：それから三十分ほどあとに、桐生さんは、外から扉を叩いています。声も、はっきり入っています。	About half an hour later, Kiryu-san knocks from outside. You can hear his voice clearly.
 b509c0	［asked1_0］聞き手：あなたの声も、入っています。「何ともないの？」って。	Your voice is on it, too. "Are you all right?" you say.
 42d8ec	［asked1_1］聞き手：あなたの声も、入っています。「夏希は？」って。	Your voice is on it, too. "Where's Natsuki?" you say.
 c6b3ce	［asked1_2］聞き手：あなたの声も、入っています。「外で、誰かに会った？」って。	Your voice is on it, too. "Did you run into anyone out there?" you say.
@@ -29,7 +29,7 @@ c6b3ce	［asked1_2］聞き手：あなたの声も、入っています。「�
 2982d7	聞き手：なぜ、開けなかったんですか。	Why didn't you open it?
 8af5f6	［stay_knock］？夏希が、戻ったらノックするって、思ってたんです。……夏希の音じゃ、なかったから。｜本当	I thought Natsuki would knock when she came back. ...It didn't sound like Natsuki.
 58ced4	［stay_watch］？扉は、私が見てるって、決めてたんです。誰なのか、確かめてからって。｜本当	I had decided I would be the one watching the door. That I'd make sure who it was first.
-d17548	？もし、本当にうつるものだったら、と思うと……怖かったんです。桐生さんの声だったのに。｜本当	I was scared—what if it really was something that spreads... Even though it was Kiryu-san's voice.
+d17548	？もし、本当にうつるものだったら、と思うと……怖かったんです。桐生さんの声だったのに。｜本当	If it really was contagious... I was scared. Even though it was Kiryu-san's voice.
 5cf156	？嵐で、ノックの音しか、聞こえなかったんです。誰なのか、わからなくて。｜嘘=スマホ	Because of the storm, all I could hear was the knocking. I couldn't tell who it was.
 42ac74	聞き手：ええ。テープにも、入っています。「……俺でもだ」と。	Yes. It's on the tape, too. "...Not even me," he says.
 3f5651	聞き手：約束を、守ったんですね。	So you kept your promise.
@@ -61,13 +61,13 @@ d731cb	聞き手：テープの終わりのほうは、ほとんど、雨と空�
 fe8379	［leaned］？……澪、ここじゃ、なかった。放送。……そう、聞こえました。｜本当	...Mio, it wasn't here. The broadcast. ...That's what I heard.
 a83577	聞き手：そうですか。	I see.
 ae9497	［phone_charged］聞き手：夏希さんの電話、電池が残っていたそうです。六パーセント。	Natsuki-san's phone still had some battery left, apparently. Six percent.
-f68d2d	聞き手：夏希さんは、山道から、家まで戻っています。どこから入ったのかは、テープには映っていません。	Natsuki-san made it back from the mountain road to the house. Where she came in isn't on the tape.
+f68d2d	聞き手：夏希さんは、山道から、家まで戻っています。どこから入ったのかは、テープには映っていません。	Natsuki-san made it back from the mountain road. Where she got in isn't on the tape.
 d5e86f	聞き手：三時ごろ、あなたは、どこにいましたか。	Around three o'clock, where were you?
 1082ba	？ずっと、玄関の扉の前にいました。｜嘘	I was in front of the front door the whole time.
 218b5f	聞き手：ずっと。	The whole time.
 fcc4f1	？……一度だけ、二階へ。真琴ちゃんの様子を、見に。その間に、裏で、扉が鳴りました。見には、行きませんでした。｜本当	...Just once, I went upstairs. To check on Makoto-chan. While I was up there, a door banged at the back. I didn't look.
 7ce691	聞き手：三時半に、何が見えましたか。	At three-thirty, what did you see?
-9a7b90	？三時半ごろ、少し、眠っていたんだと思います。気がついたら、夏希は、廊下に、倒れていました。｜嘘=三脚	Around three-thirty, I think I dozed off for a little while. Next thing I knew, Natsuki was lying in the hallway.
+9a7b90	？三時半ごろ、少し、眠っていたんだと思います。気がついたら、夏希は、廊下に、倒れていました。｜嘘=三脚	I think I dozed off around three-thirty. When I woke up, Natsuki was lying in the hall.
 a5c4ba	？倒れている夏希を、見つけました。触ったので、袖に、血が。｜嘘=袖	I found Natsuki lying there. I touched her, so there was blood on my sleeve.
 8bcc60	？誰かが、入ってきました。血だらけで。……ゆっくり、こっちへ。｜本当	Someone came in. Covered in blood. ...Slowly, toward me.
 242872	？……誰かが、来て。……私は、三脚を取りました。｜本当	...Someone came. ...I grabbed the tripod.
@@ -75,12 +75,12 @@ a5c4ba	？倒れている夏希を、見つけました。触ったので、袖�
 d5553f	（聞き手が、テープを座卓に置く）	(The interviewer sets the tape down on the low table)
 1e4b62	聞き手：三時半のことは、このテープには、映っていません。	What happened at three-thirty isn't on this tape.
 9556cb	聞き手：録音、止めますね。	I'll stop recording now.
-0e6798	聞き手：よく、朝まで。お一人で。	You made it till morning. On your own.
+0e6798	聞き手：よく、朝まで。お一人で。	You really held on till morning. All on your own.
 32d9c6	？……みんなが、いてくれたから。……ひとりじゃ、むりでした。｜嘘=テープ	...Because everyone was there for me. ...I couldn't have done it alone.
 c5e7ea	？……朝まで、誰も入れなかったので。｜本当	...Because I didn't let anyone in till morning.
 6fe7b4	聞き手：零時からあとの、定点のテープは、無いんですね？	So there's no fixed-camera tape from midnight on?
 aca252	聞き手：長いこと、ありがとうございました。	Thank you for all your time.
-af2e63	聞き手：デッキ、置いていきます。ほかにご覧になりたい物があったら、使ってください。送り返してくだされば。	I'll leave the deck with you. If there's anything else you'd like to watch, please use it. Just send it back after.
+af2e63	聞き手：デッキ、置いていきます。ほかにご覧になりたい物があったら、使ってください。送り返してくだされば。	I'll leave the deck here. Use it if you'd like to watch anything else—just send it back.
 #【_entry】
 f6cfab	？	？
 #【_read_script】
@@ -140,12 +140,12 @@ c5c4f4	c_澪_正面	c_澪_正面
 #【試作361】
 4b1689	聞き手：三時半になる前、あなたは、どこにいましたか。	Just before three-thirty, where were you?
 #【2026-12-26 台詞の直し】
-10f3ee	夏希が、戻ったらノックするって、思ってたんです。夏希の音じゃ、なかったから。	I thought Natsuki would knock when she got back. It wasn't her knock.
+10f3ee	夏希が、戻ったらノックするって、思ってたんです。夏希の音じゃ、なかったから。	I thought Natsuki would knock when she came back. It didn't sound like Natsuki.
 7c82de	二時に、玄関を叩いていました。……私と夏希は、起きていました。	At two, he was knocking on the front door. ...Natsuki and I were awake.
 8d8b9a	二時に、玄関を叩いていました。私と夏希は、起きていました。	At two, he was knocking on the front door. Natsuki and I were awake.
 02618e	いたずらばかりする人でした。ゾンビのメイクで、窓を叩いたり。	He was always playing pranks. Knocking on windows in zombie makeup.
-1b9b69	二時に、陽太くんが玄関を叩いていました。真琴ちゃんにだけ、言いました。……返事は、ありませんでした。	At two, Yota was knocking on the front door. I told Makoto-chan. Only her. ...She didn't answer.
-4ddb5f	二時に、陽太くんが玄関を叩いていました。真琴ちゃんにだけ、言いました。返事は、ありませんでした。	At two, Yota was knocking on the front door. I told Makoto-chan. Only her. She didn't answer.
+1b9b69	二時に、陽太くんが玄関を叩いていました。真琴ちゃんにだけ、言いました。……返事は、ありませんでした。	At two, Yota-kun was knocking on the door. I told only Makoto-chan. ...She didn't answer.
+4ddb5f	二時に、陽太くんが玄関を叩いていました。真琴ちゃんにだけ、言いました。返事は、ありませんでした。	At two, Yota-kun was knocking on the door. I told only Makoto-chan. She didn't answer.
 da0529	真琴ちゃんにも、去年のことを聞かれました。……朝になったら話すって、言いました。	Makoto-chan asked me about last year, too. ...I said I'd tell her in the morning.
 922a80	真琴ちゃんにも、去年のことを聞かれました。朝になったら話すって、言いました。	Makoto-chan asked me about last year, too. I said I'd tell her in the morning.
 881498	ええ。	Yes.
@@ -155,15 +155,15 @@ fe0952	真琴ちゃんにも、去年のことを聞かれました。答えま�
 708769	『ここじゃなかった』と。途切れながら、聞こえました。	"It wasn't here." It came through in pieces.
 9dcda9	『澪、ここじゃなかった。放送』。……そう、聞こえました。	"Mio, it wasn't here. The broadcast." ...That's what I heard.
 c32d87	『澪、ここじゃなかった。放送』。そう、聞こえました。	"Mio, it wasn't here. The broadcast." That's what I heard.
-bdb4d3	一度だけ、二階へ。真琴ちゃんの様子を、見に。その間に、裏で、扉が鳴りました。……見には、行きませんでした。	Just once, I went upstairs. To check on Makoto-chan. While I was up there, a door banged at the back. ...I didn't look.
-fa6770	一度だけ、二階へ。真琴ちゃんの様子を、見に。その間に、裏で、扉が鳴りました。見には、行きませんでした。	Just once, I went upstairs. To check on Makoto-chan. While I was up there, a door banged at the back. I didn't look.
+bdb4d3	一度だけ、二階へ。真琴ちゃんの様子を、見に。その間に、裏で、扉が鳴りました。……見には、行きませんでした。	I went up once, to check on Makoto-chan. Meanwhile, a door banged at the back. ...I didn't go look.
+fa6770	一度だけ、二階へ。真琴ちゃんの様子を、見に。その間に、裏で、扉が鳴りました。見には、行きませんでした。	I went up once, to check on Makoto-chan. Meanwhile, a door banged at the back. I didn't go look.
 00cb5a	誰かが、来て。……私は、三脚を取りました。	Someone came. ...I grabbed the tripod.
 053b8b	誰かが、来て。私は、三脚を取りました。	Someone came. I grabbed the tripod.
 d96dd2	みんなが、いてくれたから。ひとりじゃ、むりでした。	Because everyone was there for me. I couldn't have done it alone.
 85a0c4	朝まで、……誰も入れなかったので。	Because... I didn't let anyone in till morning.
 339627	朝まで、誰も入れなかったので。	Because I didn't let anyone in till morning.
 # 2026-12-26 暗箱の返し・90点への直し
-7b6d9d	聞き手：あなたの声も、入っています。「さっきの光、数えてた？」って。	Your voice is on it, too. "The light before—were you counting?" you say.
+7b6d9d	聞き手：あなたの声も、入っています。「さっきの光、数えてた？」って。	Your voice is on it, too. "The light earlier—were you counting?" you say.
 7db05d	聞き手：居間の明かりのことも、テープに入っていました。夏希さんが、話しています。	The living room light is on the tape, too. Natsuki-san talks about it.
 a6361b	・電池が、切れかけていました。｜嘘	The battery was running out.
 8df74d	聞き手：電池が。	The battery.
@@ -184,3 +184,4 @@ c1346c	q_聞き手_口元	q_聞き手_口元
 #【2026-12-28 証言一、もう一台のカメラ】
 a20306	聞き手：警察の方に伺ったら、階段の手すりにも、もう一台、カメラがあったそうですね。	The police told me there was another camera, too. On the stair railing.
 5db246	聞き手：そちらのテープは、零時ごろで、終わっていたと。	Its tape ended at around midnight, they said.
+1fffe1	もし、本当にうつるものだったら、と思うと……怖かったんです。桐生さんの声ではあったんですが。	I was... scared—what if it really was contagious? It was Kiryu-san's voice, though.

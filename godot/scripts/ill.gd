@@ -10,13 +10,14 @@ var heavy := 0.0       # radians, the head hanging
 var sink_k := 0.0      # metres, the hips down (the knees)
 var sway := 0.0        # 0..1 the standing unsteady
 var roll := 0.0        # radians, leaning to her left (+) or right
+var ask := 0.0         # radians, the head put to one side (she is asking, not telling). Set after set_all
 var rate := 1.6        # how fast the values are reached
-var c := [0.0, 0.0, 0.0, 0.0, 0.0]
+var c := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var trip := -1.0       # a missed step: 0..1, runs once
 var t := 0.0
 
 func set_all(a: float, b: float, d: float, s: float, r := 0.0, k := 1.6):
-	stoop = a; heavy = b; sink_k = d; sway = s; roll = r; rate = k
+	stoop = a; heavy = b; sink_k = d; sway = s; roll = r; ask = 0.0; rate = k
 
 func stumble(): trip = 0.0
 
@@ -30,9 +31,9 @@ func _process_modification():
 	var sk := get_skeleton()
 	if sk == null: return
 	var dt := get_process_delta_time(); t += dt
-	var want := [stoop, heavy, sink_k, sway, roll]
+	var want := [stoop, heavy, sink_k, sway, roll, ask]
 	var most := 0.0
-	for i in 5:
+	for i in 6:
 		c[i] = lerpf(c[i], want[i], 1.0 - exp(-dt * rate)); most = maxf(most, absf(c[i]))
 	var tr := 0.0
 	if trip >= 0.0:
@@ -67,4 +68,4 @@ func _process_modification():
 	for q in [["spine_01", 0.45], ["spine_02", 0.30], ["spine_03", 0.25]]:
 		_turn(sk, q[0], Basis(left, st * float(q[1])) * Basis(f, (-c[4] - s1 * 0.05) * float(q[1])))
 	_turn(sk, "neck_01", Basis(left, (c[1] + tr * 0.2 + s2 * 0.03) * 0.5))
-	_turn(sk, "head", Basis(left, (c[1] + tr * 0.2) * 0.5) * Basis(f, -s1 * 0.06 - c[4] * 0.4))
+	_turn(sk, "head", Basis(left, (c[1] + tr * 0.2) * 0.5) * Basis(f, -s1 * 0.06 - c[4] * 0.4 - c[5]))
