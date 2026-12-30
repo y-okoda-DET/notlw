@@ -3,8 +3,8 @@
 #【一.車】
 0bed25	2.0 （ラジオから「音楽の冗談」。少しざらつくが、山に入っても切れない）	(On the radio, "A Musical Joke." A little crackly, but it doesn't cut out even in the mountains)
 583974	5.5 （名前）夏希	Natsuki
-a198ce	5.5 夏希：お、まだ入る。カーラジオ、山でも強いんだよね。アンテナ、外だから。	Oh, still coming in. Car radios are strong, even in the mountains. The antenna's on the outside.
-31ef14	20.0 夏希：真琴、寝ちゃったね。昨日、実習で採血十人だって。えらいよね。	Makoto fell asleep. She said she drew blood from ten people at her practicum yesterday. Impressive.
+a198ce	5.5 夏希：お、まだ入る。カーラジオ、山でも強いんだよね。アンテナ、外だから。	Oh, still getting a signal. Car radios hold up in the mountains—antenna's outside.
+31ef14	20.0 夏希：真琴、寝ちゃったね。昨日、実習で採血十人だって。えらいよね。	Makoto's asleep. Said she drew blood on ten people at practicum yesterday. Impressive.
 #【一.車.停める】
 ed40ac	1.0 澪：……夏希？　なんで停めるの。	...Natsuki? Why are you stopping?
 214422	3.5 夏希：ごめん。ちょっとだけ、いい？	Sorry. Can I have a minute?
@@ -15,7 +15,7 @@ ed40ac	1.0 澪：……夏希？　なんで停めるの。	...Natsuki? Why are 
 ddf062	11.5 夏希：「あの子、最後は一人だったのね」って。	"So he was all alone at the end."
 faf441	17.5 夏希：二時に、陽太、玄関叩いてたよね。私たち、起きてた。開けなかった。	At two, Yota was knocking on the front door, right? We were awake. We didn't open it.
 876b22	24.5 夏希：それで陽太は、沢で見つかって。私たちは、「朝起きたら、いなかった」。	And then Yota was found in the stream. And we said, "He was gone when we woke up."
-6d9a14	31.5 夏希：みんなで陽太の映画撮るのに、その下にあるのが「朝起きたらいなかった」なの、もう無理。	We're making a film for Yota, and under it is "he was gone when we woke up." I can't do it anymore.
+f14d3a	みんなで陽太脚本の映画撮るのに、「朝起きたらいなかった」は、もう無理。	We're filming Yota's script, and "he was gone when we woke up"? I can't do it anymore.
 c68b5f	38.5 夏希：今夜、上映会で言う。澪も、一緒に言ってくれる？	I'm saying it tonight, at the screening. Will you say it with me, Mio?
 b524ad	？みんなの前じゃなくても、いいじゃん。	It doesn't have to be in front of everyone.
 633198	？言うなら、私も、いる。	If you're saying it, I'll be there.
@@ -24,11 +24,11 @@ ab56f9	？桐生さんは、知ってるの？	Does Kiryu-san know?
 09e82c	夏希：言ってない。言ったら、止めるから。	I haven't told him. He'd stop me.
 5535cc	51.5 ［tape_seen］夏希：それ。撮ってきた。言えなくなるといやだから。	That. I recorded it. In case I lose my nerve.
 4bdd45	51.5 ［not_tape_seen］夏希：これ。撮ってきた。言えなくなるといやだから。	This. I recorded it. In case I lose my nerve.
-00b132	57.5 夏希：はい、おしまい。着いたら、カレーね。大河、絶対ルー一箱じゃ足りないって言うから。	Okay, that's it. Curry when we get there. Taiga's gonna say one box of roux isn't enough, I just know it.
+115b14	急にごめん。着いたら、カレーね。大河、絶対ルー一箱じゃ足りないって言うから。	Sorry, that was sudden. Curry when we arrive—Taiga'll say one box of roux isn't enough.
 #【一.車.テープ】
 593818	澪＊：ダッシュボードに、テープが一本ありました。ラベルに、夏希の字で「上映用」。丸い字でした。	There was a tape on the dashboard. The label said "For the screening" in Natsuki's handwriting. Round letters.
 #【一.車.スマホ】
-dfb1c9	澪＊：夏希のスマホは、ハンドルの横に挟んでありました。画面の日付は、八月十四日でした。	Natsuki's phone was tucked next to the steering wheel. The date on the screen was August 14.
+dfb1c9	澪＊：夏希のスマホは、ハンドルの横に挟んでありました。画面の日付は、八月十四日でした。	Natsuki's phone was tucked next to the steering wheel. The date on the screen was August fourteenth.
 #【一.車.真琴】
 fe2269	澪＊：真琴ちゃんは、後ろの席で目を閉じていました。イヤホンは、片方だけでした。	Makoto-chan had her eyes closed in the back seat. One earbud in.
 #【一.車.窓】
@@ -36,24 +36,24 @@ fe2269	澪＊：真琴ちゃんは、後ろの席で目を閉じていました�
 #【桐生.頼む】
 385c72	（名前）桐生	Kiryu
 ed7d8c	桐生：澪、ちょうどいい。定点、お願いしていい？	Mio, perfect timing. Can I leave the fixed camera to you?
-b23cd1	桐生：コンテの十二番。廊下に一台、夜通し回しっぱなし。『パラノーマル・アクティビティ』の寝室のやつな。	Storyboard twelve. One camera in the hall, rolling all night. Like the bedroom in Paranormal Activity.
+b23cd1	桐生：コンテの十二番。廊下に一台、夜通し回しっぱなし。『パラノーマル・アクティビティ』の寝室のやつな。	Storyboard twelve: one camera in the hall all night. Like the bedroom in Paranormal Activity.
 5c2418	桐生：誰も見てないカメラが、全部見てた。それが、正しいファウンドフッテージの作法。	The camera nobody's watching saw everything. That's proper found-footage form.
 890af0	？なんで夜通し？	Why all night?
-3e41f6	桐生：何か起きたら、撮れてるだろ。まあ、何も起きないけど。	If something happens, it's on tape. Not that anything will.
+89526a	奇跡的なカットは偶然撮れてるものだからな。	Because miraculous shots are the ones you catch by accident.
 3f0f72	？わかった。どこに置けばいい？	Okay. Where should I put it?
 d2d7b0	桐生：それを探すのが澪の仕事。コンテと同じ画になるとこ。	That's for you to find. Somewhere it matches the storyboard.
-b5d854	？それ、陽太が好きなやつだ	That's the one Yota loved
+263710	それ、陽太くんが好きなやつだ	That's the one Yota-kun loved
 1ec584	桐生：だろ。あいつ、あれ観たあと三日、廊下で寝てたからな。	Right? After he saw it, he slept in the hallway for three days.
 cdcca3	桐生：カメラは、そこの箱の上。コンテ渡しとく。	The camera's on that box. I'll give you the storyboard.
 4dcfec	［絵コンテ｜Tab］	[Storyboard | Tab]
 #【桐生.録画まだ】
-9a70d2	桐生：録画、押した？　赤いランプ。押し忘れたら、ただの置物な。	Did you press record? The red light. If you forget, it's just a paperweight.
+ca526b	録画、押した？　押し忘れたら、ただの置物な。	Did you press record? Forget that, and it's just a paperweight.
 #【桐生.カメラは箱】
 23f883	桐生：カメラ、箱の上な。照明の横の。	The camera's on the box. Next to the light.
 #【桐生.探して】
-401ee8	桐生：のぞいて、コンテと同じ画になるとこ探して。キューブリックみたいに一ミリまでとは言わないから。	Look through it and find where it matches the storyboard. I'm not asking for Kubrick, down to the millimeter.
+401ee8	桐生：のぞいて、コンテと同じ画になるとこ探して。キューブリックみたいに一ミリまでとは言わないから。	Look through it and find the storyboard's shot. Doesn't have to be Kubrick, to the millimeter.
 #【夏希.一回目】
-d805e3	夏希：立ってるだけなのに、なんでこんなに疲れるんだろ。長回しってそういうもんか。	I'm just standing here, so why am I this tired? Guess that's long takes for you.
+c2e93f	立ってるだけなのに、なんでこんなに疲れるんだろ。撮影ってそういうもんか。	Why am I this tired just standing here? Guess that's filming for you.
 58fee1	夏希：澪。上映会のとき、隣にいてくれる？　それだけでいいから。	Mio. At the screening, will you sit next to me? That's all.
 609953	？いるよ	I'll be there
 0113a7	？……考えとく	...I'll think about it
@@ -70,10 +70,10 @@ e94a44	？代わろうか	Want me to take over?
 8e15eb	真琴：だ、大丈夫です！　新入りなので！	I-I'm fine! I'm the new one!
 7446a7	？あと五分	Five more minutes
 3a65a2	真琴：五分……。はい。がんばります。	Five minutes... Okay. I'll do my best.
-bfd1d1	？桐生に聞いて	Ask Kiryu
+062c2e	桐生さんに聞いて	Ask Kiryu-san
 155881	真琴：桐生さん、さっきから「あと五分」しか言わないんです。	All Kiryu-san ever says is "five more minutes."
 #【真琴.二回目】
-f64408	真琴：桐生さんに借りた映画、血液を熱した針で調べるところ、医学的には全然だめです。	The movie Kiryu-san lent me—the part where they test blood with a hot wire? Medically, it's all wrong.
+f64408	真琴：桐生さんに借りた映画、血液を熱した針で調べるところ、医学的には全然だめです。	In that movie Kiryu-san lent me, testing blood with a hot wire is medically all wrong.
 #【真琴.三回目から】
 ec6146	真琴：ゾンビ映画って、最初に死ぬの、だいたい新入りですよね。……あ、笑うところでした。	In zombie movies, the new one usually dies first, right? ...Oh, you were supposed to laugh there.
 #【大河.一回目】
@@ -81,7 +81,7 @@ ec6146	真琴：ゾンビ映画って、最初に死ぬの、だいたい新入�
 c551bb	大河：ここ、停電多いらしいぞ。管理の人が言ってた。	Apparently the power goes out a lot here. The caretaker said so.
 f00bb1	大河：地下に発電機あるってさ。いざとなったら俺が回す。任せとけ。	There's a generator in the cellar. If it comes to it, I'll get it going. Leave it to me.
 d9d27e	？いざって何	If what comes to it?
-d3a9c8	大河：ゾンビとか？　『ナイト・オブ・ザ・デッド・リビング』なら、まず窓に板だろ。	Zombies or whatever? In Night of the Dead Living, first thing, you board up the windows.
+1d2d84	ゾンビとか？　あ、『ナイト・オブ・ザ・デッド・リビング』なら、まず窓に板だな。	Zombies or something? Oh, in Night of the Dead Living, first you board up the windows.
 bdd5c7	桐生：『ナイト・オブ・ザ・リビングデッド』な。	Night of the Living Dead.
 e594c0	？詳しいね	You know a lot
 c783f2	大河：案内係だからな。玄関、裏、地下。全部見といた。	I'm the guide. Front door, back door, cellar. I checked it all.
@@ -104,7 +104,7 @@ d85b57	？……うん	...Yeah
 5e6dc3	？レフ板、持っててあげようか	Want me to hold the bounce board for you?
 974d15	真琴：あ、だ、大丈夫です！　新入りなので！	Oh, I-I'm fine! I'm the new one!
 #【調べる.テープ】
-413123	澪＊：夏希の立ち位置には、テープが貼ってありました。名前も書いてあって。字が、丸くて。	There was tape on the floor where Natsuki stood. With her name written on it. Round letters.
+699c0b	夏希の立ち位置には、テープが貼ってありました。	There was tape on the floor marking Natsuki's spot.
 #【調べる.桐生のカメラ】
 8f1279	澪＊：桐生さんの、いちばんいいカメラでした。あとで、私に貸してくれたんです。	It was Kiryu-san's best camera. Later, he lent it to me.
 #【調べる.照明】
@@ -116,9 +116,9 @@ d85b57	？……うん	...Yeah
 #【調べる.ラジオ】
 bf97da	澪＊：大河くんが、管理の人から借りてきたラジオでした。ここは停電が多いから、って。	It was the radio Taiga-kun had borrowed from the caretaker. Because the power goes out a lot here, he said.
 #【調べる.鹿】
-96bdcf	澪＊：居間の壁に、鹿の首がかかっていました。目がガラスで、どこに立っても、こっちを見ていました。	A deer's head hung on the living room wall. Its eyes were glass, and wherever I stood, they looked at me.
+29ac03	居間の壁に、鹿の首がかかっていました。目がガラスで、どこに立っても、こっちを見ているようでした。	A deer's head hung on the living room wall. Its eyes were glass, and wherever I stood, they seemed to be looking at me.
 #【調べる.ストーブ】
-d23b02	澪＊：薪ストーブは、夏なので冷たいままでした。灰が、少しだけ残っていました。	The wood stove was cold, since it was summer. There was a little ash left in it.
+d77576	薪ストーブの中には、灰が少しだけ残っていました。	There was just a little ash left inside the wood stove.
 #【調べる.映写機】
 17746f	澪＊：映写機は、低い机の上で、もうスクリーンのほうを向いていました。上映会は、夜の予定でした。	The projector sat on a low table, already facing the screen. The screening was planned for that night.
 #【調べる.スクリーン】
@@ -159,7 +159,7 @@ d08465	桐生：よーい……スタート。	Ready... and action.
 #【_ready】
 08b59f	第 一 章	Chapter One
 fafa32	ルール	Rules
-d9529f	あの別荘には、どうして行ったんですか？	Why did you go to that villa?
+d9529f	あの別荘には、どうして行ったんですか？	Why did you go to that vacation house?
 #【_phone】
 e8550a	16:52  8月14日	16:52  Aug 14
 #【_event】
@@ -185,9 +185,9 @@ a22163	スマホ	Phone
 fa59cd	［Ｅ　カメラを拾い直す］	[E  Pick up the camera again]
 #【本番を一度、撮る（2026-12-22、take.gd。日本語はユーザー OK）】
 78c6b5	夏希：……だめ。ごめん、むり。大河、それ、ただの酔っぱらい。	...I can't. Sorry, I can't. Taiga, that's just a drunk guy.
-a4f2dc	大河：ちゃんと死んでるだろ。	I'm properly dead here.
+a4f2dc	大河：ちゃんと死んでるだろ。	See? I make a good corpse.
 2266e3	桐生：カット。夏希、笑うな。テープ二本しかないんだから。	Cut. Natsuki, no laughing. We've only got two tapes.
-1381c5	桐生：澪、夏希の代わりに一回立って。光だけ見たい。俺、手持ちにするから、三脚持って。	Mio, stand in for Natsuki a second. I just want to see the light. I'm going handheld, so take the tripod.
+1381c5	桐生：澪、夏希の代わりに一回立って。光だけ見たい。俺、手持ちにするから、三脚持って。	Mio, stand in for Natsuki. Just checking light—I'm going handheld, so hold the tripod.
 9c4e9f	桐生：大河が来たら、頭。当てるなよ、寸止めな。よーい……スタート。	When Taiga gets to you, the head. Don't hit him. Stop just short. Ready... action.
 64b9e0	桐生：遠い。ためらうな。頭な、頭。	Too far. Don't hesitate. The head, okay? The head.
 be5c2c	大河：当てんなよ、マジで。	Don't actually hit me. Seriously.
@@ -195,14 +195,14 @@ be5c2c	大河：当てんなよ、マジで。	Don't actually hit me. Seriously.
 491026	桐生：それ。いまの、忘れるなよ。	That. Remember how that felt.
 d04833	真琴：……本当に当たったら、危ないですよ。	...If that really landed, someone would get hurt.
 3b6d1e	夏希：澪、うまいじゃん。もう澪でいこうよ。	Mio, you're good. Let's just go with Mio.
-1537cd	桐生：だめ。澪は、撮る側。はい、本番いこう。夏希、テープの上な。	No. Mio's on our side of the camera. Okay, let's go for real. Natsuki, on the tape.
+1537cd	桐生：だめ。澪は、撮る側。はい、本番いこう。夏希、テープの上な。	No. Mio's on our side of the camera. Okay, let's go for real. Natsuki, on your mark.
 0cfedf	夏希：はーい。テイクツー。今度は笑わない。	Okay. Take two. No laughing this time.
 234ba4	［左クリック　振る］	[Left click  Swing]
 #【2026-12-26 台詞の直し】
 c09cbe	ありがと。	Thanks.
-8613a2	レフ板って、腕にくるんですね。	Bounce boards really get you in the arms, huh.
+8613a2	レフ板って、腕にくるんですね。	Holding a bounce board really wears out your arms, doesn't it?
 32536e	五分。はい。がんばります。	Five minutes. Okay. I'll do my best.
-658b84	ゾンビ映画って、最初に死ぬの、だいたい新入りですよね。あ、いまの、笑うところでした。	In zombie movies, the new one usually dies first, right? Oh, that was the part where you laugh.
+658b84	ゾンビ映画って、最初に死ぬの、だいたい新入りですよね。あ、いまの、笑うところでした。	In zombie movies, the new one usually dies first, right? Oh—you're supposed to laugh.
 e9bde0	これ、陽太さんたちですよね。玄関灯、朝まで点いてたって。	This is Yota-san and the others, isn't it? It says the porch light was on until morning.
 e1cd53	そうですか。すみません、変なこと聞いて。	I see. Sorry, that was a strange thing to ask.
 6813dd	だめ。ごめん、むり。大河、それ、ただの酔っぱらい。	I can't. Sorry, I can't. Taiga, that's just a drunk guy.
@@ -210,4 +210,4 @@ e1cd53	そうですか。すみません、変なこと聞いて。	I see. Sorry
 #【調べる.段取り】
 ccaba7	澪＊：廊下に、夏希の字の段取りが貼ってありました。夕飯は、「カレー」でした。	Natsuki's schedule was up in the hall. Dinner was "curry."
 #【調べる.絵コンテ】
-d4846c	澪＊：桐生さんの絵コンテでした。食堂のだけ、「椅子ひとつ空ける」と書いてありました。	Kiryu-san's storyboard. Only the dining room one said, "Leave one chair empty."
+b76473	桐生さんは重要な絵コンテを壁に貼るんです。	Kiryu-san always put the important storyboards up on the wall.

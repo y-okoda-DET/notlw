@@ -10,19 +10,19 @@ const Type = preload("res://scripts/type.gd")
 # (the optional acts: the cut hand, the charged phone and the rest, all "not done"). --chapters: the index on a dev run
 # rows: [group (ja), group (en), item (ja), item (en), play, state, "r" = on the short route, column 0 the night / 1 after]
 const INDEX := [
-	["序章", "Prologue", "夜明け（5時）", "Dawn, 5:00", "ch0", "", "r", 0],
+	["序章", "Prologue", "夜明け（5時）", "Dawn, 5:00 a.m.", "ch0", "", "r", 0],
 	["第1章", "Chapter 1", "行きの車", "The drive", "ch1car", "", "r", 0],
 	["第1章", "Chapter 1", "夕方", "Evening", "ch1", "", "", 0],
-	["第2章", "Chapter 2", "20時、停電から", "20:00, the power cut", "ch1", "card2", "", 0],
-	["第2章", "Chapter 2", "21時と22時", "21:00 and 22:00", "h21", "", "", 0],
-	["第2章", "Chapter 2", "23時の扉", "23:00, the door", "door", "", "r", 0],
-	["第3章", "Chapter 3", "零時から2時", "Midnight to 2:00", "ch3", "", "", 0],
-	["第3章", "Chapter 3", "2時半の扉", "2:30, the door", "ch3", "t230", "r", 0],
-	["第4章", "Chapter 4", "3時半", "3:30", "ch4", "", "r", 0],
-	["第5章", "Chapter 5", "地下（4時）", "The cellar, 4:00", "ch5", "", "r", 0],
-	["第6章", "Chapter 6", "片づけ（4時20分）", "Clearing up, 4:20", "ch6", "", "r", 0],
+	["第2章", "Chapter 2", "20時、停電から", "8:00 p.m., the blackout", "ch1", "card2", "", 0],
+	["第2章", "Chapter 2", "21時と22時", "9:00 and 10:00 p.m.", "h21", "", "", 0],
+	["第2章", "Chapter 2", "23時の扉", "11:00 p.m., the door", "door", "", "r", 0],
+	["第3章", "Chapter 3", "零時から2時", "Midnight to 2:00 a.m.", "ch3", "", "", 0],
+	["第3章", "Chapter 3", "2時半の扉", "2:30 a.m., the door", "ch3", "t230", "r", 0],
+	["第4章", "Chapter 4", "3時半", "3:30 a.m.", "ch4", "", "r", 0],
+	["第5章", "Chapter 5", "地下（4時）", "The cellar, 4:00 a.m.", "ch5", "", "r", 0],
+	["第6章", "Chapter 6", "片づけ（4時20分）", "Cleanup, 4:20 a.m.", "ch6", "", "r", 0],
 	["証言", "Testimony", "一", "I", "i1", "", "", 1],
-	["第7章", "Chapter 7", "監督（同じ夜の2時）", "The director, 2:00 the same night", "ch8", "", "", 1],
+	["第7章", "Chapter 7", "監督（同じ夜の2時）", "The director, 2:00 a.m. the same night", "ch8", "", "", 1],
 	["証言", "Testimony", "二", "II", "i2", "", "", 1],
 	["第8章", "Chapter 8", "去年の夏", "Last summer", "ch7", "", "", 1],
 	["証言", "Testimony", "三", "III", "i3", "", "r", 1],
@@ -36,8 +36,8 @@ const INDEX_PAGES := {
 		"九時ごろには、みんな居間に集まっていました。ラジオは、同じ放送を繰り返していました。", "放送の続きを、みんな待っていたので。夏希には、悪いことをしたと思っています。",
 		"夏希は、車へ行きました。止めなかったのは、夏希が自分で決めたことだったからです。", "細い窓から、車の中の明かりが見えました。ラジオを聞いているのか、ずっと、点いたままでした。"],
 	"ch3t230": ["零時ごろ、大河くんが地下から上がってきました。発電機に、燃料を足しに行っていたんです。", "大河くんは、自分から下りていきました。閂は、大河くんが自分でかけました。",
-		"最後の一か所をふさぐと、家が、静かになりました。玄関の下のほかは。", "二時ごろ、桐生さんが二階から下りてきていました。自分のカメラを、三脚から外して。",
-		"桐生さんは、助けを呼びに行きました。", "一緒に行けばよかったと、何度も思いました。"],
+		"最後の一か所をふさぐと、家が、静かになったような気がしました。", "桐生さんは自分のカメラを、三脚から外していました。",
+		"桐生さんは、助けを呼びに行きました。", "一緒に行けばよかったのでしょうか。"],
 	"i3": ["地下の扉は、開いたままでした。下からは、発電機の音しか、しませんでした。", "夏希は、毛布の下で、動きませんでした。",
 		"玄関の靴は、三人ぶんでした。そろえたままでした。", "外は、もう、明るくなりかけていました。"]}
 # the index's page, on the card's paper: two columns, the night (played in order) and what comes after it; in each, a
@@ -55,15 +55,16 @@ static func draw_index(layer: CanvasLayer):
 	var head = M._card_label("Chapters" if en else "章を選ぶ", int(40 * u), font, M.CARD_INK)
 	head.position = Vector2(200, 84) * u; bg.add_child(head)
 	var lines: Array = ["This is made to be played from the start, in order.",
-		"Short of time? The nine marked scenes, played from the top, carry the main line of the story.",
-		"Up / Down or the mouse to choose, Enter to begin.  F5 opens this page again at any time while you play."] if en else [
+		"Short on time? Play the nine marked scenes in order from the top to follow the main story.",
+		"Up/Down or mouse to select, Enter to begin. Press F5 anytime during play to reopen this menu."] if en else [
 		"はじめから順に遊ぶように作っています。",
 		"時間が限られているときは、印の9つを上から順にどうぞ。物語の大筋がつながります。",
 		"上下かマウスで選び、Enter で始めます。遊んでいる途中でも、F5 でこの目次を開けます。"]
 	for i in lines.size():
 		var l = M._card_label(lines[i], int(22 * u), font, soft); l.position = Vector2(200, 146 + i * 34) * u; bg.add_child(l)
 	var cols := [["The night", "その夜"], ["After", "そのあと"]]
-	var colx := [200.0, 1060.0]
+	var colx := [200.0, 965.0]
+	var ix := [300.0, 250.0]   # the items, from the column (2026-12-30: "The director, 2:00 a.m. the same night" ran off the right edge)
 	var rects := []
 	var rows := []
 	var y := [352.0, 352.0]
@@ -83,8 +84,8 @@ static func draw_index(layer: CanvasLayer):
 		last[c] = grp
 		if route:
 			var mk := ColorRect.new(); mk.color = M.CARD_INK; mk.size = Vector2(10, 10) * u; mk.pivot_offset = mk.size / 2.0
-			mk.rotation = PI / 4.0; mk.position = Vector2(colx[c] + 268, y[c] + 13) * u; bg.add_child(mk)
-		var lb = M._card_label(String(r[3] if en else r[2]), int(28 * u), font, ink); lb.position = Vector2(colx[c] + 300, y[c]) * u; bg.add_child(lb)
+			mk.rotation = PI / 4.0; mk.position = Vector2(colx[c] + ix[c] - 32, y[c] + 13) * u; bg.add_child(mk)
+		var lb = M._card_label(String(r[3] if en else r[2]), int(28 * u), font, ink); lb.position = Vector2(colx[c] + ix[c], y[c]) * u; bg.add_child(lb)
 		var dash := ColorRect.new(); dash.color = Color(0.91, 0.46, 0.27); dash.size = Vector2(22, 5) * u; dash.position = Vector2(colx[c] - 8, y[c] + 17) * u
 		dash.visible = false; bg.add_child(dash)
 		rects.append(Rect2(Vector2(colx[c] - 20, y[c] - 6) * u, Vector2(760, 46) * u))

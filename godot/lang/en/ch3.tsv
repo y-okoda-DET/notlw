@@ -10,9 +10,9 @@ afb181	零時	Midnight
 c270f9	澪＊：零時ごろ、大河くんが地下から上がってきました。発電機に、燃料を足しに行っていたんです。	Around midnight, Taiga-kun came up from the cellar. He had gone down to add fuel to the generator.
 a4e1cc	大河：足してきた。朝までは、もつだろ。	Topped it up. Should last till morning.
 5ca350	真琴：大河さん。……汗、すごいですよ。	Taiga-san. ...You're sweating a lot.
-187ccd	大河：下、暑いんだよ。機械の横だし。頭、ちょっと重いだけだ。	It's hot down there. Right next to the machine. My head's just a little heavy, that's all.
+187ccd	大河：下、暑いんだよ。機械の横だし。頭、ちょっと重いだけだ。	Hot down there, right by the machine. Head's just a little heavy.
 995613	真琴：腕。……血が出てます。	Your arm. ...It's bleeding.
-8e7c94	大河：ああ？　……メイクだろ。陽太の、残りの。	Huh? ...That's makeup. Yota's. What's left of it.
+20088e	ああ？　……メイクだろ。	Huh? ...Must be makeup.
 ac3b81	真琴：押さえます。動かないで。	I'll put pressure on it. Don't move.
 1e771f	真琴：脈、速いです。百は、超えてます。	Your pulse is fast. Over a hundred.
 b03a58	桐生：“赤いの、付いてるぞ”。	"You've got red on you."
@@ -22,10 +22,10 @@ d39ce3	桐生：四時間か。	Four hours, huh.
 1b26a2	大河：噛まれちゃいねえよ。	Nobody bit me.
 cfcfc2	大河：でも、まあ。ルール３、だろ。	Still. Rule Three, right?
 df3eaf	桐生：大河。	Taiga.
-33c625	大河：俺が危ないなら、閉じ込めとけ。地下なら、閂がかかる。発電機も、見てられるし。	If I'm dangerous, lock me up. Cellar's got a bolt. I can watch the generator, too.
-4777ae	桐生：ここで血液検査なんだけどな。	This is where we'd do the blood test.
+33c625	大河：俺が危ないなら、閉じ込めとけ。地下なら、閂がかかる。発電機も、見てられるし。	If I'm dangerous, shut me in. Cellar's got a bolt. I can watch the generator, too.
+2e0079	ここで血液検査できればな。熱を加えて、さ。	Wish we could do the blood test here. Hot wire and all.
 9bfab4	真琴：それ、映画の話ですよね。……本当の検査は、ここじゃできません。	That's from a movie, right? ...We can't do a real test here.
-224e66	大河：じゃあ、俺が検査だ。朝まで、下で。	Then I'm the test. Down there, till morning.
+1a09c8	俺が自分で検査する。朝まで、下に居る。それで何もなければ、大丈夫だろ。	I'll test myself. Stay below till morning. Nothing happens, I'm good, right?
 eac6c4	［not_said_nail］大河：任せとけ。	Leave it to me.
 44281f	（閂の音）	(The sound of the bolt)
 b712d4	澪＊：大河くんは、自分から下りていきました。閂は、大河くんが自分でかけました。	Taiga-kun went down on his own. He slid the bolt himself.
@@ -33,10 +33,10 @@ b712d4	澪＊：大河くんは、自分から下りていきました。閂は�
 9fa34a	（階段の上で、カチッという音）	(At the top of the stairs, a click)
 b128a3	桐生：定点、止まったな。	The fixed camera stopped.
 66f8eb	桐生：澪。定点のテープ、替えといて。朝まで回す。	Mio. Change the tape in the fixed camera. We're rolling till morning.
-c561a5	◇桐生さんに言われて、定点のカメラのテープを替えました。	Kiryu-san asked me to, so I changed the tape in the fixed camera.
+c561a5	◇桐生さんに言われて、定点のカメラのテープを替えました。	Kiryu-san told me to, so I changed the tape in the fixed camera.
 #【零時.釘】
-904416	釘で切ったの、見てた。私が貼った	I saw you cut it on a nail. I put the bandage on it.
-672d2c	真琴：そうでしたか。	Is that so.
+2cd2eb	大河と外に居たけど、噛まれたりはしてないよ。	I was outside with Taiga-kun, and nothing bit him.
+672d2c	真琴：そうでしたか。	I see.
 36f81f	真琴：でも、外にいたのは、同じです。	But he was still outside. That doesn't change.
 15540e	大河：それでも、念のためだ。	Even so. Just in case.
 e6d146	大河：澪。ありがとな。任せとけ。	Mio. Thanks. Leave it to me.
@@ -45,7 +45,7 @@ f22356	［Ｅ　テープを替える］	[E  Change the tape]
 #【零時.抜いた】
 7039e5	澪＊：一本目は、巻き戻さずに抜きました。上から撮らないように。	I took the first tape out without rewinding it. So nothing would be recorded over it.
 #【零時.替えた】
-c7d283	澪＊：テープは、二本目にしました。電池も、私の予備に替えました。	I put in the second tape. I changed the batteries too, to my spares.
+c7d283	澪＊：テープは、二本目にしました。電池も、私の予備に替えました。	I put in the second tape. I replaced the batteries with my spares, too.
 #【零時半.カード】
 51c3d8	零時半	12:30 a.m.
 #【零時半.会話】
@@ -57,7 +57,7 @@ cfb9a7	真琴：頼もしいです。	That's reassuring.
 1fb03f	真琴：私、こういう夜、初めてで。……課題の締め切りの前の晩より、長いです。	This is my first night like this. ...It's longer than the night before a deadline.
 c9f0ed	？締め切りのほうが、まし。	I'd take the deadline.
 a0250a	真琴：ですよね。	Right?
-8d0553	？……私も、初めて。	...It's my first, too.
+8d0553	？……私も、初めて。	...It's my first time, too.
 56ec35	真琴：澪さんでも、ですか。	Even you, Mio-san?
 8d4ee6	？……朝は、来るよ。	...Morning will come.
 eb85ed	真琴：そう思うことにします。	I'll choose to believe that.
@@ -84,7 +84,7 @@ acf8c1	桐生：上は、俺がやる。テープ、一本よこせ。	I'll do u
 f99a32	真琴：……でも、さっきよりは。次、食堂のほうから聞こえます。	...But it's better than before. Next one—I can hear it from the dining room.
 #【目張り.貼った.2】
 154b58	真琴：澪さん、上手ですね。	You're good at this, Mio-san.
-c2889d	？撮影で、毎日貼ってたから。	I taped stuff every day on shoots.
+c2889d	？撮影で、毎日貼ってたから。	I put down tape every day on shoots.
 464dcc	真琴：あ、バミリ。……私のは、すぐ、浮いちゃうんです。	Ah, spike marks. ...Mine keep lifting off.
 2dbfa1	？なれてるだけ。	I'm just used to it.
 fa8144	真琴：バミリで、ですよね。……私のは、すぐ、浮いちゃうんです。	From the spike marks, right? ...Mine keep lifting off.
@@ -104,7 +104,7 @@ f04c69	真琴：去年、本当は何があったんですか。	What really hap
 f87c13	真琴：みんな、陽太さんの話になると、黙るので。	Because everyone goes quiet whenever Yota-san comes up.
 b8da37	？事故だったんだよ。	It was an accident.
 3f648f	真琴：……そうですか。	...I see.
-b20c43	真琴：じゃあ、朝になったら教えてください。	Then tell me when it's morning.
+98192a	朝になったら詳しく教えてください。	Please tell me all about it in the morning.
 #【目張り.勝手口】
 90d3fb	真琴：勝手口。……縁、ちゃんと付いてます。	The back door. ...The seal's holding.
 19655f	真琴：最後に、玄関。	Last one. The front door.
@@ -113,7 +113,7 @@ b20c43	真琴：じゃあ、朝になったら教えてください。	Then tell
 #【目張り.真琴】
 a6fd97	真琴：ろうそく、こっちに傾きました。ここも、ですね。	The candle leaned this way. Here too, then.
 1526ca	？……貼る。	...I'll tape it.
-aba209	？真琴、ろうそく、近い。顔。	Makoto, the candle's close. Your face.
+4b85b6	真琴ちゃん、ろうそく、近い。顔。	Makoto-chan, the candle's close. Your face.
 132167	真琴：わ。……ありがとうございます。	Oh. ...Thank you.
 dd74a0	真琴：澪さん、手、冷たくないですか。	Mio-san, aren't your hands cold?
 87adc0	？……平気。	...I'm fine.
@@ -123,13 +123,13 @@ dd74a0	真琴：澪さん、手、冷たくないですか。	Mio-san, aren't yo
 9fbfd0	澪＊：玄関の扉の下だけは、雨で濡れていて、テープが付きませんでした。	Only the bottom of the front door was wet from the rain, and the tape wouldn't stick.
 a78283	真琴：ここは、無理ですね。風が、まともに来ます。	This one's hopeless. The wind comes straight in.
 #【目張り.終わり】
-82171c	澪＊：最後の一か所をふさぐと、家が、静かになりました。玄関の下のほかは。	When I sealed the last gap, the house went quiet. Except under the front door.
+7b4feb	最後の一か所をふさぐと、家が、静かになったような気がしました。	When I sealed the last gap, it felt as though the house had gone quiet.
 49a9b3	真琴：静かすぎて、ちょっと、こわいですね。	It's so quiet it's a little scary.
 c87f3d	真琴：ここ、風が来ます。澪さん、平気ですか。	There's a draft here. Are you okay, Mio-san?
-26ec3c	？誰かが、扉を見てないと。夏希が戻ったら、私が聞くから。ここにいる。	Someone has to watch the door. When Natsuki's back, I'll ask. I'm staying here.
+26ec3c	？誰かが、扉を見てないと。夏希が戻ったら、私が聞くから。ここにいる。	Someone has to watch the door. When Natsuki gets back, I'll ask her. I'm staying here.
 53c614	？夏希、ここをノックするから。ここにいる。	Natsuki will knock here. I'm staying here.
 5b0062	？奥は、息が詰まる。ここにいる。	It's stifling in the back. I'm staying here.
-09d2e6	真琴：じゃあ、毛布、要りますね。澪さんをここで凍えさせたら、夏希さんに怒られます。	Then you'll need a blanket. If I let you freeze out here, Natsuki-san will be mad at me.
+09d2e6	真琴：じゃあ、毛布、要りますね。澪さんをここで凍えさせたら、夏希さんに怒られます。	Then you'll need a blanket. Natsuki-san will be mad at me if I let you freeze here.
 c4f1c0	真琴：私、ろうそくを見てます。	I'll keep an eye on the candles.
 #【一時.真琴】
 d308b0	真琴：……あ、澪さん。	...Oh, Mio-san.
@@ -144,21 +144,21 @@ fcf1f3	真琴：なんか、ちょっと、ぼーっとします。ろうそく�
 #【一時.大河】
 d36eed	（地下から、大河くんの声）	(From the cellar, Taiga-kun's voice)
 78fd48	大河：陽太。	Yota.
-beb7ba	大河：陽太、……開けてやれよ。	Yota... let him in.
+beb7ba	大河：陽太、……開けてやれよ。	Yota... Let him in.
 #【一時.桐生.呼ぶ】
 346ce2	桐生：澪か。……ちょうどよかった。	Mio? ...Good timing.
 #【一時.桐生】
 6c0489	桐生：下、どうだ。	How's it downstairs?
-8c2800	？静か。真琴は、台所。	Quiet. Makoto's in the kitchen.
+e8c291	静か。真琴ちゃんは、台所。	Quiet. Makoto-chan's in the kitchen.
 925d8a	？玄関の下だけ、ふさげなかった。	I couldn't seal the bottom of the front door.
 ab8128	桐生：雨だろ。しょうがない。	The rain, right? Can't be helped.
 d6be29	？地下、静かすぎる。	The cellar's too quiet.
 f5e0c8	桐生：寝てるんだろ。放っとけ。	Probably asleep. Leave him be.
-6a2678	桐生：目張りしてると、昔の映画を思い出すな。板を打ちつけて、朝を待つやつ。	All this taping reminds me of an old movie. Boarding up, waiting for morning.
+bf5202	あの映画を思い出すな。板を打ちつけて、朝を待って。	Reminds me of that movie. Boarding up the windows, waiting for morning.
 beee58	？それ、最後どうなるの。	How does it end?
 71c4b9	？縁起でもない。	Don't jinx it.
 bee029	桐生：まあ、聞け。	Just listen.
-fb35e3	桐生：去年、「朝起きたらいなかった」で行こうって言ったの、俺だからな。	Last year, "he was gone when we woke up"—that was my idea.
+d1bf30	去年、「朝起きたらいなかった」で行こうって言ったのは俺だから。	Last year, "he was gone when we woke up"—that was my idea.
 b17d90	桐生：今年のは、俺が最後まで撮る。	This year, I'm filming it to the end.
 08dc6d	桐生：下、頼む。俺は、もう少し上をやる。	Hold the fort downstairs. I'll do a bit more up here.
 #【二階.鏡】
@@ -171,7 +171,7 @@ eedacc	桐生：玄関、床から冷えるからな。……扉、頼んだぞ�
 #【二階.取った】
 b42c8a	澪＊：自分のベッドの毛布を、持って下りました。	I took the blanket from my own bed and brought it down.
 #【二階.上着】
-404a1f	澪＊：夏希の上着は、ベッドに置いたままでした。	I left Natsuki's jacket on the bed.
+404a1f	澪＊：夏希の上着は、ベッドに置いたままでした。	Natsuki's jacket had been left on the bed.
 #【二階.夏希の鞄】
 67f220	澪＊：夏希の鞄は開いていて、充電器が出しっぱなしでした。スマホは、持って出たんだと思います。	Natsuki's bag was open, with her charger left out. I think she took her phone with her.
 #【二階.澪の鞄】
@@ -199,11 +199,11 @@ ab7f71	澪＊：真琴ちゃんの、看護の教科書でした。付箋が、�
 #【二階.備え】
 3d6f53	澪＊：大河くんの鞄の横に、電池とロープが並べてありました。山では何があるかわからないって、いつも言っていたんです。	Next to Taiga-kun's bag, batteries and rope were laid out in a row. He always said you never know what can happen in the mountains.
 #【廊下.写真】
-124116	澪＊：持ち主の人と、猟の仲間の写真でした。後ろに、建ったばかりのこの家が写っていました。外国の映画みたいな家だって、陽太くんが気に入っていたんです。	It was a photo of the owner and his hunting friends. Behind them was this house, newly built. Yota-kun loved it. He said it looked like a house from a foreign movie.
+97ab5b	持ち主の人と、猟の仲間の写真でした。家を建てる前に撮った写真のようです。	It was a photo of the owner and his hunting friends. It seemed to have been taken before the house was built.
 #【二階.お菓子】
-f46a24	澪＊：真琴ちゃんのお菓子は、袋の半分も減っていませんでした。持ってきすぎなんです。	Makoto-chan's snacks weren't even half gone. She always brings too many.
+f46a24	澪＊：真琴ちゃんのお菓子は、袋の半分も減っていませんでした。持ってきすぎなんです。	Makoto-chan's snacks weren't even half gone. She had brought too many.
 #【二階.レフ板】
-03918d	澪＊：夕方、真琴ちゃんがずっと持っていてくれたレフ板でした。	It was the bounce board Makoto-chan had held for me all evening.
+03918d	澪＊：夕方、真琴ちゃんがずっと持っていてくれたレフ板でした。	It was the bounce board Makoto-chan had been holding all evening.
 #【二階.風呂】
 ea24b3	澪＊：お風呂には、水が張ってありました。断水したときのために、って。誰が言い出したのかは、覚えていません。	The bathtub had been filled with water. In case the water got cut off. I don't remember who suggested it.
 #【二階.戻る】
@@ -223,9 +223,9 @@ db6d2c	17.5 （閂の、外れる音）	(The sound of the bolt sliding open)
 e4307b	28.5 澪：……地下。	...The cellar.
 5b443c	30.5 真琴：大河さん、呼んでも、返事がなくて。	I called Taiga-san, but he's not answering.
 8a210e	34.5 真琴：見に、行きますか。	Should we go and look?
-f25b88	39.5 真琴：お昼、大河さんに、からあげ一個もらったんです。ロケ弁の。	At lunch, Taiga-san gave me one of his fried chicken pieces. From the location bento.
+1f157c	前、大河さんに、からあげ一個もらったんです。ロケ弁の。	Once, Taiga-san gave me a piece of his fried chicken. From a location bento.
 2eb546	44.5 真琴：あの人、自分のぶん、いつも人にあげちゃうんですよね。	He always gives his own share away, doesn't he.
-d43fa3	49.0 真琴：ちょっと、頭が。	My head's a little...
+d45222	ちょっと、頭が……。	My head's a little...
 b944a5	52.0 澪：休んで。下は、私が見る。	Go rest. I'll watch downstairs.
 01ba9f	55.0 真琴：すみません。少しだけ、横になります。起きたら、一緒に。	Sorry. I'll lie down, just for a bit. When I'm up, we'll go together.
 f9ee86	62.0 澪＊：真琴ちゃんは、二階で休むことになりました。	Makoto-chan went upstairs to rest.
@@ -238,16 +238,16 @@ ed98e2	［Ｅ　声をかける］	[E  Call out]
 cf43a7	澪：……大河くん？	...Taiga-kun?
 6f1ace	（返事は、ない）	(No answer)
 1bbb93	［Ｅ　ノブを回す］	[E  Turn the knob]
-d9fbcc	（扉の向こうで、重い物がずれて、扉に当たる）	(Behind the door, something heavy shifts and hits the door)
+d9fbcc	（扉の向こうで、重い物がずれて、扉に当たる）	(Behind the door, something heavy shifts and hits it)
 332742	澪：……大河くん！	...Taiga-kun!
 7ae141	［Ｅ　押す］	[E  Push]
 0b60b2	桐生：開けるな。	Don't open it.
 254e4e	桐生：上まで、聞こえてた。	I could hear it all the way upstairs.
 #【扉の番.二時】
-01ab8a	澪＊：二時ごろ、桐生さんが二階から下りてきていました。自分のカメラを、三脚から外して。	Around two, Kiryu-san had come down from upstairs. He had taken his camera off the tripod.
+9df096	桐生さんは自分のカメラを、三脚から外していました。	Kiryu-san had taken his camera off the tripod.
 22ce78	桐生：夏希を連れてくる。下の道まで行けば、電波も入るかもしれない。	I'm going to get Natsuki. Down on the road, I might get a signal.
-16e348	桐生：監督が、責任を取る。そういうもんだろ。	The director takes responsibility. That's how it works, right?
-f2a2df	桐生：澪。頼む、ついてきてくれ。	Mio. Please, come with me.
+7f88e9	俺は監督。責任を取る。そういうもんだろ。	I'm the director. I take responsibility. That's how it works, right?
+d53a50	澪もついてくるか？	You coming with me, Mio?
 6c637a	桐生：そっか。	Okay.
 f2e88d	桐生：じゃあ、扉の番だ。	Then you're on the door.
 14d73f	桐生：誰か来ても、“頭を潰せば、止まる”。昔の映画の、保安官の台詞だけどな。	If anyone comes, "Crush the head. They stop." A sheriff's line from an old movie, though.
@@ -257,7 +257,7 @@ f2e88d	桐生：じゃあ、扉の番だ。	Then you're on the door.
 3a5b76	［Ｅ　鍵を閉める］	[E  Lock the door]
 #【二時.閉めた】
 15f1a5	澪＊：桐生さんは、助けを呼びに行きました。	Kiryu-san went to get help.
-5cff7c	澪＊：一緒に行けばよかったと、何度も思いました。	I've thought so many times that I should have gone with him.
+9e3cc7	一緒に行けばよかったのでしょうか。	Should I have gone with him?
 #【二時半.カード】
 cf00e4	二時半	2:30 a.m.
 #【扉の番.二時半】
@@ -265,12 +265,12 @@ fd31b9	4.0 桐生：澪！　開けてくれ！　俺だ！	Mio! Open up! It's m
 f9b10e	16.0 ［not_lean］（扉の外の、少し離れた所から、声）……ここ、……じゃ、……なかった……	(From outside the door, a little way off, a voice) ...not... here... it wasn't...
 88bafe	16.0 ［lean］（扉の外の、少し離れた所から、声）……澪、……ここ、……じゃ、なかった……放送、……ここじゃ……	(From outside the door, a little way off, a voice) ...Mio... not... here... it wasn't... the broadcast... not here...
 25dedf	24.0 桐生：夏希は、ここじゃなかったって言ってる。俺には、わからん。	Natsuki says it wasn't here. I don't know what she means.
-30be8b	30.0 桐生：わからんから、連れて帰ってきた。	I don't know, so I brought her back.
+cd0d05	とりあえず、連れて帰ってきた。	So I brought her back, for now.
 8fcb0e	48.0 桐生：開けろ、澪。俺だ。	Open up, Mio. It's me.
 d1d930	56.0 ［said_rule］桐生：そうだな。言ったな。	Yeah. I did say that.
 8948a9	68.0 （足音が、階段を下りていく）	(Footsteps going down the stairs)
 e59d14	72.0 澪＊：ノックは、しばらく続いていました。	The knocking went on for a while.
-479f04	76.0 澪＊：もし、本当にうつるものだったら、と思うと、怖かったんです。桐生さんの声だったのに。	I was scared—what if it really was something that spreads? Even though it was Kiryu-san's voice.
+e47541	もし、本当にうつるものだったら、と思うと、怖かったんです。桐生さんの声ではあったんですが。	I was scared—what if it really was contagious? It was Kiryu-san's voice, though.
 #【二時半.ルール】
 6888c6	？朝まで、誰も入れるなって。桐生さんが、言った	Don't let anyone in till morning. You said that, Kiryu-san
 f98949	澪：朝まで、誰も入れるなって。桐生さんが、言った。	Don't let anyone in till morning. You said that, Kiryu-san.
@@ -293,9 +293,9 @@ c13074	0.6 （廊下の照明が、ぷつりと消える）	(The hallway light c
 64557d	6.2 （二階で、咳。それきり、静かになる）	(Upstairs, a cough. Then nothing)
 b86161	8.0 澪＊：二階が、静かすぎる気がして。一度だけ、真琴ちゃんを見に、上がりました。	It felt too quiet upstairs. I went up, just once, to check on Makoto-chan.
 #【三時.真琴】
-69d205	澪＊：真琴ちゃんは、毛布をかぶって、眠っていました。枕元で、スマホが光っていました。	Makoto-chan was asleep under the blanket. Her phone was glowing by her pillow.
+3826a8	真琴ちゃんは、毛布をかぶって、眠っていました。枕元では、スマホが光っていました。	Makoto-chan was asleep under the blanket. By her pillow, her phone was glowing.
 77e650	（下で、扉が叩きつけられる）	(Downstairs, a door slams)
-947fe1	澪＊：下で、何かが鳴りました。裏の、ほうでした。	Something banged downstairs. Toward the back.
+42a328	下で、何かが鳴った気がしました。	I thought I heard something bang downstairs.
 0dc31c	澪＊：見には、行きませんでした。玄関の前に、戻りました。	I didn't go to look. I went back to the front door.
 #【扉の番.三時.眠気】
 a39e1a	1.0 澪＊：それから、長いこと、何も聞こえませんでした。	After that, for a long time, I heard nothing.
@@ -351,7 +351,7 @@ e2603d	開かない。	It won't open.
 #【_swap_tick】
 53ec4b	［Ｅ　古いテープを抜く］	[E  Pull out the old tape]
 dd8a7d	［Ｅ　新しいテープを差す］	[E  Put in the new tape]
-89b64b	（横の、ふたの口を見る）	(Look at the slot in the side)
+89b64b	（横の、ふたの口を見る）	(Look at the tape cover on the side)
 eac296	［Ｅ　録画を押す］	[E  Press record]
 6e8261	（裏の、録画のボタンを見る）	(Look at the record button on the back)
 #【_seal_tick】
@@ -382,7 +382,7 @@ b03335	マウス 見る　Ｅ 聞く　　Ｆ１２ 画面の保存　Ｅｓｃ 
 #【_cellar_ready】
 b80b68	［Ｅ	[E
 #【_t230_start】
-b2cd96	マウス 見る　Ｗ 扉に寄る　Ｓ 下がる　右ボタン 耳を当てる　ホイール 選ぶ　Ｅ 問う	Mouse  Look   W  Move closer to the door   S  Step back   Right button  Put your ear to it   Wheel  Choose   E  Ask
+b2cd96	マウス 見る　Ｗ 扉に寄る　Ｓ 下がる　右ボタン 耳を当てる　ホイール 選ぶ　Ｅ 問う	Mouse  Look   W  Approach door   S  Step back   Right button  Put ear to door   Wheel  Choose   E  Ask
 #【_t230_tick】
 5695a9	［Ｅ　言う］　	[E  Say it]  
 f5c569	［Ａ・Ｄ　ほかの問い］	[A/D  Other questions]
@@ -419,7 +419,7 @@ fb009c	真琴：炎、まだ揺れます。下のほうです。	The flame still
 f40708	澪＊：風で、浮いていました。	The wind was lifting it.
 4f1e5c	澪＊：まだ、鳴っていました。	It was still whistling.
 a25135	澪＊：袖で、拭きました。	I wiped it with my sleeve.
-d9e2cd	桐生：空気でうつるんなら、大河の隣にいた俺は、もう吸ってる。今さら怖がっても、遅い。	If it's airborne, I was right next to Taiga. I've already breathed it in. Too late to be scared now.
+d9e2cd	桐生：空気でうつるんなら、大河の隣にいた俺は、もう吸ってる。今さら怖がっても、遅い。	If it's airborne, I was right by Taiga—I already breathed it in. Too late to be scared.
 c5fe59	澪＊：目が覚めたのは、三時半の、少し前でした。	When I woke, it was a little before three-thirty.
 dfea5e	（下で、扉が、一度だけ、大きく鳴る）	(Downstairs, a door bangs, just once)
 7ed767	澪＊：座って、毛布を、かけ直しました。	I sat down and pulled the blanket back over me.
@@ -431,7 +431,7 @@ edabf4	空気でうつるなら、隙間からも入ってきます。ふさぎ�
 675fae	バミリで、ですよね。私のは、すぐ、浮いちゃうんです。	From the spike marks, right? Mine keep lifting off.
 27070c	換気口も、私が。あと、勝手口。	I'll get the vent, too. And the back door.
 3eef17	事故、ですか。	An accident?
-a0cffc	勝手口。縁、ちゃんと付いてます。	The back door. The seal's holding.
+a0cffc	勝手口。縁、ちゃんと付いてます。	The back door. It's sticking well along the frame.
 0637fc	わ。ありがとうございます。	Oh. Thank you.
 67543e	あ、澪さん。	Oh, Mio-san.
 21a6dc	看護の、です。家の見取り図を描くんです。この家の、描こうかな。	For nursing. We have to draw a house's floor plan. Maybe I'll draw this one.
@@ -447,7 +447,7 @@ aa0a19	澪＊：居間の明かりを、一度、消しました。外の光も�
 # 2026-12-26 暗箱の返し・90点への直し
 0c2f04	澪＊：数は、合っていました。	The count was right.
 ab4be4	澪＊：開けませんでした。	I didn't open it.
-aa087e	？夏希、さっきの光、数えてた？	Natsuki, the light before—were you counting?
+aa087e	？夏希、さっきの光、数えてた？	Natsuki, the light earlier—were you counting?
 88ba72	（名前）夏希（扉の遠くから）	Natsuki (away from the door)
 d9a069	夏希：……いっかい……	...once...
 eedd38	夏希：……にかい……	...twice...
@@ -464,15 +464,15 @@ e09b76	澪＊：端の長靴は、持ち主の人のでした。泥が、乾い�
 #【一階.手袋】
 335af2	澪＊：靴箱の上に、作業用の手袋がありました。指が、曲がっていました。	There were work gloves on the shoe cabinet. The fingers were curled.
 #【一階.手斧】
-82e6b8	澪＊：新聞の束の上に、手斧がありました。夕方から、そこにありました。	There was a hatchet on the stack of newspapers. It'd been there since the evening.
+82e6b8	澪＊：新聞の束の上に、手斧がありました。夕方から、そこにありました。	There was a hatchet on the stack of newspapers. It had been there since the evening.
 #【一階.椅子】
 fa5346	澪＊：食堂の椅子は、六つでした。一つ、余りました。	There were six chairs in the dining room. One was left over.
 #【一階.マグカップ】
 20190e	澪＊：食堂に、マグカップが二つ、ありました。夏希のと、私のです。	There were two mugs in the dining room. Natsuki's and mine.
 #【一階.床の印】
-d6018c	澪＊：食堂の床に、立ち位置のテープが、二つ貼ってありました。夜に撮る場面のです。	Two tape marks on the dining room floor. For the scene we were to shoot that night.
+d6018c	澪＊：食堂の床に、立ち位置のテープが、二つ貼ってありました。夜に撮る場面のです。	There were two tape marks on the dining room floor. They were for the scene we were going to shoot that night.
 #【一階.カレー】
-58a32c	澪＊：ルーは、二箱ありました。大河くんが、一箱じゃ足りないって言うから。	There were two boxes of roux. Because Taiga-kun says one isn't enough.
+58a32c	澪＊：ルーは、二箱ありました。大河くんが、一箱じゃ足りないって言うから。	There were two boxes of roux. Taiga-kun always said one box wasn't enough.
 #【一階.カレンダー】
 f3047b	澪＊：台所のカレンダーは、古い物でした。ばつ印は、十一月の十八日で、終わっていました。	The kitchen calendar was an old one. The crosses stopped at November eighteenth.
 #【一階.メモ】
@@ -488,4 +488,4 @@ eb0373	澪＊：桐生さんの、今年の台本でした。最後の頁は、�
 #【二階.入門書】
 a77f73	澪＊：真琴ちゃんの本が、伏せてありました。看護のではなくて、映画の入門書でした。	Makoto-chan's book lay face down. Not a nursing one. A beginner's guide to film.
 #【二階.洗濯かご】
-eff12d	澪＊：かごに、濡れたタオルが入っていました。板を打ったあと、大河くんと私で、使ったんです。	Wet towels in the basket. Taiga-kun and I used them after we put up the boards.
+eff12d	澪＊：かごに、濡れたタオルが入っていました。板を打ったあと、大河くんと私で、使ったんです。	There were wet towels in the basket. Taiga-kun and I had used them after boarding up the windows.

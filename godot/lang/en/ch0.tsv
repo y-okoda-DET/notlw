@@ -16,9 +16,9 @@ bfb976	5.0 （発電機の音が止まる）	(The generator stops)
 a60f7d	43.0 警察官：大丈夫ですか。開けてもらえますか。	Are you all right? Could you open the door?
 #【序.呼びかけ】
 2f198d	警察官：……聞こえますか。警察です。	...Can you hear me? It's the police.
-a29968	警察官：表に、車が停まっていましたので。どなたか、いらっしゃいますよね。	There's a car parked out front. Someone's in there, aren't they.
-a15948	警察官：お怪我、されてませんか。返事だけでも、いいので。	Are you hurt? Just answer, that's all I need.
-66c2d1	警察官：寒いでしょう。……ここ、開けてもらえますか。	You must be cold. ...Could you open up for me?
+6b94f2	どなたか、いらっしゃいますよね。	There's someone inside, isn't there?
+aff54c	確認したいことがあります。返事だけでも、いいので。	There's something we need to check. Even just an answer is fine.
+3a3636	……ここ、開けてもらえますか。	...Could you open the door, please?
 a89753	警察官：……もう一度、ノックしますね。	...I'm going to knock again.
 #【序.立つ】
 33ae2a	［Ｗ 立つ］	[W  Stand up]

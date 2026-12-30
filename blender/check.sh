@@ -30,6 +30,14 @@ echo
 [ -n "$FAST" ] && { echo "**速い確認（FAST、$WHO だけ）。この一覧で送ってはいけない。送る前に FAST なしの check.sh を回す。**"; echo; }
 } > $M
 
+# 4 の「動き」は人物ごとに独立なので、裏で2人ずつ先に走らせる（2026-12-29。1人ずつだと46分かかっていた。Godot は合わせて3つまで＝16GB）
+rm -f $WORK/close_*_mv_*.png
+MOT="night kiryu;night taiga;night natsuki;dusk natsuki;dusk kiryu;dusk taiga;dusk makoto"
+( export PCK=$AFTER; [ -n "$FAST" ] && export RES=$LOW
+  echo "$MOT" | tr ';' '\n' | while read -r sc p; do case ",${WHO:-$p}," in *",$p,"*) echo "$sc $p";; esac; done |
+  xargs -P ${CHECK_P:-2} -L 1 python3 $K/godot/motion.py ) > $O/motion.log 2>&1 &
+MOTION=$!
+
 # 0. 遊びの流れ：最初から 23時への切り替えまで、自動で通す（画面なし、1分ほど。godot/check/playthrough.sh）
 echo "== playthrough $(date +%T)" >> $L
 PT=$(bash $K/godot/check/playthrough.sh $AFTER 2>&1 | tail -4); echo "$PT" >> $L
@@ -125,12 +133,7 @@ echo >> $M
 
 # 4. 動き
 echo "== motion $(date +%T)" >> $L
-rm -f $WORK/close_*_mv_*.png
-for sc in night dusk; do
-  if [ -n "$FAST" ]; then
-    PCK=$AFTER RES=$LOW python3 $K/godot/motion.py $sc $WHO >> $L 2>&1   # motion.py skips the ones not in this scene
-  else PCK=$AFTER python3 $K/godot/motion.py $sc >> $L 2>&1; fi
-done
+wait $MOTION; cat $O/motion.log >> $L
 cp $WORK/close_*_mv_*.png $O/ 2>/dev/null
 {
 echo "## 4. 動き（6時刻のどれか1枚でも崩れていれば ×）"

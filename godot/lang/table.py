@@ -16,6 +16,9 @@ G = os.path.dirname(L)
 sys.path.insert(0, L)
 import story_lines
 
+# the face draws the straight " as a closing mark, so a quote opened with ”: the game's column gets “ ” (2026-12-30). The drafts keep "
+def curly(e): return re.sub(r'(^|[\s(\[\u2014\u201c])"', '\\1\u201c', e).replace('"', '\u201d')
+
 def kid(k): return hashlib.sha1(k.encode('utf-8')).hexdigest()[:6]
 
 # the parts, in the order they are translated (23時より後 first: 決定事項 2026-12-14) and the order they are played
@@ -105,7 +108,7 @@ if __name__ == '__main__':
         if miss: print('--csv: not written, %d lines have no English yet' % len(miss)); sys.exit(1)
         if 'en' not in cols: cols.append('en'); body = [r + [''] * (len(cols) - len(r)) for r in body]
         j = cols.index('en')
-        for r, t in zip(body, out): r[j] = t['en']
+        for r, t in zip(body, out): r[j] = curly(t['en'])
         with open(L + '/text.csv', 'w', encoding='utf-8', newline='') as f:
             w = csv.writer(f, quoting=csv.QUOTE_ALL); w.writerow(cols); w.writerows(body)
         print('text.csv: en written')

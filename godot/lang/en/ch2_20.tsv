@@ -38,7 +38,7 @@ ad24cd	澪＊：スイッチを、切りました。	I turned the switch off.
 #【発電機.目盛り】
 ef6cdb	澪＊：燃料の目盛りは、四分の一くらいでした。	The fuel gauge was at about a quarter.
 #【発電機.目盛り.大河】
-b569d0	大河：朝までは、もたないな。夜中に一回、足しに来ないと。	That won't last till morning. Someone'll have to come top it up in the middle of the night.
+b569d0	大河：朝までは、もたないな。夜中に一回、足しに来ないと。	Won't last till morning. Gotta come back and top it up during the night.
 #【発電機.綱.もう回っている】
 898d0c	澪＊：エンジンは、もう回っていました。	The engine was already running.
 #【発電機.綱.空回り】
@@ -62,9 +62,9 @@ b3c022	澪＊：切り替えのレバーは、大河に任せました。	I left
 #【切り替え.点く】
 dd91e5	澪＊：大河がレバーを下ろすと、頭の上で電球が点きました。	When Taiga pulled the lever down, a bulb came on above our heads.
 279bc4	大河：点いた。でも、ここと前室だけか。	It's on. But only here and the anteroom.
-6ae94e	大河：発電機につながってるの、一部の回路だけなんだって。管理の人が言ってた。	Only some of the circuits are hooked up to the generator, apparently. The caretaker said.
+6ae94e	大河：発電機につながってるの、一部の回路だけなんだって。管理の人が言ってた。	Only a few circuits run off the generator. Caretaker told me.
 28004e	大河：停電したら、まずラジオだ。これも管理の人。	When the power goes out, first thing's the radio. That's the caretaker, too.
-650307	大河：あと、照明。コード、ここから上まで引いてく。延長、そこにあったから。	And the lights. I'll run a cord from here up the stairs. There was an extension over there.
+650307	大河：あと、照明。コード、ここから上まで引いてく。延長、そこにあったから。	And the lights. I'll run a cord upstairs—there's an extension cord right there.
 17180d	大河：上、戻ろう。	Let's go back up.
 e4e21a	◇一階へ、戻りました。	I went back up to the first floor.
 #【20時.見る.照明】
@@ -80,7 +80,7 @@ e4e21a	◇一階へ、戻りました。	I went back up to the first floor.
 #【20時.見る.浴槽】
 d2101c	澪＊：浴槽には、水が張ってありました。誰が溜めたのかは、聞きませんでした。	The bathtub had been filled with water. I didn't ask who had filled it.
 #【20時.見る.洗濯機】
-0ade88	澪＊：洗濯機は、止まっていました。家の中の音が、一つずつ消えていきました。	The washing machine had stopped. One by one, the sounds in the house were dying away.
+f642ff	洗濯機は、止まっていました。家の中の音が、一つずつ消えていくようでした。	The washing machine had stopped. One by one, the sounds in the house seemed to be dying away.
 #【20時.見る.ポリタンク】
 0e7a6e	澪＊：水のポリタンクでした。二十リットル。大河くんが、車から上げてくれたものです。	It was a water tank. Twenty liters. Taiga-kun had carried it in from the car.
 #【20時.桐生.暗い.一回目】
@@ -90,13 +90,13 @@ f13456	桐生：定点、回ってるな。暗いけど、まあ、撮れてる�
 #【20時.桐生.点いた】
 7801be	桐生：点いた。廊下は真っ暗のままだけどな。	It's on. The hallway's still pitch black, though.
 #【20時.桐生.板】
-29f446	桐生：板の隙間から外が見える。“地獄が満員になると、死者が地上を歩く”。	Through the gaps in the boards, you can see out. "When there's no more room in hell, the dead will walk the earth."
+29f446	桐生：板の隙間から外が見える。“地獄が満員になると、死者が地上を歩く”。	You can see out through the gaps. "When there's no more room in hell, the dead will walk the earth."
 #【20時.夏希.暗い】
 2f356b	夏希：真っ暗。澪、大河についてってあげて。	It's pitch black. Mio, go with Taiga.
 #【20時.夏希.点いた】
 efc6f7	夏希：前室だけ明るいの、逆に怖くない？	Isn't it creepier, only the anteroom being lit?
 #【20時.夏希.板】
-f7c97f	夏希：照らしてるから、打って。ほんとに打つんだ。あとで管理の人に、なんて言うの。	I've got the light, so nail it. ...We're really doing this. What do we tell the caretaker?
+7f6d6d	ほんとに打つんだ。あとで管理の人に、なんて言うの。	We're really nailing these up, huh. What are we gonna tell the caretaker?
 #【20時.真琴.一回目】
 43f98b	真琴：レフ、どこ置いたっけ……。あ、スマホのライト、こっち向けときますね。	Where did I put the bounce board... Oh, I'll point my phone light over here.
 #【20時.真琴.二回目から】
@@ -116,7 +116,7 @@ b154b9	大河：かかった。チョーク、戻さないと。	It caught. Gott
 #【20時.大河.板.一階】
 47d997	大河：一階の窓。隙間、あけないで。釘は斜めに。	First-floor windows. Don't leave gaps. Nails at an angle.
 #【20時.大河.板.地下へ】
-6f93f5	大河：地下の窓。勝手口から出て、家の裏。	The cellar window. Go out the back door, round the back of the house.
+6f93f5	大河：地下の窓。勝手口から出て、家の裏。	The cellar window. Out the back door, around the back of the house.
 #【20時.大河.板.照らす】
 6cf1a2	大河：照らしてる。その下。手すりの下の、小さい窓。	I'm lighting it. Down there. The little window under the railing.
 #【ラジオ.一階に戻った】
@@ -163,8 +163,8 @@ d7e58a	澪＊：大河が、地下から板を持って上がってきました�
 0224fa	大河：一階の窓、全部。手分けして。澪、こっち。板と、金づちと釘。	All the first-floor windows. Let's split up. Mio, over here. Boards, a hammer, and nails.
 d816de	◇大河くんのところへ、板を取りに行きました。	I went over to Taiga-kun to get boards.
 #【板.受け取る】
-d0cfed	大河：窓ひとつに、六枚。足りなきゃ、まだある。釘は、この箱。	Six per window. If that's not enough, there's more. Nails are in this box.
-1362d3	澪＊：板の束と、金づちと、釘の箱を受け取りました。思ったより、重くて。	I took the stack of boards, the hammer, and the box of nails. They were heavier than I expected.
+a1d47f	窓ひとつに、六枚くらいか。足りなきゃ、まだある。	About six boards a window. There's more if you run short.
+98c428	板の束と、金づちを受け取りました。思ったより、重くて。	I took the stack of boards and the hammer. They were heavier than I expected.
 1852a6	◇一階の窓に、板を打ちつけて回りました。	I went around boarding up the first-floor windows.
 878faf	［窓に板を打つ｜Ｅ］	[Board up the window | E]
 #【板.一つ目】
@@ -178,7 +178,7 @@ d0cfed	大河：窓ひとつに、六枚。足りなきゃ、まだある。釘�
 #【板.手.大河.始め】
 af4f5e	大河：板、足もと。端はこっちで持つ。	Boards are by your feet. I'll hold this end.
 #【板.手.大河.押さえる】
-453cbf	大河：押さえてる。枠に打てよ。窓のとこに打っても、効かないからな。	I've got it. Nail into the frame. Nailing into the window won't hold.
+4adc82	押さえてる。枠に打てよ。	Holding it. Nail into the frame.
 #【板.手.大河.次】
 7acbbb	大河：次。下から詰めてけ。	Next. Work your way up from the bottom.
 #【板.手.大河.曲がった】
@@ -244,8 +244,8 @@ c0560c	夏希：はい、カット。……手、赤いよ。	Okay, cut. ...Your
 #【板.残りはみんなが】
 94e28d	澪＊：気がつくと、ほかの窓は、みんなが塞いでいました。	Before I knew it, everyone else had covered the other windows.
 f6dee2	大河：あと、地下の窓。あそこは外からしか打てない。勝手口から回って。	And the cellar window. You can only board that one from outside. Go round by the back door.
-402bd9	桐生：外、出るなって言ったばっかだけどな。	I did just say don't go outside, but.
-002f6d	大河：すぐそこだ。家の裏。先に出て、照らしとく。	It's right there. Back of the house. I'll go first and light it.
+402bd9	桐生：外、出るなって言ったばっかだけどな。	I did just say not to go outside, though.
+a208b9	すぐそこだから大丈夫だろ。家の裏。先に出て、照らしとく。	It's right out back, it'll be fine. I'll head out first and hold the light.
 da9cc7	◇勝手口から外へ出て、地下の窓を塞ぎに行きました。	I went out the back door to board up the cellar window.
 #【板.地下の窓.届かない】
 b61c2a	澪＊：地下の窓は、内側からは手が届きませんでした。	I couldn't reach the cellar window from the inside.
@@ -300,8 +300,8 @@ f4fc5a	切り替えのレバーは、大河くんに任せました。	I left th
 b44611	二つ目の窓。今度は、隙間が残りませんでした。	The second window. This time, there was no gap.
 ca3be1	板を押さえていた大河くんの腕を、飛び出した釘が引っかきました。	A nail sticking out scratched Taiga-kun's arm while he was holding the board.
 # 2026-12-22 大河が先に打ち始める（改善点の提案 9）
-2d3a9a	釘、これじゃ足りないな。澪、もう一箱持ってきて。地下の、鉄の棚。先に打ってる。	These won't be enough nails. Mio, get me another box? Steel rack, in the cellar. I'll get started.
-1e4e11	一階の窓、全部。手分けして。	Every window on the ground floor. Split up.
+2d3a9a	釘、これじゃ足りないな。澪、もう一箱持ってきて。地下の、鉄の棚。先に打ってる。	Not enough nails here. Mio, grab another box. Steel rack in the cellar. I'll start.
+1e4e11	一階の窓、全部。手分けして。	Every window on the first floor. Split up.
 fb8d93	地下の鉄の棚へ、釘の箱を取りに行きました。	I went down to the steel rack in the cellar for a box of nails.
 e2df42	釘。地下の、鉄の棚。……暗いから、足もと。	Nails. Steel rack, in the cellar. ...It's dark, watch your step.
 60ec93	上で、大河くんが打つ音がしていました。釘の箱は、小さいのに、重くて。	I could hear Taiga-kun hammering above me. The box was so small, and so heavy.
@@ -313,7 +313,7 @@ dcfb62	大河：そしたら、綱を引く。……たしか、もう一個あ�
 eed46e	大河：燃料、まだ。黄色いの。	The fuel's still off. The yellow one.
 #【2026-12-26 台詞の直し】
 aa5176	え、停電？	Huh? A blackout?
-2b4cf6	レフ、どこ置いたっけ。あ、スマホのライト、こっち向けときますね。	Where did I put the bounce board. Oh, I'll point my phone light over here.
+2b4cf6	レフ、どこ置いたっけ。あ、スマホのライト、こっち向けときますね。	Where did I put the bounce board? Oh, I'll point my phone light over here.
 400225	こっちの窓、照らしてます。釘、斜めって大河さん言ってました。	I'm lighting this window. Taiga-san said to drive the nails at an angle.
 e047e7	人と、ってことですか？　感染経路は？　空気？　体液？	With people, you mean? What's the route of transmission? Airborne? Bodily fluids?
 b508be	私、こっち押さえます。下から、ですよね？	I'll hold this side. From the bottom, right?
@@ -327,9 +327,9 @@ ad7775	落ちた。今の、撮っとけばよかった。	It fell. I should've 
 d848c4	隙間あいてる。外、見える。	There's a gap. I can see outside.
 0d41ec	はい、カット。手、赤いよ。	Okay, cut. Your hands are red.
 #【2026-12-28 動機の直し】
-a5a9b6	大河：あと、地下の窓。雨、吹き込む。発電機、濡れたら止まる。	And the cellar window. Rain's blowing in. Generator gets wet, it stops.
-2832e1	大河：あそこは外からしか打てない。勝手口から回って。	You can only board that one from outside. Go round by the back door.
+af48f1	あと、地下の窓。発電機が雨で濡れたら止まるしな。	And the cellar window. If rain gets the generator wet, it'll die.
+2832e1	大河：あそこは外からしか打てない。勝手口から回って。	Can only board that one from outside. Go around through the back door.
 #【20時.見る.カレー】
-81ca8d	澪＊：カレーの材料が、台所に出してありました。本番が終わったら、作るはずでした。	The things for curry were out in the kitchen. We were going to cook after the take.
+81ca8d	澪＊：カレーの材料が、台所に出してありました。本番が終わったら、作るはずでした。	The curry ingredients were set out in the kitchen. We were supposed to make it after the take.
 #【20時.見る.時計】
 0b77f6	澪＊：台所の時計だけ、動いていました。電池の時計でした。	The kitchen clock was the only thing still running. It ran on a battery.

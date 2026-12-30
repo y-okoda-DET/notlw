@@ -42,15 +42,15 @@ func setup(first: int):
 	ground = ColorRect.new(); ground.size = get_viewport().get_visible_rect().size; ground.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(ground)
 	var soft := PALE * Color(1, 1, 1, 0.62)
 	_lb("Proof print" if en else "試し刷り", 40, Vector2(200, 170), PALE * Color(1, 1, 1, 0.8))
-	_lb("Set the ink so that the last hour, 3:30, can only just be read." if en else "いちばん右の「三時半」が、かろうじて読める濃さに合わせてください。", 26, Vector2(200, 240), soft)
+	_lb("Set the ink so that “3:30,” at the far right, is just barely readable." if en else "いちばん右の「三時半」が、かろうじて読める濃さに合わせてください。", 26, Vector2(200, 240), soft)
 	var x := 200.0
 	for h in HOURS:
 		var l := _lb(h[1] if en else h[0], 62, Vector2(x, 455), PALE)
 		hours.append(l); x += Type.say().get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(62 * u)).x / u + 46.0
 	for i in 5:
 		picks.append(_lb(NAMES[i], 40, Vector2(200 + i * 92, 730), PALE))
-	go = _lb("Enter to print" if en else "Enter で、この濃さにする", 26, Vector2(200, 850), PALE * Color(1, 1, 1, 0.8))
-	_lb("Left / Right or the mouse. It can be changed later in OPTIONS." if en else "左右かマウスで選びます。あとから OPTIONS でも替えられます。", 22, Vector2(200, 900), soft)
+	go = _lb("Enter to print at this level" if en else "Enter で、この濃さにする", 26, Vector2(200, 850), PALE * Color(1, 1, 1, 0.8))
+	_lb("Use Left/Right or the mouse to adjust. You can change this anytime in OPTIONS." if en else "左右かマウスで選びます。あとから OPTIONS でも替えられます。", 22, Vector2(200, 900), soft)
 	_draw_level()
 
 func _draw_level():
