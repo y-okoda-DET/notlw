@@ -573,6 +573,13 @@ func _fit_lines():
 		(lines_box.get_child(i) as Control).modulate.a = 1.0 if i == lines_box.get_child_count() - 1 else 0.45
 
 # type a line in: the whole line is laid out from the start, the characters show one by one
+# A line on the clock takes the page while the one before it is still being typed (English is longer: ch4 1.5 s stayed at
+# "toward the back do", 2026-12-30). The one before is finished first, never left cut in the middle of a word
+func _finish_line():
+	if "--cutline" in OS.get_cmdline_user_args(): return   # (check only: as it was)
+	if cur.has("text") and is_instance_valid(cur_lb) and typed < String(cur.text).length():
+		typed = String(cur.text).length(); _type(cur_lb, String(cur.text), int(typed))
+
 func _type(lb: Label, full: String, n: int):
 	if not is_instance_valid(lb): return
 	if lb.text != full:

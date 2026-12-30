@@ -441,7 +441,7 @@ func _event0(e: Array):
 			_close_silence0()
 			if String(e[2]).contains("車のドア"): Sound.one(self, "car_door", -10.0)
 			if demo0: print("SAY %.1f %s" % [clock, e[2]])
-			_line_row("", T(e[2]), 26, "note"); cur = {}
+			_finish_line(); _line_row("", T(e[2]), 26, "note"); cur = {}
 		"say":
 			_close_silence0()
 			_say(e[2], e[3], e[4])
