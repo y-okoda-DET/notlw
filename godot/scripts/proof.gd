@@ -42,7 +42,7 @@ func setup(first: int):
 	ground = ColorRect.new(); ground.size = get_viewport().get_visible_rect().size; ground.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(ground)
 	var soft := PALE * Color(1, 1, 1, 0.62)
 	_lb("Proof print" if en else "試し刷り", 40, Vector2(200, 170), PALE * Color(1, 1, 1, 0.8))
-	_lb("Set the ink so that \"3:30,\" at the far right, is just barely readable." if en else "いちばん右の「三時半」が、かろうじて読める濃さに合わせてください。", 26, Vector2(200, 240), soft)
+	_lb("Set the ink so that “3:30,” at the far right, is just barely readable." if en else "いちばん右の「三時半」が、かろうじて読める濃さに合わせてください。", 26, Vector2(200, 240), soft)
 	var x := 200.0
 	for h in HOURS:
 		var l := _lb(h[1] if en else h[0], 62, Vector2(x, 455), PALE)

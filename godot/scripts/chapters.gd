@@ -63,7 +63,8 @@ static func draw_index(layer: CanvasLayer):
 	for i in lines.size():
 		var l = M._card_label(lines[i], int(22 * u), font, soft); l.position = Vector2(200, 146 + i * 34) * u; bg.add_child(l)
 	var cols := [["The night", "その夜"], ["After", "そのあと"]]
-	var colx := [200.0, 1060.0]
+	var colx := [200.0, 965.0]
+	var ix := [300.0, 250.0]   # the items, from the column (2026-12-30: "The director, 2:00 a.m. the same night" ran off the right edge)
 	var rects := []
 	var rows := []
 	var y := [352.0, 352.0]
@@ -83,8 +84,8 @@ static func draw_index(layer: CanvasLayer):
 		last[c] = grp
 		if route:
 			var mk := ColorRect.new(); mk.color = M.CARD_INK; mk.size = Vector2(10, 10) * u; mk.pivot_offset = mk.size / 2.0
-			mk.rotation = PI / 4.0; mk.position = Vector2(colx[c] + 268, y[c] + 13) * u; bg.add_child(mk)
-		var lb = M._card_label(String(r[3] if en else r[2]), int(28 * u), font, ink); lb.position = Vector2(colx[c] + 300, y[c]) * u; bg.add_child(lb)
+			mk.rotation = PI / 4.0; mk.position = Vector2(colx[c] + ix[c] - 32, y[c] + 13) * u; bg.add_child(mk)
+		var lb = M._card_label(String(r[3] if en else r[2]), int(28 * u), font, ink); lb.position = Vector2(colx[c] + ix[c], y[c]) * u; bg.add_child(lb)
 		var dash := ColorRect.new(); dash.color = Color(0.91, 0.46, 0.27); dash.size = Vector2(22, 5) * u; dash.position = Vector2(colx[c] - 8, y[c] + 17) * u
 		dash.visible = false; bg.add_child(dash)
 		rects.append(Rect2(Vector2(colx[c] - 20, y[c] - 6) * u, Vector2(760, 46) * u))
