@@ -37,7 +37,7 @@ uniform float face_grain = 1.0;    // 試作289：肌の上で粒を弱める仕
 uniform vec4 face_at = vec4(0.0);    // candleskin.gd: a face by a candle: uv, half its height (of the frame's height), 1 = in use, 0 = not seen
 uniform float show_face = 0.0;       // check: tints it
 uniform float face_warm = 1.0;       // candleskin.gd warm
-uniform float face_hold = 0.33;      // and how light that skin may get before it is pressed together (it opened to bare paper)
+uniform float face_g = 0.45; uniform float face_mid = 0.20; uniform float face_top = 0.16; uniform float face_pow = 2.6;   // by a flame: how warm skin is there; how light the middle of it prints; what the lit side may add; how far the shade side falls
 uniform float cloth_blue = 0.0;    // 試作293（レビュー 2026-11-26 直し1「ろうそくの真琴が裸に見える」）: the night print gives pale things lit by a warm
                                    // light (a white sweater, white paint: warm 0.45..0.66) a light blue screen, so they part from skin (warm 0.70+)
 uniform float show_skin = 0.0;     // check: tints what is read as skin    // 試作289（感想282 5-5）: the grain left on lit skin (1 = as everywhere else)
@@ -156,16 +156,21 @@ vec2 cover(vec2 uv, float g) {
 	if (face_at.w > 0.0) f = face_at.w * (1.0 - smoothstep(0.85, 1.0, length((uv - face_at.xy) * asp * vec2(2.05, 1.0)) / max(face_at.z, 0.001)));   // (the hair is about it on every side: no wall in it)
 	if (f > 0.0) {
 		// 2026-12-31: which ink, from the skin itself and not from the hair and the wall about it; and held under bare paper.
-		// Only what is as warm as skin by a flame (0.70..0.72; her sweater 0.57..0.60 stays as it was)
+		// Only what is warm (skin by a flame 0.60..0.72; her sweater is below the ellipse)
 		vec3 cn = scan(textureLod(screen_tex, uv, 2.0).rgb * gl);
 		float wn = (cn.r - cn.b) / (max(max(cn.r, cn.g), cn.b) + 1e-4);
 		// nose and mouth went with the paper at 0.36 + 0.15 under her phone: 0.25 keeps them
 		float L0 = luma(c); float Lc = L0 <= 0.25 ? L0 : 0.25 + 0.14 * (1.0 - exp(-(L0 - 0.25) / 0.30));
 		if (face_warm < 0.5) return coverage_night(c * mix(1.0, Lc / max(L0, 1e-4), f), cw);
-		f *= smoothstep(0.58, 0.68, wn) * smoothstep(0.10, 0.22, luma(cn));
-		float L = luma(c); float room = 0.20;
-		float L2 = L <= face_hold ? L : face_hold + room * (1.0 - exp(-(L - face_hold) / room));
-		return mix(coverage_night(c, cw), coverage_night(c * (L2 / max(L, 1e-4)), max(cn, vec3(0.45, 0.30, 0.12))), f);
+		f *= smoothstep(face_g, face_g + 0.10, wn) * smoothstep(0.10, 0.22, luma(cn));
+		// the lit side and the shade of it, against the middle of her face
+		float lo = log2(max(face_at.z * float(textureSize(screen_tex, 0).y) * 0.16, 1.0)); float s1 = 0.0, s2 = 0.0;
+		for (int i = 0; i < 9; i++) {   // (weighed by itself: her hair counts for little)
+			float v = luma(textureLod(screen_tex, face_at.xy + vec2(float(i % 3 - 1) * 0.20 / asp.x, float(i / 3) * 0.24 - 0.34) * face_at.z, lo).rgb); s1 += v; s2 += v * v;
+		}
+		float q = luma(raw) / max(s2 / max(s1, 0.001), 0.01); f *= smoothstep(0.42, 0.66, q);   // (her hair stays as it was: pressed too, it was one black egg round the face)
+		float L2 = face_mid * pow(q, face_pow); L2 = L2 <= face_mid ? L2 : face_mid + face_top * (1.0 - exp(-(L2 - face_mid) / face_top));
+		return mix(coverage_night(c, cw), coverage_night(c * (L2 / max(L0, 1e-4)), max(cn, vec3(0.45, 0.30, 0.12))), f);
 	}
 	return coverage_night(c, cw);
 }

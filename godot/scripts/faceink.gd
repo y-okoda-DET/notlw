@@ -19,6 +19,7 @@ uniform float boost = 0.0;   // put_skin: the middle of an arm or a hand up, aga
 uniform float lift = 0.0;   // skin darker than the light about it is raised a little, so that it does not go the same ink as the wall behind
 uniform float ear = 0.0;   // (set with hair_edge, only in the scenes that need it) 2026-12-26（採点「耳が白くとがって出る」：21時・0時半の真琴）: across a room the hair goes the wall's own dark, and the lit ears stood out from it as two white points
 uniform float hair_edge = 0.0;   // story.gd _hair_edge: a thin light along the hair's outline, where the whole head was lost before a dark wall
+uniform float thin = 0.0;   // 2026-12-31（ユーザー「お化けみたいに見える」、ろうそくの真琴）: 1 = none of the thickening: two metres off, her eyes were two black holes and her mouth a bar
 uniform float near_k = 0.35; uniform float far_k = 4.5;
 float y(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 float ys(vec3 c) { return dot(c, vec3(0.80, 0.16, 0.04)); }   // the skin's picture, seen mostly by its red: lips are pale in it (by brightness they printed as black lipstick), brows and eyes are not
@@ -27,11 +28,13 @@ void fragment() {
 	float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	float far = smoothstep(1.2, 3.4, lod);   // what is dark within 3 mm is drawn as dark there (jaw.gd _ink), so a brow or an eye is not thinner than the dots
 	float r = clamp(mix(ys(textureLod(tex, UV, max(0.0, lod - 2.5)).rgb) / max(COLOR.b, 0.02), COLOR.g, far), 0.0, 1.0);
+	float r0 = clamp(ys(textureLod(tex, UV, max(0.0, lod - 1.0)).rgb) / max(COLOR.b, 0.02), 0.0, 1.0);
 	if (COLOR.a > 0.3) {   // the front of the face, whose picture is whole: the darkest within a pixel or so
 		vec2 px = dFdx(UV) * mix(0.3, 1.4, far), py = dFdy(UV) * mix(0.3, 1.4, far); float a = 9.0;
 		for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) a = min(a, ys(textureLod(tex, UV + (px * float(i) + py * float(j)) * (i != 0 && j != 0 ? 0.7 : 1.0), max(0.0, lod - 0.7)).rgb));
 		r = min(r, mix(1.0, clamp(a / max(COLOR.b, 0.02), 0.0, 1.0), smoothstep(0.3, 1.0, COLOR.a)));
 	}
+	r = mix(r, r0, thin);
 	float k = mix(near_k, far_k, smoothstep(1.2, 4.2, lod)) * (1.0 + 0.9 * smoothstep(3.4, 4.8, lod)) * COLOR.r;   // (r: not in the hair)
 	vec3 c = textureLod(scr, SCREEN_UV, 0.0).rgb; float l = y(c);
 	vec2 o = vec2(0.045, 0.08); float m = y(textureLod(scr, SCREEN_UV, 6.0).rgb) * 2.0;

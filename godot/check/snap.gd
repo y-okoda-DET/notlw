@@ -198,6 +198,10 @@ func _process(dt: float):
 			m.riso.set_shader_parameter("enabled", 0.0)
 			lamp = OmniLight3D.new(); lamp.light_energy = 1.2; lamp.omni_range = 5.0; lamp.shadow_enabled = false; get_tree().root.add_child(lamp)
 			lamp.global_position = (cam if cam else get_viewport().get_camera_3d()).global_position + Vector3(0, 0.3, 0)
+		if hold == 0 and "raw" in w and m and m.get("riso"):   # raw：網点を切るだけ（明かりは足さない）。刷りの数字も log に出す（同じ画に刷りだけを何通りも試すため）
+			var dd := {}
+			for p in m.riso.shader.get_shader_uniform_list(): dd[p.name] = m.riso.get_shader_parameter(p.name)
+			print("RISO ", var_to_str(dd).replace("\n", " ")); m.riso.set_shader_parameter("enabled", 0.0)
 		hold += 1
 		if cam:
 			cam.make_current()
@@ -248,6 +252,7 @@ func _process(dt: float):
 				cam.queue_free(); cam = null
 				if prev and is_instance_valid(prev): prev.transform = prev_t; prev.fov = prev_fov
 			if prev and is_instance_valid(prev): prev.make_current()
+			if "raw" in w and m and m.get("riso"): m.riso.set_shader_parameter("enabled", 1.0)
 			if lamp:
 				lamp.queue_free(); lamp = null
 				if m and m.get("riso"): m.riso.set_shader_parameter("enabled", 1.0)
