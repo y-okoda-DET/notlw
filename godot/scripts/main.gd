@@ -267,6 +267,7 @@ func _ready():
 	_lt("chars")
 	ch2_house = (CH2 or ARGS.has("ch2")) and SCENE == "house"; CH2 = false
 	preload("res://scripts/faceink.gd").day = TIME == "dusk" and not ARGS.has("facebright")
+	preload("res://scripts/faceink.gd").night = TIME not in ["", "dusk"] and play not in ["ch0", "ch11"] and not "--nightbright" in OS.get_cmdline_user_args()
 	if ch2_house: _t20_people()
 	if play == "ch1" and not ARGS.has("nochars"): _ch1_set()
 	if play == "door" and not ARGS.has("nochars"): _door_set()

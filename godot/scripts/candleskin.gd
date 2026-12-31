@@ -10,9 +10,12 @@ var had := false
 var seen := 0.0
 var cam0: Camera3D
 const HALF := 0.16   # from the hair on her brow to the collar
-static func put(m: Node3D):
-	if "--face0" in OS.get_cmdline_user_args() or m.get("riso") == null: return
-	var n = load("res://scripts/candleskin.gd").new(); n.name = "candleskin"; n.main = m; m.add_child(n)
+# warm: in a room with one flame her skin takes the warm ink. Where a phone or a car's lamps are on her too (4時, 第8章) half a face
+# went orange: there it is only held under bare paper
+var warm := true
+static func put(m: Node3D, w := "makoto", wm := true):
+	if "--face0" in OS.get_cmdline_user_args() or m.get("riso") == null or m.has_node("candleskin"): return
+	var n = load("res://scripts/candleskin.gd").new(); n.name = "candleskin"; n.main = m; n.who = w; n.warm = wm; m.riso.set_shader_parameter("face_warm", 1.0 if wm else 0.0); m.add_child(n)
 
 func _enter_tree(): RenderingServer.frame_pre_draw.connect(_lay)
 func _exit_tree(): RenderingServer.frame_pre_draw.disconnect(_lay)

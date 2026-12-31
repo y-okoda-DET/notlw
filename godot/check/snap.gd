@@ -84,6 +84,37 @@ func _main() -> Node:
 		if "story" in n or "ppl" in n: return n
 	return null
 
+#   --facesweep  通しの間、主人公の目から顔が見えている人を、人ごとに 20 秒おき（1章で 8 枚まで）に撮る。名前は <番号>_<章>_<人>。
+#                log の SWEEP の行に、顔の場所（画の割合）と半分の高さ。夜の顔が白く抜けていないかを一度に見る（2026-12-31）
+var sweep := "--facesweep" in OS.get_cmdline_user_args()
+var sw_t := 0.0; var sw_n := {}; var sw_last := {}; var sw_i := 0
+func _sweep(m: Node, dt: float):
+	sw_t += dt
+	if sw_t < 0.5 or m == null or not ("S" in m): return
+	sw_t = 0.0
+	var cn := get_viewport().get_camera_3d()
+	if cn == null: return
+	for who in ["taiga", "kiryu", "natsuki", "makoto", "mio", "yota"]:
+		var key := "%s_%s" % [str(m.get("play")), who]
+		if int(sw_n.get(key, 0)) >= 8 or t - float(sw_last.get(key, -99.0)) < 20.0: continue
+		var at := _head_of(m, who)
+		if at == Vector3.INF: continue
+		var d := cn.global_position.distance_to(at)
+		if d < 0.5 or d > 4.5: continue
+		var sk: Skeleton3D
+		for q: Skeleton3D in m.S[who + "_node"].find_children("*", "Skeleton3D", true, false): if q.find_bone("head") >= 0 and q.is_visible_in_tree(): sk = q; break
+		var bi := sk.find_bone("head")
+		var turn := (sk.global_transform * sk.get_bone_global_pose(bi)).basis.orthonormalized() * sk.get_bone_global_rest(bi).basis.orthonormalized().inverse()
+		if turn.z.dot((cn.global_position - at).normalized()) < 0.35: continue
+		var rq := PhysicsRayQueryParameters3D.create(cn.global_position, at); rq.hit_from_inside = false
+		if m.get("player") is CollisionObject3D: rq.exclude = [(m.get("player") as CollisionObject3D).get_rid()]
+		var h := cn.get_world_3d().direct_space_state.intersect_ray(rq)
+		if not h.is_empty() and (h.position as Vector3).distance_to(at) > 0.35: continue
+		sw_n[key] = int(sw_n.get(key, 0)) + 1; sw_last[key] = t; sw_i += 1
+		var r0 := 0.145 / (2.0 * d * tan(deg_to_rad(cn.fov) * 0.5))
+		print("SWEEP %03d_%s d=%.2f r=%.3f st=%.1f" % [sw_i, key, d, r0, st])
+		shots.append(["%03d_%s" % [sw_i, key], "0", "aim=" + who]); return
+
 func _coords(w: Array) -> Array:
 	var r := []
 	for k in range(2, w.size()):
@@ -154,8 +185,9 @@ func _process(dt: float):
 	var m := _main()
 	if m != cur_main: cur_main = m; st = 0.0
 	st += dt
+	if sweep and i >= shots.size() and hold < 0: _sweep(m, dt)
 	if i >= shots.size():
-		if shots.size() > 0: get_tree().quit()
+		if shots.size() > 0 and not sweep: get_tree().quit()
 		return
 	if hold < 0 and wait < 0.0 and "--snapany" in OS.get_cmdline_user_args():   # --snapany：行の順でなく、来た所から撮る（通しを1回で回し、来なかった行で止まらない）
 		for j in range(i, shots.size()):
