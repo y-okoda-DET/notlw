@@ -1453,7 +1453,7 @@ func _grab_whole():
 		grab_m = grab_l.duplicate(); grab_m.light_cull_mask = 1 << 16; _cam().add_child(grab_m); grab_m.position = Vector3(-0.5, 0.35, 0.2)   # (on her: dark cloth before a dark door)
 		_cam().add_child(grab_l); grab_l.position = Vector3(-0.9, 0.9, 0.9)
 	create_tween().tween_property(grab_l, "light_energy", _arg_f("--grabl=", 0.40), 0.25)
-	create_tween().tween_property(grab_m, "light_energy", _arg_f("--grabm=", 2.4), 0.25)
+	create_tween().tween_property(grab_m, "light_energy", _arg_f("--grabm=", 1.0), 0.25)
 func _grab_tick():
 	if grab_sl.is_empty(): return
 	var on: bool = grab8 != null and is_instance_valid(grab8) and grab8.visible
