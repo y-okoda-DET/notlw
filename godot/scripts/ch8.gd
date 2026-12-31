@@ -1442,23 +1442,29 @@ var grab_eye := 0.0
 var grab_sl: Array = []
 var grab_l: OmniLight3D
 var grab_m: OmniLight3D
+var grab_h: OmniLight3D
 func _grab_whole():
 	if grab_sl.is_empty():
 		grab_sl = _sleeve_on(self, Color(0.080, 0.074, 0.062), 1.0); preload("res://scripts/sleeve.gd").put_on(grab8)
 		for mi in grab8.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers |= ARM_LAYER
 		for mi in grab_sl: (mi as MeshInstance3D).layers |= ARM_LAYER
-		for mi in (main.S.mio_node as Node).find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers |= 1 << 16
+		# (her hair takes more of it than her clothes: lit as one, the white collar at her nape shone and her back read as a front)
+		for mi in (main.S.mio_node as Node).find_children("*", "MeshInstance3D", true, false):
+			var nm := String(mi.name).to_lower()
+			(mi as MeshInstance3D).layers |= (1 << 17) if ("hair" in nm or "head" in nm) else (1 << 16)
 		grab_l = OmniLight3D.new(); grab_l.light_color = Color(1.0, 0.86, 0.68); grab_l.omni_range = 5.0; grab_l.omni_attenuation = 0.3; grab_l.light_energy = 0.0
 		grab_l.shadow_enabled = false; grab_l.light_specular = 0.05; grab_l.light_volumetric_fog_energy = 0.0; grab_l.light_cull_mask = ARM_LAYER
 		grab_m = grab_l.duplicate(); grab_m.light_cull_mask = 1 << 16; _cam().add_child(grab_m); grab_m.position = Vector3(-0.5, 0.35, 0.2)   # (on her: dark cloth before a dark door)
+		grab_h = grab_m.duplicate(); grab_h.light_cull_mask = 1 << 17; _cam().add_child(grab_h)
 		_cam().add_child(grab_l); grab_l.position = Vector3(-0.9, 0.9, 0.9)
 	create_tween().tween_property(grab_l, "light_energy", _arg_f("--grabl=", 0.40), 0.25)
-	create_tween().tween_property(grab_m, "light_energy", _arg_f("--grabm=", 1.0), 0.25)
+	create_tween().tween_property(grab_m, "light_energy", _arg_f("--grabm=", 0.9), 0.25)
+	create_tween().tween_property(grab_h, "light_energy", _arg_f("--grabh=", 4.0), 0.25)
 func _grab_tick():
 	if grab_sl.is_empty(): return
 	var on: bool = grab8 != null and is_instance_valid(grab8) and grab8.visible
 	for mi in grab_sl: (mi as Node3D).visible = on
-	if not on: grab_l.light_energy = 0.0; grab_m.light_energy = 0.0; return
+	if not on: grab_l.light_energy = 0.0; grab_m.light_energy = 0.0; grab_h.light_energy = 0.0; return
 	_sleeve_lay(grab_sl, (grab8.get_child(0) as Node3D).global_transform * (STUMP * 0.80), _cam().global_transform * GRAB_SH, 0.064)
 
 # a cut: the hall, she by the cellar door, he a few steps toward the tripod
