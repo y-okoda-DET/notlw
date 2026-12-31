@@ -1085,6 +1085,18 @@ func _speaking(dt: float) -> String:
 # one rule for "she is looking at it" everywhere. A thing low by the floor is 1.3 m under the eye; measured straight,
 # its height used up most of the reach, and she had to stand over it. The height counts for less, and a low thing takes
 # a wider look (it is small in the eye). ch6.gd _pick_target was the first
+# 2027-01-01（ユーザー「すべて直しましょう」、遊んだ記録 3・7）: a door is looked at anywhere on its leaf, not only at one point of it (from the
+# stair her level eyes were on the door's top, and the point was 50° under them). c the leaf's middle, hw / hh its halves (m, along
+# x / z as `along`), reach on the floor. --oldpanel: one point, as before
+func _panel_ok(c: Vector3, hw: float, hh: float, reach: float, deg: float, along := Vector3.RIGHT) -> bool:
+	var cam := player.get_node("Head/Camera") as Camera3D
+	if absf(c.y - cam.global_position.y) > 2.3: return false
+	for i in range(-2, 3):
+		for j in range(-3, 4):
+			var to := c + along * (hw * i / 2.0) + Vector3.UP * (hh * j / 3.0) - cam.global_position
+			if Vector2(to.x, to.z).length() < reach and (-cam.global_basis.z).angle_to(to) < deg_to_rad(deg): return true
+	return false
+
 func _aim_ok(to: Vector3, reach: float, deg: float) -> bool:
 	var cam := player.get_node("Head/Camera") as Camera3D
 	if absf(to.y) > 2.1: return false   # 2026-12-29（ユーザー、版381「二階にいてもテープを貼るが出てくる」）: it is on another floor

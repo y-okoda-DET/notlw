@@ -388,7 +388,7 @@ func _lit(name: String):
 	# 2026-12-27（採点「光の縁がぎざぎざで、手が白く飛ぶ」）: close on the hands the sleeve's shadow lay torn over the pleats; the band has its own edges there, and is lower, so that the knuckles print
 	band.shadow_caster_mask = 1 << 19 if hands else 1   # (nobody casts; with the shadow off the light has no projector, and there was no band)
 	if band_n == 3 and ppl.has("mio") and float(ppl.mio.fist_to) > 0.5 and band_to != BAND_LIE: band_z = BAND_LIE; band_to = BAND_LIE; _band_aim()   # (the lie is still said)
-	var q: Array = LIT_HERO if name in HERO_CUTS else LIT_ROOM
+	var q: Array = LIT_HERO if name in HERO_CUTS and not "--ivroomlit" in OS.get_cmdline_user_args() else LIT_ROOM   # (--ivroomlit: a still of 選ぶ_口元 as it is while she chooses, where the light of the first of the three cuts stays)
 	env.ambient_light_energy = q[0]
 	for l in lights_3d:
 		if l.name == "sky": l.light_energy = q[1]
@@ -1432,7 +1432,8 @@ const SHOTS := {
 	"手_確認横": [[-0.85, -0.45, 0.62], [0.0, -0.60, 0.33], 30.0, 0.0, ["people"], [-0.85, -0.45, 0.62], 10.0],
 	"選ぶ_手元": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 38.0, 0.0, ["people"], [-0.70, -0.54, 0.42], 10.0],
 	# 2026-11-22（全体レビュー 2）：口元の二つは顎から下しか入っていなかった。20 cm 上げて、鼻から胸までに
-	"選ぶ_口元": [[0.0, 0.45, 0.52], [0.0, -0.72, 0.52], 40.0, 0.0, ["people"], [0.0, 0.20, 0.50], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
+	# 2027-01-01（遊んだ記録、証言の手.png）: at the end of its slow move in the foot of the picture cut her hands. Lower, and it stops sooner: they are whole in it
+	"選ぶ_口元": [[0.0, 0.50, 0.50], [0.0, -0.72, 0.44], 40.0, 0.0, ["people"], [0.0, 0.36, 0.48], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
 	"澪_口元": [[0.0, 0.42, 0.70], [0.0, -0.72, 0.70], 42.0, 0.17, ["people"], [0.0, 0.38, 0.70], 4.0],
 	# a lie: after her words, her hands in her lap closing (from her side, under the table's edge)
 	"澪_拳": [[-0.80, -0.52, 0.42], [0.0, -0.60, 0.28], 46.0, 0.0, ["people"], [-0.74, -0.53, 0.41], 3.0],

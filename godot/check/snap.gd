@@ -121,6 +121,15 @@ func _coords(w: Array) -> Array:
 		if String(w[k]).is_valid_float() and not String(w[k]).begins_with("+"): r.append(float(w[k]))   # +秒 は待つ秒（座標ではない）
 	return r
 
+# do=式：いつ が真になったとき一度だけ動かす（主人公を置く、自動の歩きを止めるなど）。Expression の && は両側を必ず計算するので、
+# いつ の式の中に set を書くと、まだ真でないうちから毎コマ動いてしまう。;; で区切って続けて書ける
+func _run_do(q: String):
+	var m := _main()
+	for ex in q.split(";;"):
+		var e := Expression.new()
+		if e.parse(ex, ["m", "s", "st"]) != OK: print("SNAP bad do ", ex); continue
+		e.execute([m, m.get("story"), st], null, true)
+
 func _due(w: Array) -> bool:
 	var when := String(w[1])
 	if not when.begins_with("@"): return t >= float(when)
@@ -260,8 +269,10 @@ func _process(dt: float):
 		return
 	if wait < 0.0 and _due(w):
 		wait = 0.0
+		for wr in w: if String(wr).begins_with("do="): _run_do(String(wr).substr(3))
 		for k in w: if String(k).begins_with("+"): wait = float(String(k).substr(1))
 	if wait >= 0.0:
+		for wr in w: if String(wr).begins_with("keep="): _run_do(String(wr).substr(5))   # keep=式：撮るまで毎コマ（場面の側が向け直すとき）
 		wait -= dt
 		if wait <= 0.0:
 			wait = 0.0; _small(false); hold = 0

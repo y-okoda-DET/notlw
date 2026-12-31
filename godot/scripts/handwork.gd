@@ -298,7 +298,10 @@ func _finish():
 func mouse(rel: Vector2): mv += rel
 
 func note() -> String:
-	st.note_lb.anchor_left = 0.47 if kind == "peel" else 0.075   # (clear of the candle in her hand)
+	st.note_lb.anchor_left = 0.075
+	if kind == "peel":   # (clear of the candle in her hand; 2027-01-01: and all of it inside the picture)
+		var nw: float = st.font.get_string_size(st.T("［Ｅ（押したまま）端を　つまんで　　マウス　付いているほうへ　引く］") + "  " + st.T("［Ｓ　離れる］"), HORIZONTAL_ALIGNMENT_LEFT, -1, st.note_lb.get_theme_font_size("font_size")).x
+		st.note_lb.anchor_left = clampf(0.97 - nw / st.get_viewport().get_visible_rect().size.x, 0.075, 0.47)
 	if not on or leaving or lean < 0.9: return ""
 	if said_t > 0.0: return ""   # (the last words are still there: the keys' line does not stand under them)
 	if phase == "pull" and taut: return _note_of()

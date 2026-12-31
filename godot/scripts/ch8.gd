@@ -664,9 +664,12 @@ void fragment() {
 			vec2 s = (d.xy - (p - d.xy) * 0.55) / vs;
 			vec3 c = textureLod(scr, s, 2.5).rgb;
 			c *= mix(1.05, 0.55, smoothstep(0.55, 1.0, r) * smoothstep(-0.2, 0.9, q.y));   // its lower edge dark
-			c += vec3(0.035) + vec3(0.22) * smoothstep(0.72, 0.95, r) * smoothstep(0.3, -0.8, q.y);   // the water lifts the dark a little; a thin light on its upper rim
-			c += vec3(0.25) * smoothstep(0.16, 0.0, length(q - vec2(-0.35, -0.45)));              // the camera's lamp caught in it, a speck
-			float al = smoothstep(1.0, 0.86, r) * 0.85;
+			// 2027-01-01（遊んだ記録、雨粒.png）: with a light of their own over the black they were stones in the air. Water has only the light
+			// that is behind and round it: over the dark nothing of it is seen, over the eave and the lamp it bends them
+			float lb = dot(textureLod(scr, d.xy / vs, 5.0).rgb, vec3(0.3, 0.5, 0.2));
+			float w = smoothstep(0.05, 0.22, lb);
+			c += (vec3(0.22) * smoothstep(0.72, 0.95, r) * smoothstep(0.3, -0.8, q.y) + vec3(0.25) * smoothstep(0.16, 0.0, length(q - vec2(-0.35, -0.45)))) * w;
+			float al = smoothstep(1.0, 0.70, r) * 0.85;
 			o = mix(o, vec4(c, 1.0), al);
 		}
 	}

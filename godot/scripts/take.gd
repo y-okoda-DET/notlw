@@ -316,22 +316,27 @@ func _swing_tick(dt: float):
 		weapon.transform = a.interpolate_with(r, 1.0 - exp(-dt * 6.0))
 		if h > 1.6: swing_t = -1.0; _held(0.0)
 
+var _last_near := false
 func _judge():
 	var cam: Camera3D = st.player.get_node("Head/Camera")
 	var to := _head() - cam.global_position
 	var near: bool = to.length() <= REACH - 0.25 and (-cam.global_basis.z).angle_to(to) < deg_to_rad(16.0)
+	_last_near = near
 	print("STORY take swing %d near=%s d=%.2f t=%.1f" % [swings, near, to.length(), st.t_now])
 	if swings == 1:   # whatever she did, it is not what he wants: too far off, or she held back
 		_stop_him(); st._start(st.B("本番.遠い" if not near else "本番.ためらう"))
+	elif not near and swings < 4:   # 2027-01-01（遊んだ記録 7）: past him, the second and third times no one said a word. He stops it and has it again
+		_stop_him(); st._start(st.B("本番.遠い" if to.length() > REACH - 0.25 else "本番.ためらう"))
 	elif near or swings >= 4:
 		can_swing = false; _stop_him(); st._start(st.B("本番.それ"))
 
 func _stop_him():
+	var can_swing_again: bool = not (swings >= 4 or swings > 1 and _last_near)
 	can_swing = false
 	if tap.current_animation == "take/z": tap.speed_scale = 0.0
 	nstate = "none"
 	get_tree().create_timer(0.7).timeout.connect(func(): tap.speed_scale = 1.0; _stand())
-	if swings == 1: get_tree().create_timer(1.6).timeout.connect(_back)
+	if can_swing_again: get_tree().create_timer(1.6).timeout.connect(_back)
 
 func input(e) -> bool:
 	var key_e: bool = e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_E
