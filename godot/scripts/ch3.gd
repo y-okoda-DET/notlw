@@ -511,6 +511,7 @@ func _candle():
 	her_light = candle_light.duplicate(); her_light.omni_attenuation = 0.35; her_light.shadow_enabled = false; her_light.light_volumetric_fog_energy = 0.0; her_light.light_cull_mask = 1 << 16; candle.add_child(her_light)
 	her_glow = her_light.duplicate(); her_glow.omni_attenuation = 1.0; her_glow.omni_range = 0.55; her_glow.position = Vector3(0, 0.16, 0); her_glow.light_specular = 0.0; candle.add_child(her_glow)
 	candle_light.light_cull_mask = 0xFFFFF & ~(1 << 16)
+	# (2026-12-31: at Mio's own place, two metres off, it reached her no more and the block was still there. It is by her now, before her left cheek)
 	# 見直し2回目（別の担当「1時半の大写しで、鼻の横に黒い塊」）: the side of her nose turned from the flame had nothing on it at all. What comes back off Mio, close to her
 	her_fill = her_light.duplicate(); her_fill.omni_attenuation = 0.8; her_fill.omni_range = 1.5; her_fill.light_specular = 0.0; main.add_child(her_fill)
 	for q: MeshInstance3D in main.S.makoto_node.find_children("*", "MeshInstance3D", true, false): q.layers = (q.layers & ~1) | (1 << 16)
@@ -600,19 +601,19 @@ func _candle_tick(dt: float):
 	flame.basis *= Basis.from_scale(Vector3.ONE.lerp(Vector3(1.25, 1.9, 1.25), candle_up))   # (held up to be read: it is the sign of what still comes in)
 	candle_light.light_energy = (0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)) * candle_far * (1.0 - 0.5 * candle_up)
 	candle_light.omni_range = 2.6 * lerpf(1.0, 1.7, clampf((candle_far - 1.0) / 1.6, 0.0, 1.0))
-	if her_fill: her_fill.global_position = player.global_position + Vector3.UP * 1.45; her_fill.light_energy = candle_light.light_energy * lerpf(HK[4], 0.8, candle_k) if candle.is_visible_in_tree() else 0.0
+	if her_fill: her_fill.global_position = r.global_transform * Vector3(0.42, 1.28, 0.50); her_fill.light_energy = candle_light.light_energy * lerpf(HK[4], 1.5, candle_k) if candle.is_visible_in_tree() else 0.0
 	if her_light:
 		her_light.light_energy = candle_light.light_energy * lerpf(HK[3], 1.3, candle_k); her_light.omni_range = candle_light.omni_range
 		her_light.global_position = candle.global_position + Vector3.UP * 0.16 + r.global_basis * Vector3(HK[0], HK[1], HK[2]) * (1.0 - candle_k)
 		her_glow.light_energy = candle_light.light_energy * HK[5] * (1.0 - candle_k)   # (set down, it lights her from its own place, as before)
-# her head's own print (faceink.gd): by the flame without the thickening of what is dark (at two metres her eyes were two holes), and not pressed flat
+# her head's own print (faceink.gd): by the flame without the thickening of what is dark (at two metres her eyes were two holes; with too little of it she had no mouth), and not pressed flat
 func _her_ink(on: bool):
 	for q: MeshInstance3D in main.S.makoto_node.find_children("*", "MeshInstance3D", true, false):
 		if String(q.name).ends_with("_body"): continue
 		for i in q.get_surface_override_material_count():
 			var d := q.get_surface_override_material(i)
 			if d == null or not d.next_pass is ShaderMaterial: continue
-			for p in ([["knee", 2.5], ["top", 5.0], ["far_k", 1.0], ["thin", 0.6]] if on else [["knee", 0.85], ["top", 1.6], ["far_k", 4.5], ["thin", 0.0]]): d.next_pass.set_shader_parameter(p[0], p[1])
+			for p in ([["knee", 2.5], ["top", 5.0], ["far_k", 3.4], ["thin", 0.6]] if on else [["knee", 0.85], ["top", 1.6], ["far_k", 4.5], ["thin", 0.0]]): d.next_pass.set_shader_parameter(p[0], p[1])
 
 # set down on a thing (a world place), or, with INF, taken up in her hands again
 var candle_at := Vector3.INF
@@ -3264,4 +3265,3 @@ void fragment() { float k = exp(-UV.y * 4.5) * (1.0 - UV.y) * smoothstep(0.0, 0.
 	var bmat := ShaderMaterial.new(); bmat.shader = bsh; band.material_override = bmat
 	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; front_slit.add_child(band)
 	band.position = Vector3(0, -0.006, 0.065)
-
