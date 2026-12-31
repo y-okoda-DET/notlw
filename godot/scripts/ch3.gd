@@ -509,6 +509,7 @@ func _candle():
 	her_fill = her_light.duplicate(); her_fill.omni_attenuation = 0.8; her_fill.omni_range = 1.5; her_fill.light_specular = 0.0; main.add_child(her_fill)
 	for q: MeshInstance3D in main.S.makoto_node.find_children("*", "MeshInstance3D", true, false): q.layers = (q.layers & ~1) | (1 << 16)
 	preload("res://scripts/faceink.gd").put_hands(main.S.makoto_node)
+	preload("res://scripts/candleskin.gd").put(main)
 	var rim := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.0425; tm.outer_radius = 0.0475; tm.rings = 32; tm.ring_segments = 6   # (its enamel edge, as in 第5章)
 	rim.mesh = tm; var rw := StandardMaterial3D.new(); rw.albedo_color = Color(0.05, 0.07, 0.16); rw.roughness = 0.5; rim.material_override = rw; rim.position.y = 0.0095; rim.scale = Vector3(1.0, 0.6, 1.0); candle.add_child(rim)
 	add_child(candle)

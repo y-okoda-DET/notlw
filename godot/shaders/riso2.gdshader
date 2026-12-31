@@ -34,6 +34,9 @@ uniform float warp = 0.0;          // 23時の扉の沈黙だけ（door.gd）: t
 uniform float warp_t = 0.0;        // and slowly changes its shape by this clock (s)
 uniform vec4 bare[5];               // where someone's bare skin is in the frame then: uv, how wide (of the frame's height), 1 = in use
 uniform float face_grain = 1.0;    // 試作289：肌の上で粒を弱める仕組み。ユーザー「前の方がいい」（2026-11-25 20:43）で 1.0（弱めない）に戻した
+uniform vec4 face_at = vec4(0.0);    // candleskin.gd: a face by a candle: uv, half its height (of the frame's height), 1 = in use, 0 = not seen
+uniform float show_face = 0.0;       // check: tints it
+uniform float face_hold = 0.42;      // and how light that skin may get before it is pressed together (it opened to bare paper)
 uniform float cloth_blue = 0.0;    // 試作293（レビュー 2026-11-26 直し1「ろうそくの真琴が裸に見える」）: the night print gives pale things lit by a warm
                                    // light (a white sweater, white paint: warm 0.45..0.66) a light blue screen, so they part from skin (warm 0.70+)
 uniform float show_skin = 0.0;     // check: tints what is read as skin    // 試作289（感想282 5-5）: the grain left on lit skin (1 = as everywhere else)
@@ -147,7 +150,20 @@ vec2 cover(vec2 uv, float g) {
 		return cv;
 	}
 	if (look < 0.5) return coverage(c);
-	return coverage_night(c, scan(textureLod(screen_tex, uv, 5.0).rgb * gl));
+	vec3 cw = scan(textureLod(screen_tex, uv, 5.0).rgb * gl);
+	float f = 0.0; vec2 asp = vec2(float(textureSize(screen_tex, 0).x) / float(textureSize(screen_tex, 0).y), 1.0);
+	if (face_at.w > 0.0) f = face_at.w * (1.0 - smoothstep(0.85, 1.0, length((uv - face_at.xy) * asp * vec2(1.75, 1.0)) / max(face_at.z, 0.001)));   // (the hair is about it on every side: no wall in it)
+	if (f > 0.0) {
+		// 2026-12-31: which ink, from the skin itself and not from the hair and the wall about it; and held under bare paper.
+		// Only what is as warm as skin by a flame (0.70..0.72; her sweater 0.57..0.60 stays as it was)
+		vec3 cn = scan(textureLod(screen_tex, uv, 2.0).rgb * gl);
+		float wn = (cn.r - cn.b) / (max(max(cn.r, cn.g), cn.b) + 1e-4);
+		f *= smoothstep(0.58, 0.68, wn) * smoothstep(0.10, 0.22, luma(cn));
+		float L = luma(c); float room = 0.24;
+		float L2 = L <= face_hold ? L : face_hold + room * (1.0 - exp(-(L - face_hold) / room));
+		return mix(coverage_night(c, cw), coverage_night(c * (L2 / max(L, 1e-4)), max(cn, vec3(0.45, 0.30, 0.12))), f);
+	}
+	return coverage_night(c, cw);
 }
 
 // how the wet orange sheet buckles: a few broad waves across the frame, -1..1
@@ -207,6 +223,7 @@ void fragment() {
 		vec3 pap = paper * (0.975 + 0.025 * hash(floor(px / (2.0 * k))));
 		vec3 o = pap * (1.0 - A * da * (1.0 - ink_a)) * (1.0 - B * db * (1.0 - ink_b));
 		COLOR = vec4(o, 1.0);
+		if (show_face > 0.5 && face_at.w > 0.5 && length((SCREEN_UV - face_at.xy) * vec2(res.x / res.y, 1.0) * vec2(1.75, 1.0)) < face_at.z) COLOR.rgb = mix(COLOR.rgb, vec3(1.0, 0.0, 1.0), 0.4);
 		if (show_skin > 0.5) COLOR = vec4(mix(o, vec3(1.0, 0.0, 1.0), sk * 0.7), 1.0);
 	}
 	if (screen_lift != 1.0 && screen_lift > 0.0) COLOR.rgb = pow(COLOR.rgb, vec3(1.0 / screen_lift));
