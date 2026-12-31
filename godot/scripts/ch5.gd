@@ -645,6 +645,7 @@ func _candle():
 	candle_light.omni_range = 2.6; candle_light.omni_attenuation = 1.4; candle_light.shadow_enabled = not ("--nocshadow" in OS.get_cmdline_user_args())   # 2026-11-28 第6章の頭の崩れを切り分ける
 	candle_light.light_volumetric_fog_energy = 0.2; candle_light.position.y = 0.16
 	candle.add_child(candle_light)
+	preload("res://scripts/candleskin.gd").put(main, "makoto", false)   # Makoto, her phone's light on her from below at four
 	# 2026-11-28（試作298の感想33「第6章の頭、夏希まわりの描画が崩れまくってる」）: looking down, the light 16cm over the dish
 	# threw the dish, the candle and the hand that holds them across the floor and her as big black wedges. They cast none for it now
 	if not ("--oldcshadow" in OS.get_cmdline_user_args()):

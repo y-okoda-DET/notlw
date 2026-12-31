@@ -13,12 +13,13 @@ uniform float rim = 0.0;   // hands about a flame (put_hands)
 uniform float rim_lo = 0.35; uniform float rim_hi = 1.0;   // how lit the hand must be for it (put_skin: also in half light)
 uniform float rim_a = 0.22; uniform float rim_b = 0.70; uniform float far_edge = 0.0;   // how wide the edge is
 uniform vec3 hand_a = vec3(1e6); uniform vec3 hand_b = vec3(1e6);   // put_skin: where the two hands are (Hands, below): a pale jersey is as much skin as skin is, by its colour
-uniform vec3 neck_at = vec3(1e6); uniform float bare = 0.0;   // bare: in short sleeves (taiga): his arms too
+uniform float neck_k = 1.2; uniform vec3 neck_at = vec3(1e6); uniform float bare = 0.0;   // bare: in short sleeves (taiga): his arms too
 uniform float cloth_edge = 0.0;   // put_skin
 uniform float boost = 0.0;   // put_skin: the middle of an arm or a hand up, against jeans that print as the same blue
 uniform float lift = 0.0;   // skin darker than the light about it is raised a little, so that it does not go the same ink as the wall behind
 uniform float ear = 0.0;   // (set with hair_edge, only in the scenes that need it) 2026-12-26（採点「耳が白くとがって出る」：21時・0時半の真琴）: across a room the hair goes the wall's own dark, and the lit ears stood out from it as two white points
 uniform float hair_edge = 0.0;   // story.gd _hair_edge: a thin light along the hair's outline, where the whole head was lost before a dark wall
+uniform float thin = 0.0;   // 2026-12-31（ユーザー「お化けみたいに見える」、ろうそくの真琴）: 1 = none of the thickening: two metres off, her eyes were two black holes and her mouth a bar
 uniform float near_k = 0.35; uniform float far_k = 4.5;
 float y(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
 float ys(vec3 c) { return dot(c, vec3(0.80, 0.16, 0.04)); }   // the skin's picture, seen mostly by its red: lips are pale in it (by brightness they printed as black lipstick), brows and eyes are not
@@ -27,11 +28,13 @@ void fragment() {
 	float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	float far = smoothstep(1.2, 3.4, lod);   // what is dark within 3 mm is drawn as dark there (jaw.gd _ink), so a brow or an eye is not thinner than the dots
 	float r = clamp(mix(ys(textureLod(tex, UV, max(0.0, lod - 2.5)).rgb) / max(COLOR.b, 0.02), COLOR.g, far), 0.0, 1.0);
+	float r0 = clamp(ys(textureLod(tex, UV, max(0.0, lod - 1.0)).rgb) / max(COLOR.b, 0.02), 0.0, 1.0);
 	if (COLOR.a > 0.3) {   // the front of the face, whose picture is whole: the darkest within a pixel or so
 		vec2 px = dFdx(UV) * mix(0.3, 1.4, far), py = dFdy(UV) * mix(0.3, 1.4, far); float a = 9.0;
 		for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) a = min(a, ys(textureLod(tex, UV + (px * float(i) + py * float(j)) * (i != 0 && j != 0 ? 0.7 : 1.0), max(0.0, lod - 0.7)).rgb));
 		r = min(r, mix(1.0, clamp(a / max(COLOR.b, 0.02), 0.0, 1.0), smoothstep(0.3, 1.0, COLOR.a)));
 	}
+	r = mix(r, r0, thin);
 	float k = mix(near_k, far_k, smoothstep(1.2, 4.2, lod)) * (1.0 + 0.9 * smoothstep(3.4, 4.8, lod)) * COLOR.r;   // (r: not in the hair)
 	vec3 c = textureLod(scr, SCREEN_UV, 0.0).rgb; float l = y(c);
 	vec2 o = vec2(0.045, 0.08); float m = y(textureLod(scr, SCREEN_UV, 6.0).rgb) * 2.0;
@@ -62,7 +65,7 @@ void fragment() {
 		ALBEDO += vec3(0.62, 0.80, 1.0) * hair_edge * off * (1.0 - smoothstep(0.05, 0.14, t)) * hs * (1.0 - smoothstep(0.003, 0.010, wall));
 	}
 	if (rim > 0.0 && neck_at.x < 1e5) {   // the body's part of the neck is pressed and lifted as the face over it is: left as it was lit it stood under the face as a white post
-		vec3 wn = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float kf = 1.2 * m, rf = 1.4 * m;
+		vec3 wn = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float kf = neck_k * m, rf = 1.15 * neck_k * m;
 		float lf = l <= kf ? l : kf + rf * (1.0 - exp(-(l - kf) / rf)); lf *= 1.0 + 0.7 * smoothstep(0.04, 0.20, l / m) * (1.0 - smoothstep(0.55, 1.15, l / m));
 		c *= mix(1.0, lf / max(l, 0.0001) * mix(1.0, 0.82, smoothstep(0.5, 1.6, l / m)), max(bare, 1.0 - smoothstep(0.13, 0.20, distance(wn, neck_at))));   // (and a little under it: the jaw's shade)
 	}
@@ -91,11 +94,14 @@ class Hands extends Node:
 # house, the light on a face is well over what is about it, and even pressed it went to bare paper. By day it is held under the
 # middle of the sheet (main.gd sets this before the people are made; the nights stay as they were)
 static var day := false
+# 2026-12-31（ユーザー「これ真琴の顔が白いままだね」）: and at night too (that fix was for the day only): by a phone or a torch the face and the bare arms went to
+# paper (零時の大河と真琴、4時の真琴). Not in the tape and not at dawn in 序章, whose faces are lit for those pictures (main.gd)
+static var night := false
 static func put_skin(d: BaseMaterial3D, inst: Node):
 	if "--noskin" in OS.get_cmdline_user_args() or d == null or d.next_pass != null: return
 	put_on(d)
 	if d.next_pass is ShaderMaterial:
-		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0], ["lift", 0.7], ["boost", 1.8], ["knee", 0.7 if day else 2.0], ["top", 1.3 if day else 4.0], ["cloth_edge", 0.0 if "--cloth0" in OS.get_cmdline_user_args() else 0.7]]: d.next_pass.set_shader_parameter(q[0], q[1])
+		for q in [["near_k", 0.01], ["far_k", 0.01], ["rim", 1.0], ["rim_lo", 0.02], ["rim_hi", 0.16], ["rim_a", 0.10], ["rim_b", 0.52], ["far_edge", 1.0], ["lift", 0.7], ["boost", 1.8], ["knee", 0.7 if day else (1.3 if night else 2.0)], ["top", 1.3 if day else (2.3 if night else 4.0)], ["neck_k", 0.8 if night else 1.2], ["cloth_edge", 0.0 if "--cloth0" in OS.get_cmdline_user_args() else 0.7]]: d.next_pass.set_shader_parameter(q[0], q[1])
 		var h: Hands = inst.get_node_or_null("skin_hands")
 		if h == null:
 			h = Hands.new(); h.name = "skin_hands"; h.sk = inst.find_children("*", "Skeleton3D", true, false)[0]
@@ -115,6 +121,7 @@ static func put_on(d: BaseMaterial3D):
 	if SH == null: SH = Shader.new(); SH.code = CODE
 	var m := ShaderMaterial.new(); m.shader = SH; m.set_shader_parameter("tex", d.albedo_texture); m.set_shader_parameter("lift", 0.7)
 	if day: m.set_shader_parameter("knee", 0.48); m.set_shader_parameter("top", 0.90)
+	elif night: m.set_shader_parameter("knee", 0.85); m.set_shader_parameter("top", 1.6)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fk="): var q := a.substr(5).split(","); m.set_shader_parameter("knee", float(q[0])); m.set_shader_parameter("top", float(q[1])); m.set_shader_parameter("far_k", float(q[2]))
 	d.next_pass = m

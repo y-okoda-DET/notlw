@@ -287,6 +287,7 @@ func _load_natsuki():
 	main._load_scene("res://assets/natsuki.glb", "natsuki")
 	var inst: Node3D = main.S.natsuki_node
 	main._faces()
+	preload("res://scripts/candleskin.gd").put(main, "natsuki", false)   # by the car, in its lamps and his camera's
 	var sk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
 	for ap in inst.find_children("*", "AnimationPlayer", true, false): (ap as AnimationPlayer).stop()
 	sk.reset_bone_poses()
