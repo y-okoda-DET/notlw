@@ -42,8 +42,8 @@ void fragment() {
 	vec3 c = texture(tex, UV).rgb * tint;
 	if (has_nrm) NORMAL_MAP = texture(nrm, UV).rgb;
 	float cl = smoothstep(cuff - 0.002, cuff + 0.003, zz);
-	float k = mix(0.50, 1.32, smoothstep(-0.75, 0.75, fo));
-	k *= 1.0 + 0.55 * lip(zz) - 0.75 * exp(-sq((zz - cuff - 0.026) / 0.0045)) - 0.5 * exp(-sq((zz - cuff + 0.001) / 0.0025));   // the turned edge, the seam behind it, the dark where it leaves the wrist
+	float k = mix(0.42, 2.0, smoothstep(-0.70, 0.95, fo));
+	k *= 1.0 + 1.3 * lip(zz) - 0.8 * exp(-sq((zz - cuff - 0.027) / 0.0045)) - 0.5 * exp(-sq((zz - cuff + 0.001) / 0.0025));   // the turned edge, the seam behind it, the dark where it leaves the wrist
 	float rib = 0.5 + 0.5 * sin(an * 44.0); k *= mix(0.88 + 0.22 * rib, 1.0, smoothstep(0.2, 1.2, fwidth(an) * 44.0));
 	ALBEDO = c * mix(1.0, mix(1.0, k, deep), cl);
 	ROUGHNESS = mix(0.75, 0.95, cl); SPECULAR = mix(0.3, 0.12, cl);

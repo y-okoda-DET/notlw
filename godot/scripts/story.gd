@@ -3258,7 +3258,7 @@ void fragment() {
 	// the knit: fine ribs along the arm, a stitch across them; the hollows of the folds hold the dark, their ridges take the light
 	float rib = 0.5 + 0.5 * sin(q.x * 6.2832 * 46.0); float st = 0.5 + 0.5 * sin(q.y * 330.0 + rib * 2.4);
 	float far = smoothstep(0.0, 0.6, fwidth(q.x) * 46.0);
-	vec3 c = col * mix(0.52, 1.30, smoothstep(0.10, 0.90, fo)) * mix(0.86 + 0.20 * rib * (0.6 + 0.4 * st), 1.0, far);
+	vec3 c = col * mix(0.44, 1.8, smoothstep(0.12, 0.95, fo)) * mix(0.86 + 0.20 * rib * (0.6 + 0.4 * st), 1.0, far);
 	// Kiryu's check: broad dark bands both ways over the pale cloth, a thin light line in each
 	float a = fract(q.x * 7.0); float b = fract(q.y * 7.5 + 0.2);
 	float bands = 0.5 * step(0.45, a) + 0.5 * step(0.45, b); float thin = max(step(abs(a - 0.72), 0.035), step(abs(b - 0.72), 0.035));

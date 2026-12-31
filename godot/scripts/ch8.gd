@@ -1444,7 +1444,7 @@ var grab_l: OmniLight3D
 var grab_m: OmniLight3D
 func _grab_whole():
 	if grab_sl.is_empty():
-		grab_sl = _sleeve_on(self, Color(0.115, 0.105, 0.085), 1.0); preload("res://scripts/sleeve.gd").put_on(grab8)
+		grab_sl = _sleeve_on(self, Color(0.080, 0.074, 0.062), 1.0); preload("res://scripts/sleeve.gd").put_on(grab8)
 		for mi in grab8.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers |= ARM_LAYER
 		for mi in grab_sl: (mi as MeshInstance3D).layers |= ARM_LAYER
 		for mi in (main.S.mio_node as Node).find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers |= 1 << 16
@@ -1453,13 +1453,13 @@ func _grab_whole():
 		grab_m = grab_l.duplicate(); grab_m.light_cull_mask = 1 << 16; _cam().add_child(grab_m); grab_m.position = Vector3(-0.5, 0.35, 0.2)   # (on her: dark cloth before a dark door)
 		_cam().add_child(grab_l); grab_l.position = Vector3(-0.9, 0.9, 0.9)
 	create_tween().tween_property(grab_l, "light_energy", _arg_f("--grabl=", 0.40), 0.25)
-	create_tween().tween_property(grab_m, "light_energy", _arg_f("--grabm=", 3.0), 0.25)
+	create_tween().tween_property(grab_m, "light_energy", _arg_f("--grabm=", 2.4), 0.25)
 func _grab_tick():
 	if grab_sl.is_empty(): return
 	var on: bool = grab8 != null and is_instance_valid(grab8) and grab8.visible
 	for mi in grab_sl: (mi as Node3D).visible = on
 	if not on: grab_l.light_energy = 0.0; grab_m.light_energy = 0.0; return
-	_sleeve_lay(grab_sl, (grab8.get_child(0) as Node3D).global_transform * (STUMP * 0.80), _cam().global_transform * GRAB_SH, 0.060)
+	_sleeve_lay(grab_sl, (grab8.get_child(0) as Node3D).global_transform * (STUMP * 0.80), _cam().global_transform * GRAB_SH, 0.064)
 
 # a cut: the hall, she by the cellar door, he a few steps toward the tripod
 func _cel_done():
