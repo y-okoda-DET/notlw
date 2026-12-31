@@ -159,7 +159,8 @@ vec2 cover(vec2 uv, float g) {
 		// Only what is as warm as skin by a flame (0.70..0.72; her sweater 0.57..0.60 stays as it was)
 		vec3 cn = scan(textureLod(screen_tex, uv, 2.0).rgb * gl);
 		float wn = (cn.r - cn.b) / (max(max(cn.r, cn.g), cn.b) + 1e-4);
-		float L0 = luma(c); float Lc = L0 <= 0.36 ? L0 : 0.36 + 0.15 * (1.0 - exp(-(L0 - 0.36) / 0.15));
+		// nose and mouth went with the paper at 0.36 + 0.15 under her phone: 0.25 keeps them
+		float L0 = luma(c); float Lc = L0 <= 0.25 ? L0 : 0.25 + 0.14 * (1.0 - exp(-(L0 - 0.25) / 0.30));
 		if (face_warm < 0.5) return coverage_night(c * mix(1.0, Lc / max(L0, 1e-4), f), cw);
 		f *= smoothstep(0.58, 0.68, wn) * smoothstep(0.10, 0.22, luma(cn));
 		float L = luma(c); float room = 0.20;
