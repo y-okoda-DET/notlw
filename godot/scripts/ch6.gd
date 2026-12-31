@@ -2282,7 +2282,9 @@ func _lean(on: bool, dur := 0.8):
 func _lean_sleeves():
 	for h in [hand_l, hand_r]:
 		if h == null: continue
-		var cand: bool = h == c_hand and candle_held and candle.visible   # 2026-12-23: the hand with the candle, as she looks down (ch5.gd _cand_hand)
+		# 2026-12-31（採点「第6章の座る途中、手首と袖が離れて見える」）: as she set the candle down it was no longer held, and at once the sleeve was only its first hand's
+		# breadth: a fist, a cuff, nothing, and the dark end of the arm. The arm stays whole till the hand has gone
+		var cand: bool = (h == c_hand and candle.visible and (candle_held or not "--oldlook" in OS.get_cmdline_user_args())) or (act == "sit" and h.visible and bool(h.get_meta("whole", false)))   # 2026-12-23: the hand with the candle, as she looks down (ch5.gd _cand_hand)
 		# 2026-12-26（採点「テープを入れ替える手の、袖の切れ口が見える」）: up at the camera on the stair the arm stands against a lit wall
 		if h == hand_r and act in ["cam", "batt"] and not "--stub6" in OS.get_cmdline_user_args(): cand = true
 		if cand != bool(h.get_meta("whole", false)):

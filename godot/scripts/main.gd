@@ -151,6 +151,7 @@ func _ready():
 		if a.begins_with("--hold="): ARGS["hold"] = a.substr(7)
 		if a.begins_with("--moonk="): ARGS["moonk"] = a.substr(8)
 		if a.begins_with("--at="): ARGS["at"] = a.substr(5)
+		if a.begins_with("--livsh="): ARGS["livsh"] = a.substr(8)
 		if a.begins_with("--chklight="): ARGS["chklight"] = a.substr(11)
 		if a.begins_with("--poses="):   # check stills: "x,z,yaw,pitch;x,z,yaw,pitch;..." held 1.5 s each, then quit
 			ARGS["poses"] = Array(a.substr(8).split(";")).map(func(q): return Array(q.split(",")).map(func(x): return float(x)))

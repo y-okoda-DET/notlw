@@ -1404,7 +1404,29 @@ func _grab_arm():
 	var wr: Vector3 = rig.global_position + Vector3(0, 1.05, 0) + fwd * 0.3 + rig.global_basis.x * -0.18
 	var loc := _cam().to_local(wr)
 	if loc.length() > 0.75: loc = loc.normalized() * 0.75
+	var whole := not "--oldgrab" in OS.get_cmdline_user_args()
+	if whole:
+		# (2026-12-31: her wrist was out of his reach, and the fist closed on the air over her head) he comes down the last step as he reaches, and the
+		# hand takes her by the arm, turned the way his arm runs
+		var me: Vector3 = player.global_position; var flat := Vector3(rig.global_position.x - me.x, 0, rig.global_position.z - me.z)
+		var go := maxf(0.0, flat.length() - _arg_f("--grabd=", 0.42)); var step := flat.normalized() * go
+		step.y = maxf(rig.global_position.y - me.y, -0.78 * go) if me.y > rig.global_position.y else 0.0
+		var t2 := create_tween(); t2.tween_property(player, "global_position", me + step, 0.30).set_trans(Tween.TRANS_SINE)
+		var hit: Vector3 = wr
+		for sk: Skeleton3D in (main.S.mio_node as Node).find_children("*", "Skeleton3D", true, false):
+			var bi := sk.find_bone("upperarm_r"); var bj := sk.find_bone("lowerarm_r")
+			if bi >= 0 and bj >= 0: hit = (sk.global_transform * sk.get_bone_global_pose(bi).origin).lerp(sk.global_transform * sk.get_bone_global_pose(bj).origin, 0.80); break
+		var cb := _cam().global_transform; cb.origin += step + Vector3.DOWN * 0.3
+		grab_eye = player.eye_height
+		create_tween().tween_property(player, "eye_height", player.eye_height - 0.3, 0.30).set_trans(Tween.TRANS_SINE)   # (he bends to her: she stands lower on the stair)
+		loc = cb.affine_inverse() * hit
+		var d := (GRAB_SH - loc).normalized(); var yb := (Vector3(0, 1, 0.15) - d * Vector3(0, 1, 0.15).dot(d)).normalized()
+		(grab8.get_child(0) as Node3D).basis = Basis(yb.cross(d), yb, d)
+		if loc.length() > 1.05: loc = loc.normalized() * 1.05
+		loc += d * 0.065 + yb * 0.015
+		print("CH8 grab step %.2f reach %.2f" % [go, loc.length()])
 	grab8.position = Vector3(0.32, -0.5, -0.15); grab8.visible = true
+	if whole: _grab_whole()
 	var tw := create_tween()
 	tw.tween_property(grab8, "position", loc, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(2.2)
@@ -1412,9 +1434,37 @@ func _grab_arm():
 	tw.tween_callback(func(): grab8.visible = false)
 	_one("ch3_blanket", -4.0, wr)
 
+# 2026-12-31（採点「監督の章で桐生の袖の先がちぎれて宙に浮く」、ユーザー「すべて直しましょう」）: the arm's model ends at the elbow, and from the stair, looking down, that
+# end stood in the picture; he and she were two black shapes on the black stair, and it did not read whose hand was on whom. His sleeve goes
+# on to his shoulder, out of the frame, and what light the hall throws down the stair behind him lies on her shoulders and on his arm
+const GRAB_SH := Vector3(0.30, -0.36, 0.02)   # his shoulder, from his eye
+var grab_eye := 0.0
+var grab_sl: Array = []
+var grab_l: OmniLight3D
+var grab_m: OmniLight3D
+func _grab_whole():
+	if grab_sl.is_empty():
+		grab_sl = _sleeve_on(self, Color(0.115, 0.105, 0.085), 1.0); preload("res://scripts/sleeve.gd").put_on(grab8)
+		for mi in grab8.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers |= ARM_LAYER
+		for mi in grab_sl: (mi as MeshInstance3D).layers |= ARM_LAYER
+		for mi in (main.S.mio_node as Node).find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).layers |= 1 << 16
+		grab_l = OmniLight3D.new(); grab_l.light_color = Color(1.0, 0.86, 0.68); grab_l.omni_range = 5.0; grab_l.omni_attenuation = 0.3; grab_l.light_energy = 0.0
+		grab_l.shadow_enabled = false; grab_l.light_specular = 0.05; grab_l.light_volumetric_fog_energy = 0.0; grab_l.light_cull_mask = ARM_LAYER
+		grab_m = grab_l.duplicate(); grab_m.light_cull_mask = 1 << 16; _cam().add_child(grab_m); grab_m.position = Vector3(-0.5, 0.35, 0.2)   # (on her: dark cloth before a dark door)
+		_cam().add_child(grab_l); grab_l.position = Vector3(-0.9, 0.9, 0.9)
+	create_tween().tween_property(grab_l, "light_energy", _arg_f("--grabl=", 0.40), 0.25)
+	create_tween().tween_property(grab_m, "light_energy", _arg_f("--grabm=", 3.0), 0.25)
+func _grab_tick():
+	if grab_sl.is_empty(): return
+	var on: bool = grab8 != null and is_instance_valid(grab8) and grab8.visible
+	for mi in grab_sl: (mi as Node3D).visible = on
+	if not on: grab_l.light_energy = 0.0; grab_m.light_energy = 0.0; return
+	_sleeve_lay(grab_sl, (grab8.get_child(0) as Node3D).global_transform * (STUMP * 0.80), _cam().global_transform * GRAB_SH, 0.060)
+
 # a cut: the hall, she by the cellar door, he a few steps toward the tripod
 func _cel_done():
 	cel8 = "done"
+	player.eye_height = grab_eye if grab_eye > 0.0 else player.eye_height
 	player.auto_path = []; demo_goal = []; demo_route = []
 	demo_wait = 2.5   # (the unattended run stands a moment facing her, as a player comes out of the cut: #24)
 	if grab8: grab8.visible = false
@@ -1732,6 +1782,7 @@ func _end():
 # ================================================================ every frame
 func _process(dt):
 	t_now += dt; t_stage += dt
+	_grab_tick()
 	if clock_run: clock += dt
 	if rec8: rec_t = maxf(0.0, clock - rec_c0)
 	if card_t > 0.0:

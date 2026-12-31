@@ -1085,6 +1085,7 @@ func _arm(sd: String, dt: float, wrist: Vector3, f: Vector3, back: Vector3, curl
 	var sh := cc.global_position + cc.global_basis.x * 0.23 * float(a.sg) - cc.global_basis.y * 0.42 + cc.global_basis.z * 0.05
 	if a.p == Vector3.INF: a.p = sh.lerp(wrist, 0.45); a.f = f; a.b = back
 	if leaving: wrist = (sh - cc.global_basis.y * 0.30 + cc.global_basis.z * 0.15).lerp(wrist, smoothstep(0.35, 1.0, lean))   # (down and out of the picture before she is upright)
+	elif phase == "sealed" and kind == "lay": wrist -= cc.global_basis.y * 0.22   # 2026-12-31 (採点): two wrists stood at the foot of the picture with nothing to do: done, they go down out of it
 	a.p = (a.p as Vector3).lerp(wrist, k); a.w = wrist; a.f = (a.f as Vector3).slerp(f.normalized(), k).normalized() if absf((a.f as Vector3).dot(f.normalized())) < 0.98 else f.normalized().lerp(a.f, 1.0 - k).normalized() if (a.f as Vector3).dot(f.normalized()) > 0.0 else f.normalized()
 	a.b = (a.b as Vector3).lerp(back.normalized(), k); a.c = lerpf(float(a.c), curl, k)
 	var ff: Vector3 = a.f; var bb: Vector3 = ((a.b as Vector3) - ff * (a.b as Vector3).dot(ff)).normalized()

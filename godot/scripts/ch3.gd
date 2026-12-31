@@ -600,6 +600,11 @@ func _candle_tick(dt: float):
 			flame.basis = Basis(Vector3.UP.cross(to.normalized()).normalized(), lean) * flame.basis
 	flame.basis *= Basis.from_scale(Vector3.ONE.lerp(Vector3(1.25, 1.9, 1.25), candle_up))   # (held up to be read: it is the sign of what still comes in)
 	candle_light.light_energy = (0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)) * candle_far * (1.0 - 0.5 * candle_up)
+	# 2026-12-31（採点「目張りのろうそくの影が消えた」、ユーザー「すべて直しましょう」）: the living room's lantern throws the hand that holds the candle large on the boards.
+	# Its shadows were made thin for the antlers (main.gd, 2026-12-30), and this one went with them: full while her tape is at this gap, thin again after
+	var ll = main.lights.get("lantern_living")
+	if ll is Light3D and is_instance_valid(ll) and not "--oldlsh" in OS.get_cmdline_user_args():
+		(ll as Light3D).shadow_opacity = lerpf(0.3, 1.0, smoothstep(0.0, 1.0, candle_up))
 	candle_light.omni_range = 2.6 * lerpf(1.0, 1.7, clampf((candle_far - 1.0) / 1.6, 0.0, 1.0))
 	if her_fill: her_fill.global_position = r.global_transform * Vector3(0.42, 1.28, 0.50); her_fill.light_energy = candle_light.light_energy * lerpf(HK[4], 1.5, candle_k) if candle.is_visible_in_tree() else 0.0
 	if her_light:
