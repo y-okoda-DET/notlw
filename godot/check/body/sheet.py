@@ -7,12 +7,14 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 src, out = sys.argv[1], sys.argv[2]
 MINH = float(sys.argv[3]) if len(sys.argv) > 3 else 0.18
+AFTER = float(sys.argv[4]) if len(sys.argv) > 4 else -1.0   # 2回目：この通しの秒より後の場面だけ
+START = int(sys.argv[5]) if len(sys.argv) > 5 else 1        # 2回目：番号をここから
 os.makedirs(out, exist_ok=True)
 FONT = '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'
 FB = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
 f_num = ImageFont.truetype(FB, 64); f_h = ImageFont.truetype(FB, 34); f_t = ImageFont.truetype(FONT, 30); f_s = ImageFont.truetype(FONT, 24)
 
-NAMES = {'mio': '澪', 'natsuki': '夏希', 'kiryu': '桐生', 'taiga': '大河', 'makoto': '真琴', 'yota': '陽太', 'asker': '聞き手'}
+NAMES = {'kikite': '聞き手', 'mio': '澪', 'natsuki': '夏希', 'kiryu': '桐生', 'taiga': '大河', 'makoto': '真琴', 'yota': '陽太', 'asker': '聞き手'}
 def who_jp(w):
     if w in NAMES: return NAMES[w]
     for k, v in NAMES.items():
@@ -25,13 +27,14 @@ def chap_jp(ch, tm):
     elif ch == 'ch0': c = '序章'
     elif ch.startswith('i') and ch[1:].isdigit(): c = '証言' + '一二三'[int(ch[1:]) - 1]
     elif ch.startswith('ch'):
-        rest = ch[2:]; num = ''.join(x for x in rest.split('_')[0] if x.isdigit()); tail = rest[len(num):]
-        c = f'第{num}章' + (f'（{tail.strip("_")}）' if tail.strip('_') else '')
+        rest = ch[2:]; num = ''.join(x for x in rest.split('_')[0] if x.isdigit())
+        c = f'第{num}章'
     if tm:
-        t = tm[1:] if tm.startswith('t') and tm[1:].isdigit() else tm
+        last = tm.startswith('y') and tm[1:].isdigit()
+        t = tm[1:] if (tm.startswith('t') or last) and tm[1:].isdigit() else tm
         if t.isdigit(): t = f'{int(t[:-2] or 0)}時{t[-2:]}分' if len(t) > 2 else f'{int(t)}時'
         elif t == 'dusk': t = '夕方'
-        c += f'・{t}'
+        c += f'・{"去年の" if last else ""}{t}'
     return c
 
 SIDE = {'l': '左', 'r': '右'}
@@ -81,7 +84,7 @@ with open(f'{src}/body.tsv') as f:
 
 # runs: the same person in the same chapter, shots close together
 SKIP_CH = ('ch1car',)   # inside the car: the body is behind the car (the car has no collider, the ray sees through)
-cand = [(n, w, d) for (n, w), d in inst.items() if n in shots and d['on'] >= 4 and d['seen'] >= 4 and d['h'] >= MINH and shots[n]['chapter'] not in SKIP_CH]
+cand = [(n, w, d) for (n, w), d in inst.items() if n in shots and d['on'] >= 4 and d['seen'] >= 4 and d['h'] >= MINH and shots[n]['chapter'] not in SKIP_CH and not w.startswith('kikite')]   # the asker: the room has no colliders, the ray sees him through the camera's back
 runs = []
 last = {}
 for n, w, d in sorted(cand, key=lambda x: x[0]):
@@ -114,6 +117,7 @@ for it in sorted(items, key=lambda it: -it['d']['h']):
     it['also'] = []
     keep.append(it)
 items = keep
+items = [it for it in items if float(it['shot']['clock']) > AFTER]
 # big bodies first; within the same size, marked first
 items.sort(key=lambda it: (-round(it['d']['h'], 1), -len(it['marks'])))
 
@@ -147,6 +151,7 @@ def tile(it, num):
         st = status(it['who'], it['ch'], it['tm'], p)
         lines.append(('● ' + reason(p, v)) + (f' ［{st}］' if st else ''))
     if not lines: lines = ['機械の印なし（形は画で見てください）']
+    if it['who'] == 'mio' and it['ch'].startswith('i'): lines.append('証言の澪の腕と手首は 01-01 に OK 済み（ほかの所を見てください）')
     if it.get('also'): lines.append('同じ形：' + '、'.join(dict.fromkeys(it['also'])))
     txt_w = W - 40
     # wrap lines
@@ -169,7 +174,7 @@ def tile(it, num):
     if side:
         t.paste(side, (0, y)); dr.rectangle((0, y, 420, y + 36), fill=(0, 0, 0)); dr.text((8, y + 4), '近くから（刷りなし・明るさを上げた）', font=f_s, fill=(255, 255, 255)); y += side.height + 10
     tx = 20
-    for i, L in enumerate(wrapped): dr.text((tx, y + 6 + i * 40), L, font=f_t, fill=(40, 40, 40) if L.startswith('同じ形') or L.startswith('機械') else (150, 20, 20))
+    for i, L in enumerate(wrapped): dr.text((tx, y + 6 + i * 40), L, font=f_t, fill=(40, 40, 40) if L.startswith('同じ形') or L.startswith('機械') or L.startswith('証言の澪') else (150, 20, 20))
     dr.line((0, H - 4, W, H - 4), fill=(60, 60, 60), width=4)
     return t
 
@@ -179,14 +184,14 @@ md = ['# 人物の体の確認の一覧', '', f'本体の最新（版382 の家�
       '| 番号 | 人 | 場面 | 通しの秒 | 印 |', '|---|---|---|---|---|']
 rows = []
 for i in range(0, len(items), PER):
-    ts = [tile(it, i + j + 1) for j, it in enumerate(items[i:i + PER])]
+    ts = [tile(it, START + i + j) for j, it in enumerate(items[i:i + PER])]
     pg = Image.new('RGB', (W, sum(x.height for x in ts)), (255, 255, 255)); y = 0
     for x in ts: pg.paste(x, (0, y)); y += x.height
-    p = f'{out}/一覧_{i // PER + 1:02d}.jpg'; pg.save(p, quality=84); pages.append(p)
+    p = f'{out}/一覧_{START + i:02d}-{START + i + len(ts) - 1:02d}.jpg'; pg.save(p, quality=84); pages.append(p)
 for i, it in enumerate(items):
     ms = '／'.join(reason(p, v) + (f'［{status(it["who"], it["ch"], it["tm"], p)}］' if status(it["who"], it["ch"], it["tm"], p) else '') for p, (v, m) in sorted(it['marks'].items())) or '―'
-    md.append(f'| {i + 1} | {who_jp(it["who"])} | {chap_jp(it["ch"], it["tm"])} | {float(it["shot"]["clock"]):.0f} | {ms} |')
-    rows.append([i + 1, it['who'], it['ch'], it['tm'], it['n'], it['shot']['clock'], it['shot']['name'], f'{it["d"]["h"]:.2f}', ';'.join(f'{p}={v}' for p, (v, m) in it['marks'].items())])
+    md.append(f'| {START + i} | {who_jp(it["who"])} | {chap_jp(it["ch"], it["tm"])} | {float(it["shot"]["clock"]):.0f} | {ms} |')
+    rows.append([START + i, it['who'], it['ch'], it['tm'], it['n'], it['shot']['clock'], it['shot']['name'], f'{it["d"]["h"]:.2f}', ';'.join(f'{p}={v}' for p, (v, m) in it['marks'].items())])
 open(f'{out}/一覧.md', 'w').write('\n'.join(md) + '\n')
 with open(f'{out}/items.tsv', 'w') as f:
     f.write('no\twho\tchapter\ttime\tshot\tclock\tname\tscreen_h\tmarks\n')
