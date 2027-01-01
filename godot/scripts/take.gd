@@ -209,11 +209,9 @@ func _camera_to_kiryu():
 	var to: Vector3 = k.global_position + Vector3.UP * 1.36 + f * 0.34
 	create_tween().tween_property(cam, "global_position", to, 0.7).set_trans(Tween.TRANS_SINE)
 	var ksk: Skeleton3D = k.find_children("*", "Skeleton3D", true, false)[0]
-	for s in ["l", "r"]:
-		var h := ReachT.new(); h.side = s; h.target_node = cam
-		h.offset = Vector3.UP.cross(f) * (0.075 if s == "l" else -0.075) + Vector3.DOWN * 0.07 - f * 0.10
-		h.pole = Vector3(0, -1, 0) - f * 0.2; ksk.add_child(h)
-		create_tween().tween_property(h, "w", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
+	# 2027-01-02（ユーザー「1…をなおして」、人物の体の一覧 1）: both hands stood open beside it, holding nothing. The right is round its side, the left under the lens
+	var h: Node = load("res://scripts/handfix.gd").new(); h.name = "camhold"; h.kind = "cam"; h.cam = cam; h.fw = f; h.amount = 0.0; ksk.add_child(h)
+	create_tween().tween_property(h, "amount", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
 
 # her feet and eyes led for a moment: [x, y, yaw deg, pitch deg], one after the other over sec
 func _walk_mio(to: Array, sec: float):

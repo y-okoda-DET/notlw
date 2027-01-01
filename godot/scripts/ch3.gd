@@ -526,12 +526,14 @@ func _candle():
 # 2026-11-17 夜（ユーザー「ロウソク、持っているように見せたい」）: both her hands go to it (reach.gd): the right under the
 # saucer, the left cupped beside the flame's side
 var candle_hands := []
+var candle_arms: Node = null
 var candle_up := 0.0
 var candle_up_at := Vector3.ZERO
 var head_rc: Node
 func _candle_tick(dt: float):
 	candle_k = move_toward(candle_k, 1.0 if candle_at != Vector3.INF else 0.0, dt / 0.9)
 	for rc in candle_hands: rc.w = move_toward(rc.w, 1.0 if (candle and candle.visible and candle_k < 0.6) else 0.0, dt * 3.5)
+	if is_instance_valid(candle_arms) and candle_hands.size() > 0: candle_arms.amount = minf(candle_arms.amount, candle_hands[0].w)
 	if candle and her_by != candle.visible: her_by = candle.visible; _her_ink(her_by)
 	if candle == null or not candle.visible: return
 	var r := _rig("makoto")
@@ -551,6 +553,9 @@ func _candle_tick(dt: float):
 			rc.side = sd; rc.target_node = candle
 			rc.offset = Vector3.ZERO
 			sk.add_child(rc); candle_hands.append(rc)
+		# 2027-01-02（ユーザー「9…をなおして」、人物の体の一覧 9）: with the candle in her hands both elbows stood out at her sides. They hang by her ribs
+		candle_arms = load("res://scripts/handfix.gd").new(); candle_arms.name = "candle_arms"; candle_arms.kind = "arms"; candle_arms.amount = 0.0
+		candle_arms.poles = {"l": Vector3(0.35, -1.0, -0.4), "r": Vector3(0.3, -1.0, -0.5)}; candle_arms.spin = {"l": 0.7, "r": 0.7}; sk.add_child(candle_arms)
 	if candle_hands.size() == 2:
 		var b := r.global_basis
 		# 2026-11-28（ユーザー試作298 #26「真琴の右手は下からお皿を支えて」）: the wrist below the saucer's near edge, the palm up
@@ -579,6 +584,7 @@ func _candle_tick(dt: float):
 			rh.offset = (mk_tape.hold as Vector3) - candle.global_position; rh.w = hk
 			rh.palm_dir = lh.palm_dir; rh.flat_dir = Vector3.UP * 0.9 + (mk_tape.lf as Vector3) * 0.4; rh.palm_up = true
 		else: candle_hands[0].palm_dir = Vector3.UP
+		if is_instance_valid(candle_arms): candle_arms.amount = move_toward(candle_arms.amount, minf(candle_hands[0].w, candle_hands[1].w) * (1.0 - candle_up) if not lay else 0.0, dt / 0.5)
 		candle_hands[0].pole = b * Vector3(-1.0, -1.0, -0.3); candle_hands[1].pole = b * Vector3(1.0, -1.0, -0.3)
 	# 試作127（ユーザー「ろうそくの炎が傾くってのは目に見えない＆重くなる原因になるのではないかと懸念」）: no lean to the
 	# gaps any more (Makoto stands by the gap instead): the flame only shivers
@@ -2669,28 +2675,13 @@ func _mk_sleeper3():
 			for l in MK_LIMBS: lm.append([sw.call(l[0]), sw.call(l[1]), Vector3(-l[2].x, l[2].y, l[2].z)])
 			lm[2] = ["upperarm_r", "lowerarm_r", Vector3(-0.05, -0.10, 0.99)]; lm[3] = ["lowerarm_r", "hand_r", Vector3(0.10, 0.98, 0.15)]   # the upper arm out before her, the forearm up along the pillow
 			fps_s.lie_as(sk, rig, gp(9.04, 0.66, F2 + 0.64 - _arg_f("--mkdrop=", 0.06)), PI / 2.0, -MK_ROLL, MK_SPINE, lm, fps_s.LIE_TRUNK, [["thigh_l", "calf_l"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"], ["calf_l", "foot_l"]])
-			# the hand out on the pillow before her face, the palm down
-			sk.force_update_all_bone_transforms()
-			var iv: Transform3D = sk.global_transform.affine_inverse(); var tw: Vector3 = gp(9.60, 1.0, F2 + MK_MAT[4] + 0.11); var t: Vector3 = iv * tw
-			var ua := sk.find_bone("upperarm_r"); var la := sk.find_bone("lowerarm_r"); var hb := sk.find_bone("hand_r")
-			var sp := sk.get_bone_global_pose(ua).origin; var e0 := sk.get_bone_global_pose(la).origin; var h0 := sk.get_bone_global_pose(hb).origin
-			var l1 := sp.distance_to(e0); var l2 := e0.distance_to(h0); var n := t - sp; var d := clampf(n.length(), 0.08, l1 + l2 - 0.01); n = n.normalized()
-			var pl: Vector3 = iv.basis * (gp(8.9, 1.12, F2) - gp(9.3, 0.8, F2)); pl = (pl - n * pl.dot(n)).normalized(); var q0 := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
-			var el := sp + n * q0 + pl * sqrt(maxf(l1 * l1 - q0 * q0, 0.0)); var g1 := sk.get_bone_global_pose(ua)
-			sk.set_bone_global_pose(ua, Transform3D(Basis(Quaternion((e0 - sp).normalized(), (el - sp).normalized())) * g1.basis, g1.origin)); sk.force_update_all_bone_transforms()
-			var g2 := sk.get_bone_global_pose(la); var h1 := sk.get_bone_global_pose(hb).origin
-			sk.set_bone_global_pose(la, Transform3D(Basis(Quaternion((h1 - g2.origin).normalized(), (sp + n * d - g2.origin).normalized())) * g2.basis, g2.origin)); sk.force_update_all_bone_transforms()
-			var gh := sk.get_bone_global_pose(hb); var ac := (sk.get_bone_global_pose(sk.find_bone("index_01_r")).origin - sk.get_bone_global_pose(sk.find_bone("pinky_01_r")).origin).normalized()
-			var alg := (sk.get_bone_global_pose(sk.find_bone("middle_01_r")).origin - gh.origin).normalized(); var nr := alg.cross(ac).normalized()
-			var fd: Vector3 = (iv.basis * Vector3(0.93, 0.0, -0.36)).normalized(); var ul: Vector3 = (iv.basis * Vector3.UP).normalized(); if "--h3flip" in OS.get_cmdline_user_args(): nr = -nr
-			var cu := Basis(alg, nr, alg.cross(nr)).orthonormalized(); var de := Basis(fd, ul, fd.cross(ul)).orthonormalized()
-			sk.set_bone_global_pose(hb, Transform3D(de * cu.inverse() * gh.basis, gh.origin)); sk.force_update_all_bone_transforms()
-			for f in ["index", "middle", "ring", "pinky"]:   # laid flat, not closed: they would go through the glass
-				for j in 2:
-					var fb := sk.find_bone("%s_0%d_r" % [f, j + 1]); var fc := sk.find_bone("%s_0%d_r" % [f, j + 2]); if fb < 0 or fc < 0: continue
-					sk.force_update_all_bone_transforms(); var g5 := sk.get_bone_global_pose(fb); var d5 := (sk.get_bone_global_pose(fc).origin - g5.origin).normalized()
-					var w5 := (fd - ul * (0.10 + 0.16 * j)).normalized(); sk.set_bone_global_pose(fb, Transform3D(Basis(Quaternion(d5, w5)) * g5.basis, g5.origin))
-			sk.force_update_all_bone_transforms()
+			# 2027-01-02（人物の体の一覧 21）: her head had been let down to the mattress with the pillow under it (the neck broken back 80 degrees), her hip
+			# stood off the bed, her sleeves were torn at the shoulders (blender/mend_arm.py), her eyes were open: handfix.gd sleep()
+			var hf = load("res://scripts/handfix.gd").new(); var mt := gp(0, 0, F2 + MK_MAT[4]).y
+			hf.sleep(sk, rig, gp(9.60, 1.0, F2 + MK_MAT[4] + 0.11), mt + 0.108, mt); hf.free()
+			if main.faces.has("makoto") and main.faces.makoto.tex.has("closed"):
+				var mf: Dictionary = main.faces.makoto; mf.held = "closed"
+				if mf.mat.next_pass is ShaderMaterial: mf.mat.next_pass.set_shader_parameter("tex", mf.tex.closed)   # (the drawn lines too: they kept her eyes open)
 			for f in ["index", "middle", "pinky"]:
 				var a1: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(f + "_01_r")).origin; var a3: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(f + "_03_r")).origin
 				print("R4 finger %s knuckle y=%.3f end y=%.3f len %.3f, plan %.2f,%.2f" % [f, a1.y, a3.y, a1.distance_to(a3), a3.x + 4.8, a3.z + 6.3])

@@ -59,6 +59,8 @@ var mat: Material
 var steel: StandardMaterial3D
 var reach_l: Node
 var reach_r: Node
+var board_hold: Node
+var phone_off := []
 var grip: Node3D              # the partner's hands' place on the board
 var pile_hi := -1
 var t := 0.0
@@ -792,6 +794,9 @@ func _partner_hands():
 		grip = Node3D.new(); add_child(grip)
 		reach_r = st._reach(who, null, Vector3.ZERO); reach_r.side = "r"
 		reach_l = st._reach(who, null, Vector3.ZERO); reach_l.side = "l"
+		# 2027-01-02: and his phone, lit, was still in the right one: a white glare over both hands, and the board held by a hand that held something else. In his pocket while he has the wood
+		phone_off = (main.S[who + "_node"] as Node).find_children("*", "BoneAttachment3D", true, false).filter(func(b): return b.visible)
+		main.phones(false, [who]); phone_off = phone_off.filter(func(b): return not b.visible)
 	if reach_r == null: return
 	if next != null:
 		var L: float = piles[0].len; var bw: float = next.get_meta("w"); var sp := float(W.sp)
@@ -805,12 +810,15 @@ func _partner_hands():
 		next.set_meta("up", true)
 		var tf := next.global_transform; var uu: Vector3 = tf.basis.x.normalized() * sp; var vv: Vector3 = tf.basis.y.normalized()
 		var end: Vector3 = tf.origin + uu * (L * 0.5 - 0.10)
-		var top: Node = reach_r if sp * (W.s as Vector3).cross(W.out).y > 0.0 else reach_l
-		var low: Node = reach_l if top == reach_r else reach_r
-		top.target = end + vv * (bw * 0.5 + 0.03) + W.out * 0.07; low.target = end - uu * 0.16 - vv * (bw * 0.5 + 0.03) + W.out * 0.07
-		for q in [[top, -vv], [low, vv]]:
-			q[0].palm_up = true; q[0].palm_dir = q[1]; q[0].flat_dir = -W.out; q[0].close = 0.75
-			q[0].w = move_toward(q[0].w, 1.0, 0.06)
+		# 2027-01-02（ユーザー「17…をなおして」、人物の体の一覧 17）: both hands lay open on it, one over the other, the right elbow folded the wrong way.
+		# One closes over its upper edge, the other comes up under the lower one (handfix.gd)
+		if board_hold == null or not is_instance_valid(board_hold):
+			board_hold = load("res://scripts/handfix.gd").new(); board_hold.name = "board_hold"; board_hold.kind = "board"; board_hold.amount = 0.0; reach_r.get_parent().add_child(board_hold)
+		board_hold.top_r = sp * (W.s as Vector3).cross(W.out).y > 0.0
+		board_hold.board = {"tf": tf, "len": L, "w": bw, "sp": sp, "out": W.out}
+		for r in [reach_r, reach_l]: r.w = move_toward(r.w, 0.0, 0.06)
+	if is_instance_valid(board_hold): board_hold.amount = move_toward(board_hold.amount, 1.0 if next != null else 0.0, 0.06)
+	if next != null: pass
 	elif want:
 		var far := _board_pt(float(W.sp) * 0.92, 0.0)
 		var u := Vector2(cos(float(bd.tilt)), sin(float(bd.tilt))); var v := Vector2(-u.y, u.x)
@@ -824,7 +832,10 @@ func _partner_hands():
 func _hands_off():
 	for r in [reach_r, reach_l]:
 		if r != null and is_instance_valid(r): r.queue_free()
-	reach_r = null; reach_l = null
+	if is_instance_valid(board_hold): board_hold.queue_free()
+	for b in phone_off: if is_instance_valid(b): b.visible = true
+	phone_off = []
+	reach_r = null; reach_l = null; board_hold = null
 
 # ---------------------------------------------------------------- the storm behind the window
 func _light():

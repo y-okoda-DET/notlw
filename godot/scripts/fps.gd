@@ -1156,6 +1156,15 @@ class Hold extends SkeletonModifier3D:
 		if sk == null or w <= 0.001: return
 		var ua := sk.find_bone("upperarm_l"); var la := sk.find_bone("lowerarm_l"); var ha := sk.find_bone("hand_l"); var hd := sk.find_bone("head")
 		if ua < 0 or la < 0 or ha < 0 or hd < 0: return
+		# 2027-01-02（人物の体の一覧 12・30「首が 62〜67°傾いている」）: the walk's clip lets her head hang over her shoulder further than a neck goes. Past 20
+		# degrees from her chest only a third of the rest of it is kept, before the hand is laid on it
+		var cb := sk.find_bone("spine_03"); var nk := sk.find_bone("neck_01")
+		var tc: Vector3 = (sk.get_bone_global_pose(cb).basis.orthonormalized() * sk.get_bone_global_rest(cb).basis.orthonormalized().inverse()) * Vector3.UP
+		var th: Vector3 = (sk.get_bone_global_pose(hd).basis.orthonormalized() * sk.get_bone_global_rest(hd).basis.orthonormalized().inverse()) * Vector3.UP
+		var hang := rad_to_deg(tc.angle_to(th))
+		if hang > 20.0:
+			var less := (1.0 - (20.0 + (hang - 20.0) * 0.35) / hang) * w
+			for b in [nk, hd]: sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(sk.get_bone_rest(b).basis.get_rotation_quaternion(), less))
 		var hr := sk.get_bone_global_rest(hd); var t: Vector3 = (sk.get_bone_global_pose(hd) * hr.affine_inverse()) * (hr.origin + PALM - FINGERS.normalized() * LONG)
 		var sp := sk.get_bone_global_pose(ua).origin
 		var l1 := sp.distance_to(sk.get_bone_global_pose(la).origin); var l2 := sk.get_bone_global_pose(la).origin.distance_to(sk.get_bone_global_pose(ha).origin)
