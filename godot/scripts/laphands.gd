@@ -109,12 +109,14 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 	if skirt_mesh: _skirt_now(skirt_mesh)
 	# 2026-12-29（ユーザーの写真 docs/参考写真/手_7）: each palm flat on its own thigh, the wrist low; the under (right) hand runs mostly forward, over
 	# the lap's edge, the upper (left) one lies across its knuckles, so that the under one's fingers come out past it
-	var back := _arg("lapback", -0.02); var out := _arg("lapout", 0.058)
-	var spec := {"r": [right * out - fwd * back, (-right * _arg("laprx", 0.62) + fwd * 0.80).normalized(), 0.0], "l": [-right * _arg("laplo", 0.054) - fwd * (back - _arg("laplb", -0.005)), (right * _arg("laplx", 0.90) + fwd * 0.45).normalized(), _arg("laplh", 0.026)]}
+	# 2027-01-01（ユーザー「斜めと正面からの腕、人体の構造上変」）: the hands lay so far out toward her knees that her arms were all but straight, two tubes with no
+	# elbow. Nearer to her (back), a hand apart (out): the forearms come in from the sides and the elbows show (her arms themselves: tripo/interview/arm_length.py)
+	var back := _arg("lapback", 0.05); var out := _arg("lapout", 0.078)
+	var spec := {"r": [right * out - fwd * back, (-right * _arg("laprx", 0.62) + fwd * 0.80).normalized(), 0.0], "l": [-right * _arg("laplo", 0.072) - fwd * (back - _arg("laplb", -0.005)), (right * _arg("laplx", 0.90) + fwd * 0.45).normalized(), _arg("laplh", 0.026)]}
 	for sd in spec:
 		var p: Vector3 = c + spec[sd][0]; var f: Vector3 = spec[sd][1]
 		var sg := 1.0 if sd == "r" else -1.0
-		pole[sd] = (right * sg * _arg("lapelb", 0.9) + Vector3.DOWN * 0.6 - fwd * 0.2).normalized()
+		pole[sd] = (right * sg * _arg("lapelb", 0.42) + Vector3.DOWN * 0.6 - fwd * 0.2).normalized()
 		if arm.has(sd):
 			var w0 := p + Vector3.UP * 0.02
 			var el := _elbow(sd, w0); var g := w0 - el; g.y = 0.0

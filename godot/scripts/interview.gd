@@ -558,6 +558,24 @@ func _lap_hands(p: Dictionary):
 		var th := TableHand.new(); th.side = side; th.name = "lap_" + side; th.w = 1.0; sk.add_child(th); lap_iks.append(th)
 	_good_hands(p)
 	_lap_tick(0.0)
+	_armpits(p)
+
+# 2027-01-01: with her elbows out from her sides a pinhole stood open under each arm, between two edges of the scanned sweater, and the
+# light on the wall came through it: a white dot in the cloth. A little of the same wool behind it
+func _armpits(p: Dictionary):
+	var sk: Skeleton3D = p.sk; var bi := sk.find_bone("spine_03"); var body := (p.root as Node).find_child("mio_body", true, false) as MeshInstance3D
+	if bi < 0 or body == null or not body.mesh.surface_get_material(0) is BaseMaterial3D: print("STORY interview armpits: no cloth"); return
+	var arr := body.mesh.surface_get_arrays(0); var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var m: BaseMaterial3D = body.mesh.surface_get_material(0).duplicate(); var bi_ := 0; var bd := INF
+	for i in vs.size():
+		var d := vs[i].distance_to(Vector3(0.0, 0.62, 0.57))
+		if d < bd: bd = d; bi_ = i
+	m.uv1_scale = Vector3.ZERO; m.uv1_offset = Vector3(uv[bi_].x, uv[bi_].y, 0.0); m.normal_enabled = false
+	var g := (sk.global_transform * sk.get_bone_global_pose(bi)).affine_inverse()
+	var ba := BoneAttachment3D.new(); ba.name = "armpits"; ba.bone_idx = bi; sk.add_child(ba)
+	for sg in [-1.0, 1.0]:
+		var e := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 1.0; sp.height = 2.0; sp.radial_segments = 16; sp.rings = 8; e.mesh = sp; e.material_override = m; e.layers = body.layers; e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ba.add_child(e); e.transform = g * Transform3D(Basis().scaled(Vector3(0.016, 0.055, 0.020)), Vector3(0.128 * sg, 0.615, _ivarg("--pitz=", 0.665)))
 
 # 2026-12-29（ユーザー、版381 #34「証言のシーン、澪の手がずっと変」）: laphands.gd. --oldhands: the baked ones
 var lap_h: Node3D = null
@@ -1433,7 +1451,7 @@ const SHOTS := {
 	"選ぶ_手元": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 38.0, 0.0, ["people"], [-0.70, -0.54, 0.42], 10.0],
 	# 2026-11-22（全体レビュー 2）：口元の二つは顎から下しか入っていなかった。20 cm 上げて、鼻から胸までに
 	# 2027-01-01（遊んだ記録、証言の手.png）: at the end of its slow move in the foot of the picture cut her hands. Lower, and it stops sooner: they are whole in it
-	"選ぶ_口元": [[0.0, 0.50, 0.50], [0.0, -0.72, 0.44], 40.0, 0.0, ["people"], [0.0, 0.36, 0.48], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
+	"選ぶ_口元": [[0.0, 0.50, 0.57], [0.0, -0.72, 0.43], 40.0, 0.0, ["people"], [0.0, 0.36, 0.56], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
 	"澪_口元": [[0.0, 0.42, 0.70], [0.0, -0.72, 0.70], 42.0, 0.17, ["people"], [0.0, 0.38, 0.70], 4.0],
 	# a lie: after her words, her hands in her lap closing (from her side, under the table's edge)
 	"澪_拳": [[-0.80, -0.52, 0.42], [0.0, -0.60, 0.28], 46.0, 0.0, ["people"], [-0.74, -0.53, 0.41], 3.0],
@@ -1554,6 +1572,7 @@ func _shot_frames(name: String, sec := 0.0) -> Array:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--frontx="): var dx := float(a.substr(9)); s[0][0] += dx; s[5][0] += dx
 	if band and ASK_LIT.has(name): s = ASK_LIT[name]
+	if name == "選ぶ_口元" and _two(): s = s.duplicate(true); s[0][0] += 0.26; s[5][0] += 0.26   # (her cup stands right before her hands in 二)
 	if name == "c_澪_正面" and _two(): s = [[-0.98, 0.74, 0.74], [0.02, -0.56, 0.42], 46.0, 0.0, ["people"], [-0.92, 0.66, 0.73], 2.5]   # her hands and the line of tapes are in it
 	var dur: float = sec if sec > 0.0 else float(s[6])
 	var n := maxi(int(dur * FPS), 1)
