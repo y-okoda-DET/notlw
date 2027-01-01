@@ -470,6 +470,17 @@ class TableHand extends SkeletonModifier3D:
 	var pole := Vector3.ZERO
 	var w := 0.0
 	var turn = null                # the hand's own way in the world, kept (Basis); null: it goes with the forearm
+	var hinge := Vector3.ZERO      # the elbow's own axis in the upper arm (as she was modelled, her hands in her lap)
+	var said := 0.0
+	# --armdbg: the arm as a body has it. turn: how far the upper arm is rolled off its own hinge (+ inward); fore: the forearm's way inward of straight ahead
+	func _dbg(sk: Skeleton3D, sp: Vector3, el: Vector3, wr: Vector3):
+		said += 1.0
+		if said != 4.0 or not "--armdbg" in OS.get_cmdline_user_args(): return
+		var sg := 1.0 if side == "r" else -1.0; var gt := sk.global_transform; var S := gt * sp; var E := gt * el; var W := gt * wr
+		var f := W - E; var u := E - S
+		var g := gt.basis.orthonormalized() * sk.get_bone_global_pose(sk.find_bone("upperarm_" + side)).basis.orthonormalized(); var ax := (g * hinge).normalized(); var now := u.cross(f).normalized(); var un := u.normalized()
+		var a0 := (ax - un * ax.dot(un)).normalized()
+		print("ARM %s S %s E %s W %s | upper: out %.0f fwd %.0f | fore: in %.0f down %.0f | bend %.0f | turn %.0f" % [side, S, E, W, rad_to_deg(atan2(u.x * sg, -u.y)), rad_to_deg(atan2(-u.z, -u.y)), rad_to_deg(atan2(-f.x * sg, -f.z)), rad_to_deg(asin(-f.normalized().y)), rad_to_deg(u.angle_to(f)), rad_to_deg(a0.signed_angle_to(now, un)) * sg])
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null or w <= 0.001: return
@@ -487,9 +498,15 @@ class TableHand extends SkeletonModifier3D:
 		var g1 := sk.get_bone_global_pose(ua)
 		var q1 := Quaternion((sk.get_bone_global_pose(la).origin - sp).normalized(), (elbow - sp).normalized())
 		sk.set_bone_global_pose(ua, Transform3D(Basis(Quaternion().slerp(q1, w)) * g1.basis, g1.origin))
+		if hinge != Vector3.ZERO and not "--noroll" in OS.get_cmdline_user_args():
+			# the elbow bends about one axis only: the upper arm is rolled until that axis stands square to the bend (the cloth of the elbow faced another way)
+			var gr := sk.get_bone_global_pose(ua); var un := (elbow - sp).normalized(); var ax := gr.basis.orthonormalized() * hinge; ax = (ax - un * ax.dot(un)).normalized()
+			var nw := un.cross((sp + n * d - elbow).normalized())
+			if nw.length() > 0.05: sk.set_bone_global_pose(ua, Transform3D(Basis(un, ax.signed_angle_to(nw.normalized(), un) * w) * gr.basis, gr.origin))
 		var g2 := sk.get_bone_global_pose(la)
 		var q2 := Quaternion((sk.get_bone_global_pose(ha).origin - g2.origin).normalized(), (sp + n * d - g2.origin).normalized())
 		sk.set_bone_global_pose(la, Transform3D(Basis(Quaternion().slerp(q2, w)) * g2.basis, g2.origin))
+		_dbg(sk, sp, elbow, sp + n * d)
 		if turn != null:
 			var g3 := sk.get_bone_global_pose(ha)
 			sk.set_bone_global_pose(ha, Transform3D(Basis((inv.basis.orthonormalized() * (turn as Basis)).get_rotation_quaternion()).scaled(g3.basis.get_scale()), g3.origin))
@@ -554,8 +571,11 @@ func _lap_hands(p: Dictionary):
 			var g := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + side))
 			lap_at[side].append([g.origin + Vector3(0, 0.003, 0), g.basis.orthonormalized(), (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("lowerarm_" + side))).origin])
 	_set_form_pose(p, "lap", "lap", 1.0)
+	sk.force_update_all_bone_transforms()
 	for side in ["l", "r"]:
 		var th := TableHand.new(); th.side = side; th.name = "lap_" + side; th.w = 1.0; sk.add_child(th); lap_iks.append(th)
+		var gu := sk.get_bone_global_pose(sk.find_bone("upperarm_" + side)); var gl := sk.get_bone_global_pose(sk.find_bone("lowerarm_" + side)).origin
+		th.hinge = gu.basis.orthonormalized().inverse() * (gl - gu.origin).cross(sk.get_bone_global_pose(sk.find_bone("hand_" + side)).origin - gl).normalized()
 	_good_hands(p)
 	_lap_tick(0.0)
 	_armpits(p)
@@ -1451,7 +1471,7 @@ const SHOTS := {
 	"選ぶ_手元": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 38.0, 0.0, ["people"], [-0.70, -0.54, 0.42], 10.0],
 	# 2026-11-22（全体レビュー 2）：口元の二つは顎から下しか入っていなかった。20 cm 上げて、鼻から胸までに
 	# 2027-01-01（遊んだ記録、証言の手.png）: at the end of its slow move in the foot of the picture cut her hands. Lower, and it stops sooner: they are whole in it
-	"選ぶ_口元": [[0.0, 0.52, 0.76], [0.0, -0.66, 0.515], 33.0, 0.0, ["people"], [0.0, 0.43, 0.75], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
+	"選ぶ_口元": [[0.0, 0.50, 0.86], [0.0, -0.66, 0.505], 33.0, 0.0, ["people"], [0.0, 0.41, 0.85], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
 	"澪_口元": [[0.0, 0.42, 0.70], [0.0, -0.72, 0.70], 42.0, 0.17, ["people"], [0.0, 0.38, 0.70], 4.0],
 	# a lie: after her words, her hands in her lap closing (from her side, under the table's edge)
 	"澪_拳": [[-0.80, -0.52, 0.42], [0.0, -0.60, 0.28], 46.0, 0.0, ["people"], [-0.74, -0.53, 0.41], 3.0],
