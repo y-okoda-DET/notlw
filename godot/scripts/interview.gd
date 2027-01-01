@@ -1451,7 +1451,7 @@ const SHOTS := {
 	"選ぶ_手元": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 38.0, 0.0, ["people"], [-0.70, -0.54, 0.42], 10.0],
 	# 2026-11-22（全体レビュー 2）：口元の二つは顎から下しか入っていなかった。20 cm 上げて、鼻から胸までに
 	# 2027-01-01（遊んだ記録、証言の手.png）: at the end of its slow move in the foot of the picture cut her hands. Lower, and it stops sooner: they are whole in it
-	"選ぶ_口元": [[0.0, 0.50, 0.57], [0.0, -0.72, 0.43], 40.0, 0.0, ["people"], [0.0, 0.36, 0.56], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
+	"選ぶ_口元": [[0.0, 0.52, 0.76], [0.0, -0.66, 0.515], 33.0, 0.0, ["people"], [0.0, 0.43, 0.75], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
 	"澪_口元": [[0.0, 0.42, 0.70], [0.0, -0.72, 0.70], 42.0, 0.17, ["people"], [0.0, 0.38, 0.70], 4.0],
 	# a lie: after her words, her hands in her lap closing (from her side, under the table's edge)
 	"澪_拳": [[-0.80, -0.52, 0.42], [0.0, -0.60, 0.28], 46.0, 0.0, ["people"], [-0.74, -0.53, 0.41], 3.0],
@@ -1573,7 +1573,7 @@ func _shot_frames(name: String, sec := 0.0) -> Array:
 			if a.begins_with("--frontx="): var dx := float(a.substr(9)); s[0][0] += dx; s[5][0] += dx
 	if band and ASK_LIT.has(name): s = ASK_LIT[name]
 	if name == "選ぶ_口元" and _two(): s = s.duplicate(true); s[0][0] += 0.26; s[5][0] += 0.26   # (her cup stands right before her hands in 二)
-	if name == "c_澪_正面" and _two(): s = [[-0.98, 0.74, 0.74], [0.02, -0.56, 0.42], 46.0, 0.0, ["people"], [-0.92, 0.66, 0.73], 2.5]   # her hands and the line of tapes are in it
+	if name == "c_澪_正面" and _two(): s = [[-0.98, 0.74, 0.74], [0.02, -0.56, 0.445], 40.0, 0.0, ["people"], [-0.92, 0.66, 0.73], 2.5]   # her hands and the line of tapes are in it
 	var dur: float = sec if sec > 0.0 else float(s[6])
 	var n := maxi(int(dur * FPS), 1)
 	var out: Array = []

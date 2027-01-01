@@ -111,16 +111,17 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 	# the lap's edge, the upper (left) one lies across its knuckles, so that the under one's fingers come out past it
 	# 2027-01-01（ユーザー「斜めと正面からの腕、人体の構造上変」）: the hands lay so far out toward her knees that her arms were all but straight, two tubes with no
 	# elbow. Nearer to her (back), a hand apart (out): the forearms come in from the sides and the elbows show (her arms themselves: tripo/interview/arm_length.py)
-	var back := _arg("lapback", 0.05); var out := _arg("lapout", 0.078)
+	var back := _arg("lapback", 0.035); var out := _arg("lapout", 0.078)
 	var spec := {"r": [right * out - fwd * back, (-right * _arg("laprx", 0.62) + fwd * 0.80).normalized(), 0.0], "l": [-right * _arg("laplo", 0.072) - fwd * (back - _arg("laplb", -0.005)), (right * _arg("laplx", 0.90) + fwd * 0.45).normalized(), _arg("laplh", 0.026)]}
 	for sd in spec:
 		var p: Vector3 = c + spec[sd][0]; var f: Vector3 = spec[sd][1]
 		var sg := 1.0 if sd == "r" else -1.0
-		pole[sd] = (right * sg * _arg("lapelb", 0.42) + Vector3.DOWN * 0.6 - fwd * 0.2).normalized()
+		pole[sd] = (right * sg * _arg("lapelb", 0.42) + Vector3.DOWN * 0.6 + fwd * _arg("lapelf", 0.08)).normalized()
 		if arm.has(sd):
 			var w0 := p + Vector3.UP * 0.02
 			var el := _elbow(sd, w0); var g := w0 - el; g.y = 0.0
 			elbow[sd] = el
+			print("LAPELB %s elbow %s shoulder %s wrist %s" % [sd, el, arm[sd][0], w0])
 			f = Basis(Vector3.UP, deg_to_rad(_arg("lapyaw" + sd, -18.0 if sd == "r" else -26.0)) * sg) * g.normalized()   # (+: a little further in than the forearm)
 		var tip := p + f * 0.13
 		var y0 := _under(p); var y1 := _under(tip)
