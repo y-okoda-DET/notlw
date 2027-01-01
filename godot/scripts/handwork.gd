@@ -298,7 +298,10 @@ func _finish():
 func mouse(rel: Vector2): mv += rel
 
 func note() -> String:
-	st.note_lb.anchor_left = 0.47 if kind == "peel" else 0.075   # (clear of the candle in her hand)
+	st.note_lb.anchor_left = 0.075
+	if kind == "peel":   # (clear of the candle in her hand; 2027-01-01: and all of it inside the picture)
+		var nw: float = st.font.get_string_size(st.T("［Ｅ（押したまま）端を　つまんで　　マウス　付いているほうへ　引く］") + "  " + st.T("［Ｓ　離れる］"), HORIZONTAL_ALIGNMENT_LEFT, -1, st.note_lb.get_theme_font_size("font_size")).x
+		st.note_lb.anchor_left = clampf(0.97 - nw / st.get_viewport().get_visible_rect().size.x, 0.075, 0.47)
 	if not on or leaving or lean < 0.9: return ""
 	if said_t > 0.0: return ""   # (the last words are still there: the keys' line does not stand under them)
 	if phase == "pull" and taut: return _note_of()
@@ -1085,6 +1088,7 @@ func _arm(sd: String, dt: float, wrist: Vector3, f: Vector3, back: Vector3, curl
 	var sh := cc.global_position + cc.global_basis.x * 0.23 * float(a.sg) - cc.global_basis.y * 0.42 + cc.global_basis.z * 0.05
 	if a.p == Vector3.INF: a.p = sh.lerp(wrist, 0.45); a.f = f; a.b = back
 	if leaving: wrist = (sh - cc.global_basis.y * 0.30 + cc.global_basis.z * 0.15).lerp(wrist, smoothstep(0.35, 1.0, lean))   # (down and out of the picture before she is upright)
+	elif phase == "sealed" and kind == "lay": wrist -= cc.global_basis.y * 0.22   # 2026-12-31 (採点): two wrists stood at the foot of the picture with nothing to do: done, they go down out of it
 	a.p = (a.p as Vector3).lerp(wrist, k); a.w = wrist; a.f = (a.f as Vector3).slerp(f.normalized(), k).normalized() if absf((a.f as Vector3).dot(f.normalized())) < 0.98 else f.normalized().lerp(a.f, 1.0 - k).normalized() if (a.f as Vector3).dot(f.normalized()) > 0.0 else f.normalized()
 	a.b = (a.b as Vector3).lerp(back.normalized(), k); a.c = lerpf(float(a.c), curl, k)
 	var ff: Vector3 = a.f; var bb: Vector3 = ((a.b as Vector3) - ff * (a.b as Vector3).dot(ff)).normalized()

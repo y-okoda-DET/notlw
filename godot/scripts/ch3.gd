@@ -600,6 +600,11 @@ func _candle_tick(dt: float):
 			flame.basis = Basis(Vector3.UP.cross(to.normalized()).normalized(), lean) * flame.basis
 	flame.basis *= Basis.from_scale(Vector3.ONE.lerp(Vector3(1.25, 1.9, 1.25), candle_up))   # (held up to be read: it is the sign of what still comes in)
 	candle_light.light_energy = (0.26 + 0.04 * sin(t_now * 17.0) + 0.025 * sin(t_now * 5.3)) * candle_far * (1.0 - 0.5 * candle_up)
+	# 2026-12-31（採点「目張りのろうそくの影が消えた」、ユーザー「すべて直しましょう」）: the living room's lantern throws the hand that holds the candle large on the boards.
+	# Its shadows were made thin for the antlers (main.gd, 2026-12-30), and this one went with them: full while her tape is at this gap, thin again after
+	var ll = main.lights.get("lantern_living")
+	if ll is Light3D and is_instance_valid(ll) and not "--oldlsh" in OS.get_cmdline_user_args():
+		(ll as Light3D).shadow_opacity = lerpf(0.3, 1.0, smoothstep(0.0, 1.0, candle_up))
 	candle_light.omni_range = 2.6 * lerpf(1.0, 1.7, clampf((candle_far - 1.0) / 1.6, 0.0, 1.0))
 	if her_fill: her_fill.global_position = r.global_transform * Vector3(0.42, 1.28, 0.50); her_fill.light_energy = candle_light.light_energy * lerpf(HK[4], 1.5, candle_k) if candle.is_visible_in_tree() else 0.0
 	if her_light:
@@ -1115,11 +1120,16 @@ func _pulse_off():
 func _strike_nail():
 	_foot_back()
 	if not is_instance_valid(nail_lb): return
-	var st := Strike.new(); st.u = u
-	st.w = font.get_string_size(nail_lb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(SAY_SIZE * u)).x
-	st.size = nail_lb.size; st.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nail_lb.add_child(st)
-	nail_lb.add_theme_color_override("font_color", Color(paper.r, paper.g, paper.b, 0.38))
+	# 2027-01-01（遊んだ記録、取り消し線.png）: the words stand in two rows since they are wrapped, and the one line was as long as both, between
+	# them. A line through each row, as long as it
+	var fs := nail_lb.get_theme_font_size("font_size"); var lh := font.get_height(fs) + nail_lb.get_theme_constant("line_spacing")
+	var rows := nail_lb.text.split("\n")
+	for i in rows.size():
+		var st := Strike.new(); st.u = u
+		st.w = font.get_string_size(rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		st.position = Vector2(maxf(nail_lb.size.x - st.w, 0.0) * (0.5 if nail_lb.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER else 0.0), i * lh); st.modulate.a = 0.6; st.size = Vector2(st.w, font.get_height(fs)); st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nail_lb.add_child(st)
+	nail_lb.add_theme_color_override("font_color", Color(paper.r, paper.g, paper.b, 0.62))
 
 # ---------------------------------------------------------------- the tape in the small camera
 func _cam_near() -> bool:
@@ -1232,6 +1242,7 @@ func _near_gap() -> Dictionary:
 		if gq.sealed or gq.key in MK_SEALS or gq.key != _next_gap() and not (gq.key == "g3" and _mk_busy()): continue
 		var to: Vector3 = (gq.at as Vector3) - cam.global_position
 		if _aim_ok(to, 1.9, 32.0): return gq   # 試作281 (story.gd _aim_ok)
+		if gq.key == "g5" and _panel_ok(gq.at, 0.12, 0.92, 1.5, 16.0, Vector3.BACK): return gq   # (as tall as the door: anywhere up its height)
 	return {}
 
 func _looking_at(p: Vector3, reach: float, deg: float) -> bool:
@@ -1549,6 +1560,7 @@ func _lights_tick(dt: float):
 	for gq in gaps:
 		if gq.sealed:
 			if gq.has("hl"): gq.hl.other_end(); (gq.hl as Node).queue_free(); gq.erase("hl")
+			if gq.key == "g5" and g5_l: g5_l.light_energy = move_toward(g5_l.light_energy, 0.0, dt * 0.8)
 			continue
 		if player.global_position.distance_to(gq.at) > 10.0: continue
 		if not gq.has("hl"):
@@ -1557,6 +1569,17 @@ func _lights_tick(dt: float):
 		var busy: bool = not trace.is_empty() and trace.gq == gq or not mk_tape.is_empty() and mk_tape.gq == gq and float(mk_tape.t) >= 0.0
 		if busy: gq.hl.other_show(false); continue
 		gq.hl.strips = gq.get("half", []); gq.hl.t += dt; gq.hl.other_tick(dt, "roll")
+		if gq.key == "g5" and not "--nog5lit" in OS.get_cmdline_user_args(): _g5_lit(gq, dt)
+
+# 2027-01-01（遊んだ記録 7「勝手口の縦の目張りの隙間が分かりにくい」）: the back door's gap is a thread of light in a corner. When it is the one to
+# shut, the storm's light comes in through it over the leaf and the frame, and moves with the gusts
+var g5_l: OmniLight3D
+func _g5_lit(gq: Dictionary, _dt: float):
+	if g5_l == null:
+		g5_l = OmniLight3D.new(); g5_l.light_color = Color(0.74, 0.86, 1.0); g5_l.omni_range = 1.25; g5_l.omni_attenuation = 1.1; g5_l.shadow_enabled = false; g5_l.light_specular = 0.0
+		g5_l.light_volumetric_fog_energy = 0.0; g5_l.light_energy = 0.0; add_child(g5_l)
+	var want := (0.42 + 0.20 * sin(t_now * 1.7) + 0.06 * sin(t_now * 7.3)) if stage == "seal" and _next_gap() == "g5" else 0.0
+	g5_l.light_energy = lerpf(g5_l.light_energy, want, 0.12); g5_l.global_position = (gq.at as Vector3) + Vector3(-0.30, 0.15 + 0.35 * sin(t_now * 0.9), 0.06)
 
 func _trace_start(gq: Dictionary):
 	if not trace.is_empty(): return
@@ -2140,7 +2163,7 @@ const KIRYU_DOWN := [[5.0, 6.3, F2], [5.5, 5.7, F2], [5.5, 2.55, 0.0]]
 var kiryu_sent := false
 func _t2walk_tick():
 	if mode != FREE: note_lb.text = ""; return
-	if cel_i < cel_segs.size() and _looking_at(_cellar_at(), 1.7, 30.0): note_lb.text = T(String(cel_segs[cel_i][0]))
+	if cel_i < cel_segs.size() and _cellar_seen(): note_lb.text = T(String(cel_segs[cel_i][0]))
 	else: note_lb.text = ""
 	if kiryu_sent: return
 	# 試作232（ユーザー「地下を見に行こうとしたらここで会話が始まった。変」）: he set off only once she had walked 0.9 m, and
@@ -2262,7 +2285,7 @@ func _kiryu_out():
 
 func _lock_tick():
 	if mode != FREE: note_lb.text = ""; return
-	note_lb.text = T(String(D.lines("二時.鍵")[0])) if _looking_at(gp(FRONT_DOOR[0], FRONT_DOOR[1], FRONT_DOOR[2]), 2.3, 25.0) else ""
+	note_lb.text = T(String(D.lines("二時.鍵")[0])) if _looking_at(gp(FRONT_DOOR[0], FRONT_DOOR[1], FRONT_DOOR[2]), 2.3, 25.0) or _panel_ok(gp(FRONT_DOOR[0], FRONT_DOOR[1], FRONT_DOOR[2]), 0.42, 0.9, 1.9, 14.0) else ""
 
 func _lock_now():
 	if stage != "lock": return
@@ -2302,8 +2325,24 @@ func _cellar_at() -> Vector3:
 	if not barred.is_empty() and is_instance_valid(barred.leaf): return (barred.leaf as MeshInstance3D).global_transform * (barred.leaf as MeshInstance3D).get_aabb().get_center()
 	return gp(5.5, 2.45, ZBASE + 1.0)
 
+func _cellar_seen() -> bool:
+	if "--oldpanel" in OS.get_cmdline_user_args(): return _looking_at(_cellar_at(), 1.7, 30.0)
+	if _looking_at(_cellar_at(), 1.7, 30.0): return true
+	# on the stair her eyes are over the door's head: looking straight before her she has its lintel. Down on the stair, turned to it, near it, is enough
+	var c := _cellar_at(); var p: Vector3 = player.global_position
+	return p.y < -0.6 and p.z - c.z < 1.5 and p.z > c.z and absf(p.x - c.x) < 0.7 and absf(wrapf(player.yaw, -PI, PI)) < deg_to_rad(28.0) and player.pitch < 0.3
+
+# from up the stair she goes the last steps down to it (her knuckles are where her eye is: from there they knocked on air)
+func _to_cellar():
+	var c := _cellar_at(); var p: Vector3 = player.global_position
+	if demo_on or p.z - c.z < 1.0: return
+	var to_z := c.z + 0.62; var sec := clampf((p.z - to_z) / 1.1, 0.35, 0.9)
+	var y0 := rad_to_deg(player.yaw); var y1 := y0 + wrapf(0.0 - y0, -180.0, 180.0)
+	player.auto_path = [[0.0, p.x, p.z, y0, rad_to_deg(player.pitch)], [sec, c.x, to_z, y1, -24.0]]; player.auto_t = 0.0
+	get_tree().create_timer(sec + 0.1).timeout.connect(func(): player.auto_path = [])
+
 func _press_cellar():
-	if cel_i >= cel_segs.size() or not _looking_at(_cellar_at(), 1.7, 30.0): return
+	if cel_i >= cel_segs.size() or not _cellar_seen(): return
 	note_lb.text = ""
 	var q: Array = (cel_segs[cel_i][1] as Array).duplicate(true)
 	cel_i += 1
@@ -2311,6 +2350,7 @@ func _press_cellar():
 		q.append({"do": "to_hall"}); q.append({"do": "kiryu_look"})
 		q.append_array(B("扉の番.二時"))
 	print("STORY ch3 cellar %d t=%.1f" % [cel_i, t_now])
+	_to_cellar()
 	_start(q)
 
 # the knob turns; the door gives a finger's width and is heavy; behind it a weight slides and knocks against it

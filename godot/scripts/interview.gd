@@ -88,7 +88,7 @@ func _ready():
 	_read_script()
 	cuts = JSON.parse_string(FileAccess.get_file_as_string(A + "cuts.json"))
 	cams = JSON.parse_string(FileAccess.get_file_as_string(A + "cameras.json"))
-	_environment(); _room(); _people(); _tv(); _meishi(); _clipping(); _lights(); _camera(); _print_layer(); _page()
+	_environment(); _room(); _people(); _tv(); _meishi(); _clipping(); _desk_two(); _lights(); _camera(); _print_layer(); _page()
 	Type.Soft.k = 2.2   # the day room is paper white where the night was ink: the pool under the type is made heavier here only
 	_sounds()
 	_run.call_deferred()
@@ -388,7 +388,7 @@ func _lit(name: String):
 	# 2026-12-27（採点「光の縁がぎざぎざで、手が白く飛ぶ」）: close on the hands the sleeve's shadow lay torn over the pleats; the band has its own edges there, and is lower, so that the knuckles print
 	band.shadow_caster_mask = 1 << 19 if hands else 1   # (nobody casts; with the shadow off the light has no projector, and there was no band)
 	if band_n == 3 and ppl.has("mio") and float(ppl.mio.fist_to) > 0.5 and band_to != BAND_LIE: band_z = BAND_LIE; band_to = BAND_LIE; _band_aim()   # (the lie is still said)
-	var q: Array = LIT_HERO if name in HERO_CUTS else LIT_ROOM
+	var q: Array = LIT_HERO if name in HERO_CUTS and not "--ivroomlit" in OS.get_cmdline_user_args() else LIT_ROOM   # (--ivroomlit: a still of 選ぶ_口元 as it is while she chooses, where the light of the first of the three cuts stays)
 	env.ambient_light_energy = q[0]
 	for l in lights_3d:
 		if l.name == "sky": l.light_energy = q[1]
@@ -470,6 +470,20 @@ class TableHand extends SkeletonModifier3D:
 	var pole := Vector3.ZERO
 	var w := 0.0
 	var turn = null                # the hand's own way in the world, kept (Basis); null: it goes with the forearm
+	var hinge := Vector3.ZERO      # the elbow's own axis in the upper arm (as she was modelled, her hands in her lap)
+	var said := 0.0
+	var fore := Vector3.ZERO
+	var told := false
+	# --armdbg: the arm as a body has it. turn: how far the upper arm is rolled off its own hinge (+ inward); fore: the forearm's way inward of straight ahead
+	func _dbg(sk: Skeleton3D, sp: Vector3, el: Vector3, wr: Vector3):
+		said += 1.0
+		if "--armdbg" in OS.get_cmdline_user_args(): fore = sk.global_transform.basis * (wr - el)
+		if said != 4.0 or not "--armdbg" in OS.get_cmdline_user_args(): return
+		var sg := 1.0 if side == "r" else -1.0; var gt := sk.global_transform; var S := gt * sp; var E := gt * el; var W := gt * wr
+		var f := W - E; var u := E - S
+		var g := gt.basis.orthonormalized() * sk.get_bone_global_pose(sk.find_bone("upperarm_" + side)).basis.orthonormalized(); var ax := (g * hinge).normalized(); var now := u.cross(f).normalized(); var un := u.normalized()
+		var a0 := (ax - un * ax.dot(un)).normalized()
+		print("ARM %s S %s E %s W %s | upper: out %.0f fwd %.0f | fore: in %.0f down %.0f | bend %.0f | turn %.0f" % [side, S, E, W, rad_to_deg(atan2(u.x * sg, -u.y)), rad_to_deg(atan2(-u.z, -u.y)), rad_to_deg(atan2(-f.x * sg, -f.z)), rad_to_deg(asin(-f.normalized().y)), rad_to_deg(u.angle_to(f)), rad_to_deg(a0.signed_angle_to(now, un)) * sg])
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null or w <= 0.001: return
@@ -487,9 +501,15 @@ class TableHand extends SkeletonModifier3D:
 		var g1 := sk.get_bone_global_pose(ua)
 		var q1 := Quaternion((sk.get_bone_global_pose(la).origin - sp).normalized(), (elbow - sp).normalized())
 		sk.set_bone_global_pose(ua, Transform3D(Basis(Quaternion().slerp(q1, w)) * g1.basis, g1.origin))
+		if hinge != Vector3.ZERO and not "--noroll" in OS.get_cmdline_user_args():
+			# the elbow bends about one axis only: the upper arm is rolled until that axis stands square to the bend (the cloth of the elbow faced another way)
+			var gr := sk.get_bone_global_pose(ua); var un := (elbow - sp).normalized(); var ax := gr.basis.orthonormalized() * hinge; ax = (ax - un * ax.dot(un)).normalized()
+			var nw := un.cross((sp + n * d - elbow).normalized())
+			if nw.length() > 0.05: sk.set_bone_global_pose(ua, Transform3D(Basis(un, ax.signed_angle_to(nw.normalized(), un) * w) * gr.basis, gr.origin))
 		var g2 := sk.get_bone_global_pose(la)
 		var q2 := Quaternion((sk.get_bone_global_pose(ha).origin - g2.origin).normalized(), (sp + n * d - g2.origin).normalized())
 		sk.set_bone_global_pose(la, Transform3D(Basis(Quaternion().slerp(q2, w)) * g2.basis, g2.origin))
+		_dbg(sk, sp, elbow, sp + n * d)
 		if turn != null:
 			var g3 := sk.get_bone_global_pose(ha)
 			sk.set_bone_global_pose(ha, Transform3D(Basis((inv.basis.orthonormalized() * (turn as Basis)).get_rotation_quaternion()).scaled(g3.basis.get_scale()), g3.origin))
@@ -554,10 +574,31 @@ func _lap_hands(p: Dictionary):
 			var g := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + side))
 			lap_at[side].append([g.origin + Vector3(0, 0.003, 0), g.basis.orthonormalized(), (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("lowerarm_" + side))).origin])
 	_set_form_pose(p, "lap", "lap", 1.0)
+	sk.force_update_all_bone_transforms()
 	for side in ["l", "r"]:
 		var th := TableHand.new(); th.side = side; th.name = "lap_" + side; th.w = 1.0; sk.add_child(th); lap_iks.append(th)
+		var gu := sk.get_bone_global_pose(sk.find_bone("upperarm_" + side)); var gl := sk.get_bone_global_pose(sk.find_bone("lowerarm_" + side)).origin
+		th.hinge = gu.basis.orthonormalized().inverse() * (gl - gu.origin).cross(sk.get_bone_global_pose(sk.find_bone("hand_" + side)).origin - gl).normalized()
 	_good_hands(p)
 	_lap_tick(0.0)
+	_armpits(p)
+
+# 2027-01-01: with her elbows out from her sides a pinhole stood open under each arm, between two edges of the scanned sweater, and the
+# light on the wall came through it: a white dot in the cloth. A little of the same wool behind it
+func _armpits(p: Dictionary):
+	var sk: Skeleton3D = p.sk; var bi := sk.find_bone("spine_03"); var body := (p.root as Node).find_child("mio_body", true, false) as MeshInstance3D
+	if bi < 0 or body == null or not body.mesh.surface_get_material(0) is BaseMaterial3D: print("STORY interview armpits: no cloth"); return
+	var arr := body.mesh.surface_get_arrays(0); var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var m: BaseMaterial3D = body.mesh.surface_get_material(0).duplicate(); var bi_ := 0; var bd := INF
+	for i in vs.size():
+		var d := vs[i].distance_to(Vector3(0.0, 0.62, 0.57))
+		if d < bd: bd = d; bi_ = i
+	m.uv1_scale = Vector3.ZERO; m.uv1_offset = Vector3(uv[bi_].x, uv[bi_].y, 0.0); m.normal_enabled = false
+	var g := (sk.global_transform * sk.get_bone_global_pose(bi)).affine_inverse()
+	var ba := BoneAttachment3D.new(); ba.name = "armpits"; ba.bone_idx = bi; sk.add_child(ba)
+	for sg in [-1.0, 1.0]:
+		var e := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 1.0; sp.height = 2.0; sp.radial_segments = 16; sp.rings = 8; e.mesh = sp; e.material_override = m; e.layers = body.layers; e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ba.add_child(e); e.transform = g * Transform3D(Basis().scaled(Vector3(0.016, 0.055, 0.020)), Vector3(0.128 * sg, 0.615, _ivarg("--pitz=", 0.665)))
 
 # 2026-12-29（ユーザー、版381 #34「証言のシーン、澪の手がずっと変」）: laphands.gd. --oldhands: the baked ones
 var lap_h: Node3D = null
@@ -585,6 +626,13 @@ func _good_hands(p: Dictionary):
 
 func _lap_tick(fist: float):
 	if lap_h: lap_h.close(smoothstep(0.0, 1.0, fist))
+	if "--armdbg" in OS.get_cmdline_user_args() and lap_h and not lap_iks.is_empty() and lap_iks[0].said > 5.0:   # the wrist: the hand against its own forearm, in her plan and as the front cut (17 deg down) sees it
+		for ik in lap_iks:
+			if ik.fore == Vector3.ZERO or ik.told: continue
+			ik.told = true; var sg := 1.0 if ik.side == "r" else -1.0; var hw: Array = lap_h.hand_way[ik.side]; var hf: Vector3 = hw[0]; var up := Vector3(0.0, 1.0, 0.0)
+			var pl := func(v: Vector3): return rad_to_deg(atan2(-v.x * sg, -v.z))
+			var sc := func(v: Vector3): return rad_to_deg(atan2(-v.x * sg, -v.y * cos(0.3) - v.z * sin(0.3)))
+			print("WRIST %s plan: fore %.0f hand %.0f | seen from the front: fore %.0f hand %.0f | back of the hand outward %.0f | bend down %.0f" % [ik.side, pl.call(ik.fore), pl.call(hf), sc.call(ik.fore), sc.call(hf), rad_to_deg(asin(clampf((hw[1] as Vector3).dot(Vector3.RIGHT) * sg, -1, 1))), rad_to_deg(asin(-hf.normalized().y) - asin(-(ik.fore as Vector3).normalized().y))])
 	for ik in lap_iks:
 		var a: Array = lap_at[ik.side][0]; var b: Array = lap_at[ik.side][1]
 		ik.target = (a[0] as Vector3).lerp(b[0], fist); ik.turn = (a[1] as Basis).slerp(b[1], fist)
@@ -1345,6 +1393,30 @@ func _meishi():
 		meishi.add_child(l); l.position = Vector3(r[0], 0.0003, -r[1])
 	meishi.visible = which >= 2
 	meishi.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(4.0)), b2g(MEISHI_DOWN))
+# 2026-12-31（採点「証言二が証言一と見分けられない」、ユーザー「すべて直しましょう」。光は変えない）: when she comes the second time she has been through the tapes. They lie
+# in a line across the table between the two of them, the ones still to see in a pile at her elbow; the recorder has made room for
+# them, her cup is out of the way, and Mio's stands between her hands, which are on the table until she is asked about Yota. --olddesk
+const ROW2_Y := 0.07
+func _two() -> bool: return which == 2 and not "--olddesk" in OS.get_cmdline_user_args()
+func _slide(prefix: String, by: Vector3):
+	for m in room.find_children(prefix + "*", "MeshInstance3D", true, false): (m as Node3D).global_position += by
+func _desk_two():
+	if not _two(): return
+	_slide("rec", b2g([0.62, -0.04, 0.0])); _slide("cup_i", b2g([-1.18, 0.10, 0.0])); _slide("cup_m", b2g([0.34, -0.09, 0.0]))
+	var rng := RandomNumberGenerator.new(); rng.seed = 22
+	for i in 9: _cassette([-0.62 + 0.125 * i, ROW2_Y + rng.randf_range(-0.004, 0.004), 0.3602], rng.randf_range(-2.5, 2.5), i)
+	for i in 5: _cassette([-0.36 + rng.randf_range(-0.004, 0.004), 0.42 + rng.randf_range(-0.004, 0.004), 0.3602 + 0.0185 * i], 12.0 + rng.randf_range(-6.0, 6.0), 9 + i)
+func _cassette(at: Array, deg: float, k: int):   # a small tape in its case: dark, a paper label with a hand's marks on it, read from the interviewer's side
+	var n := Node3D.new(); add_child(n)
+	var part := func(sz: Vector3, p: Vector3, col: Color, ro: float):
+		var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = sz; m.mesh = b; m.position = p
+		var mt := StandardMaterial3D.new(); mt.albedo_color = col; mt.roughness = ro; m.material_override = mt; n.add_child(m)
+	part.call(Vector3(0.090, 0.018, 0.062), Vector3(0, 0.009, 0), Color(0.035, 0.035, 0.04), 0.45)
+	part.call(Vector3(0.070, 0.0006, 0.034), Vector3(0, 0.0183, 0.006), Color(0.93, 0.92, 0.88), 0.9)
+	part.call(Vector3(0.078, 0.011, 0.0006), Vector3(0, 0.009, 0.0312), Color(0.93, 0.92, 0.88), 0.9)
+	for r in [[-0.010 - 0.004 * (k % 3), 0.0, 0.030, 0.0034], [0.004, 0.010, 0.046 - 0.006 * (k % 4), 0.0016]]:
+		part.call(Vector3(r[2], 0.0004, r[3]), Vector3(r[0], 0.0187, r[1]), Color(0.15, 0.15, 0.17), 0.9)
+	n.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(deg + 180.0)), b2g(at))
 # 2026-12-05（決定事項、レビュー5）: the one real thing from that night in the room: a newspaper clipping of the accident (the
 # chemical works on the coast, the next prefecture), out of the interviewer's bag, at the end of the table on her side.
 # No one touches it or speaks of it. When they have gone (【三.結び】 ＞clipping), the player may look at it: a cut down onto
@@ -1408,7 +1480,8 @@ const SHOTS := {
 	"手_確認横": [[-0.85, -0.45, 0.62], [0.0, -0.60, 0.33], 30.0, 0.0, ["people"], [-0.85, -0.45, 0.62], 10.0],
 	"選ぶ_手元": [[-0.85, -0.52, 0.44], [0.0, -0.58, 0.30], 38.0, 0.0, ["people"], [-0.70, -0.54, 0.42], 10.0],
 	# 2026-11-22（全体レビュー 2）：口元の二つは顎から下しか入っていなかった。20 cm 上げて、鼻から胸までに
-	"選ぶ_口元": [[0.0, 0.45, 0.52], [0.0, -0.72, 0.52], 40.0, 0.0, ["people"], [0.0, 0.20, 0.50], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
+	# 2027-01-01（遊んだ記録、証言の手.png）: at the end of its slow move in the foot of the picture cut her hands. Lower, and it stops sooner: they are whole in it
+	"選ぶ_口元": [[0.0, 0.50, 0.86], [0.0, -0.66, 0.505], 33.0, 0.0, ["people"], [0.0, 0.41, 0.85], 14.0],   # （2026-12-26：顔を出さない決まり。鼻まで入る枠を、口の下まで下げた）
 	"澪_口元": [[0.0, 0.42, 0.70], [0.0, -0.72, 0.70], 42.0, 0.17, ["people"], [0.0, 0.38, 0.70], 4.0],
 	# a lie: after her words, her hands in her lap closing (from her side, under the table's edge)
 	"澪_拳": [[-0.80, -0.52, 0.42], [0.0, -0.60, 0.28], 46.0, 0.0, ["people"], [-0.74, -0.53, 0.41], 3.0],
@@ -1529,6 +1602,8 @@ func _shot_frames(name: String, sec := 0.0) -> Array:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--frontx="): var dx := float(a.substr(9)); s[0][0] += dx; s[5][0] += dx
 	if band and ASK_LIT.has(name): s = ASK_LIT[name]
+	if name == "選ぶ_口元" and _two(): s = s.duplicate(true); s[0][0] += 0.26; s[5][0] += 0.26   # (her cup stands right before her hands in 二)
+	if name == "c_澪_正面" and _two(): s = [[-0.98, 0.74, 0.74], [0.02, -0.56, 0.445], 40.0, 0.0, ["people"], [-0.92, 0.66, 0.73], 2.5]   # her hands and the line of tapes are in it
 	var dur: float = sec if sec > 0.0 else float(s[6])
 	var n := maxi(int(dur * FPS), 1)
 	var out: Array = []
@@ -1542,7 +1617,7 @@ func _shot_frames(name: String, sec := 0.0) -> Array:
 # a cut: its frames laid out one per 1/12 s (hold = that many); sec > 0 stretches it to that length
 func _cut(name: String, sec := 0.0) -> float:
 	frames = []; _lit(name)
-	table_k = 1.0 if name == "澪_口元" else 0.0
+	table_k = 1.0 if name == "澪_口元" or (_two() and (name.begins_with("e_N5") or name.begins_with("d_N3") or name in ["c_澪_正面", "選ぶ_肩越し"])) else 0.0
 	if _asks(name):
 		frames = _shot_frames(name, sec); frame_dt = 1.0 / FPS; ask_i[name] = int(ask_i.get(name, 0)) + 1
 	elif SHOTS.has(name) and not (name.ends_with("澪_正面") and "--oldfront" in OS.get_cmdline_user_args()):

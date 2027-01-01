@@ -1025,7 +1025,7 @@ func _do(what: String):
 				mk_palm = _palm(r, pb), _face(at0, bp))
 		"wait_board":
 			hold = true; talk_with = ""
-			wb_at = _kitchen_window(); wb_t = 0.0; wb_gen0 = gen_want; wb_done = false
+			wb_at = _kitchen_window(); wb_t = 0.0; wb_snd = 4.0; wb_gen0 = gen_want; wb_done = false
 		"makoto_walk_window":
 			torch_at = Vector3.ZERO
 			_ill(0.15, 0.30, 0.02, 0.75, 0.68); _miss_step(0.9)
@@ -1551,10 +1551,19 @@ func _wb_tick(dt: float):
 	if not wb_done:
 		gen_want = -8.0 if close else wb_gen0
 		note_lb.text = T(String(D.lines("台所.板.案内")[0])) if _wb_near() else ""
+		# 2027-01-01（遊んだ記録 5）: nothing told that Makoto waited at the far board. Her palm knocks on it now and then (it comes from there), her
+		# phone's light is on it, and after a while the foot of the picture says where
+		if not "--nowbcue" in OS.get_cmdline_user_args():
+			if wb_t > 4.0 and not close and is_instance_valid(mk_palm):
+				torch_at = wb_at + Vector3(0.0, -0.02, 0.0); torch_k = 1.0
+				if wb_t >= wb_snd: wb_snd = wb_t + 5.0; Sound.one(self, "knock_weak1", -5.0, mk_palm.target)
+			if wb_t > 12.0 and note_lb.text == "" and D.lines("台所.板.案内").size() > 1: note_lb.text = T(String(D.lines("台所.板.案内")[1]))
 		if demo5 and wb_t > 2.5 and not "--ch5wb60" in OS.get_cmdline_user_args(): _wb_end(false)     # the unattended run: one Ｅ (--ch5wb60: it waits, as a player who does nothing)
 		elif wb_t > 60.0: _wb_end(true)
 
+var wb_snd := 4.0
 func _wb_end(by_herself: bool):
+	torch_at = Vector3.ZERO
 	wb_done = true; note_lb.text = ""
 	print("STORY ch5 board %s t=%.1f" % ["herself" if by_herself else "E", t_now])
 	_turn_to(wb_at + Vector3(0.0, -0.05, 0.0), 1.2)

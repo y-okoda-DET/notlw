@@ -1285,6 +1285,10 @@ func _inspect(_dt: float):
 		var ang := rad_to_deg(fwd.angle_to(to))
 		if ang < float(ITEMS[k][2]) and ang < best: best = ang; focus_k = k
 	note_lb.text = ("［%s］" % T(String(ITEMS[focus_k][0]))) if focus_k != "" and not looked_at.has(focus_k) else ""
+	# 2027-01-01（ユーザー「すべて直しましょう」）: the car at the gap waits for her eyes on the house, and nothing told it. After some seconds the
+	# foot of the picture says so. (Natsuki's own waiting has no words: ユーザー「［夏希の方を向く］はなし」)
+	var g: Array = B("一.車.案内") if not "--nocarhint" in OS.get_cmdline_user_args() else []
+	if g.size() > 0 and stage == "gap" and t_stage > 6.0: note_lb.text = T(String(g[0].note))
 
 func _look(k: String):
 	if looked_at.has(k): return

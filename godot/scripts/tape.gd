@@ -863,6 +863,16 @@ func _target_trk(t: float) -> float:
 func _err() -> float:
 	return clampf(absf(trk - _target_trk(tape_t)) / 0.30, 0.0, 1.0)
 
+var RW330 := not "--norw330" in OS.get_cmdline_user_args()
+const RW_FROM := 25.6
+const RW_TO := 37.8          # (at 38 she comes on, at 40 she has Mio's sleeve)
+var said_gone := false
+var lost330 := false         # a line of these seconds went by unread
+func _rew330_begin():
+	if tline.has("lb"): tline = {}      # (not counted: it is said again)
+	_nv_stop(); nv_n = 2; lost330 = false
+	_clear_page(); named.clear(); last_who = ""
+
 func _clock(dt: float) -> bool:
 	if card11_t > 0.0:
 		card11_t -= dt; player.look_enabled = false
@@ -900,7 +910,23 @@ func _clock(dt: float) -> bool:
 		_typing(dt)
 		if post and night_n >= N_END: _end_tape()
 		return false
+	# 2027-01-01（ユーザー「すべて直しましょう」、遊んだ記録 1）: the tracking wanders again just as she says 「……ようたと、おなじ。」, and with
+	# the knob not found in time the line was gone for good. While Natsuki stands there (nothing on the tape moves on but her words) Ｒ
+	# runs these seconds back and they are said again. (--norw330: as it was)
+	rew_on = RW330 and tape_t > RW_FROM + 0.4 and tape_t < RW_TO and (Input.is_key_pressed(KEY_R) or demo_rew)
+	if rew_on and not was_rew: Sound.one(self, "tape_clunk", -8.0); _rew330_begin()
+	if was_rew and not rew_on and tape_t < RW_TO: Sound.one(self, "tape_clunk", -10.0)
+	if rew_on:
+		tape_t = maxf(RW_FROM, tape_t - dt * 7.0); night_n = N330 + tape_t
+		clock = tape_t + NIGHT_AT; t_now = clock
+		li = 0
+		while li < LINES.size() and float(LINES[li][0]) < clock: li += 1
+		return false
 	tape_t += dt
+	if tape_t > 55.0 and not said_gone:   # （「……夏希？」 stood under the empty hall for the rest of the tape）
+		said_gone = true; _tape_close()
+		if lines_box and lines_box.get_child_count() > 0 and not "--saidstay" in OS.get_cmdline_user_args():
+			var tw := create_tween(); tw.tween_property(lines_box, "modulate:a", 0.0, 0.8); tw.tween_callback(func(): _clear_box(lines_box); lines_box.modulate.a = 1.0)
 	night_n = N330 + tape_t
 	clock = tape_t + NIGHT_AT; t_now = clock
 	return true
@@ -975,6 +1001,7 @@ func _room_tick(dt: float):
 			# picture is not clear until the knob is found: it was never seen)
 			var can_run: bool = night_n < N330 - 2.0 and not post and G.size() > 2
 			if can_run and not used_ff and room_t - play_room_t > 1.2 and not on_knob and (room_t - play_room_t < 9.0 or e <= 0.2): note_lb.text = T(String(G[2].note))
+			elif RW330 and lost330 and tape_t < RW_TO and not rew_on and G.size() > 3: note_lb.text = T(String(G[3].note))
 			elif on_knob: note_lb.text = T(String(G[1].note))
 			elif e > 0.2: note_lb.text = T(String(G[0].note))
 			elif can_run and not ff_on and not rew_on: note_lb.text = T(String(G[2].note))
@@ -1336,6 +1363,7 @@ func _typing(dt: float):
 		elif e > 0.75: _seg("noise", "")
 		else: _seg("gap", "")
 	(tline.lb as Label).text = _wrap_row(_segs_text(rrow.segs))
+	if tline.n >= text.length() and tline.n_clear < tline.n_all * 0.75 and tape_t > RW_FROM and tape_t < RW_TO and not post: lost330 = true
 
 func _tape_close():
 	if tline.has("lb"):
@@ -1394,6 +1422,14 @@ func _tape_jump(t: float):
 
 # the unattended run: her hand goes to the knob when the picture tears, and finds the place
 func _demo11(dt: float):
+	if "--demorw330" in OS.get_cmdline_user_args():   # check only: the knob let be until the line is lost, back, and then found
+		if tape_t > 20.0 and tape_t < 33.0 and not has_meta("rw3"):
+			trk = 0.35
+			if tape_t > 32.0: set_meta("rw3", true)
+		if has_meta("rw3") and not has_meta("rw4"):
+			demo_rew = tape_t > RW_FROM + 0.5
+			if not demo_rew: set_meta("rw4", true)
+			trk = _target_trk(27.0); return
 	demo_ff = (night_n < N230 - 30.0) or (night_n > N230 + 72.0 and night_n < N330 - 4.0) or (post and night_n < N400 - 3.0) or (post and night_n > N400 + 12.0)
 	if "--demorew" in OS.get_cmdline_user_args():   # check only: forward, back, on
 		if rew_seen < 2.5 and (rew_seen > 0.0 or night_n > N230 + 1500.0): demo_rew = true; demo_ff = false; rew_seen += dt

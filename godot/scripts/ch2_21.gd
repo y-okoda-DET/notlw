@@ -286,6 +286,11 @@ func _process(dt):
 		if demo21 and mode == FREE: _demo_walk(dt)
 	if stage == "lock" and mode == FREE:
 		lock_t += dt
+		# 2027-01-01（遊んだ記録 6）: the key's line went with the talk and nothing took its place (110 s in the dark by the door). It is there
+		# whenever she is by the door; and until it is locked the storm works the leaf on its latch
+		if lock_note == "": lock_note = _lock_words()
+		note_lb.text = T(lock_note) if _near_door() else ""
+		if lock_t >= lock_snd: lock_snd = lock_t + 7.0; Sound.one(self, "ch3_rattle", -9.0, gp(5.0, 0.0, 1.05))
 		if demo21 and lock_t > 1.5: _lock_now()
 	if out_t >= 0.0: _out_tick(dt)
 	if stage == "window": _window_tick(dt)
@@ -357,12 +362,17 @@ func _window_seen():
 
 # 試作125: Taiga asks her to lock it; she goes to the door and does
 var lock_t := 0.0
+var lock_snd := 5.0
+var lock_note := ""
+func _lock_words() -> String:
+	for e in B("二十二.玄関"): if e.has("note") and String(e.note).begins_with("［Ｅ"): return String(e.note)
+	return ""
 func _near_door() -> bool:
 	var d: Vector3 = gp(5.0, 0.0, 0.0); var p: Vector3 = player.global_position
 	return Vector2(p.x - d.x, p.z - d.z).length() < 1.8
 func _lock_now():
 	if stage != "lock": return
-	stage = "locked"; _set_mission("")
+	stage = "locked"; _set_mission(""); note_lb.text = ""
 	main.set_meta("front_locked", true)   # doors.gd: from now on the front door only rattles on its lock
 	if main.has_meta("front_lock"): main.remove_meta("front_lock")
 	_start(B("二十二.鍵"))
@@ -443,6 +453,7 @@ func _do(what: String):
 				_start(held))
 		"lock_ask":
 			script_q.clear(); mode = FREE; stage = "lock"; lock_t = 0.0
+			if lines_box.get_child_count() > 0: (lines_box.get_child(-1) as Control).visible = false   # (the key's words are at the foot from now on, not twice)
 			main.set_meta("front_lock", _lock_now)
 		"lock":
 			Sound.one(self, "lock", -8.0, gp(5.0, 0.0, 1.0))   # 試作127: the key turned in the lock (音の取捨選択 2026-11-17: strachszydlo)

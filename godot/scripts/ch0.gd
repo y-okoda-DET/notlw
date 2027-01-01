@@ -540,6 +540,7 @@ func _stand_tick(dt: float):
 		var cam: Camera3D = player.get_node("Head/Camera")
 		var to := gp(FRONT_DOOR[0], FRONT_DOOR[1], FRONT_DOOR[2]) - cam.global_position
 		var near := Vector2(to.x, to.z).length() < OPEN_REACH and (-cam.global_basis.z).angle_to(to) < deg_to_rad(28.0)
+		near = near or _panel_ok(gp(FRONT_DOOR[0], FRONT_DOOR[1], FRONT_DOOR[2]), 0.44, 0.95, OPEN_REACH, 14.0)
 		note_lb.text = T(String(D.lines("序.扉")[0])) if near else ""
 
 func _unhandled_input(e):

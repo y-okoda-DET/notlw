@@ -545,13 +545,30 @@ func _full_hands_at() -> bool:
 		if to.length() < float(t.reach) and (-cam.global_basis.z).angle_to(to) < deg_to_rad(float(t.deg)): return true
 	return false
 
+# 2027-01-01（遊んだ記録 4）: she is one point (her chest), and the radio, 0.9 m from it, was the nearer of the two when the eyes were on her legs or
+# her head. Where the look falls on any of her, it is her: the angle to the nearest of her head, chest, hips, knees and feet
+func _nat_angle(t: Dictionary) -> float:
+	var cam := _cam(); var a := (-cam.global_basis.z).angle_to((t.pos as Vector3) - cam.global_position)
+	if not main.S.has("natsuki_node") or "--natpoint" in OS.get_cmdline_user_args(): return a
+	if nat_sk == null:
+		var l: Array = (main.S.natsuki_node as Node).find_children("*", "Skeleton3D", true, false)
+		if l.is_empty(): return a
+		nat_sk = l[0]
+	for bn in ["head", "Head", "pelvis", "calf_l", "calf_r", "foot_l", "foot_r"]:
+		var i := nat_sk.find_bone(bn)
+		if i < 0: continue
+		var to := nat_sk.global_transform * nat_sk.get_bone_global_pose(i).origin - cam.global_position
+		if to.length() < 2.4: a = minf(a, (-cam.global_basis.z).angle_to(to))
+	return a
+var nat_sk: Skeleton3D
+
 func _pick_target() -> Dictionary:
 	var cam := _cam()
 	var best := {}; var ba := 99.0
 	for t in targets:
 		if not (t.ok as Callable).call(): continue
 		var to: Vector3 = (t.pos as Vector3) - cam.global_position
-		var a := (-cam.global_basis.z).angle_to(to)
+		var a := (-cam.global_basis.z).angle_to(to) if t.k != "nat" else _nat_angle(t) * 0.7
 		# 試作277（ユーザー「二階のオブジェクト、Eが表示されない時がある」）: the bags, the case, the crate upstairs lie on the
 		# floor, 1.3-1.4 m under her eye, and the straight distance used most of the 1.9 m reach: she had to stand over them,
 		# looking down. The height counts for less now, and a thing low by the floor takes a wider look (it is small in the eye)
@@ -2282,7 +2299,9 @@ func _lean(on: bool, dur := 0.8):
 func _lean_sleeves():
 	for h in [hand_l, hand_r]:
 		if h == null: continue
-		var cand: bool = h == c_hand and candle_held and candle.visible   # 2026-12-23: the hand with the candle, as she looks down (ch5.gd _cand_hand)
+		# 2026-12-31（採点「第6章の座る途中、手首と袖が離れて見える」）: as she set the candle down it was no longer held, and at once the sleeve was only its first hand's
+		# breadth: a fist, a cuff, nothing, and the dark end of the arm. The arm stays whole till the hand has gone
+		var cand: bool = (h == c_hand and candle.visible and (candle_held or not "--oldlook" in OS.get_cmdline_user_args())) or (act == "sit" and h.visible and bool(h.get_meta("whole", false)))   # 2026-12-23: the hand with the candle, as she looks down (ch5.gd _cand_hand)
 		# 2026-12-26（採点「テープを入れ替える手の、袖の切れ口が見える」）: up at the camera on the stair the arm stands against a lit wall
 		if h == hand_r and act in ["cam", "batt"] and not "--stub6" in OS.get_cmdline_user_args(): cand = true
 		if cand != bool(h.get_meta("whole", false)):
@@ -2607,6 +2626,7 @@ func _box_step():
 
 # ================================================================ Ｄ 袖
 var wash := 0.0
+var wash_see := Vector2.INF
 var water_p: AudioStreamPlayer3D
 var sleeve_wait := false
 var wash_l := Vector3(0.16, -0.12, -0.40)
@@ -2794,6 +2814,15 @@ func _sleeve_tick(dt: float):
 		sink.tick(dt, sink_on, wash, squeeze, (rig6.global_basis * hand_l.basis * Vector3(0, 0, 1)))
 	if step == 10 and not _ret_busy():
 		step = 1; _show_prompt("袖.洗う")
+	# 2027-01-01（遊んだ記録、洗う手.png）: the hands ride the eye, so looking about while she washed took them out of the sink into the air. Her
+	# look stays at the sink while they are in it (a little play, and it gives)
+	if step in [1, 3] and sink and not "--washfree" in OS.get_cmdline_user_args():
+		if wash_see == Vector2.INF:
+			if step == 1: wash_see = Vector2(player.yaw, player.pitch)
+		else:
+			var dy := wrapf(player.yaw - wash_see.x, -PI, PI); var dp: float = player.pitch - wash_see.y
+			if step == 1: player.yaw = wash_see.x + deg_to_rad(9.0) * tanh(dy / deg_to_rad(9.0)); player.pitch = wash_see.y + deg_to_rad(6.0) * tanh(dp / deg_to_rad(6.0))
+	else: wash_see = Vector2.INF
 	if step == 1:
 		var on := _holding()
 		_water(on)

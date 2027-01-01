@@ -40,6 +40,14 @@ func make(old: MeshInstance3D, k: float) -> bool:
 				var d0: Vector3 = dirs[f]; var m0: Vector3 = dirs.middle; var yaw := Vector2(-d0.z, d0.x).angle_to(Vector2(-m0.z, m0.x))
 				qj = Quaternion(Vector3.UP, -yaw * _arg("lapjoin", 0.45))
 				print("LAPHANDS join %s %s %.1f deg" % [sd, f, rad_to_deg(yaw)])
+			if f == "thumb":
+				# 2027-01-01（ユーザー「もう少し外旋させて」）: the thumb pointed down under the palm and was seen from nowhere in front: a hand turned over as far as
+				# it goes. At rest on a thigh it lies beside the hand, on the inner side, a little lower
+				var tb := sk.find_bone("thumb_01_" + sd); var te := sk.find_bone("thumb_03_" + sd)
+				if tb >= 0 and te >= 0:
+					var d0: Vector3 = ((to_h * sk.get_bone_global_rest(te)).origin - (to_h * sk.get_bone_global_rest(tb)).origin).normalized()
+					var d1 := Vector3((1.0 if sd == "l" else -1.0) * _arg("lapthx", 0.5), _arg("lapthy", -0.2), -0.84).normalized()
+					qj = Quaternion().slerp(Quaternion(d0, d1), _arg("lapth", 1.0))
 			for j in 3:
 				var bi := sk.find_bone("%s_0%d_%s" % [f, j + 1, sd])
 				if bi < 0: continue
@@ -96,6 +104,9 @@ func _skirt_now(mi: MeshInstance3D):
 # 2026-12-29（ユーザー「証言シーン、澪の手首が内旋してる」）: each hand had a way of its own, laid inward across the end of a forearm that came straight
 # down: the wrist was broken inward by 60 degrees. The elbows stand a little out from her sides now, the forearms come in from there, and each hand
 # goes on the way its own forearm goes
+# 2027-01-01（ユーザー「よくなった／まだ手首が内旋してる」）: her forearms slope down by 40 degrees, and a hand laid flat at the forearm's own angle in plan is seen
+# broken inward by 10 to 15 from in front. It is laid about 9 degrees in of ahead (the forearm 41), the back of it a little outward: seen from the front it goes straight on
+var hand_way := {}             # side -> [the way the fingers go, the back of the hand] (world)
 var arm := {}                  # side -> [shoulder, upper arm's length, forearm's length] (world)
 var pole := {}                 # side -> the elbow's way out (interview.gd gives it to her arms)
 func _elbow(sd: String, w: Vector3) -> Vector3:
@@ -109,17 +120,23 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 	if skirt_mesh: _skirt_now(skirt_mesh)
 	# 2026-12-29（ユーザーの写真 docs/参考写真/手_7）: each palm flat on its own thigh, the wrist low; the under (right) hand runs mostly forward, over
 	# the lap's edge, the upper (left) one lies across its knuckles, so that the under one's fingers come out past it
-	var back := _arg("lapback", -0.02); var out := _arg("lapout", 0.058)
-	var spec := {"r": [right * out - fwd * back, (-right * _arg("laprx", 0.62) + fwd * 0.80).normalized(), 0.0], "l": [-right * _arg("laplo", 0.054) - fwd * (back - _arg("laplb", -0.005)), (right * _arg("laplx", 0.90) + fwd * 0.45).normalized(), _arg("laplh", 0.026)]}
+	# 2027-01-01（ユーザー「斜めと正面からの腕、人体の構造上変」）: the hands lay so far out toward her knees that her arms were all but straight, two tubes with no
+	# elbow. Nearer to her (back), a hand apart (out): the forearms come in from the sides and the elbows show (her arms themselves: tripo/interview/arm_length.py)
+	# 2027-01-01（ユーザー「ひじが内旋してる」）: to lay one hand on the other so near to her, her elbows stood out and her forearms ran straight across
+	# her (80 to 86 degrees inward of ahead): her upper arms were rolled inward. Now as one sits in seiza: the upper arms hang at her sides (5 to 8
+	# degrees out), the forearms go forward and a little in (under 40), each hand on its own thigh. interview.gd --armdbg prints the angles
+	var back := _arg("lapback", 0.03); var out := _arg("lapout", 0.1)
+	var spec := {"r": [right * out - fwd * back, (-right * _arg("laprx", 0.62) + fwd * 0.80).normalized(), 0.0], "l": [-right * _arg("laplo", 0.095) - fwd * (back - _arg("laplb", -0.005)), (right * _arg("laplx", 0.90) + fwd * 0.45).normalized(), _arg("laplh", 0.0)]}
 	for sd in spec:
 		var p: Vector3 = c + spec[sd][0]; var f: Vector3 = spec[sd][1]
 		var sg := 1.0 if sd == "r" else -1.0
-		pole[sd] = (right * sg * _arg("lapelb", 0.9) + Vector3.DOWN * 0.6 - fwd * 0.2).normalized()
+		pole[sd] = (right * sg * _arg("lapelb", 0.6) + Vector3.DOWN * 0.6 + fwd * _arg("lapelf", -0.7)).normalized()
 		if arm.has(sd):
 			var w0 := p + Vector3.UP * 0.02
 			var el := _elbow(sd, w0); var g := w0 - el; g.y = 0.0
 			elbow[sd] = el
-			f = Basis(Vector3.UP, deg_to_rad(_arg("lapyaw" + sd, -18.0 if sd == "r" else -26.0)) * sg) * g.normalized()   # (+: a little further in than the forearm)
+			print("LAPELB %s elbow %s shoulder %s wrist %s" % [sd, el, arm[sd][0], w0])
+			f = Basis(Vector3.UP, deg_to_rad(_arg("lapyaw" + sd, -27.0)) * sg) * g.normalized()   # (+: a little further in than the forearm)
 		var tip := p + f * 0.13
 		var y0 := _under(p); var y1 := _under(tip)
 		if y0 == -INF: y0 = c.y - 0.03
@@ -131,8 +148,11 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 			fa = (p + Vector3.UP * 0.02 - (elbow[sd] as Vector3)).normalized()
 			f = (f * (1.0 - _arg("lapbend", 0.0)) + fa * _arg("lapbend", 0.0)).normalized()
 			p.y = maxf(p.y, _under(p + f * 0.14) + _arg("lapup", 0.0) + float(spec[sd][2]) - f.y * 0.14)
-		wrist[sd] = p + fa * _arg("lapover", 0.056)   # (her own sleeve comes on over the hand's cuff)
+		wrist[sd] = p + fa * _arg("lapover", 0.042)   # (her own sleeve comes on over the hand's cuff)
 		var bb := (Vector3.UP - f * f.y).normalized()
+		bb = bb.rotated(f, deg_to_rad(_arg("laproll", 18.0)) * sg)   # (+: the thumb's side up, the back of the hand a little outward)
+		p += Vector3.UP * 0.04 * sin(deg_to_rad(absf(_arg("laproll", 18.0)))) * 0.6
+		hand_way[sd] = [f, bb]
 		(h[sd].root as Node3D).global_transform = Transform3D(Basis(bb.cross(-f), bb, -f), p)
 		if arm.has(sd):
 			var fw: Vector3 = p - _elbow(sd, wrist[sd])
@@ -147,5 +167,5 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 
 func close(k: float):          # 0 lying, 1 holding
 	for sd in h:
-		var a := lerpf(_arg("lapcurl", 0.28), _arg("lapfist", 1.0 if sd == "r" else 0.62), k)
+		var a := lerpf(_arg("lapcurl", 0.28), _arg("lapfist", 1.0 if sd == "r" else 0.9), k)
 		for x in h[sd].ax: (h[sd].sk as Skeleton3D).set_bone_pose_rotation(x[0], (x[1] as Quaternion) * Quaternion(x[2], a * float(x[3])))

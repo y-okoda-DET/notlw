@@ -555,6 +555,10 @@ func _fit_lines():
 		most = 1
 		for c in lines_box.get_children():
 			if c.has_meta("choice"): most = MAX_SUB_LINES
+	# 2026-12-31（採点「台詞の履歴と返事が同じ場所に重なる」）: over the answers stands the one line they answer, nothing older
+	if not "--oldmis" in OS.get_cmdline_user_args() and lines_box.get_children().any(func(c): return c.has_meta("choice")):
+		while lines_box.get_child_count() > 1 and not lines_box.get_child(0).has_meta("choice") and not lines_box.get_child(1).has_meta("choice"):
+			var c1 := lines_box.get_child(0); lines_box.remove_child(c1); c1.queue_free()
 	while lines_box.get_child_count() > 1:
 		var total := 0
 		for c in lines_box.get_children(): total += row_lines(c)
@@ -899,8 +903,38 @@ func _lookers():
 # 試作315 #19（ユーザー「6章の始まり、左上のテキスト、前からの修正が未だに反映されていない」）: ch6 runs its own
 # _process and never called _update_looks, so its mission line (the motive ◇ among them) was never shown. ch8 is not Mio's view (281)
 var mission_off := false   # (暗箱: an errand done with does not stand over the dark she is looking at)
+# 2026-12-31（採点「用の済んだ字を早く消す」、ユーザー「すべて直しましょう」）: the errand stood at the top left all through the taping and the
+# boarding. It is read once and goes; it comes back, once, when she has stood with nothing in her hands for a while (she may have
+# forgotten it), or has walked about for long without getting anywhere. --oldmis: as it was
+const MIS_IDLE := 9.0
+const MIS_LONG := 40.0
+var mis_on := true        # the line is being shown (or waits for the page to be free)
+var mis_seen := 0.0       # how long it has been readable this time
+var mis_still := 0.0      # stood still, free, her hands empty
+var mis_away := 0.0       # since it went
+var mis_a := 0.0
+var mis_at := Vector3.INF
+func _hands_busy() -> bool:
+	if ham_on or is_instance_valid(board_hand): return true
+	var h = get("hw")
+	return h != null and is_instance_valid(h) and bool(h.get("on"))
 func _mission_vis():
-	if mission_box: mission_box.visible = mission != "" and not mission_off and tes_box.get_child_count() == 0 and mission_top
+	if mission_box == null: return
+	var free := mission != "" and not mission_off and tes_box.get_child_count() == 0 and mission_top
+	if "--oldmis" in OS.get_cmdline_user_args(): mission_box.visible = free; return
+	var dt := get_process_delta_time()
+	if mis_on:
+		if free and mis_a > 0.5: mis_seen += dt
+		if mis_seen > clampf(mission.length() / 7.0 + 2.5, 5.0, 8.0): mis_on = false; mis_still = 0.0; mis_away = 0.0
+	elif mission != "":
+		var busy := mode != FREE or _hands_busy()
+		if mis_at.distance_to(player.global_position) > 0.25 or busy or Input.is_anything_pressed(): mis_still = 0.0; mis_at = player.global_position
+		else: mis_still += dt
+		if not busy: mis_away += dt
+		if mis_still > MIS_IDLE or (mis_away > MIS_LONG and not busy): mis_on = true; mis_seen = 0.0
+	mis_a = move_toward(mis_a, 1.0 if free and mis_on else 0.0, dt / (0.4 if mis_on else 1.0)) if free else 0.0
+	mission_box.visible = free and mis_a > 0.01
+	mission_box.modulate.a = mis_a
 
 func _update_looks():
 	# 試作127（ユーザー「5箇所貼ったら…「最後に、玄関を見ました。」を左上に表示させる。※左上表示されないこともしばしば」）:
@@ -1051,6 +1085,18 @@ func _speaking(dt: float) -> String:
 # one rule for "she is looking at it" everywhere. A thing low by the floor is 1.3 m under the eye; measured straight,
 # its height used up most of the reach, and she had to stand over it. The height counts for less, and a low thing takes
 # a wider look (it is small in the eye). ch6.gd _pick_target was the first
+# 2027-01-01（ユーザー「すべて直しましょう」、遊んだ記録 3・7）: a door is looked at anywhere on its leaf, not only at one point of it (from the
+# stair her level eyes were on the door's top, and the point was 50° under them). c the leaf's middle, hw / hh its halves (m, along
+# x / z as `along`), reach on the floor. --oldpanel: one point, as before
+func _panel_ok(c: Vector3, hw: float, hh: float, reach: float, deg: float, along := Vector3.RIGHT) -> bool:
+	var cam := player.get_node("Head/Camera") as Camera3D
+	if absf(c.y - cam.global_position.y) > 2.3: return false
+	for i in range(-2, 3):
+		for j in range(-3, 4):
+			var to := c + along * (hw * i / 2.0) + Vector3.UP * (hh * j / 3.0) - cam.global_position
+			if Vector2(to.x, to.z).length() < reach and (-cam.global_basis.z).angle_to(to) < deg_to_rad(deg): return true
+	return false
+
 func _aim_ok(to: Vector3, reach: float, deg: float) -> bool:
 	var cam := player.get_node("Head/Camera") as Camera3D
 	if absf(to.y) > 2.1: return false   # 2026-12-29（ユーザー、版381「二階にいてもテープを貼るが出てくる」）: it is on another floor
@@ -1553,6 +1599,12 @@ class Strike extends Control:
 
 func _choose():
 	cur["chosen"] = true
+	# 2026-12-31（採点「前の台詞と選ばなかった返事が残る」）: what was said before the question goes with the answers not taken
+	if not "--oldmis" in OS.get_cmdline_user_args():
+		for row in lines_box.get_children():
+			if row.has_meta("choice"): continue
+			var tw0 := (row as Control).create_tween(); tw0.tween_property(row, "modulate:a", 0.0, 0.25)
+			tw0.tween_callback(func(): if row.get_parent(): row.get_parent().remove_child(row); row.queue_free())
 	# 試作281（別のスレッド「ふだんの会話の選択肢が、重い選択と同じ見え方」）: an everyday answer leaves no struck rows; the
 	# ones not taken go at once. The heavy ones (2時半 at the door, the testimonies) keep their own forms and their strikes
 	for i in range(choice_lbs.size()):
@@ -1588,6 +1640,7 @@ func _note_pick():
 	all.append(words); set_flag("said_all", all)
 
 func _set_mission(words: String):
+	if words != mission or words == "": mis_on = true; mis_seen = 0.0; mis_a = 0.0
 	mission = words; mission_off = false
 	mission_lb.text = _wrap_row(Tw(words), 24.0) if words != "" else ""
 	if board_note: board_note.text = ("— " + Tw(words)) if words != "" else ""
@@ -3142,7 +3195,8 @@ func _ham_hand():
 		# air. The rest of the sleeve goes on from it to her shoulder, out of the frame at her own side (_ham_pose lays it)
 		ham.set_meta("upper", [arm.get_child(0), _sleeve_on(ham, Color(0.17, 0.17, 0.174))])
 		# 2026-12-25: a step nearer the nail, the light by her eye burnt the fist white and the grey sleeve went into the boards' own grey
-		for mi in arm.find_children("*", "MeshInstance3D", true, false):
+		if not "--oldsleeve" in OS.get_cmdline_user_args(): preload("res://scripts/sleeve.gd").put_on(arm, Color(0.76, 0.74, 0.72))
+		else: for mi in arm.find_children("*", "MeshInstance3D", true, false):
 			var sm := (mi as MeshInstance3D).get_active_material(0)
 			if sm is BaseMaterial3D: var dk := sm.duplicate() as BaseMaterial3D; dk.albedo_color = (sm as BaseMaterial3D).albedo_color * Color(0.76, 0.74, 0.72); (mi as MeshInstance3D).material_override = dk
 	# 試作282（ユーザー「釘にかなづちがヒットしてない。当てて、釘が入り込んでいくようにする」）: the pivot put the grip's origin (the
@@ -3169,7 +3223,8 @@ const STUMP := Vector3(0.033, -0.045, 0.297)   # the arm model's cut end (mio_ar
 const STUMP_R := 0.0505
 
 # the rest of her sleeve, from the arm model's cut end to her shoulder: [upper arm, elbow], in the world
-func _sleeve_on(p: Node, col := Color(0.3, 0.305, 0.315)) -> Array:
+func _sleeve_on(p: Node, col := Color(0.3, 0.305, 0.315), plaid := 0.0) -> Array:
+	if not "--oldsleeve" in OS.get_cmdline_user_args(): return _sleeve_cloth(p, col, plaid)
 	var knit := StandardMaterial3D.new(); knit.albedo_color = col; knit.roughness = 0.9
 	var up_m := CylinderMesh.new(); up_m.top_radius = 1.12; up_m.bottom_radius = 1.0; up_m.height = 1.0; up_m.radial_segments = 28; up_m.rings = 1
 	var jm := SphereMesh.new(); jm.radius = 1.0; jm.height = 2.0
@@ -3179,6 +3234,54 @@ func _sleeve_on(p: Node, col := Color(0.3, 0.305, 0.315)) -> Array:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		out.append(mi)
 	return out
+# 2026-12-31（採点「板打ちの袖が平たい筒に見える」、ユーザー「すべて直しましょう」）: a straight tube with a ball at the elbow, of one tone. Now cloth: it bunches where
+# the arm bends, the folds running slantwise round it and dying out up the arm, their hollows darker; the elbow is the same piece, drawn in to
+# the forearm's end. One mesh in the tube's own measures (radius 1, length 1 from the elbow at -0.5), so _sleeve_lay lays it as before
+static func _fold(th: float, m: float) -> float:   # -1 a hollow .. 1 a ridge, at th round the arm, m along it from the elbow (0..1)
+	var a := sin(TAU * (m * 5.2 + 0.23 * sin(th + 0.6)) + 0.9 * sin(th * 2.0 + 1.1))
+	var b := sin(TAU * (m * 3.1 - 0.34 * cos(th - 0.8)) + 1.7)
+	var f := 1.0 - 2.0 * pow(absf(a), 0.65)
+	return (f * (0.65 + 0.35 * sin(th + 2.0)) + 0.45 * b) * (0.30 + 0.70 * exp(-m * 3.2))
+func _sleeve_cloth(p: Node, col: Color, plaid := 0.0) -> Array:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg := 56; var up := 72; var cap := 8
+	for j in cap + up + 1:
+		var m := maxf(0.0, float(j - cap) / up)
+		var ca := float(cap - j) / cap * PI * 0.48 if j < cap else 0.0   # the elbow's round end, below the tube
+		for i in seg + 1:
+			var th := TAU * i / seg
+			var f := _fold(fmod(th, TAU), m)
+			var r := (1.0 + 0.12 * m + 0.115 * f) * cos(ca)
+			st.set_smooth_group(0)
+			st.set_uv(Vector2(th / TAU, m)); st.set_uv2(Vector2(clampf(0.5 + 0.5 * f, 0.0, 1.0), sin(ca)))
+			st.set_normal(Vector3(cos(th), 0, sin(th)))
+			st.add_vertex(Vector3(cos(th) * r, -0.5 + m - 0.16 * sin(ca), sin(th) * r))
+	for j in cap + up:
+		for i in seg:
+			var q := j * (seg + 1) + i
+			for v in [q, q + 1, q + seg + 1, q + 1, q + seg + 2, q + seg + 1]: st.add_index(v)
+	st.generate_normals()
+	var mat := ShaderMaterial.new(); var sh := Shader.new(); mat.shader = sh
+	sh.code = """shader_type spatial;
+uniform vec3 col; uniform float plaid = 0.0;
+varying float fo; varying vec2 q;
+void vertex() { fo = UV2.x; q = UV; }
+void fragment() {
+	// the knit: fine ribs along the arm, a stitch across them; the hollows of the folds hold the dark, their ridges take the light
+	float rib = 0.5 + 0.5 * sin(q.x * 6.2832 * 46.0); float st = 0.5 + 0.5 * sin(q.y * 330.0 + rib * 2.4);
+	float far = smoothstep(0.0, 0.6, fwidth(q.x) * 46.0);
+	vec3 c = col * mix(0.44, 1.8, smoothstep(0.12, 0.95, fo)) * mix(0.86 + 0.20 * rib * (0.6 + 0.4 * st), 1.0, far);
+	// Kiryu's check: broad dark bands both ways over the pale cloth, a thin light line in each
+	float a = fract(q.x * 7.0); float b = fract(q.y * 7.5 + 0.2);
+	float bands = 0.5 * step(0.45, a) + 0.5 * step(0.45, b); float thin = max(step(abs(a - 0.72), 0.035), step(abs(b - 0.72), 0.035));
+	c = mix(c, col * mix(0.52, 1.30, smoothstep(0.10, 0.90, fo)) * mix(1.45, 0.45, bands) * (1.0 + 0.5 * thin), plaid);
+	ALBEDO = c; ROUGHNESS = 0.95; SPECULAR = 0.15;
+}
+"""
+	mat.set_shader_parameter("col", Vector3(col.r, col.g, col.b)); mat.set_shader_parameter("plaid", plaid)
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; p.add_child(mi); mi.top_level = true
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	return [mi]
 # 2026-12-24: the hand that holds the candle has its whole arm, and the sleeve of it is drawn out along its own line past the
 # picture's edge (ch6.gd ARM_SHADER, LONG). A second sleeve put on at the cut end showed as a post with a round cap when she
 # looked straight down: the arm comes up close under the eye there, and any join in it is seen
@@ -3189,10 +3292,10 @@ func _fore_whole(arm: Node3D, on := true):
 		sm.set_shader_parameter("GONE", 9.0 if on else 0.13); sm.set_shader_parameter("ENDK", 1.0 if on else 0.72)
 		sm.set_shader_parameter("LONG", 5.0 if on else 0.0); (mi as MeshInstance3D).extra_cull_margin = 1.5 if on else 0.6
 
-func _sleeve_lay(sl: Array, from: Vector3, to: Vector3):
+func _sleeve_lay(sl: Array, from: Vector3, to: Vector3, r := STUMP_R):
 	var l := maxf(0.1, from.distance_to(to))
-	(sl[0] as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (to - from) / l)) * Basis.from_scale(Vector3(STUMP_R, l, STUMP_R)), (from + to) * 0.5)
-	(sl[1] as Node3D).global_transform = Transform3D(Basis.from_scale(Vector3.ONE * STUMP_R), from)
+	(sl[0] as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (to - from) / l)) * Basis.from_scale(Vector3(r, l, r)), (from + to) * 0.5)
+	if sl.size() > 1: (sl[1] as Node3D).global_transform = Transform3D(Basis.from_scale(Vector3.ONE * STUMP_R), from)
 
 func _ham_fit_fist(arm: Node3D, grip: Node3D, at: Vector3, fore: Vector3):
 	var sk: Skeleton3D = arm.find_children("*", "Skeleton3D", true, false)[0]
