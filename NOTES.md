@@ -1201,3 +1201,10 @@ story.gd の NOTE_SFX は、ト書きの中の語を上から順に探して音�
 - 2027-01-01 「よくなった／まだ手首が内旋してる」（ユーザー、腕の指摘の4回目）：手首の折れは、**上から見た角度ではなく、画で見た角度**で比べる。前腕は40度で下り、手は太ももの上で寝ているので、上から見て同じ向きに置いても、正面からは手が前腕より 6〜8度 内へ折れて見え、手の甲も11度内へ倒れていた（interview.gd `--armdbg` の「WRIST … seen from the front」）。lapyawr/lapyawl −22、laproll 8、lapover 0.042 で、正面から見て前腕 30〜33度・手 20度、手の甲は外へ2度。
   - 手を外へ向けると、手元の画で手首の角が袖からとがって出た。切り口の形や、足した袖口では消えず（袖口は下側が黒い塊になった）、袖を手首へ 1.4cm 深くかぶせたら消えた。
 - 2027-01-01 「もう少し外旋させて」（ユーザー、腕の指摘の5回目）：手が「内へ伏せて」見えるかは、手首の角度だけでなく**親指が見えるか**で決まる。澪の手は親指が手のひらの下へ向いていて、どの角度からも見えなかった。laphands.gd で親指の付け根を回し、手の内側の横へ出した（lapthx .5、lapthy -.2）。あわせて laproll 8→18（手の甲は外へ14度）、lapyaw −22→−27（手は前方から内へ9〜10度、前腕は40度のまま）。laproll 22 以上で親指を直さないと、手元の画で親指の先がとがった別の指に見える。
+
+## 2027-01-01 人物の体を骨で測る通し（godot/check/body/）
+- `bash godot/check/body/body.sh <pck のフォルダ> <名前> --cwho [--cwarm=3]`（CEVERY=10 CSTILL=30 で全章）→ `python3 godot/check/body/sheet.py $WORK/body/<名前> <出力>`。contact.sh と同じ通しで、撮るたびに人の骨（modifier を当てた後の形。`skeleton_updated` の中で読む）を測り body.tsv に書く。印の付いた人は近くからも撮る（刷りなし）。印の線は sheet.py の LIMIT で決め直せる（測り直し不要）。
+- 撮らない間にゲームの小さな画面（main.gd の電話の画面、anbako.gd、car.gd のミラー）がスクリプトから毎コマ UPDATE_ALWAYS に戻され、llvmpipe が 3D を描き続けていた（第1章の撮影で 1コマ 1秒）。小さい間は全 SubViewport に disable_3d を立てて止めた（body.gd `_hush3d`）。contact.gd にも同じ問題がある。
+- 2本同時に回すとメモリ 15GB でも落ちる（1本 7GB）。run_in_background は 2時間で止まるので、長い通しは `setsid nohup … &` で走らせる。
+- 警察官は骨のない置物（police_pose*.glb）なので測れない。車の中の人は車に当たりがなく、見えていると判定されるので一覧から外す（sheet.py SKIP_CH）。
+- Mixamo の名前の骨（mixamorig_*）も読む（body.gd `_fb`）。
