@@ -251,6 +251,8 @@ func _stage():
 	lift = Lift.new(); nsk.add_child(lift)   # (before Hold: her hand stays on the wound as the head comes up)
 	hold = Hold.new(); nsk.add_child(hold)
 	unbow = Unbow.new(); nsk.add_child(unbow)
+	reach = Reach.new(); nsk.add_child(reach)      # (from the start: made at the grab it ran after the sleeve's own, and her reaching arm stayed twisted)
+	if nsk.has_node("sleeve"): nsk.move_child(nsk.get_node("sleeve"), -1)   # (natarm.gd: after all that moves her arms)
 	nrig.global_transform = Transform3D(Basis(Vector3.UP, 0.0), gp(_np()[0][0], _np()[0][1], _np()[0][2]))
 	nat.visible = false
 	# the tripod and the camcorder on it: lifted out of the house (their vertices are in the house's own frame) onto a
@@ -817,6 +819,10 @@ func _night(dt: float):
 		if upm: upm.target_deg = lerpf(24.0, 8.0, uk)
 		if hold and nstate in ["walk", "stand"]: hold.w = 1.0 - uk   # her hand comes down from the wound as she looks up, and goes back
 	_wobble(dt)
+	if nsk.has_node("sleeve"):
+		var sv := nsk.get_node("sleeve"); var up_ := 1.0 if fall_t < 0.0 else 1.0 - smoothstep(0.0, 0.7, fall_t)
+		sv.loose["r"] = up_ * (1.0 - maxf(reach.w if reach else 0.0, float(rh4.w) if rh4 else 0.0))
+		sv.loose["l"] = (1.0 - hold.w) if nstate in ["walk", "stand", "grab"] else 0.0
 	if unbow and nstate in ["grab", "stand", "walk"]:
 		unbow.w = move_toward(unbow.w, 1.0 if caught else 0.0, dt * 1.1)
 	match nstate:
@@ -1183,7 +1189,6 @@ class Hold extends SkeletonModifier3D:
 			sk.set_bone_global_pose(ha, Transform3D(Basis(Quaternion().slerp(q4 * q3, w)) * g3.basis, g3.origin))
 			if "--holddbg" in OS.get_cmdline_user_args() and Engine.get_process_frames() % 120 == 0:
 				print("HOLD bend %.0f twist %.0f wrist %s mid %s" % [rad_to_deg(q3.get_angle()), rad_to_deg(pn.signed_angle_to(inw, want)), g3.origin, mid])
-		if sk.has_meta("natarm"): preload("res://scripts/natarm.gd").unroll(sk, "l", 0.65 * w)
 		last = {"upperarm_l": sk.get_bone_pose_rotation(ua), "lowerarm_l": sk.get_bone_pose_rotation(la)}
 var hold: Hold
 
@@ -1700,6 +1705,7 @@ func _grab_hand(g: float):
 			var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.82, 0.62); l.omni_range = 1.3; l.light_specular = 0.2; l.shadow_enabled = false; l.light_cull_mask = GRAB_LAYER; l.light_volumetric_fog_energy = 0.0
 			l.set_meta("own_shadow", true); main.add_child(l); rim4.append(l)
 		rh4 = load("res://scripts/reach.gd").new(); rh4.side = "r"; rh4.palm_up = true; rh4.palm_dir = Vector3.DOWN; nsk.add_child(rh4)
+		if nsk.has_node("sleeve"): nsk.move_child(nsk.get_node("sleeve"), -1)
 	var q := _grip4(); var vf: Vector3 = q.f; var left: Vector3 = q.l; var wrist: Vector3 = q.w; var elbow: Vector3 = q.e
 	# 2026-12-29（ユーザー、版381 #35「左下、伸びている手がずっと表示される」）: this arm, made for her own eyes, was left standing in the air when Natsuki had
 	# let go (on the tape beside Mio's whole body, to its end). It goes down out of the picture as the sleeve is let go; on the

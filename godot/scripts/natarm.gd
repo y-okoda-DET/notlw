@@ -23,13 +23,18 @@ static func put_on(inst: Node, ap: AnimationPlayer):
 	var mi: MeshInstance3D = null
 	for m in sk.find_children("*body*", "MeshInstance3D", true, false): if (m as MeshInstance3D).skin: mi = m
 	if mi == null or sk.has_meta("natarm"): return
+	if "--armdbg" in OS.get_cmdline_user_args(): print("NBONES ", range(sk.get_bone_count()).map(func(b): return sk.get_bone_name(b)).filter(func(n): return n.ends_with("_l") and not n.contains("_0")))
 	var src: ArrayMesh = load("res://scripts/slimarm.gd").orig.get(mi.mesh.get_rid().get_id(), mi.mesh)
 	var id := src.get_rid().get_id()
+	for x in ["l", "r"]:   # one bone more on each side, for the sleeve's top (class Sleeve)
+		if sk.find_bone("sleeve_" + x) < 0:
+			var nb := sk.get_bone_count(); sk.add_bone("sleeve_" + x); sk.set_bone_parent(nb, sk.find_bone("upperarm_" + x))
 	if not made.has(id): made[id] = _make(sk, mi, src)
 	var r: Array = made[id]
 	if r.is_empty(): return
 	for b in r[2]: sk.set_bone_rest(b, r[2][b]); sk.set_bone_pose_position(b, (r[2][b] as Transform3D).origin)
 	mi.mesh = r[0]; mi.skin = r[1]; sk.set_meta("natarm", true)
+	var sv := Sleeve.new(); sv.name = "sleeve"; sk.add_child(sv)
 	if "--armdbg" in OS.get_cmdline_user_args(): sk.skeleton_updated.connect(func(): _measure(sk))
 	# the clips carry each bone's place too: theirs is the old arm's
 	for ln in ap.get_animation_library_list():
@@ -52,6 +57,7 @@ static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 		var bi := sn.get_bind_bone(q)
 		bind.append(bi if bi >= 0 else sk.find_bone(sn.get_bind_name(q)))
 	var of := {}; for q in bind.size(): of[bind[q]] = q
+	var nq: int = bind.size()   # the two binds after the body's own: the sleeves' tops
 	var M: Transform3D = sk.get_bone_global_rest(bind[0]) * sn.get_bind_pose(0); var Mi := M.affine_inverse()
 	var ng := {}; for b in sk.get_bone_count(): ng[b] = sk.get_bone_global_rest(b)
 	var ar := src.surface_get_arrays(0); var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = ar[Mesh.ARRAY_NORMAL]
@@ -104,6 +110,7 @@ static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 			var pa := b
 			while pa >= 0 and pa != bC: pa = sk.get_bone_parent(pa)
 			if pa == bC: ng[b].origin = sk.get_bone_global_rest(b).origin + (C2 - C1)
+		var done := {}; var qS: int = nq + (0 if s == "l" else 1)
 		var qB: int = of.get(bB, -1); var qA: int = of.get(bA, -1); var qT: int = of.get(bT, qB)
 		for e in lst:
 			var v: int = e[0]; var x: float = e[1]; var p: Vector2 = e[2]; var wh: float = e[4]
@@ -121,7 +128,7 @@ static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 			var hand := smoothstep(0.35, 0.9, wh)
 			to = to.lerp(g + (C2 - C1), hand)
 			var on := smoothstep(0.02, 0.15, x) * side
-			vs[v] = Mi * g.lerp(to, on); moved[v] = true
+			vs[v] = Mi * g.lerp(to, on); moved[v] = true; done[v] = true
 			# what carries it
 			var sum := {}
 			for z in per: sum[bs[v * per + z]] = sum.get(bs[v * per + z], 0.0) + ws[v * per + z]
@@ -131,10 +138,15 @@ static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 			var onw := smoothstep(0.05, 0.16, x) * side; var mix := {}
 			for z in sum: mix[z] = float(sum[z]) * (1.0 - onw) if mine.get(z, 0) != 2 else float(sum[z])
 			for z in neu: mix[z] = mix.get(z, 0.0) + float(neu[z]) * onw
+			# the top of the sleeve goes with the shoulder, its end with the elbow, and the turn between the two is spread along it
+			var wa: float = mix.get(qA, 0.0); var up := clampf((q - 0.10) / 0.78, 0.0, 1.0); up = lerpf(up, smoothstep(0.0, 1.0, up), 0.5)
+			if wa > 0.0: mix[qA] = wa * up; mix[qS] = wa * (1.0 - up)
 			var ks := mix.keys(); ks.sort_custom(func(a, b): return mix[a] > mix[b])
 			var tot := 0.0
 			for z in mini(per, ks.size()): tot += mix[ks[z]]
 			for z in per: bs[v * per + z] = ks[z] if z < ks.size() else 0; ws[v * per + z] = float(mix[ks[z]]) / tot if z < ks.size() else 0.0
+		for z in bs.size():   # what of the shoulder was not touched above goes with the sleeve's top too (left with the upper arm's turn, the seam tore)
+			if bs[z] == qA and not done.has(z / per): bs[z] = qS
 	# the normals of what moved (points that share a place share one)
 	var key := {}; var acc := {}
 	for v in moved: key[v] = Vector3i(old[v] * 20000.0)
@@ -153,28 +165,56 @@ static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 	var sn2 := Skin.new(); var rest := {}
 	for q in bind.size():
 		sn2.add_bind(bind[q], (ng[bind[q]] as Transform3D).affine_inverse() * M); sn2.set_bind_name(q, sn.get_bind_name(q))
+	for x in ["l", "r"]: sn2.add_bind(sk.find_bone("sleeve_" + x), (ng[sk.find_bone("upperarm_" + x)] as Transform3D).affine_inverse() * M)
 	for b in sk.get_bone_count():
+		if String(sk.get_bone_name(b)).begins_with("sleeve_"): continue
 		if (ng[b] as Transform3D).origin.distance_to(sk.get_bone_global_rest(b).origin) < 1e-5: continue
 		var pa := sk.get_bone_parent(b); rest[b] = (ng[pa] as Transform3D).affine_inverse() * (ng[b] as Transform3D) if pa >= 0 else ng[b]
 	print("NATARM %d points, %d ms" % [moved.size(), Time.get_ticks_msec() - t0])
 	return [out, sn2, rest]
 
-# the upper arm turned about itself until its own hinge faces the way the forearm folds (an arm swung to its place by the shortest way keeps the turn it hung
-# with: held up to her head, the elbow bent a quarter turn off its hinge). The forearm and the hand stay where they are
-static func unroll(sk: Skeleton3D, s: String, k: float):
-	var ua := sk.find_bone("upperarm_" + s); var la := sk.find_bone("lowerarm_" + s); var ha := sk.find_bone("hand_" + s)
-	var A := sk.get_bone_global_pose(ua); var B := sk.get_bone_global_pose(la); var C := sk.get_bone_global_pose(ha)
-	var u := (B.origin - A.origin).normalized(); var f := (C.origin - B.origin).normalized(); var fl := f - u * f.dot(u)
-	if fl.length() < 0.15: return       # (a straight arm has no such way)
-	var fr: Vector3 = A.basis.orthonormalized() * sk.get_bone_global_rest(ua).basis.orthonormalized().inverse() * Vector3.BACK
-	fr -= u * fr.dot(u)
-	if fr.length() < 0.05: return
-	var an := fr.normalized().signed_angle_to(fl.normalized(), u) * k * smoothstep(0.15, 0.45, fl.length())
-	sk.set_bone_global_pose(ua, Transform3D(Basis(u, an) * A.basis, A.origin)); sk.set_bone_global_pose(la, B)
+# 2027-01-01（ユーザー「上腕のねじれが気になる」）. Last of all that moves her: the walk's clip lets both arms hang rolled in at the shoulder (the left by 85 degrees, the
+# right by 35), so the sleeve's seam came round to the front, its ribs ran aslant and the forearms folded across her. 1. an arm that is not busy is turned back
+# about its own upper arm, forearm and hand with it, and folds forward. 2. the upper arm's hinge faces the way the forearm folds. 3. what turn is left is spread:
+# the sleeve's top stays with the shoulder, its end with the elbow; the forearm carries on from there and the hand's turn is spread down to the cuff
+class Sleeve extends SkeletonModifier3D:
+	var loose := {"l": 0.0, "r": 0.0}     # how far each arm is its own (fps.gd: not on the wound, not on Mio's sleeve, not on the floor)
+	const N = preload("res://scripts/natarm.gd")
+	func _process_modification():
+		var sk := get_skeleton()
+		if sk == null: return
+		for s in ["l", "r"]:
+			var ua := sk.find_bone("upperarm_" + s); var la := sk.find_bone("lowerarm_" + s); var ha := sk.find_bone("hand_" + s)
+			var cl := sk.find_bone("clavicle_" + s); var ch := sk.find_bone("spine_03"); var sl := sk.find_bone("sleeve_" + s); var tb := sk.find_bone("lowerarm_twist_" + s)
+			var ra := (sk.get_bone_global_rest(la).origin - sk.get_bone_global_rest(ua).origin).normalized(); var rf := (sk.get_bone_global_rest(ha).origin - sk.get_bone_global_rest(la).origin).normalized()
+			if loose[s] > 0.001:
+				var t0: float = N._twist(N._turn(sk, ch).inverse() * N._turn(sk, ua), ra); var g := sk.get_bone_global_pose(ua)
+				var u0 := (sk.get_bone_global_pose(la).origin - g.origin).normalized()
+				sk.set_bone_global_pose(ua, Transform3D(Basis(u0, -t0 * 0.9 * loose[s]) * g.basis, g.origin))
+			var A := sk.get_bone_global_pose(ua); var B := sk.get_bone_global_pose(la); var C := sk.get_bone_global_pose(ha)
+			var u := (B.origin - A.origin).normalized(); var f := (C.origin - B.origin).normalized(); var fl := f - u * f.dot(u)
+			var fr: Vector3 = N._turn(sk, ua) * Vector3.BACK; fr -= u * fr.dot(u)
+			if fl.length() > 0.12 and fr.length() > 0.05:
+				A.basis = Basis(u, (0.65 if s == "l" else lerpf(0.3, 0.65, loose[s])) * fr.normalized().signed_angle_to(fl.normalized(), u) * smoothstep(0.12, 0.40, fl.length())) * A.basis
+				sk.set_bone_global_pose(ua, A)
+			var tu := N._turn(sk, ua); var t1: float = N._twist(N._turn(sk, ch).inverse() * tu, ra); var t2: float = N._twist(N._turn(sk, cl).inverse() * tu, ra)
+			if sl >= 0: sk.set_bone_global_pose(sl, Transform3D(Basis(u, -lerp_angle(t1, t2, 0.5)) * A.basis, A.origin))
+			sk.set_bone_global_pose(la, B)
+			var t3: float = N._twist(tu.inverse() * N._turn(sk, la), rf); var t4: float = N._twist(N._turn(sk, la).inverse() * N._turn(sk, ha), rf)
+			B.basis = Basis(f, -t3 + 0.25 * (t3 + t4)) * B.basis     # (a quarter of the hand's turn at the elbow, the rest down the forearm: all of it there, a palm turned up pinched the sleeve)
+			sk.set_bone_global_pose(la, B)
+			sk.set_bone_global_pose(ha, C)
+			if tb >= 0:
+				var g := sk.get_bone_global_pose(tb)
+				sk.set_bone_global_pose(tb, Transform3D(Basis(f, 0.85 * N._twist(N._turn(sk, la).inverse() * N._turn(sk, ha), rf)) * g.basis, g.origin))
 
 # check only (--armdbg), as the pose is drawn: the elbow's bend; "roll", how far the upper arm is turned about itself from where its own hinge would bend it that
 # way (0: the forearm folds to the front of the arm; a person's gives some 60 either way, by turning at the shoulder); the hand's bend from the forearm, and the
 # palm's turn about it from the elbow's plane (a person's: 0 to 170, thumb up to palm down ...)
+static func _twist(q: Quaternion, ax: Vector3) -> float:   # how far q turns about ax (the rest of it is swing)
+	return wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(ax), q.w), -PI, PI)
+static func _turn(sk: Skeleton3D, b: int) -> Quaternion:   # from the rest to the pose
+	return (sk.get_bone_global_pose(b).basis.orthonormalized() * sk.get_bone_global_rest(b).basis.orthonormalized().inverse()).get_rotation_quaternion()
 static var last_dbg := 0
 static func _measure(sk: Skeleton3D):
 	if Engine.get_process_frames() - last_dbg < 12 and Engine.get_process_frames() != last_dbg: return
@@ -190,3 +230,6 @@ static func _measure(sk: Skeleton3D):
 		var pn: Vector3 = h.cross((g.call("index_01") as Transform3D).origin - (g.call("pinky_01") as Transform3D).origin) * (1.0 if s == "l" else -1.0)
 		var inn := (u - f * u.dot(f)).normalized(); pn = (pn - f * pn.dot(f)).normalized()
 		print("NARM %s upper %s fore %s | bend %d roll %d | hand bend %d palm %d | L %.3f %.3f" % [s, u.snapped(Vector3.ONE * 0.01), f.snapped(Vector3.ONE * 0.01), deg.call(u.angle_to(f)), deg.call(fr.signed_angle_to(fl, u)), deg.call(f.angle_to(h)), deg.call(inn.signed_angle_to(pn, f)), A.origin.distance_to(B.origin), B.origin.distance_to(C.origin)])
+		var ix := [sk.find_bone("spine_03"), sk.find_bone("clavicle_" + s), sk.find_bone("upperarm_" + s), sk.find_bone("lowerarm_" + s), sk.find_bone("hand_" + s)]
+		var ra := (sk.get_bone_global_rest(ix[3]).origin - sk.get_bone_global_rest(ix[2]).origin).normalized(); var rf := (sk.get_bone_global_rest(ix[4]).origin - sk.get_bone_global_rest(ix[3]).origin).normalized()
+		print("NTWI %s cloth: chest-arm %d collar-arm %d elbow %d wrist %d | rest arm %s" % [s, deg.call(_twist(_turn(sk, ix[0]).inverse() * _turn(sk, ix[2]), ra)), deg.call(_twist(_turn(sk, ix[1]).inverse() * _turn(sk, ix[2]), ra)), deg.call(_twist(_turn(sk, ix[2]).inverse() * _turn(sk, ix[3]), rf)), deg.call(_twist(_turn(sk, ix[3]).inverse() * _turn(sk, ix[4]), rf)), ra.snapped(Vector3.ONE * 0.01)])
