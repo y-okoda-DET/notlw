@@ -40,6 +40,14 @@ func make(old: MeshInstance3D, k: float) -> bool:
 				var d0: Vector3 = dirs[f]; var m0: Vector3 = dirs.middle; var yaw := Vector2(-d0.z, d0.x).angle_to(Vector2(-m0.z, m0.x))
 				qj = Quaternion(Vector3.UP, -yaw * _arg("lapjoin", 0.45))
 				print("LAPHANDS join %s %s %.1f deg" % [sd, f, rad_to_deg(yaw)])
+			if f == "thumb":
+				# 2027-01-01（ユーザー「もう少し外旋させて」）: the thumb pointed down under the palm and was seen from nowhere in front: a hand turned over as far as
+				# it goes. At rest on a thigh it lies beside the hand, on the inner side, a little lower
+				var tb := sk.find_bone("thumb_01_" + sd); var te := sk.find_bone("thumb_03_" + sd)
+				if tb >= 0 and te >= 0:
+					var d0: Vector3 = ((to_h * sk.get_bone_global_rest(te)).origin - (to_h * sk.get_bone_global_rest(tb)).origin).normalized()
+					var d1 := Vector3((1.0 if sd == "l" else -1.0) * _arg("lapthx", 0.5), _arg("lapthy", -0.2), -0.84).normalized()
+					qj = Quaternion().slerp(Quaternion(d0, d1), _arg("lapth", 1.0))
 			for j in 3:
 				var bi := sk.find_bone("%s_0%d_%s" % [f, j + 1, sd])
 				if bi < 0: continue
@@ -97,7 +105,7 @@ func _skirt_now(mi: MeshInstance3D):
 # down: the wrist was broken inward by 60 degrees. The elbows stand a little out from her sides now, the forearms come in from there, and each hand
 # goes on the way its own forearm goes
 # 2027-01-01（ユーザー「よくなった／まだ手首が内旋してる」）: her forearms slope down by 40 degrees, and a hand laid flat at the forearm's own angle in plan is seen
-# broken inward by 10 to 15 from in front. It is laid 13 degrees in of ahead (the forearm 41), the back of it a little outward: seen from the front it goes straight on
+# broken inward by 10 to 15 from in front. It is laid about 9 degrees in of ahead (the forearm 41), the back of it a little outward: seen from the front it goes straight on
 var hand_way := {}             # side -> [the way the fingers go, the back of the hand] (world)
 var arm := {}                  # side -> [shoulder, upper arm's length, forearm's length] (world)
 var pole := {}                 # side -> the elbow's way out (interview.gd gives it to her arms)
@@ -128,7 +136,7 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 			var el := _elbow(sd, w0); var g := w0 - el; g.y = 0.0
 			elbow[sd] = el
 			print("LAPELB %s elbow %s shoulder %s wrist %s" % [sd, el, arm[sd][0], w0])
-			f = Basis(Vector3.UP, deg_to_rad(_arg("lapyaw" + sd, -22.0)) * sg) * g.normalized()   # (+: a little further in than the forearm)
+			f = Basis(Vector3.UP, deg_to_rad(_arg("lapyaw" + sd, -27.0)) * sg) * g.normalized()   # (+: a little further in than the forearm)
 		var tip := p + f * 0.13
 		var y0 := _under(p); var y1 := _under(tip)
 		if y0 == -INF: y0 = c.y - 0.03
@@ -142,8 +150,8 @@ func lay(c: Vector3, fwd: Vector3, right: Vector3, skirt_mesh: MeshInstance3D, e
 			p.y = maxf(p.y, _under(p + f * 0.14) + _arg("lapup", 0.0) + float(spec[sd][2]) - f.y * 0.14)
 		wrist[sd] = p + fa * _arg("lapover", 0.042)   # (her own sleeve comes on over the hand's cuff)
 		var bb := (Vector3.UP - f * f.y).normalized()
-		bb = bb.rotated(f, deg_to_rad(_arg("laproll", 8.0)) * sg)   # (+: the thumb's side up, the back of the hand a little outward)
-		p += Vector3.UP * 0.04 * sin(deg_to_rad(absf(_arg("laproll", 8.0)))) * 0.6
+		bb = bb.rotated(f, deg_to_rad(_arg("laproll", 18.0)) * sg)   # (+: the thumb's side up, the back of the hand a little outward)
+		p += Vector3.UP * 0.04 * sin(deg_to_rad(absf(_arg("laproll", 18.0)))) * 0.6
 		hand_way[sd] = [f, bb]
 		(h[sd].root as Node3D).global_transform = Transform3D(Basis(bb.cross(-f), bb, -f), p)
 		if arm.has(sd):
