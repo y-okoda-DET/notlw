@@ -1149,7 +1149,7 @@ class Hold extends SkeletonModifier3D:
 	# lies on her temple, over the wound, and the wrist is where the hand's length leaves it
 	const PALM := Vector3(0.089, 0.018, -0.035)
 	const LONG := 0.062          # wrist to the middle of the palm
-	const POLE := Vector3(0.10, -1.0, 0.55)        # where the elbow hangs: down before her ribs (2026-12-25, 360 #19: out to the side it stood at her shoulder's height, and the sleeve took half her face)
+	const POLE := Vector3(0.45, -1.0, 0.30)        # where the elbow hangs: low, and out before her side. Straight before her ribs the shoulder stood over it as a puffed sleeve (2027-01-02); out at her shoulder's height the sleeve took half her face (360 #19)
 	const FINGERS := Vector3(-0.22, 0.85, -0.42)    # (2026-12-22) the hand lies along the side of her head, not on up past it as the forearm points (in the tape, from behind, she waved)
 	func _process_modification():
 		var sk := get_skeleton()

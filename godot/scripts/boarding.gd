@@ -61,6 +61,8 @@ var reach_l: Node
 var reach_r: Node
 var board_hold: Node
 var phone_off := []
+var phone_lt: SpotLight3D
+var phone_lt_at := Vector3.ZERO
 var grip: Node3D              # the partner's hands' place on the board
 var pile_hi := -1
 var t := 0.0
@@ -794,9 +796,17 @@ func _partner_hands():
 		grip = Node3D.new(); add_child(grip)
 		reach_r = st._reach(who, null, Vector3.ZERO); reach_r.side = "r"
 		reach_l = st._reach(who, null, Vector3.ZERO); reach_l.side = "l"
-		# 2027-01-02: and his phone, lit, was still in the right one: a white glare over both hands, and the board held by a hand that held something else. In his pocket while he has the wood
-		phone_off = (main.S[who + "_node"] as Node).find_children("*", "BoneAttachment3D", true, false).filter(func(b): return b.visible)
-		main.phones(false, [who]); phone_off = phone_off.filter(func(b): return not b.visible)
+		# 2027-01-02: and his phone, lit, was still in the right one: a white glare over both hands, the board held by a hand that held something else. It is out of
+		# sight while he has the wood; its light stays in the room, from his chest (without it the wall they work at was one flat dark)
+		for m in (main.S[who + "_node"] as Node).find_children("*", "", true, false):
+			if (m is MeshInstance3D and m.get_parent() is BoneAttachment3D and (String(m.name).ends_with("_scr") or String(m.name).contains("phone") or m.get_parent().find_child("torch", true, false) != null) or m is OmniLight3D and m.name == "screen") and m.visible: m.visible = false; phone_off.append(m)
+			elif m is SpotLight3D and m.name == "torch": 
+				phone_lt = m; phone_lt_at = m.position; m.light_energy *= 1.5
+				var bm7 := m.get_node_or_null("beam") as Node3D
+				if bm7 and bm7.visible: bm7.visible = false; phone_off.append(bm7)
+	if is_instance_valid(phone_lt):
+		var psk: Skeleton3D = phone_lt.get_parent().get_parent() as Skeleton3D
+		if psk: phone_lt.global_position = psk.global_transform * psk.get_bone_global_pose(psk.find_bone("neck_01")).origin + psk.global_basis.z.normalized() * 0.16
 	if reach_r == null: return
 	if next != null:
 		var L: float = piles[0].len; var bw: float = next.get_meta("w"); var sp := float(W.sp)
@@ -834,7 +844,8 @@ func _hands_off():
 		if r != null and is_instance_valid(r): r.queue_free()
 	if is_instance_valid(board_hold): board_hold.queue_free()
 	for b in phone_off: if is_instance_valid(b): b.visible = true
-	phone_off = []
+	if is_instance_valid(phone_lt): phone_lt.position = phone_lt_at; phone_lt.light_energy /= 1.5
+	phone_off = []; phone_lt = null
 	reach_r = null; reach_l = null; board_hold = null
 
 # ---------------------------------------------------------------- the storm behind the window

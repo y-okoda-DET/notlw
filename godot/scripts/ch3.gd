@@ -2681,7 +2681,10 @@ func _mk_sleeper3():
 			hf.sleep(sk, rig, gp(9.60, 1.0, F2 + MK_MAT[4] + 0.11), mt + 0.108, mt); hf.free()
 			if main.faces.has("makoto") and main.faces.makoto.tex.has("closed"):
 				var mf: Dictionary = main.faces.makoto; mf.held = "closed"
-				if mf.mat.next_pass is ShaderMaterial: mf.mat.next_pass.set_shader_parameter("tex", mf.tex.closed)   # (the drawn lines too: they kept her eyes open)
+				for q: MeshInstance3D in rig.find_children("*_head", "MeshInstance3D", true, false):   # (the head she wears by now has a material of its own, not the one main.gd blinks)
+					for si in q.mesh.get_surface_count():
+						var d := q.get_active_material(si) as StandardMaterial3D
+						if d and String(d.resource_name).ends_with("_face"): d = d.duplicate(); d.albedo_texture = mf.tex.closed; d.next_pass = null; q.set_surface_override_material(si, d)   # (the drawn lines are an open eye's)
 			for f in ["index", "middle", "pinky"]:
 				var a1: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(f + "_01_r")).origin; var a3: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(f + "_03_r")).origin
 				print("R4 finger %s knuckle y=%.3f end y=%.3f len %.3f, plan %.2f,%.2f" % [f, a1.y, a3.y, a1.distance_to(a3), a3.x + 4.8, a3.z + 6.3])
