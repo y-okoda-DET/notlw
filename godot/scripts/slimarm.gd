@@ -6,6 +6,7 @@ const UPPER := 0.60      # what is left of the distance to the bone, at the uppe
 const FORE := 0.70       # and at the elbow; at the wrist nothing is taken
 const SHOULDER := 0.022  # m: the shoulder's own point comes in and down by this
 static var made := {}
+static var orig := {}     # the slimmed mesh -> the one it was made from (natarm.gd)
 
 static func put_on(inst: Node):
 	if "--slimarm0" in OS.get_cmdline_user_args(): return
@@ -16,7 +17,7 @@ static func put_on(inst: Node):
 			if made.has(id): mi.mesh = made[id]; continue
 			var m := _slim(sk, mi)
 			if m == null: continue
-			made[id] = m; made[m.get_rid().get_id()] = m; mi.mesh = m
+			orig[m.get_rid().get_id()] = mi.mesh; made[id] = m; made[m.get_rid().get_id()] = m; mi.mesh = m
 
 static func _slim(sk: Skeleton3D, mi: MeshInstance3D) -> ArrayMesh:
 	var seg := {}

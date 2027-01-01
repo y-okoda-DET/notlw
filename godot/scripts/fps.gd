@@ -232,6 +232,7 @@ func _stage():
 	_drawn("head"); _drawn("neck_01")
 	nap.stop(); nsk.reset_bone_poses()
 	_zombie_walk()
+	preload("res://scripts/natarm.gd").put_on(nat, nap)   # 2027-01-01: her arms, a person's
 	if not "--noupright" in OS.get_cmdline_user_args():
 		var up: Node = load("res://scripts/upright.gd").new(); up.name = "upright"; up.set("host", self); nsk.add_child(up)
 	if not "--nodrag" in OS.get_cmdline_user_args():
@@ -1138,15 +1139,18 @@ static func floor_rest(sk: Skeleton3D, fy: float, flesh: Dictionary = FLESH) -> 
 class Hold extends SkeletonModifier3D:
 	var w := 1.0
 	var last := {}           # bone -> the rotation it was given this frame
-	const WRIST := Vector3(0.100, 1.320, 0.075)     # where her wrist is when the palm is on the wound (rest pose: x her left, y up, z forward)
+	# 2027-01-01（夏希の腕）: the wrist was held at the top of her head, the palm on nothing: a salute. Measured from the head's own joint: the palm
+	# lies on her temple, over the wound, and the wrist is where the hand's length leaves it
+	const PALM := Vector3(0.089, 0.018, -0.035)
+	const LONG := 0.062          # wrist to the middle of the palm
 	const POLE := Vector3(0.10, -1.0, 0.55)        # where the elbow hangs: down before her ribs (2026-12-25, 360 #19: out to the side it stood at her shoulder's height, and the sleeve took half her face)
-	const FINGERS := Vector3(-0.30, 0.80, -0.50)    # (2026-12-22) the hand lies along the side of her head, not on up past it as the forearm points (in the tape, from behind, she waved)
+	const FINGERS := Vector3(-0.22, 0.85, -0.42)    # (2026-12-22) the hand lies along the side of her head, not on up past it as the forearm points (in the tape, from behind, she waved)
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null or w <= 0.001: return
 		var ua := sk.find_bone("upperarm_l"); var la := sk.find_bone("lowerarm_l"); var ha := sk.find_bone("hand_l"); var hd := sk.find_bone("head")
 		if ua < 0 or la < 0 or ha < 0 or hd < 0: return
-		var t: Vector3 = (sk.get_bone_global_pose(hd) * sk.get_bone_global_rest(hd).affine_inverse()) * WRIST
+		var hr := sk.get_bone_global_rest(hd); var t: Vector3 = (sk.get_bone_global_pose(hd) * hr.affine_inverse()) * (hr.origin + PALM - FINGERS.normalized() * LONG)
 		var sp := sk.get_bone_global_pose(ua).origin
 		var l1 := sp.distance_to(sk.get_bone_global_pose(la).origin); var l2 := sk.get_bone_global_pose(la).origin.distance_to(sk.get_bone_global_pose(ha).origin)
 		var n := t - sp; var d := minf(n.length(), l1 + l2 - 0.005); n = n.normalized()
@@ -1168,7 +1172,7 @@ class Hold extends SkeletonModifier3D:
 			var q3 := Quaternion(fd, want)
 			# then the palm (fingers × (index − pinky), on the left hand) in against her head; half of that turn is the forearm's
 			var pn := q3 * fd.cross(sk.get_bone_global_pose(ix).origin - sk.get_bone_global_pose(pk).origin)
-			var mid: Vector3 = (sk.get_bone_global_pose(hd) * sk.get_bone_global_rest(hd).affine_inverse()) * Vector3(0.0, 1.39, 0.02)
+			var mid: Vector3 = (sk.get_bone_global_pose(hd) * hr.affine_inverse()) * (hr.origin + Vector3(0.0, 0.02, -0.05))
 			var inw := mid - g3.origin
 			pn = (pn - want * pn.dot(want)).normalized(); inw = (inw - want * inw.dot(want)).normalized()
 			var tw := pn.signed_angle_to(inw, want)
@@ -1179,6 +1183,7 @@ class Hold extends SkeletonModifier3D:
 			sk.set_bone_global_pose(ha, Transform3D(Basis(Quaternion().slerp(q4 * q3, w)) * g3.basis, g3.origin))
 			if "--holddbg" in OS.get_cmdline_user_args() and Engine.get_process_frames() % 120 == 0:
 				print("HOLD bend %.0f twist %.0f wrist %s mid %s" % [rad_to_deg(q3.get_angle()), rad_to_deg(pn.signed_angle_to(inw, want)), g3.origin, mid])
+		if sk.has_meta("natarm"): preload("res://scripts/natarm.gd").unroll(sk, "l", 0.65 * w)
 		last = {"upperarm_l": sk.get_bone_pose_rotation(ua), "lowerarm_l": sk.get_bone_pose_rotation(la)}
 var hold: Hold
 
@@ -1835,7 +1840,7 @@ func _wobble(dt: float):
 	if wob_t > 2.0: wob_t = -1.0; _weapon_rest()
 
 class HandSize extends SkeletonModifier3D:
-	const K := 0.8
+	const K := 0.9      # 2027-01-01: 0.8 was for the thin arms she had (natarm.gd)
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null: return

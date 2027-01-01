@@ -15,7 +15,7 @@ else
   bash "$(dirname "$0")/e_overlay.sh" >/dev/null; O=$WORK/overlay
 fi
 cp "$(dirname "$0")/snap.gd" $O/snap.gd
-[ -n "${OVX:-}" ] && cp -r "$OVX"/props "$OVX"/.godot $O/   # OVX=<取り込み済みの小さな Godot の作業場>：pck にまだ無い模型を重ねる
+[ -n "${OVX:-}" ] && cp -r "$OVX"/props "$OVX"/.godot $O/ && [ -d "$OVX"/assets ] && cp -r "$OVX"/assets $O/   # OVX=<取り込み済みの小さな Godot の作業場>：pck にまだ無い模型・絵を重ねる
 python3 - "$O/boot.gd" <<'PY'
 import sys; p=sys.argv[1]; s=open(p).read()
 if "snap.gd" not in s:

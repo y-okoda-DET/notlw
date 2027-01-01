@@ -631,6 +631,8 @@ func _update_faces(t: float, lt: float):
 			if f.get("mood_line", "") != line: f.mood_line = line; f.mood = Mood.of(k, line)
 			f.mood_until = t + Mood.LINGER if f.mood != "" else 0.0
 		var mood: String = f.get("mood", "") if t < float(f.get("mood_until", 0.0)) or (line_who == k and line != "") else ""
+		# 2026-12-31 のレビュー「苦しい場面で口元が笑って見える」: at four (第5章) she is ill from her first line to her last: the corners of her mouth are down whether she speaks or not
+		if mood == "" and k == "makoto" and play == "ch5": mood = "stiff"
 		if MOOD_FORCE.has(k): mood = MOOD_FORCE[k]   # (check only: --moodforce=makoto:care,kiryu:stiff)
 		if not f.tex.has(mood): mood = ""
 		var st := mood if mood != "" else "open"
@@ -656,7 +658,18 @@ func _update_faces(t: float, lt: float):
 		if f.get("ink", "open") != ink:
 			print("MOOD %.1f %s %s" % [t, k, ink])   # (the playthrough log: which lines changed the face)
 			f.ink = ink
-			if f.mat.next_pass is ShaderMaterial: (f.mat.next_pass as ShaderMaterial).set_shader_parameter("tex", f.tex[ink])
+			if f.mat.next_pass is ShaderMaterial: (f.mat.next_pass as ShaderMaterial).set_shader_parameter("tex", _mipped(f.tex[ink]))
+
+# the pictures in assets/faces come without the smaller copies the ink (faceink.gd) reads a face from a few metres off by: with a mood
+# on, the eyes, the nose and the mouth broke into black specks (4時の真琴). The head's own picture, which "open" starts with, has them.
+var _mip := {}
+func _mipped(t: Texture2D) -> Texture2D:
+	if t == null or _mip.has(t): return _mip.get(t, t)
+	var im := t.get_image()
+	if im.is_compressed(): im.decompress()
+	if not im.has_mipmaps(): im.generate_mipmaps()
+	_mip[t] = ImageTexture.create_from_image(im)
+	return _mip[t]
 
 func _mk_spot(L: Dictionary, energy: float, angle: float, size: float, shadows := true) -> SpotLight3D:
 	var l := SpotLight3D.new()
