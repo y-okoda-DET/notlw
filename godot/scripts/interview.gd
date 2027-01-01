@@ -472,9 +472,12 @@ class TableHand extends SkeletonModifier3D:
 	var turn = null                # the hand's own way in the world, kept (Basis); null: it goes with the forearm
 	var hinge := Vector3.ZERO      # the elbow's own axis in the upper arm (as she was modelled, her hands in her lap)
 	var said := 0.0
+	var fore := Vector3.ZERO
+	var told := false
 	# --armdbg: the arm as a body has it. turn: how far the upper arm is rolled off its own hinge (+ inward); fore: the forearm's way inward of straight ahead
 	func _dbg(sk: Skeleton3D, sp: Vector3, el: Vector3, wr: Vector3):
 		said += 1.0
+		if "--armdbg" in OS.get_cmdline_user_args(): fore = sk.global_transform.basis * (wr - el)
 		if said != 4.0 or not "--armdbg" in OS.get_cmdline_user_args(): return
 		var sg := 1.0 if side == "r" else -1.0; var gt := sk.global_transform; var S := gt * sp; var E := gt * el; var W := gt * wr
 		var f := W - E; var u := E - S
@@ -623,6 +626,13 @@ func _good_hands(p: Dictionary):
 
 func _lap_tick(fist: float):
 	if lap_h: lap_h.close(smoothstep(0.0, 1.0, fist))
+	if "--armdbg" in OS.get_cmdline_user_args() and lap_h and not lap_iks.is_empty() and lap_iks[0].said > 5.0:   # the wrist: the hand against its own forearm, in her plan and as the front cut (17 deg down) sees it
+		for ik in lap_iks:
+			if ik.fore == Vector3.ZERO or ik.told: continue
+			ik.told = true; var sg := 1.0 if ik.side == "r" else -1.0; var hw: Array = lap_h.hand_way[ik.side]; var hf: Vector3 = hw[0]; var up := Vector3(0.0, 1.0, 0.0)
+			var pl := func(v: Vector3): return rad_to_deg(atan2(-v.x * sg, -v.z))
+			var sc := func(v: Vector3): return rad_to_deg(atan2(-v.x * sg, -v.y * cos(0.3) - v.z * sin(0.3)))
+			print("WRIST %s plan: fore %.0f hand %.0f | seen from the front: fore %.0f hand %.0f | back of the hand outward %.0f | bend down %.0f" % [ik.side, pl.call(ik.fore), pl.call(hf), sc.call(ik.fore), sc.call(hf), rad_to_deg(asin(clampf((hw[1] as Vector3).dot(Vector3.RIGHT) * sg, -1, 1))), rad_to_deg(asin(-hf.normalized().y) - asin(-(ik.fore as Vector3).normalized().y))])
 	for ik in lap_iks:
 		var a: Array = lap_at[ik.side][0]; var b: Array = lap_at[ik.side][1]
 		ik.target = (a[0] as Vector3).lerp(b[0], fist); ik.turn = (a[1] as Basis).slerp(b[1], fist)
