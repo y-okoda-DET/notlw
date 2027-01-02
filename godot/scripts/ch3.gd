@@ -2710,8 +2710,8 @@ const MK_SPINE := {"spine_01": [0.10, 0.0, 0.0], "spine_02": [0.12, 0.0, 0.0], "
 const MK_LIMBS := [
 	["upperarm_r", "lowerarm_r", Vector3(0.0, 0.35, 0.94)], ["lowerarm_r", "hand_r", Vector3(0.05, 0.92, 0.30)],   # the lower arm up by her face
 	["upperarm_l", "lowerarm_l", Vector3(0.15, -0.45, 0.88)], ["lowerarm_l", "hand_l", Vector3(-0.05, 0.25, 0.96)],   # the upper one before her
-	["thigh_r", "calf_r", Vector3(0.0, -0.84, 0.54)], ["calf_r", "foot_r", Vector3(0.0, -0.96, -0.28)],
-	["thigh_l", "calf_l", Vector3(0.05, -0.78, 0.62)], ["calf_l", "foot_l", Vector3(0.0, -0.93, -0.36)],
+	["thigh_r", "calf_r", Vector3(0.0, -0.87, 0.49)], ["calf_r", "foot_r", Vector3(0.0, -0.97, -0.24)],
+	["thigh_l", "calf_l", Vector3(0.05, -0.83, 0.56)], ["calf_l", "foot_l", Vector3(0.0, -0.95, -0.30)],
 	["foot_r", "ball_r", Vector3(0.0, -0.75, 0.66)], ["foot_l", "ball_l", Vector3(0.0, -0.75, 0.66)]]
 const MK_LAYER := 1 << 18   # the light on her alone (on the wall by the bed it was a round glow from nothing)
 const MK_MAT := [7.96, 0.30, 9.84, 1.14, 0.64]   # rooms2.py bed(): bed3's mattress, plan x0 y0 x1 y1 and its top over F2
@@ -2728,7 +2728,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	for sg in segs:
 		var i0 := sk.find_bone(sg[0]); var i1 := sk.find_bone(sg[1])
 		if i0 < 0 or i1 < 0: continue
-		var r := maxf(float(FL.get(sg[0], 0.06)), 0.05) * (_arg_f("--mkr=", 1.35) if sg[0] in ["pelvis", "thigh_l", "thigh_r"] else 1.15)
+		var r := maxf(float(FL.get(sg[0], 0.06)), 0.05) * (_arg_f("--mkr=", 1.12) if sg[0] in ["pelvis", "thigh_l", "thigh_r"] else 1.15)
 		if String(sg[0]).begins_with("calf"): r = 0.115   # (her trousers' wide hems: they came through the wool as a dark slit)
 		caps.append([sk.global_transform * sk.get_bone_global_pose(i0).origin, sk.global_transform * sk.get_bone_global_pose(i1).origin, r])
 	var sh: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
@@ -2753,7 +2753,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 				var q := a.lerp(b, t)
 				var d := Vector2(w.x - q.x, w.z - q.z).length()
 				if d < c[2]: h = maxf(h, q.y - y_top + sqrt(c[2] * c[2] - d * d))
-			row.append(maxf(h + 0.02, 0.12))   # (and over the bed's own blanket, bunched at the foot)
+			row.append(maxf(h + 0.02, lerpf(0.12, 0.045 + 0.088 * exp(-(pow(px - 8.60, 2.0) + pow(pyy - 1.0, 2.0)) / 0.085), smoothstep(8.30, 8.55, px))))   # (and over the bed's own blanket, bunched at the foot, and the open book on the mattress)
 			rrow.append(h + 0.02 if h > 0.0 else 0.015)
 		H.append(row); R.append(rrow)
 	# cloth: it does not follow every hollow. From each high point it falls away at a slope, as cloth over a body does (a
@@ -2798,7 +2798,8 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	# is on a woman lying on her side (the capsules alone gave a bed made over something flat)
 	var B := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
 	var hip: Vector3 = B.call("pelvis"); var knee: Vector3 = B.call("calf_l"); var foot: Vector3 = B.call("foot_l")
-	var rid := [[foot, 0.17, 0.12], [knee, 0.23, 0.15], [hip, 0.36, 0.20], [hip.lerp(sh, 0.5), 0.27, 0.18], [hip.lerp(sh, 0.88), 0.40, 0.24], [sh, 0.34, 0.20]]
+	# (2027-01-02, ユーザー「布団のかたちがお尻のところからすとんと落ちすぎ？足がないのかなと思ってしまう」: from 40 cm at the hip it fell to 23 within a hand's breadth. Her legs lie longer, and the ridge runs down them)
+	var rid := [[foot, 0.36, 0.115], [foot.lerp(knee, 0.45), 0.27, 0.105], [knee, 0.45, 0.145], [knee.lerp(hip, 0.5), 0.43, 0.165], [hip, 0.54, 0.20], [hip.lerp(sh, 0.5), 0.27, 0.18], [hip.lerp(sh, 0.88), 0.40, 0.24], [sh, 0.34, 0.20]]
 	if not ("--r4old" in OS.get_cmdline_user_args()): for q in rid: q[1] *= 0.66
 	for iu in NU + 1:
 		for iv in NV + 1:
@@ -2821,6 +2822,10 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 				row.append(maxf(sm / 9.0, float(R[iu][iv]) + 0.012 if it < 3 else 0.0))
 			E.append(row)
 		H = E
+	if "--mkprobe" in OS.get_cmdline_user_args():
+		var pr := ""
+		for iu in range(0, NU + 1, 2): pr += " %.2f:%.2f" % [lerpf(x0, x1, float(iu) / NU), (H[iu] as Array).max()]
+		print("MKPROFILE", pr)
 	print("MKRIDGE foot(%.2f %.2f) knee(%.2f %.2f) hip(%.2f %.2f) neck(%.2f %.2f)" % [_plan_x(foot), foot.z + 6.3, _plan_x(knee), knee.z + 6.3, _plan_x(hip), hip.z + 6.3, _plan_x(sh), sh.z + 6.3])
 	# 2026-12-27（採点 90点2回目「二階で眠る真琴が、黒い箱に見える」）: folds. The wool is drawn from her hip and her shoulder down to the
 	# mattress on both sides: shallow ridges running out from her, deepest half way down, gone on her and at the edges
@@ -2839,8 +2844,9 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 			var px: float = lerpf(x0, x1, float(iu) / NU)
 			var pyy: float = lerpf(MK_MAT[1] - hang, MK_MAT[3] + hang, float(iv) / NV)
 			var off := 0.0
-			if pyy < MK_MAT[1]: off = -(MK_MAT[1] - pyy) * 1.1; pyy = MK_MAT[1] - 0.015 - (MK_MAT[1] - pyy) * 0.06
-			elif pyy > MK_MAT[3]: off = -(pyy - MK_MAT[3]) * 1.1; pyy = MK_MAT[3] + 0.015 + (pyy - MK_MAT[3]) * 0.06
+			var wide := 0.05 * smoothstep(0.0, 0.05, maxf(MK_MAT[1] - pyy, pyy - MK_MAT[3])) * (1.0 - smoothstep(x1 - 0.10, x1, px))   # (over the bed's own blanket, which came through it in rags by the foot)
+			if pyy < MK_MAT[1]: off = -(MK_MAT[1] - pyy) * 1.1; pyy = MK_MAT[1] - 0.015 - (MK_MAT[1] - pyy) * 0.06 - wide
+			elif pyy > MK_MAT[3]: off = -(pyy - MK_MAT[3]) * 1.1; pyy = MK_MAT[3] + 0.015 + (pyy - MK_MAT[3]) * 0.06 + wide
 			var p := gp(px, pyy, top + float(H[iu][iv]) + off)
 			st.set_uv(Vector2(float(iu) / NU * 1.6, float(iv) / NV * 1.4))
 			st.add_vertex(p)
