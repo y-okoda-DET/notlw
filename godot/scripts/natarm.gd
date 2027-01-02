@@ -8,13 +8,12 @@ const UPPER := 0.270
 const FORE := 0.230
 # the sleeve's radius along the arm: [how far along (0 the shoulder, 1 the elbow, 2 the wrist), metres]
 const R := [[-0.1, 0.052], [0.1, 0.051], [0.35, 0.0475], [0.6, 0.0430], [0.88, 0.0375], [1.0, 0.0360], [1.25, 0.0365], [1.6, 0.031], [1.88, 0.027], [2.0, 0.026], [2.4, 0.026]]
-const LIFT := 0.025      # how far a raised upper arm's middle is carried up, to lie in line from the shoulder to the elbow (2027-01-02「二の腕が斜めからだとえぐれて見える」)
 const BEND := 0.027      # half the length over which the elbow bends
 const SHARE := 0.7
 const CAP := 0.24
 const WING := 0.8       # how much of the arm's hold on her side is given back to the body
 const BUMP := 0.011      # the elbow's point
-const HELP := [["sleeve_", "upperarm_"], ["elbow_", "upperarm_"], ["foremid_", "lowerarm_"], ["shoulder_", "upperarm_"], ["lift_", "upperarm_"]]
+const HELP := [["sleeve_", "upperarm_"], ["elbow_", "upperarm_"], ["foremid_", "lowerarm_"], ["shoulder_", "upperarm_"]]
 static var made := {}    # the body as it came -> [the mesh, the skin, {bone: its rest}]
 
 static func _prof(q: float) -> float:
@@ -214,16 +213,14 @@ static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 			var el := minf(low, 1.0 - low) * 2.0      # the elbow's own: half the bend
 			var fo := maxf(low - el * 0.5, 0.0); var h := 1.0 - wh
 			var neu := {qA: maxf(1.0 - low - el * 0.5, 0.0) * h, nq + 2 + k2: el * h, qB: fo * maxf(1.0 - 2.0 * tw, 0.0) * h, nq + 4 + k2: fo * (1.0 - absf(2.0 * tw - 1.0)) * h, qT: fo * maxf(2.0 * tw - 1.0, 0.0) * h}
-			var onw := smoothstep(0.03, 0.12, x) * side; var mix := {}
+			# (2027-01-02, ユーザー「ここ、人間の体ではこうはならない」: handed over from the body between 3 and 12 cm, half way down the upper arm, a raised arm's cloth there hung between the two and the arm was pinched thin below the shoulder. It is the arm's from the joint on)
+			var under := smoothstep(0.3, 0.9, (p - c).normalized().y * (1.0 if s == "l" else -1.0))   # its armpit side, a little later: cut off short there, the sleeve stood off her side with a notch
+			var onw := smoothstep(-0.005, lerpf(0.065, 0.092, under), x) * side; var mix := {}
 			for z in sum: mix[z] = float(sum[z]) * (1.0 - onw) if mine.get(z, 0) != 2 else float(sum[z])
 			for z in neu: mix[z] = mix.get(z, 0.0) + float(neu[z]) * onw
 			# the top of the sleeve goes with the shoulder, its end with the elbow, and the turn between the two is spread along it
 			var wa: float = mix.get(qA, 0.0); var up := clampf((q - 0.10) / 0.78, 0.0, 1.0); up = lerpf(up, smoothstep(0.0, 1.0, up), 0.5)
 			if wa > 0.0: mix[qA] = wa * up; mix[qS] = wa * (1.0 - up)
-			var li := exp(-pow((q - 0.24) / 0.22, 2.0)) * onw; var la_ := 0.0
-			for z in [qA, qS]:
-				if mix.has(z): la_ += float(mix[z]) * li; mix[z] = float(mix[z]) * (1.0 - li)
-			if la_ > 0.0: mix[nq + 8 + k2] = la_
 			var ks := mix.keys(); ks.sort_custom(func(a, b): return mix[a] > mix[b])
 			var tot := 0.0
 			for z in mini(per, ks.size()): tot += mix[ks[z]]
@@ -358,10 +355,6 @@ class Sleeve extends SkeletonModifier3D:
 			if sb >= 0 and sl >= 0:
 				var qs: Quaternion = (N._turn(sk, cl).slerp(N._turn(sk, ch), 0.5)).slerp(N._turn(sk, sl, ua), 0.5)
 				sk.set_bone_global_pose(sb, Transform3D(Basis(qs) * sk.get_bone_global_rest(ua).basis.orthonormalized() * Basis.from_scale(A.basis.get_scale()), A.origin))
-			var lb := sk.find_bone("lift_" + s)
-			if lb >= 0:
-				var g4 := sk.get_bone_global_pose(ua); var q7: Quaternion = N._turn(sk, sl, ua).slerp(N._turn(sk, ua), 0.5); var upw: Vector3 = N._turn(sk, ch) * Vector3.UP; var up7 := (upw - u * upw.dot(u)); var k7 := smoothstep(-0.55, 0.15, u.dot(upw)) * up7.length()
-				sk.set_bone_global_pose(lb, Transform3D(Basis(q7) * sk.get_bone_global_rest(ua).basis.orthonormalized() * Basis.from_scale(g4.basis.get_scale()), g4.origin + up7.normalized() * LIFT * k7))
 			var eb := sk.find_bone("elbow_" + s); var fm := sk.find_bone("foremid_" + s)
 			if eb >= 0:   # half way from the upper arm to the forearm
 				var rel := Quaternion(u, f)

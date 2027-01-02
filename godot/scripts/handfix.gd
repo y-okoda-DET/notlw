@@ -31,7 +31,8 @@ func _spec(sk: Skeleton3D, s: String) -> Dictionary:
 			var end: Vector3 = tf.origin + u * (float(board.len) * 0.5 - 0.09)
 			# he stands at its end: both forearms come along it, one palm over the upper edge, the other under the lower one, the fingers round on the far face
 			var al := -u * 0.82 - o * 0.50
-			if (s == "r") == top_r: return {"wr": end + u * 0.03 + v * (bw * 0.5 + 0.034) + o * 0.030, "f": al, "p": -v, "pole": lat * sg - up * 0.15 - front * 0.35, "curl": [30.0, 44.0, 26.0], "th": -u * 0.5 + o * 0.45 - v * 0.75}
+			# (2027-01-02, ユーザー「ここが変」: laid on the edge from above, its forearm level, the wrist broke at a right angle.) The elbow hangs at his side, the forearm rises along the near face, and the fingers go up and over the edge: the wrist runs straight on
+			if (s == "r") == top_r: return {"wr": end - u * 0.05 + v * (bw * 0.5 - 0.055) + o * 0.032, "f": v * 0.90 - u * 0.42, "p": -o, "pole": -up + lat * sg * 0.40 - front * 0.45, "curl": [22.0, 78.0, 42.0], "th": -u * 0.85 + v * 0.35 + o * 0.12}
 			return {"wr": end + u * 0.05 - v * (bw * 0.5 + 0.026) + o * 0.040, "f": al, "p": v, "pole": lat * sg - up * 0.55 + front * 0.35, "curl": [30.0, 44.0, 26.0], "th": -u * 0.5 + o * 0.45 + v * 0.75}
 		"door":
 			var h := X * sk.get_bone_global_pose(sk.find_bone("hand_" + s)).origin; var c := X * sk.get_bone_global_pose(sk.find_bone("upperarm_" + s)).origin
