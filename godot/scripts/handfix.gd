@@ -24,7 +24,7 @@ func _spec(sk: Skeleton3D, s: String) -> Dictionary:
 			if not is_instance_valid(cam): return {}
 			var c := cam.global_position; var lt := up.cross(fw)
 			if s == "r": return {"wr": c - lt * 0.088 - fw * 0.095 - up * 0.055, "f": fw * 0.72 + up * 0.62 + lt * 0.12, "p": lt - up * 0.15, "pole": -up - lt * 0.45 - fw * 0.25, "curl": [26.0, 34.0, 22.0], "th": fw * 0.35 + up * 0.55 + lt * 0.75}
-			return {"wr": c + lt * 0.066 - up * 0.092 - fw * 0.020, "f": fw * 0.80 - lt * 0.50 + up * 0.06, "p": up - lt * 0.45, "pole": -up + lt * 0.40 - fw * 0.2, "curl": [14.0, 24.0, 16.0], "th": up * 0.75 + lt * 0.30 + fw * 0.55}
+			return {"wr": c + lt * 0.066 - up * 0.092 - fw * 0.020, "f": fw * 0.80 - lt * 0.50 + up * 0.06, "p": up - lt * 0.45, "pole": -up + lt * 0.40 - fw * 0.2, "curl": [14.0, 24.0, 16.0], "th": fw * 0.80 + lt * 0.75 + up * 0.12}
 		"board":
 			if board.is_empty(): return {}
 			var tf: Transform3D = board.tf; var o: Vector3 = board.out; var u: Vector3 = tf.basis.x.normalized() * float(board.sp); var v := tf.basis.y.normalized(); var bw: float = board.w

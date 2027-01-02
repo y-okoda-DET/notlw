@@ -55,6 +55,47 @@ static func put_on(inst: Node, ap: AnimationPlayer):
 			if hit: lib.remove_animation(an); lib.add_animation(an, a)
 		ap.remove_animation_library(ln); ap.add_animation_library(ln, lib)
 
+# every edge with both ends within r of c, and longer than 6 mm, is cut in two, and its triangles with it (told by place, so both sides of a seam are cut alike)
+static func _finer(ar: Array, per: int, ix: PackedInt32Array, c: Vector3, r: float) -> PackedInt32Array:
+	var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var bs: PackedInt32Array = ar[Mesh.ARRAY_BONES]; var ws: PackedFloat32Array = ar[Mesh.ARRAY_WEIGHTS]
+	var n0 := vs.size(); var near := PackedByteArray(); near.resize(n0); var least := r * 0.065
+	for v in n0: near[v] = 1 if vs[v].distance_to(c) < r else 0
+	var mid := {}; var pairs := []; var out := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		var t := [ix[i], ix[i + 1], ix[i + 2]]; var m := [-1, -1, -1]; var cut := 0
+		for z in 3:
+			var a: int = t[z]; var b: int = t[(z + 1) % 3]
+			if near[a] + near[b] < 2 or vs[a].distance_to(vs[b]) < least: continue
+			var k := Vector2i(mini(a, b), maxi(a, b))
+			if not mid.has(k): mid[k] = n0 + pairs.size(); pairs.append(k)
+			m[z] = mid[k]; cut += 1
+		if cut == 0: out.append_array([t[0], t[1], t[2]]); continue
+		if cut == 3: out.append_array([t[0], m[0], m[2], m[0], t[1], m[1], m[2], m[1], t[2], m[0], m[1], m[2]]); continue
+		if cut == 1:
+			var z := 0 if m[0] >= 0 else 1 if m[1] >= 0 else 2
+			out.append_array([t[z], m[z], t[(z + 2) % 3], m[z], t[(z + 1) % 3], t[(z + 2) % 3]])
+		else:
+			var z := 0 if m[0] < 0 else 1 if m[1] < 0 else 2      # the edge left whole
+			var A: int = t[z]; var B: int = t[(z + 1) % 3]; var C: int = t[(z + 2) % 3]; var p: int = m[(z + 1) % 3]; var q: int = m[(z + 2) % 3]
+			out.append_array([A, B, p, A, p, q, q, p, C])
+	for q in ar.size():
+		if ar[q] == null or q in [Mesh.ARRAY_INDEX, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: continue
+		var a = ar[q]; var st: int = a.size() / n0
+		for k: Vector2i in pairs:
+			if q == Mesh.ARRAY_NORMAL: a.append(((a[k.x] + a[k.y]) as Vector3).normalized())
+			elif q == Mesh.ARRAY_TANGENT:
+				var t := Vector3(a[k.x * 4] + a[k.y * 4], a[k.x * 4 + 1] + a[k.y * 4 + 1], a[k.x * 4 + 2] + a[k.y * 4 + 2]).normalized(); a.append_array([t.x, t.y, t.z, a[k.x * 4 + 3]])
+			else: for z in st: a.append((a[k.x * st + z] + a[k.y * st + z]) * 0.5)
+		ar[q] = a
+	for k: Vector2i in pairs:
+		var sum := {}
+		for e in [k.x, k.y]: for z in per: if ws[e * per + z] > 0.0: sum[bs[e * per + z]] = sum.get(bs[e * per + z], 0.0) + ws[e * per + z] * 0.5
+		var ks := sum.keys(); ks.sort_custom(func(a, b): return sum[a] > sum[b]); var tot := 0.0
+		for z in mini(per, ks.size()): tot += sum[ks[z]]
+		for z in per: bs.append(ks[z] if z < ks.size() else 0); ws.append(float(sum[ks[z]]) / tot if z < ks.size() else 0.0)
+	ar[Mesh.ARRAY_BONES] = bs; ar[Mesh.ARRAY_WEIGHTS] = ws
+	return out
+
 static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 	var t0 := Time.get_ticks_msec(); var sc := maxf(sk.global_basis.get_scale().x, 0.01)   # (her skeleton is drawn 1.13 times as large: the lengths here are the room's)
 	var sn := mi.skin; var bind := []
@@ -72,6 +113,12 @@ static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 		var b8 := PackedInt32Array(); b8.resize(vs.size() * 8); var w8 := PackedFloat32Array(); w8.resize(vs.size() * 8)
 		for v in vs.size(): for z in per: b8[v * 8 + z] = bs[v * per + z]; w8[v * 8 + z] = ws[v * per + z]
 		bs = b8; ws = w8; per = 8
+	ar[Mesh.ARRAY_BONES] = bs; ar[Mesh.ARRAY_WEIGHTS] = ws
+	for s in ["l", "r"]:   # finer where the elbows bend: under the elbow the mesh is coarse, and bent as far as a hand on her head takes it (150 degrees) its long triangles cut the corner as a torn edge (2027-01-02)
+		var eb := sk.find_bone("lowerarm_" + s)
+		if eb < 0: continue
+		for it in 2: ix = _finer(ar, per, ix, Mi * ng[eb].origin, Mi.basis.get_scale().x * 0.095)
+	vs = ar[Mesh.ARRAY_VERTEX]; ns = ar[Mesh.ARRAY_NORMAL]; bs = ar[Mesh.ARRAY_BONES]; ws = ar[Mesh.ARRAY_WEIGHTS]
 	var old := vs.duplicate(); var moved := {}
 	for s in ["l", "r"]:
 		var bA := sk.find_bone("upperarm_" + s); var bB := sk.find_bone("lowerarm_" + s); var bC := sk.find_bone("hand_" + s); var bT := sk.find_bone("lowerarm_twist_" + s)
@@ -151,6 +198,7 @@ static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 			var o := (p - c) * k
 			var o2: Vector2 = (p - c) * _prof(q) / sc / maxf(rat.call(maxf(x, 0.06), p - c), 0.01)
 			o = o.lerp(o2, 1.0 - smoothstep(1.70, 1.88, q))
+			o = o.lerp(o.normalized() * _prof(q) / sc, 0.9 * exp(-pow((q - 1.0) * sB * sc / 0.045, 4.0)))   # its folds lie flat where it bends: across a bent elbow they stood up as teeth (2027-01-02)
 			# the elbow's point, behind
 			var back := maxf(0.0, -o.normalized().x); o.x -= BUMP * back * back * exp(-pow((q - 1.0) * sB / 0.020, 2.0))
 			var to := line + e1 * o.x + e2 * o.y
@@ -180,7 +228,7 @@ static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 		# her side, below the armpit, hangs from the body: where it was carried by the arm, arms spread wide (as she lies, after the fall) drew it out like a wing
 		for e in lst:
 			var v: int = e[0]; var l: float = ((e[2] as Vector2) - (at.call(cen, maxf(e[1], 0.10)) as Vector2)).length()
-			var cut := WING * smoothstep(0.050, 0.080, l)
+			var cut := WING * smoothstep(0.050, 0.080, l) * (1.0 - smoothstep(0.14, 0.20, e[1]))   # (by the armpit only: at the elbow the loose sleeve, too, stands that far off, and a deep bend tore it, 2027-01-02)
 			if cut <= 0.0: continue
 			var give := 0.0; var into := -1; var low_ := -1
 			for z in per:
@@ -245,7 +293,7 @@ static func _make(sk: Skeleton3D, mi: MeshInstance3D, src: ArrayMesh) -> Array:
 		var open_ := 0
 		for kk in ed: if ed[kk] == 1: open_ += 1
 		print("NATARM seams: %d points apart (to %.5f), %d weighed apart; open edges %d" % [off, far, offw, open_])
-	ar[Mesh.ARRAY_VERTEX] = vs; ar[Mesh.ARRAY_NORMAL] = ns; ar[Mesh.ARRAY_BONES] = bs; ar[Mesh.ARRAY_WEIGHTS] = ws
+	ar[Mesh.ARRAY_VERTEX] = vs; ar[Mesh.ARRAY_NORMAL] = ns; ar[Mesh.ARRAY_BONES] = bs; ar[Mesh.ARRAY_WEIGHTS] = ws; ar[Mesh.ARRAY_INDEX] = ix
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(src.surface_get_primitive_type(0), ar, [], {}, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 	out.surface_set_material(0, src.surface_get_material(0)); out.surface_set_name(0, src.surface_get_name(0))
