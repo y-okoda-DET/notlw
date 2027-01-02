@@ -53,6 +53,7 @@ python3 mend_cloth.py > $W/cloth${N}.log 2>&1; grep -q "^CLOTH_OK" $W/cloth${N}.
 python3 mend_skin.py > $W/skin${N}.log 2>&1; grep -q "^SKIN_OK" $W/skin${N}.log || { echo SKIN_FAIL >> $L; exit 1; }   # 2026-12-23: 首と顔の肌の色、澪の髪の束
 python3 mend_neck.py > $W/neck${N}.log 2>&1; grep -q "^NECK_OK" $W/neck${N}.log || { echo NECK_FAIL >> $L; exit 1; }   # 2026-12-23: 大河と夏希の首の継ぎ目のすき間
 python3 mend_norm.py > $W/norm${N}.log 2>&1; grep -q "^NORM_OK" $W/norm${N}.log || { echo NORM_FAIL >> $L; exit 1; }   # 2026-12-23: 服と手の黒いひび（面の向きの乱れ）
+python3 mend_arm.py > $W/arm${N}.log 2>&1; grep -q "^ARM_OK" $W/arm${N}.log || { echo ARM_FAIL >> $L; exit 1; }   # 2027-01-02: 真琴の袖と胴のつながり（腕を前へ出すと裂けた）
 # 人体の構造の確認（顔・つま先の向き、ひじ・ひざの曲がる向き、前腕のねじれ）。NG なら止める
 python3 anatomy.py > $W/anatomy${N}.log 2>&1; tail -1 $W/anatomy${N}.log >> $L
 grep -q "^ANATOMY_OK" $W/anatomy${N}.log || { grep "NG" $W/anatomy${N}.log >> $L; echo ANATOMY_FAIL >> $L; exit 1; }

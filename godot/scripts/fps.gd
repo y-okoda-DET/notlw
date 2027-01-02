@@ -232,6 +232,7 @@ func _stage():
 	_drawn("head"); _drawn("neck_01")
 	nap.stop(); nsk.reset_bone_poses()
 	_zombie_walk()
+	preload("res://scripts/natarm.gd").put_on(nat, nap)   # 2027-01-01: her arms, a person's
 	if not "--noupright" in OS.get_cmdline_user_args():
 		var up: Node = load("res://scripts/upright.gd").new(); up.name = "upright"; up.set("host", self); nsk.add_child(up)
 	if not "--nodrag" in OS.get_cmdline_user_args():
@@ -250,6 +251,8 @@ func _stage():
 	lift = Lift.new(); nsk.add_child(lift)   # (before Hold: her hand stays on the wound as the head comes up)
 	hold = Hold.new(); nsk.add_child(hold)
 	unbow = Unbow.new(); nsk.add_child(unbow)
+	reach = Reach.new(); nsk.add_child(reach)      # (from the start: made at the grab it ran after the sleeve's own, and her reaching arm stayed twisted)
+	if nsk.has_node("sleeve"): nsk.move_child(nsk.get_node("sleeve"), -1)   # (natarm.gd: after all that moves her arms)
 	nrig.global_transform = Transform3D(Basis(Vector3.UP, 0.0), gp(_np()[0][0], _np()[0][1], _np()[0][2]))
 	nat.visible = false
 	# the tripod and the camcorder on it: lifted out of the house (their vertices are in the house's own frame) onto a
@@ -816,6 +819,10 @@ func _night(dt: float):
 		if upm: upm.target_deg = lerpf(24.0, 8.0, uk)
 		if hold and nstate in ["walk", "stand"]: hold.w = 1.0 - uk   # her hand comes down from the wound as she looks up, and goes back
 	_wobble(dt)
+	if nsk.has_node("sleeve"):
+		var sv := nsk.get_node("sleeve"); var up_ := 1.0 if fall_t < 0.0 else 1.0 - smoothstep(0.0, 0.7, fall_t)
+		sv.loose["r"] = up_ * (1.0 - maxf(reach.w if reach else 0.0, float(rh4.w) if rh4 else 0.0))
+		sv.loose["l"] = (1.0 - hold.w) if nstate in ["walk", "stand", "grab"] else 0.0
 	if unbow and nstate in ["grab", "stand", "walk"]:
 		unbow.w = move_toward(unbow.w, 1.0 if caught else 0.0, dt * 1.1)
 	match nstate:
@@ -1138,15 +1145,27 @@ static func floor_rest(sk: Skeleton3D, fy: float, flesh: Dictionary = FLESH) -> 
 class Hold extends SkeletonModifier3D:
 	var w := 1.0
 	var last := {}           # bone -> the rotation it was given this frame
-	const WRIST := Vector3(0.100, 1.320, 0.075)     # where her wrist is when the palm is on the wound (rest pose: x her left, y up, z forward)
-	const POLE := Vector3(0.10, -1.0, 0.55)        # where the elbow hangs: down before her ribs (2026-12-25, 360 #19: out to the side it stood at her shoulder's height, and the sleeve took half her face)
-	const FINGERS := Vector3(-0.30, 0.80, -0.50)    # (2026-12-22) the hand lies along the side of her head, not on up past it as the forearm points (in the tape, from behind, she waved)
+	# 2027-01-01（夏希の腕）: the wrist was held at the top of her head, the palm on nothing: a salute. Measured from the head's own joint: the palm
+	# lies on her temple, over the wound, and the wrist is where the hand's length leaves it
+	const PALM := Vector3(0.089, 0.018, -0.035)
+	const LONG := 0.062          # wrist to the middle of the palm
+	const POLE := Vector3(0.45, -1.0, 0.30)        # where the elbow hangs: low, and out before her side. Straight before her ribs the shoulder stood over it as a puffed sleeve (2027-01-02); out at her shoulder's height the sleeve took half her face (360 #19)
+	const FINGERS := Vector3(-0.22, 0.85, -0.42)    # (2026-12-22) the hand lies along the side of her head, not on up past it as the forearm points (in the tape, from behind, she waved)
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null or w <= 0.001: return
 		var ua := sk.find_bone("upperarm_l"); var la := sk.find_bone("lowerarm_l"); var ha := sk.find_bone("hand_l"); var hd := sk.find_bone("head")
 		if ua < 0 or la < 0 or ha < 0 or hd < 0: return
-		var t: Vector3 = (sk.get_bone_global_pose(hd) * sk.get_bone_global_rest(hd).affine_inverse()) * WRIST
+		# 2027-01-02（人物の体の一覧 12・30「首が 62〜67°傾いている」）: the walk's clip lets her head hang over her shoulder further than a neck goes. Past 20
+		# degrees from her chest only a third of the rest of it is kept, before the hand is laid on it
+		var cb := sk.find_bone("spine_03"); var nk := sk.find_bone("neck_01")
+		var tc: Vector3 = (sk.get_bone_global_pose(cb).basis.orthonormalized() * sk.get_bone_global_rest(cb).basis.orthonormalized().inverse()) * Vector3.UP
+		var th: Vector3 = (sk.get_bone_global_pose(hd).basis.orthonormalized() * sk.get_bone_global_rest(hd).basis.orthonormalized().inverse()) * Vector3.UP
+		var hang := rad_to_deg(tc.angle_to(th))
+		if hang > 20.0:
+			var less := (1.0 - (20.0 + (hang - 20.0) * 0.35) / hang) * w
+			for b in [nk, hd]: sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(sk.get_bone_rest(b).basis.get_rotation_quaternion(), less))
+		var hr := sk.get_bone_global_rest(hd); var t: Vector3 = (sk.get_bone_global_pose(hd) * hr.affine_inverse()) * (hr.origin + PALM - FINGERS.normalized() * LONG)
 		var sp := sk.get_bone_global_pose(ua).origin
 		var l1 := sp.distance_to(sk.get_bone_global_pose(la).origin); var l2 := sk.get_bone_global_pose(la).origin.distance_to(sk.get_bone_global_pose(ha).origin)
 		var n := t - sp; var d := minf(n.length(), l1 + l2 - 0.005); n = n.normalized()
@@ -1168,7 +1187,7 @@ class Hold extends SkeletonModifier3D:
 			var q3 := Quaternion(fd, want)
 			# then the palm (fingers × (index − pinky), on the left hand) in against her head; half of that turn is the forearm's
 			var pn := q3 * fd.cross(sk.get_bone_global_pose(ix).origin - sk.get_bone_global_pose(pk).origin)
-			var mid: Vector3 = (sk.get_bone_global_pose(hd) * sk.get_bone_global_rest(hd).affine_inverse()) * Vector3(0.0, 1.39, 0.02)
+			var mid: Vector3 = (sk.get_bone_global_pose(hd) * hr.affine_inverse()) * (hr.origin + Vector3(0.0, 0.02, -0.05))
 			var inw := mid - g3.origin
 			pn = (pn - want * pn.dot(want)).normalized(); inw = (inw - want * inw.dot(want)).normalized()
 			var tw := pn.signed_angle_to(inw, want)
@@ -1695,6 +1714,7 @@ func _grab_hand(g: float):
 			var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.82, 0.62); l.omni_range = 1.3; l.light_specular = 0.2; l.shadow_enabled = false; l.light_cull_mask = GRAB_LAYER; l.light_volumetric_fog_energy = 0.0
 			l.set_meta("own_shadow", true); main.add_child(l); rim4.append(l)
 		rh4 = load("res://scripts/reach.gd").new(); rh4.side = "r"; rh4.palm_up = true; rh4.palm_dir = Vector3.DOWN; nsk.add_child(rh4)
+		if nsk.has_node("sleeve"): nsk.move_child(nsk.get_node("sleeve"), -1)
 	var q := _grip4(); var vf: Vector3 = q.f; var left: Vector3 = q.l; var wrist: Vector3 = q.w; var elbow: Vector3 = q.e
 	# 2026-12-29（ユーザー、版381 #35「左下、伸びている手がずっと表示される」）: this arm, made for her own eyes, was left standing in the air when Natsuki had
 	# let go (on the tape beside Mio's whole body, to its end). It goes down out of the picture as the sleeve is let go; on the
@@ -1835,7 +1855,7 @@ func _wobble(dt: float):
 	if wob_t > 2.0: wob_t = -1.0; _weapon_rest()
 
 class HandSize extends SkeletonModifier3D:
-	const K := 0.8
+	const K := 0.9      # 2027-01-01: 0.8 was for the thin arms she had (natarm.gd)
 	func _process_modification():
 		var sk := get_skeleton()
 		if sk == null: return

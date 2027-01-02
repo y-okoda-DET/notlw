@@ -59,6 +59,14 @@ var mat: Material
 var steel: StandardMaterial3D
 var reach_l: Node
 var reach_r: Node
+var board_hold: Node
+var hand_lt: OmniLight3D
+const HAND_LT := 0.55
+const HIS := 1 << 17                # his own meshes, while he holds the wood: in this layer instead of the first
+var his := {}
+var phone_off := []
+var phone_lt: SpotLight3D
+var phone_lt_at := Vector3.ZERO
 var grip: Node3D              # the partner's hands' place on the board
 var pile_hi := -1
 var t := 0.0
@@ -792,6 +800,19 @@ func _partner_hands():
 		grip = Node3D.new(); add_child(grip)
 		reach_r = st._reach(who, null, Vector3.ZERO); reach_r.side = "r"
 		reach_l = st._reach(who, null, Vector3.ZERO); reach_l.side = "l"
+		for m8: MeshInstance3D in (main.S[who + "_node"] as Node).find_children("*", "MeshInstance3D", true, false):
+			if m8.layers & 1: his[m8] = m8.layers; m8.layers = (m8.layers & ~1) | HIS
+		# 2027-01-02: and his phone, lit, was still in the right one: a white glare over both hands, the board held by a hand that held something else. It is out of
+		# sight while he has the wood; its light stays in the room, from his chest (without it the wall they work at was one flat dark)
+		for m in (main.S[who + "_node"] as Node).find_children("*", "", true, false):
+			if (m is MeshInstance3D and m.get_parent() is BoneAttachment3D and (String(m.name).ends_with("_scr") or String(m.name).contains("phone") or m.get_parent().find_child("torch", true, false) != null) or m is OmniLight3D and m.name == "screen") and m.visible: m.visible = false; phone_off.append(m)
+			elif m is SpotLight3D and m.name == "torch": 
+				phone_lt = m; phone_lt_at = m.position; m.light_energy *= 1.5
+				var bm7 := m.get_node_or_null("beam") as Node3D
+				if bm7 and bm7.visible: bm7.visible = false; phone_off.append(bm7)
+	if is_instance_valid(phone_lt):
+		var psk: Skeleton3D = phone_lt.get_parent().get_parent() as Skeleton3D
+		if psk: phone_lt.global_position = psk.global_transform * psk.get_bone_global_pose(psk.find_bone("neck_01")).origin + psk.global_basis.z.normalized() * 0.16
 	if reach_r == null: return
 	if next != null:
 		var L: float = piles[0].len; var bw: float = next.get_meta("w"); var sp := float(W.sp)
@@ -805,12 +826,21 @@ func _partner_hands():
 		next.set_meta("up", true)
 		var tf := next.global_transform; var uu: Vector3 = tf.basis.x.normalized() * sp; var vv: Vector3 = tf.basis.y.normalized()
 		var end: Vector3 = tf.origin + uu * (L * 0.5 - 0.10)
-		var top: Node = reach_r if sp * (W.s as Vector3).cross(W.out).y > 0.0 else reach_l
-		var low: Node = reach_l if top == reach_r else reach_r
-		top.target = end + vv * (bw * 0.5 + 0.03) + W.out * 0.07; low.target = end - uu * 0.16 - vv * (bw * 0.5 + 0.03) + W.out * 0.07
-		for q in [[top, -vv], [low, vv]]:
-			q[0].palm_up = true; q[0].palm_dir = q[1]; q[0].flat_dir = -W.out; q[0].close = 0.75
-			q[0].w = move_toward(q[0].w, 1.0, 0.06)
+		# 2027-01-02（ユーザー「17…をなおして」、人物の体の一覧 17）: both hands lay open on it, one over the other, the right elbow folded the wrong way.
+		# One closes over its upper edge, the other comes up under the lower one (handfix.gd)
+		if board_hold == null or not is_instance_valid(board_hold):
+			board_hold = load("res://scripts/handfix.gd").new(); board_hold.name = "board_hold"; board_hold.kind = "board"; board_hold.amount = 0.0; board_hold.hand = 0.90; board_hold.spread = 0.12; reach_r.get_parent().add_child(board_hold)
+		board_hold.top_r = sp * (W.s as Vector3).cross(W.out).y > 0.0
+		# 2027-01-02（ユーザー「大河の手が大きくない？」）: measured it is a man's hand, but in the print the hand, the forearm behind it and the board's end were one
+		# blue and read as one great hand. The torch's light comes back off the wood onto his skin (on him alone): the hands are cut out from the board
+		if hand_lt == null or not is_instance_valid(hand_lt):
+			hand_lt = OmniLight3D.new(); hand_lt.name = "hand_lt"; hand_lt.omni_range = 0.65; hand_lt.light_energy = 0.0; hand_lt.light_color = Color(1.0, 0.90, 0.78); hand_lt.light_specular = 0.0; hand_lt.light_cull_mask = HIS; add_child(hand_lt)
+		hand_lt.global_position = tf.origin + uu * (L * 0.5 - 0.02) + W.out * 0.34 + Vector3.UP * 0.20; hand_lt.light_energy = move_toward(hand_lt.light_energy, HAND_LT, 0.05)
+		board_hold.board = {"tf": tf, "len": L, "w": bw, "sp": sp, "out": W.out}
+		for r in [reach_r, reach_l]: r.w = move_toward(r.w, 0.0, 0.06)
+	if is_instance_valid(board_hold): board_hold.amount = move_toward(board_hold.amount, 1.0 if next != null else 0.0, 0.06)
+	if next == null and is_instance_valid(hand_lt): hand_lt.queue_free(); hand_lt = null
+	if next != null: pass
 	elif want:
 		var far := _board_pt(float(W.sp) * 0.92, 0.0)
 		var u := Vector2(cos(float(bd.tilt)), sin(float(bd.tilt))); var v := Vector2(-u.y, u.x)
@@ -824,7 +854,14 @@ func _partner_hands():
 func _hands_off():
 	for r in [reach_r, reach_l]:
 		if r != null and is_instance_valid(r): r.queue_free()
-	reach_r = null; reach_l = null
+	if is_instance_valid(board_hold): board_hold.queue_free()
+	for b in phone_off: if is_instance_valid(b): b.visible = true
+	if is_instance_valid(phone_lt): phone_lt.position = phone_lt_at; phone_lt.light_energy /= 1.5
+	phone_off = []; phone_lt = null
+	if is_instance_valid(hand_lt): hand_lt.queue_free()
+	for m8 in his: if is_instance_valid(m8): m8.layers = his[m8]
+	his = {}; hand_lt = null
+	reach_r = null; reach_l = null; board_hold = null
 
 # ---------------------------------------------------------------- the storm behind the window
 func _light():
@@ -845,6 +882,9 @@ func _light():
 	add_child(torch)
 	var tp: Vector3 = W.o + W.s * float(W.sp) * (W.w * 0.5 + 0.45) + W.out * 0.55 + Vector3.UP * 1.15
 	torch.look_at_from_position(tp, W.o + Vector3.UP * 1.45 - W.s * float(W.sp) * 0.15, Vector3.UP)
+	# 2027-01-02: that is where he stands with his arms up: it was 10 cm from his armpit, two white blots on a dark shirt that read as holes. It lights
+	# everything but him (HIS); his shadow still falls on the boards (moved clear of him, it turned them from blue to orange)
+	torch.name = "wall_torch"; torch.light_cull_mask = 1 | 4 | (1 << 19)     # the room, what is outside, her arm and hammer (he is in 2, 10, 12 and 13 as well)
 
 var torch: SpotLight3D
 

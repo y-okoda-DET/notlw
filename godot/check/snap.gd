@@ -9,6 +9,7 @@ extends Node
 #   near を足すと、目の前 0.5m のまわり 0.6m にある物の名前と箱を出す（画に入った物の正体を調べる）。
 #   ray=x,y（画の割合）を足すと、その点の先にある物の名前を近い順に出す。
 #   tape を足すと、ray= はテープの中のカメラから。
+#   pose=<人> を足すと、その人の骨の形（modifier を当てた後）を <dir>/<名前>.pose に書く（godot/check/armpose.py で測る。腕だけの確認台でも読める）。
 #   clean を足すと網点なし・明かりつき、dist=<m> で look= の距離。
 # 5秒ごとに SNAPCLK を出す。
 var shots := []; var t := 0.0; var i := 0; var hold := -1; var dir := "/tmp"
@@ -215,6 +216,8 @@ func _process(dt: float):
 		if cam:
 			cam.make_current()
 			if prev and is_instance_valid(prev): prev.global_transform = cam.global_transform; prev.fov = cam.fov
+		if hold == 9:
+			for k in w: if String(k).begins_with("pose="): _pose_out(String(k).substr(5), "%s/%s.pose" % [dir, w[0]])
 		if hold == 10:
 			get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, w[0]])
 			print("SNAP %s t=%.1f st=%.1f" % [w[0], t, st])
@@ -434,3 +437,31 @@ func _head_of(m: Node, who: String) -> Vector3:
 		var h := sk.find_bone("head")
 		if h >= 0 and sk.is_visible_in_tree(): return sk.global_transform * sk.get_bone_global_pose(h).origin
 	return Vector3.INF
+
+# pose=: every bone as the skin gets it (the modifiers' poses are put back after the draw: read at skeleton_updated)
+func _pose_out(who: String, path: String):
+	var m := _main(); var n = m.S.get(who + "_node") if m and "S" in m else null
+	if n == null or not is_instance_valid(n): print("SNAPPOSE no ", who); return
+	for sk: Skeleton3D in (n as Node).find_children("*", "Skeleton3D", true, false):
+		if sk.find_bone("hand_l") < 0 or not sk.is_visible_in_tree(): continue
+		var g := func():
+			var d := {"_scene": (n as Node).scene_file_path, "_path": str(sk.get_path()), "_xf": sk.global_transform, "_mods": sk.get_children().filter(func(c): return c is SkeletonModifier3D).map(func(c): return [str(c.name), c.get_script().resource_path if c.get_script() else c.get_class()])}
+			for b in sk.get_bone_count(): d[sk.get_bone_name(b)] = [sk.get_bone_pose_position(b), sk.get_bone_pose_rotation(b), sk.get_bone_pose_scale(b), sk.get_bone_global_pose(b), sk.get_bone_global_rest(b), sk.get_bone_parent(b)]
+			# what lies within reach of the hands (the thing held, the wood pushed): its bare shape, for the bench (handbench)
+			var hs := [sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_l")).origin, sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_r")).origin]
+			var near := []
+			for mi: MeshInstance3D in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+				if mi.mesh == null or not mi.is_visible_in_tree() or mi.skin != null or sk.is_ancestor_of(mi): continue
+				var bb: AABB = mi.global_transform * mi.get_aabb()
+				if bb.size.length() > 4.0 or not (bb.grow(0.25).has_point(hs[0]) or bb.grow(0.25).has_point(hs[1])): continue
+				var am := ArrayMesh.new()
+				for q in mi.mesh.get_surface_count():
+					var ar := mi.mesh.surface_get_arrays(q); var a2 := []; a2.resize(Mesh.ARRAY_MAX)
+					for z in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_INDEX]: a2[z] = ar[z]
+					am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+				var fn := "%s_%d.res" % [path, near.size()]; ResourceSaver.save(am, fn); near.append([str(mi.name), fn, mi.global_transform])
+			d["_near"] = near
+			for m7 in sk.get_children():   # (handfix.gd の、いま持っている物)
+				if m7.get("board") is Dictionary and not (m7.board as Dictionary).is_empty(): d["_ctx"] = {"board": m7.board, "top_r": m7.top_r}
+			FileAccess.open(path, FileAccess.WRITE).store_string(var_to_str(d)); print("SNAPPOSE ", path)
+		sk.skeleton_updated.connect(g, CONNECT_ONE_SHOT); return

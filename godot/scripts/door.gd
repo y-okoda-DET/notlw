@@ -266,6 +266,7 @@ const TB_LEAN := 8.0                   # degrees back onto it
 var tb: BackDoor
 var tb_done := false
 var tb_hands: Array = []
+var tb_push: Node = null
 
 func _taiga_ready():
 	var r: Node3D = main._rig_of("taiga") if main.S.has("taiga_node") else null
@@ -275,6 +276,11 @@ func _taiga_ready():
 	tb = BackDoor.new(); tb.name = "backdoor"; tb.main = main; sk.add_child(tb)
 	for s in ["l", "r"]:
 		var h := ReachB.new(); h.name = "door_" + s; h.side = s; h.w = 0.0; sk.add_child(h); tb_hands.append(h)
+	# 2027-01-02（ユーザー「3…をなおして」、人物の体の一覧 3）: his hands lay 17 cm under his shoulders, the wrists bent back by 120 degrees and the arms
+	# straight. The palms at the height of his shoulders, the elbows bent; till he turns his back to it
+	tb_push = load("res://scripts/handfix.gd").new(); tb_push.name = "push"; tb_push.kind = "door"; sk.add_child(tb_push)
+	# and they were on the air, 14 cm short of the wood: he stands that much nearer, the palms on it (door_front's face, plan y 0.02)
+	tb_push.wood = g([0.0, 6.28, 0.0]).z; r.global_position.z -= 0.12
 
 func _taiga_back(now := false):
 	if tb == null or tb_done: return
@@ -297,6 +303,7 @@ func _taiga_back(now := false):
 	ap.play("talk/idle", 0.0 if now else 0.8)
 	if now:
 		r.global_transform = Transform3D(goal, at); tb.back = 1.0
+		if tb_push: tb_push.amount = 0.0
 		for h in tb_hands: h.w = 1.0
 		return
 	var from := r.global_transform; var q0 := from.basis.get_rotation_quaternion(); var sc := from.basis.get_scale()
@@ -308,6 +315,7 @@ func _taiga_back(now := false):
 		var e := Vector3(lerpf(y0.x, 0.0, smoothstep(0.0, 0.45, k)) + y1.x * smoothstep(0.6, 1.0, k), y0.y + dy * smoothstep(0.05, 0.85, k), 0.0)
 		r.global_transform = Transform3D(Basis.from_euler(e, EULER_ORDER_YXZ).scaled(sc), from.origin.lerp(at, smoothstep(0.1, 1.0, k)))
 		tb.back = smoothstep(0.1, 0.9, k)
+		if tb_push: tb_push.amount = 1.0 - smoothstep(0.02, 0.35, k)
 		for h in tb_hands: h.w = smoothstep(0.6, 1.0, k), 0.0, 1.0, 1.5)
 	tw.tween_callback(func(): Sound.one(self, "body_fall", -14.0, g(DOOR_AT)))
 
