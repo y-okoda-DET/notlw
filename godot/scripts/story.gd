@@ -452,7 +452,7 @@ func _page():
 	mission_lb = _label(24); Type.band(mission_lb, 0.20); mission_box.add_child(mission_lb)
 	mission_box.visible = false
 	page.add_child(mission_box)
-	note_lb = _label(26)
+	note_lb = _label(26); Type.band(note_lb, 0.28)   # (2027-01-02: 「［Ｅ テープを貼る］」 on the lantern-lit boards could not be read: what the spoken lines have, where the print is light only)
 	note_lb.anchor_left = 0.075; note_lb.anchor_top = 1.0; note_lb.anchor_bottom = 1.0
 	note_lb.offset_top = -50 * u; note_lb.offset_bottom = -16 * u
 	page.add_child(note_lb)
@@ -2490,7 +2490,7 @@ func _gen_marks():
 	var spill := OmniLight3D.new(); spill.name = "gen_spill"; spill.light_color = Color(0.84, 0.89, 1.0); spill.light_energy = 0.0
 	spill.omni_range = 2.6; spill.omni_attenuation = 1.1; spill.shadow_enabled = false; spill.light_specular = 0.2; spill.light_volumetric_fog_energy = 0.0
 	main.add_child(spill); spill.global_position = gp(GEN_P - 1.0, GEN_Y - 0.25, ZB + 1.35)
-	create_tween().tween_property(spill, "light_energy", 0.3, 3.0)
+	create_tween().tween_property(spill, "light_energy", _arg_f("--genlit=", 0.55), 3.0)   # (2027-01-02, 0.3: on the page it was all one dark, and each thing to do was looked for blind)
 	var x := GEN_P - 0.3
 	# they are the parts themselves, in their paint: a lever with a ball end, a knob on its stem, a rocker, a rounded grip on its cord.
 	# (as flat boxes that shone they printed white, and one read them as blank tape again)
@@ -2581,8 +2581,10 @@ func _gen_use(key: String):
 				var k := B("発電機.綱.咳")
 				if gen.fails_c >= 1: talk_with = "taiga"; k += B("発電機.綱.咳.大河")   # (2026-12-23: at once; it was the second time)
 				_start(k); return
-			gen.run = true; gen.run_t = 0.0; talk_with = "taiga"
-			_start(B("発電機.綱.かかる"))
+			# 2027-01-02（最新の本体のレビュー「20時の地下：手順を短く」、ユーザー「全部渡す」）: it catches, he calls the choke, and it goes back in the same breath: one
+			# thing fewer to find in the dark, and no engine to be flooded while she looks for it
+			gen.run = true; gen.choke = false; gen.run_t = 0.0; talk_with = "taiga"
+			_start(B("発電機.綱.かかる") + B("発電機.チョーク.戻して落ち着く"))
 		"g_change":
 			if not gen.run or gen.choke: _start(B("切り替え.点かない")); return
 			if hs >= 3: _start(B("切り替え.もう下りている")); return
@@ -3606,7 +3608,7 @@ func _demo_house():
 		["use", "g_fuel"], ["until_free"],
 		["use", "g_pull"], ["until_free"],                                       # it coughs once
 		["use", "g_pull"], ["until_free"], ["use", "g_choke"], ["until_free"],     # it coughs again (大河: チョークだ。赤いの)
-		["use", "g_pull"], ["until_free"], ["use", "g_choke"], ["until_free"],   # it runs; the choke back
+		["use", "g_pull"], ["until_free"],   # it runs; the choke back
 		["use", "g_gauge"], ["until_free"],
 		["until", "hs", 3, 20.0], ["until_free"],
 		["gop", 6.8, 2.2], ["gop", 5.5, 2.15], ["gop", 5.5, 2.6, 28.0], ["gop", 5.5, 5.8, 28.0],

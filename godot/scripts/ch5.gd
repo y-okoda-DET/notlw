@@ -1093,6 +1093,9 @@ func _do(what: String):
 			# Now it only comes to her: she is up from the wall but not upright, still unsteady, her head a little to one side
 			if is_instance_valid(ill): ill.ask = _arg_f("--ask=", 0.30)
 			var mt: Node3D = _rig("makoto")
+			# 2027-01-02 (review of the newest main: the line's letters stood on the white of her phone): the screen has gone to sleep in
+			# her hand and its torch hangs low by her leg while she says it; both come back with the candle
+			_phone_rest(mt, true)
 			if mt:
 				var mp := _plan_of(player); var me5 := [mt.global_position.x + 4.8, mt.global_position.z + 6.3]
 				var light := func():
@@ -1119,6 +1122,7 @@ func _do(what: String):
 			# and the candle comes into Mio's hand as she faces her
 			_line_face_off()
 			_sink_free(); _ill(0.11, 0.20, 0.012, 0.5, 0.7)
+			_phone_rest(_rig("makoto"), false)
 			hold = true; talk_with = "makoto"
 			var mr: Node3D = _rig("makoto")
 			if mr:
@@ -1482,6 +1486,28 @@ func _board_near(to: Vector3) -> Vector3:
 # her is in the body, not in the lines (ill.gd): slower, stooped, a step missed, held up by the board and then the sink; for
 # 「ゾンビなんて、いない？」 she is half up, her head to one side (2026-12-30; before that, straight). --noill: before
 var ill: Node = null
+# A phone at rest in someone's hand: its screen dark and its torch (light and beam) low. off: as it was
+func _phone_rest(who: Node3D, rest: bool):
+	if who == null: return
+	# the phone itself as well as its screen (they hang from two attachments: main.gd phones()): the line's own light (_line_face)
+	# sits at it, and burnt the whole of it to paper
+	for ba in who.find_children("*", "BoneAttachment3D", true, false):
+		var ms := ba.find_children("*", "MeshInstance3D", true, false)
+		if ba.find_child("torch", true, false) == null and not ms.any(func(m): return String(m.name).ends_with("_scr") or String(m.name).contains("phone")): continue
+		for n in ms:
+			var mi := n as MeshInstance3D
+			if mi.get_parent() is SpotLight3D: continue   # (the beam)
+			if rest and not mi.has_meta("lit"):
+				mi.set_meta("lit", [mi.material_override]); var dk := StandardMaterial3D.new(); dk.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; dk.albedo_color = Color(0.03, 0.035, 0.04); mi.material_override = dk
+			elif not rest and mi.has_meta("lit"):
+				mi.material_override = mi.get_meta("lit")[0]; mi.remove_meta("lit")
+	for t in who.find_children("torch", "SpotLight3D", true, false):
+		var sp := t as SpotLight3D
+		if not sp.has_meta("lit"): sp.set_meta("lit", sp.light_energy)
+		create_tween().tween_property(sp, "light_energy", float(sp.get_meta("lit")) * (_arg_f("--restlit=", 0.25) if rest else 1.0), 0.5)
+		for b in sp.get_children():
+			if b is MeshInstance3D: (b as MeshInstance3D).visible = not rest
+
 func _ill(stoop: float, heavy: float, knees: float, sway: float, pace := 1.0):
 	if "--noill" in OS.get_cmdline_user_args() or not main.S.has("makoto_node"): return
 	if not is_instance_valid(ill):

@@ -115,6 +115,12 @@ func _ready():
 			var lat: Vector3 = aim.lerp(_nhead(), 0.45) if not "--c0oldaim" in OS.get_cmdline_user_args() else aim
 			if lat != aim: gl.omni_range = 1.9
 			main.add_child(gl); gl.global_position = lat + Vector3(0.0, float(ARGS0.get("c0herh", 0.55)), 0.0)
+			# 2027-01-02（最新の本体のレビュー 1）: her black hair and the blood under it were one dark shape in the print. The dawn on her hair alone
+			var hl := 0.60
+			for a5 in OS.get_cmdline_user_args(): if a5.begins_with("--c0hair="): hl = float(a5.substr(9))
+			for hm in nsk.find_children("*_head", "MeshInstance3D", true, false): (hm as MeshInstance3D).layers |= 1 << 6
+			var gh := OmniLight3D.new(); gh.name = "c0_hair"; gh.light_color = Color(0.78, 0.86, 1.0); gh.light_energy = hl; gh.omni_range = 1.1; gh.light_specular = 0.25
+			gh.light_cull_mask = 1 << 6; gh.shadow_enabled = false; gh.light_volumetric_fog_energy = 0.0; main.add_child(gh); gh.global_position = _nhead() + Vector3(0.10, 0.60, 0.15)
 	mio_shadow.scale = Vector3(1.0, SIT_EYE / STAND_EYE, 1.0)          # her shadow from the lantern is a sitting one
 	_foot.call_deferred("マウス 見る　　Ｆ１２ 画面の保存　Ｅｓｃ マウス解放")
 	_car()

@@ -1035,12 +1035,14 @@ static func head_top(sk: Skeleton3D) -> Vector3:
 # sides and bent at the elbow, the hands on the boards by her head, the legs out straight and a little apart, the soles up.
 # The hall is 1 m wide here: the arms are drawn in to fit (the hands not past the hall's sides), and she lies in its middle
 const LIE_ROLL := 0.0             # from face down (0) toward her right side (π/2)
-const LIE_SPINE := {"spine_01": [0.0, 0.0, 0.0], "spine_02": [0.0, 0.0, 0.0], "spine_03": [0.0, 0.0, 0.0], "neck_01": [-0.05, 0.12, 0.0], "head": [0.0, 0.20, 0.0]}
+const LIE_SPINE := {"spine_01": [0.0, 0.0, 0.0], "spine_02": [0.0, 0.0, 0.0], "spine_03": [0.0, 0.0, 0.0], "neck_01": [0.12, 0.35, 0.0], "head": [0.25, 0.45, 0.0]}   # (her face down on the boards and a little to one side: it looked up the hall)
 # [bone, the bone at its far end, where that end lies from it] in her own frame as if she stood: x her left (lying: up),
 # y toward her head, z before her (lying: down)
 const LIE_LIMBS := [
-	["upperarm_r", "lowerarm_r", Vector3(-0.78, 0.42, 0.15)], ["lowerarm_r", "hand_r", Vector3(-0.10, 0.98, 0.20)],   # out to her side, the forearm up by her head
-	["upperarm_l", "lowerarm_l", Vector3(0.78, 0.42, 0.15)], ["lowerarm_l", "hand_l", Vector3(0.10, 0.98, 0.20)],
+	# 2027-01-02（最新の本体のレビュー「倒れた夏希の腕：ひじが角ばって折れ、首の脇から出た棒に見える」）: the upper arms went out past her ears, which the short arms she had hid;
+	# at a person's length (natarm.gd) they were two bars from her neck with a square corner. As in the photographs: the elbows out and down beside her ribs, the hands by her shoulders, no two alike
+	["upperarm_r", "lowerarm_r", Vector3(-0.60, -0.60, 0.20)], ["lowerarm_r", "hand_r", Vector3(-0.08, 1.0, 0.20)],
+	["upperarm_l", "lowerarm_l", Vector3(0.68, -0.40, 0.20)], ["lowerarm_l", "hand_l", Vector3(0.15, 0.98, 0.20)],
 	["thigh_r", "calf_r", Vector3(-0.07, -1.0, 0.0)], ["calf_r", "foot_r", Vector3(-0.02, -1.0, -0.06)],             # out straight, a little apart
 	["thigh_l", "calf_l", Vector3(0.07, -1.0, 0.0)], ["calf_l", "foot_l", Vector3(0.02, -1.0, -0.06)],
 	["foot_r", "ball_r", Vector3(-0.05, -0.85, 0.52)], ["foot_l", "ball_l", Vector3(0.05, -0.85, 0.52)]]                 # the soles up, the toes to the boards
@@ -1708,7 +1710,7 @@ func _grab_hand(g: float):
 		if hw_pre == null: _grab_ready()
 		hw4 = hw_pre; hw4.cc = player.get_node("Head/Camera"); hw4.nn = -f
 		(hw4.arms.l.sm as ShaderMaterial).set_shader_parameter("skin", _arg_f("--h4mio=", 0.24))   # Mio's own hand down, below Natsuki's（採点「照らすのは夏希の手と澪の袖だけに」. An overlay over this hand came out in stripes: its shader moves the points）
-		hand4 = SpotLight3D.new(); hand4.light_color = Color(1.0, 0.86, 0.68); hand4.spot_range = 2.6; hand4.spot_angle = _arg_f("--h4ang=", 8.0); hand4.spot_angle_attenuation = 0.5; hand4.spot_attenuation = 0.6
+		hand4 = SpotLight3D.new(); hand4.light_color = Color(1.0, 0.86, 0.68); hand4.spot_range = 2.6; hand4.spot_angle = _arg_f("--h4ang=", 17.0); hand4.spot_angle_attenuation = 0.5; hand4.spot_attenuation = 0.6
 		hand4.shadow_enabled = false; hand4.light_cull_mask = GRAB_LAYER; hand4.light_volumetric_fog_energy = 0.0; hand4.set_meta("own_shadow", true); main.add_child(hand4)
 		for i in 2:
 			var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.82, 0.62); l.omni_range = 1.3; l.light_specular = 0.2; l.shadow_enabled = false; l.light_cull_mask = GRAB_LAYER; l.light_volumetric_fog_energy = 0.0
@@ -1727,11 +1729,11 @@ func _grab_hand(g: float):
 	hw4._arm("l", get_process_delta_time(), wrist, (wrist - elbow).normalized() + Vector3.UP * 0.1, (Vector3.UP + vf * 0.15).normalized(), _arg_f("--h4fist=", 0.12))   # 2026-12-28: a fist from behind has no fingers: its row of knuckles read as something cut off (「もう1本の手」)
 	var ar: Dictionary = hw4.arms.l; var gp4: Vector3 = (ar.p as Vector3) + (ar.root as Node3D).global_basis.z.normalized() * 0.10   # (on the sleeve as it lies, over the wrist)
 	var h4: Vector3 = rh4.hand_at if rh4.hand_at != Vector3.INF else gp4
-	dark4.set_shader_parameter("hand", h4); dark4.set_shader_parameter("elbow", h4 - (rh4.arm_dir as Vector3) * 0.26); dark4.set_shader_parameter("k", _arg_f("--h4dark=", 0.50) * smoothstep(0.0, 0.25, g) * (1.0 - smoothstep(1.9, 2.3, g)))
+	dark4.set_shader_parameter("hand", h4); dark4.set_shader_parameter("elbow", h4 - (rh4.arm_dir as Vector3) * 0.26); dark4.set_shader_parameter("k", _arg_f("--h4dark=", 0.12) * smoothstep(0.0, 0.25, g) * (1.0 - smoothstep(1.9, 2.3, g)))
 	# her forearm across the picture, her fingers over the sleeve and round it, the wrist straight
 	var sd := (left * _arg_f("--h4sd=", 0.55) + vf * 0.75).normalized()     # the way from the sleeve back along her arm
 	rh4.target = gp4 + Vector3.UP * _arg_f("--h4up=", 0.045) + sd * _arg_f("--h4back=", 0.085); rh4.flat_dir = -sd + Vector3.DOWN * 0.10; rh4.pole = Vector3.DOWN * 0.3 + left * 0.8; rh4.curl = _arg_f("--h4curl=", 1.35) * smoothstep(0.3, 0.55, g); rh4.w = smoothstep(0.1, 0.4, g) * (1.0 - smoothstep(1.5, 2.1, g))
-	hand4.light_energy = _arg_f("--h4lit=", 0.26) * up
+	hand4.light_energy = _arg_f("--h4lit=", 0.20) * up
 	var from := gp4 + left * 0.35 - vf * 0.30 + Vector3.UP * 0.85
 	hand4.look_at_from_position(from, h4 - sd * 0.06, Vector3.UP)
 	if "--h4dbg" in OS.get_cmdline_user_args() and g > 0.85 and g < 0.95: print("H4 target ", rh4.target, " hand ", h4, " gp ", gp4, " shoulder ", nsk.global_transform * nsk.get_bone_global_pose(nsk.find_bone("upperarm_r")).origin, " head ", _nhead(), " eye ", _mio_eye(), " f ", vf)

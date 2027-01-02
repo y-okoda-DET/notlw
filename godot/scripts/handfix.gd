@@ -100,7 +100,9 @@ func sleep(sk: Skeleton3D, rig: Node3D, tw: Vector3, pil: float, mat: float):
 	rig.global_transform = Transform3D(tb, so - tb * so) * rig.global_transform; sk.force_update_all_bone_transforms()
 	var inv := sk.global_transform.affine_inverse(); var iq := inv.basis.orthonormalized().get_rotation_quaternion()
 	var nb := sk.find_bone("neck_01"); var hb := sk.find_bone("head"); var cb := sk.find_bone("spine_03")
-	var up := Vector3(0.96, 0.03, 0.10).normalized(); var fr := Vector3(-0.16, -0.10, 1.0); fr = (fr - up * fr.dot(up)).normalized()
+	var hz := 0.58
+	for ar in OS.get_cmdline_user_args(): if ar.begins_with("--slz="): hz = float(ar.substr(6))
+	var up := Vector3(sqrt(maxf(0.97 - hz * hz, 0.01)), 0.03, hz).normalized(); var fr := Vector3(-0.16 - hz * 0.9, -0.10, 1.0); fr = (fr - up * fr.dot(up)).normalized()
 	var ht := iq * Basis(up.cross(fr), up, fr).get_rotation_quaternion(); var cq := _from_rest(sk, cb)
 	for it in 6:   # the neck halfway between chest and head, tipped till the head lies on the pillow
 		var nq := cq.slerp(ht, 0.55)
@@ -112,7 +114,7 @@ func sleep(sk: Skeleton3D, rig: Node3D, tw: Vector3, pil: float, mat: float):
 	var sl: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("upperarm_l")).origin
 	_two(sk, "l", inv * (sl + Vector3(0.20, -0.02, 0.17)), (inv.basis * Vector3(-0.75, 0.0, 0.65)).normalized())
 	_hand(sk, "l", (inv.basis * Vector3(0.97, -0.05, -0.22)).normalized(), (inv.basis * Vector3(0.0, 1.0, -0.15)).normalized())
-	_two(sk, "r", inv * tw, (inv.basis * Vector3(-0.60, -0.30, 0.62)).normalized())
+	_two(sk, "r", inv * tw, (inv.basis * Vector3(-0.30, -0.90, 0.35)).normalized())
 	var f := (inv.basis * Vector3(0.93, 0.0, -0.36)).normalized(); var p := (inv.basis * Vector3.DOWN).normalized()
 	_hand(sk, "r", f, p); _curl(sk, "r", [6.0, 9.0, 6.0], [], p, f)
 	for s in ["l", "r"]: unroll(sk, s, 1.0)

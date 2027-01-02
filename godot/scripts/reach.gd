@@ -18,6 +18,7 @@ var palm_sign := 1.0            # which way the palm's normal comes out of the k
 var palm_dir := Vector3.UP      # which way the palm faces with palm_up (world): UP, or a wall's side (backdoor.gd)
 var close := 0.0                # 0..1: the fingers closed round the thing (a knob)
 var thumb := 0.0                # 0..1: the thumb round it too (a can: left alone it stood up, a thumbs-up beside the can)
+var open_hand := false          # with flat_dir: the fingers laid open, whatever the clip's hand holds
 var curl := 0.0                 # with flat_dir: the fingers of the flat hand bent up round the thing's rim
 var flat_dir := Vector3.ZERO    # with palm_up: the fingers point this way (world, level), the hand laid flat under a thing
 
@@ -76,6 +77,11 @@ func _process_modification():
 			var rq := Quaternion().slerp(Quaternion(des * cur.inverse()), w)
 			sk.set_bone_global_pose(ha, Transform3D(Basis(rq) * gh.basis, gh.origin))
 			_roll_forearm(sk, la, ha)
+			if open_hand:   # (the clip's hand may be round something: its fingers go back to lying open)
+				for f in ["thumb", "index", "middle", "ring", "pinky"]:
+					for j in 3:
+						var fb := sk.find_bone("%s_0%d_%s" % [f, j + 1, side])
+						if fb >= 0: sk.set_bone_pose_rotation(fb, sk.get_bone_pose_rotation(fb).slerp(sk.get_bone_rest(fb).basis.get_rotation_quaternion(), w))
 			if curl > 0.0: _fingers(sk, ha, curl)
 			return
 		var a0 := nrm - axis * nrm.dot(axis); var a1 := up_l - axis * up_l.dot(axis)

@@ -369,7 +369,7 @@ func _lock_words() -> String:
 	return ""
 func _near_door() -> bool:
 	var d: Vector3 = gp(5.0, 0.0, 0.0); var p: Vector3 = player.global_position
-	return Vector2(p.x - d.x, p.z - d.z).length() < 1.8
+	return Vector2(p.x - d.x, p.z - d.z).length() < 2.4   # (2027-01-02: 1.8 left her, where the talk ends by itself, without the key's words and with an E that did nothing)
 func _lock_now():
 	if stage != "lock": return
 	stage = "locked"; _set_mission(""); note_lb.text = ""

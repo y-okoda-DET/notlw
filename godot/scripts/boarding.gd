@@ -392,7 +392,7 @@ func _take(i: int):
 	var w: float = n.get_meta("w")
 	var h := _lowest_open() + w * 0.5 - 0.02
 	bd = {"node": n, "s": -float(W.deer) * 0.14, "h": h, "tilt": 0.0, "len": p.len, "w": w, "proud": 0.0, "kind": p.k, "t0": t}
-	phase = "place"
+	phase = "place"; _step_in(true)
 	player.look_enabled = false
 	Sound.one(self, "tripod_bump", -16.0, n.global_position)
 	var to := _board_tf(bd)
@@ -632,7 +632,7 @@ func _board_done():
 			var nn := _board_mesh(float(p.len), float(bd.w)); add_child(nn); nn.set_meta("w", bd.w)
 			nn.global_transform = Transform3D(Basis(W.s, W.out, -Vector3.UP), (p.at as Vector3) + Vector3.UP * (TH * 0.5 + p.nodes.size() * TH))
 			p.nodes.append(nn)
-			bd = {}; nails = []; phase = "pick"; player.look_enabled = true)
+			bd = {}; nails = []; phase = "pick"; _step_in(false); player.look_enabled = true)
 		_bark("落ちた")
 		fell_n += 1
 		return
@@ -672,7 +672,7 @@ func _board_done():
 	if cov.open < 0.02 or (need == 0 and not spare_ok): get_tree().create_timer(0.5).timeout.connect(_end_window)
 	else:
 		if left == 0: _one_more(maxi(need, 1))
-		phase = "pick"; player.look_enabled = true
+		phase = "pick"; _step_in(false); player.look_enabled = true
 		create_tween().tween_property(player, "pitch", _down(), 0.5).set_trans(Tween.TRANS_SINE)
 		if placed.size() - int(W.get("pre", 0)) == 1: _bark("最後" if W.has("pre") else "次")
 
@@ -787,6 +787,19 @@ func _after_talk(f: Callable):
 	if st.mode == TALK: get_tree().create_timer(0.2).timeout.connect(_after_talk.bind(f)); return
 	f.call()
 
+# 2027-01-02（最新の本体のレビュー「板に届いていない大河の手」）: he held it up from where he waits, half a metre off the wall, his hands in the air beside it.
+# While she has a board up he steps in to its end, and back to his place for the next
+func _step_in(near: bool):
+	if who == "" or not main.S.has(who + "_node") or not W.has("sp"): return
+	var rig: Node3D = main._rig_of(who)
+	if near:
+		var c: Vector3 = W.o + W.s * float(W.sp) * (float(bd.len) * 0.5 + 0.02) + W.out * 0.40; c.y = rig.global_position.y
+		W["wait_at"] = W.get("wait_at", rig.global_position); W["wait_yaw"] = W.get("wait_yaw", rig.global_rotation.y)
+		var f: Vector3 = W.o + W.s * float(W.sp) * (float(bd.len) * 0.5 - 0.20) - c
+		main.walk_to(who, [_plan(c)], func(): main.set_stand(who, "talk/idle", 0.3), atan2(f.x, f.z))
+	elif W.has("wait_at"):
+		main.walk_to(who, [_plan(W.wait_at)], func(): main.set_stand(who, "talk/idle", 0.3), float(W.wait_yaw))
+
 # ---------------------------------------------------------------- the partner's hands on the far end
 func _partner_hands():
 	if who == "" or not main.S.has(who + "_node"): return
@@ -844,9 +857,13 @@ func _partner_hands():
 	elif want:
 		var far := _board_pt(float(W.sp) * 0.92, 0.0)
 		var u := Vector2(cos(float(bd.tilt)), sin(float(bd.tilt))); var v := Vector2(-u.y, u.x)
-		for q in [reach_r, reach_l]: q.palm_up = false; q.close = 0.0; q.flat_dir = Vector3.ZERO
-		reach_r.target = _at(far + v * float(bd.w) * 0.32, float(bd.proud)) + W.out * 0.012
-		reach_l.target = _at(far - v * float(bd.w) * 0.32 - u * float(W.sp) * 0.08, float(bd.proud)) + W.out * 0.012
+		# the palms flat on it, the fingers up; what is given is the wrist's place: a palm's length below and its own thickness off the wood
+		for q in [reach_r, reach_l]: q.palm_up = true; q.palm_dir = -W.out; q.flat_dir = Vector3.UP * 0.9 - (W.s as Vector3) * float(W.sp) * 0.25; q.palm_sign = -1.0; q.open_hand = true
+		# the hand on the board's middle side a shoulder's width in and high, the other at the very end and low
+		var in_r := (-(W.s as Vector3) * float(W.sp)).dot((-(W.out as Vector3)).cross(Vector3.UP)) > 0.0
+		var hi: Node = reach_r if in_r else reach_l; var lo: Node = reach_l if in_r else reach_r
+		hi.target = _at(far + v * float(bd.w) * 0.16 - u * float(W.sp) * 0.30, float(bd.proud)) + W.out * 0.028 - Vector3.UP * 0.07
+		lo.target = _at(far - v * float(bd.w) * 0.16 - u * float(W.sp) * 0.02, float(bd.proud)) + W.out * 0.028 - Vector3.UP * 0.07
 		reach_r.w = move_toward(reach_r.w, 1.0, 0.06); reach_l.w = move_toward(reach_l.w, 1.0, 0.06)
 	else:
 		reach_r.w = move_toward(reach_r.w, 0.0, 0.06); reach_l.w = move_toward(reach_l.w, 0.0, 0.06)
