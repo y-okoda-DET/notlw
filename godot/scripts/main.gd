@@ -2132,7 +2132,7 @@ func _aim_torches():
 		var tt: Dictionary = _torch_to[sp]
 		if at.is_finite() or tt.get("was", false):   # the wrist brings it over in half a second; close, the pool is tightened to a hand's breadth
 			tt.d = (tt.d as Vector3).lerp(to, 1.0 - exp(-get_process_delta_time() * 5.0)).normalized()
-			(sp as SpotLight3D).spot_angle = lerpf((sp as SpotLight3D).spot_angle, 9.0 if at.is_finite() else float(tt.ang), 1.0 - exp(-get_process_delta_time() * 5.0))
+			(sp as SpotLight3D).spot_angle = lerpf((sp as SpotLight3D).spot_angle, 15.0 if at.is_finite() else float(tt.ang), 1.0 - exp(-get_process_delta_time() * 5.0))
 			tt.was = at.is_finite() or (tt.d as Vector3).angle_to(to) > 0.02
 			(sp as SpotLight3D).global_basis = Basis.looking_at(tt.d, Vector3.UP); _clip_beam(sp); continue
 		tt.d = to

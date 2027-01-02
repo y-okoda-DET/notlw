@@ -2630,6 +2630,12 @@ func _mk_phone3():
 			# the glass lights the pillow, not the back of the hand on it: her fingers are cut out against it
 			for m6 in sk.find_children("*", "MeshInstance3D", true, false): (m6 as MeshInstance3D).layers = 1 << 11
 			mk_glow.light_cull_mask = 0xFFFFFFFF & ~(1 << 11)
+			# 2027-01-02 (review of the newest main: her head was lost behind the blanket): the lantern on the nightstand finds her sleeve, so that her
+			# black hair stands out from it as one comes in
+			for m7 in sk.find_children("*", "MeshInstance3D", true, false):   # (her clothes only: on her hair as well, it was all one blue)
+				if not String(m7.name).ends_with("_head"): (m7 as MeshInstance3D).layers |= 1 << 6
+			var lw := OmniLight3D.new(); lw.light_color = Color(1.0, 0.80, 0.58); lw.light_energy = _arg_f("--sll=", 1.2); lw.omni_range = 1.3; lw.light_specular = 0.0
+			lw.shadow_enabled = false; lw.light_cull_mask = 1 << 6; lw.light_volumetric_fog_energy = 0.0; lw.set_meta("own_shadow", true); main.add_child(lw); lw.global_position = gp(9.30, 1.65, F2 + 1.25)
 
 # 真琴ちゃんは、毛布をかぶって、眠っていました: her shape under the blanket, head and all (she went up at 1:30 and was put away
 # out of sight; no lying clip). Four soft lumps in the bed's own blanket cloth, on her side facing the wall, breathing slowly
@@ -2678,7 +2684,7 @@ func _mk_sleeper3():
 			# 2027-01-02（人物の体の一覧 21）: her head had been let down to the mattress with the pillow under it (the neck broken back 80 degrees), her hip
 			# stood off the bed, her sleeves were torn at the shoulders (blender/mend_arm.py), her eyes were open: handfix.gd sleep()
 			var hf = load("res://scripts/handfix.gd").new(); var mt := gp(0, 0, F2 + MK_MAT[4]).y
-			hf.sleep(sk, rig, gp(9.60, 1.0, F2 + MK_MAT[4] + 0.11), mt + 0.108, mt); hf.free()
+			hf.sleep(sk, rig, gp(_arg_f("--slx=", 9.46), _arg_f("--sly=", 1.06), F2 + MK_MAT[4] + _arg_f("--slh=", 0.07)), mt + 0.108, mt); hf.free()
 			if main.faces.has("makoto") and main.faces.makoto.tex.has("closed"):
 				var mf: Dictionary = main.faces.makoto; mf.held = "closed"
 				for q: MeshInstance3D in rig.find_children("*_head", "MeshInstance3D", true, false):   # (the head she wears by now has a material of its own, not the one main.gd blinks)
@@ -2734,7 +2740,7 @@ func _mk_cover(sk: Skeleton3D, mat: Material):
 	var sh: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("neck_01")).origin
 	var top := F2 + MK_MAT[4]
 	var y_top: float = gp(0, 0, top).y
-	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.09); if not ("--r4old" in OS.get_cmdline_user_args()): x1 = _plan_x(sh) + _arg_f("--h3up=", -0.22); segs.append(["neck_01", "head"])
+	var x0: float = MK_MAT[0] - 0.02; var x1: float = minf(MK_MAT[2] + 0.02, _plan_x(sh) - 0.09); if not ("--r4old" in OS.get_cmdline_user_args()): x1 = _plan_x(sh) + _arg_f("--h3up=", -0.28); segs.append(["neck_01", "head"])
 	var hang := 0.32
 	var NU := 34; var NV := 60
 	var H := []   # rows along her (u, plan x), across (v, plan y including the hanging sides)
