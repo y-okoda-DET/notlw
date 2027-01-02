@@ -8,6 +8,7 @@
 extends "res://scripts/hold.gd"
 var amount := 1.0
 var sides := ["l", "r"]
+var hand := 1.0                     # the hands' size
 var cam: Node3D                     # "cam": its middle; fw: the way the lens looks
 var fw := Vector3.BACK
 var board := {}                     # "board": tf, len, w, sp, out (boarding.gd)
@@ -62,6 +63,7 @@ func _process_modification():
 			_two(sk, s, g.origin, (inv.basis * (b.x * q.x * (1.0 if s == "l" else -1.0) + Vector3.UP * q.y + b.z * q.z)).normalized())
 			sk.set_bone_global_pose(hi, Transform3D(g.basis, sk.get_bone_global_pose(hi).origin))
 		unroll(sk, s, float(spin[s]))
+		if hand != 1.0: sk.set_bone_pose_scale(sk.find_bone("hand_" + s), Vector3.ONE * lerpf(1.0, hand, amount))
 	for b in was: sk.set_bone_pose_position(b, (was[b][0] as Vector3).lerp(sk.get_bone_pose_position(b), amount)); sk.set_bone_pose_rotation(b, (was[b][1] as Quaternion).slerp(sk.get_bone_pose_rotation(b), amount))
 
 static func _tw(q: Quaternion, ax: Vector3) -> float: return wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(ax), q.w), -PI, PI)

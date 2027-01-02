@@ -50,6 +50,7 @@ func _hand(sk: Skeleton3D, side: String, f: Vector3, p: Vector3):
 	sk.set_bone_global_pose(hb, Transform3D(q * gh.basis, gh.origin))
 
 # each finger's joints bent toward the palm by these angles (deg)
+var spread := 0.5
 func _curl(sk: Skeleton3D, side: String, deg: Array, thumb: Array, p: Vector3, f: Vector3):
 	# absolute: each joint's bone laid at this many degrees from the hand's line toward the palm, whatever the clip had it at
 	var ax := f.cross(p).normalized()     # turning f toward p
@@ -61,7 +62,7 @@ func _curl(sk: Skeleton3D, side: String, deg: Array, thumb: Array, p: Vector3, f
 			tot += float(deg[j])
 			var g := sk.get_bone_global_pose(b)
 			var now := (sk.get_bone_global_pose(c).origin - g.origin).normalized()
-			var side_way := ax * now.dot(ax) * 0.5     # the fingers' own spread kept, by half
+			var side_way := ax * now.dot(ax) * spread     # the fingers' own spread kept, by half
 			var to := (f.rotated(ax, deg_to_rad(tot)) + side_way).normalized()
 			sk.set_bone_global_pose(b, Transform3D(Basis(Quaternion(now, to)) * g.basis, g.origin))
 		var t := sk.find_bone("%s_03_%s" % [fi, side])
